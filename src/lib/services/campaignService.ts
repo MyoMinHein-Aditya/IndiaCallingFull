@@ -3,6 +3,7 @@ import { bolnaService } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { billingService } from '@/lib/billing/billingService';
 import { leadService } from '@/lib/services/leadService';
+import { notificationService } from '@/lib/services/notificationService';
 
 export type DayOfWeek =
   | 'MONDAY'
@@ -713,6 +714,10 @@ export class CampaignService {
          AND l.organization_id = $2
          AND l.status != 'DNC'
          AND l.consent_status != 'REVOKED'
+         AND NOT EXISTS (
+           SELECT 1 FROM public.compliance_suppression_list s
+           WHERE s.organization_id = l.organization_id AND s.phone = l.phone_e164
+         )
          AND l.call_attempts < $3
          AND NOT EXISTS (
            SELECT 1 FROM public.call_records cr
@@ -745,6 +750,20 @@ export class CampaignService {
           `UPDATE public.campaigns SET status = 'COMPLETED', updated_at = NOW() WHERE id = $1`,
           [campaignId]
         );
+
+        // Notify campaign completed
+        notificationService.createNotification({
+          organizationId,
+          category: 'CAMPAIGN',
+          type: 'CAMPAIGN_COMPLETED',
+          title: `Campaign "${campaign.name}" Completed`,
+          message: 'All campaign leads have completed or reached maximum retry attempts.',
+          priority: 'SUCCESS',
+          link: `/dashboard/campaigns`,
+          metadata: { campaignId, campaignName: campaign.name },
+          idempotencyKey: `campaign:${campaignId}:COMPLETED`,
+        }).catch((err) => console.error('Campaign completed notification error:', err));
+
         return {
           success: true,
           message: 'All campaign leads have reached maximum attempts or completed. Campaign marked as COMPLETED.',
@@ -768,6 +787,21 @@ export class CampaignService {
       `UPDATE public.campaigns SET status = 'RUNNING', updated_at = NOW() WHERE id = $1`,
       [campaignId]
     );
+
+    // Notify campaign started
+    if (campaign.status !== 'RUNNING') {
+      notificationService.createNotification({
+        organizationId,
+        category: 'CAMPAIGN',
+        type: 'CAMPAIGN_STARTED',
+        title: `Campaign "${campaign.name}" Started`,
+        message: 'Campaign is now actively running and dispatching calls.',
+        priority: 'INFO',
+        link: `/dashboard/campaigns`,
+        metadata: { campaignId, campaignName: campaign.name },
+        idempotencyKey: `campaign:${campaignId}:RUNNING`,
+      }).catch((err) => console.error('Campaign started notification error:', err));
+    }
 
     // 7. Dispatch calls to selected candidate leads
     const dispatched: any[] = [];
@@ -889,7 +923,20 @@ export class CampaignService {
       throw new Error('Campaign not found or unauthorized');
     }
 
-    return res.rows[0];
+    const campaign = res.rows[0];
+    notificationService.createNotification({
+      organizationId,
+      userId: actorUserId,
+      category: 'CAMPAIGN',
+      type: 'CAMPAIGN_PAUSED',
+      title: `Campaign "${campaign.name}" Paused`,
+      message: 'The campaign has been paused.',
+      priority: 'WARNING',
+      link: `/dashboard/campaigns`,
+      metadata: { campaignId, campaignName: campaign.name },
+    }).catch((err) => console.error('Campaign pause notification error:', err));
+
+    return campaign;
   }
 
   /**
@@ -912,7 +959,20 @@ export class CampaignService {
       throw new Error('Campaign not found or unauthorized');
     }
 
-    return res.rows[0];
+    const campaign = res.rows[0];
+    notificationService.createNotification({
+      organizationId,
+      userId: actorUserId,
+      category: 'CAMPAIGN',
+      type: 'CAMPAIGN_CANCELLED',
+      title: `Campaign "${campaign.name}" Cancelled`,
+      message: 'The campaign has been cancelled.',
+      priority: 'WARNING',
+      link: `/dashboard/campaigns`,
+      metadata: { campaignId, campaignName: campaign.name },
+    }).catch((err) => console.error('Campaign cancel notification error:', err));
+
+    return campaign;
   }
 
   /**

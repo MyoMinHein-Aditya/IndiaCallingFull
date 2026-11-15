@@ -700,6 +700,28 @@ export class BillingService {
       );
     });
 
+    // Notify organization of invoice generation & payment due
+    import('@/lib/services/notificationService')
+      .then(({ notificationService }) => {
+        notificationService.createNotification({
+          organizationId,
+          category: 'BILLING',
+          type: 'INVOICE_GENERATED',
+          title: `New Invoice Generated: ${invoiceNumber}`,
+          message: `Invoice ${invoiceNumber} for ₹${totalAmountInr.toFixed(2)} has been generated. Due on ${dueDate.toISOString().split('T')[0]}.`,
+          priority: 'INFO',
+          link: `/dashboard/billing/invoices`,
+          metadata: {
+            invoiceId: newInvoiceId,
+            invoiceNumber,
+            totalAmountInr,
+            dueDate: dueDate.toISOString(),
+          },
+          idempotencyKey: `invoice:${newInvoiceId}:GENERATED`,
+        }).catch((err) => console.error('Invoice notification error:', err));
+      })
+      .catch(() => {});
+
     return {
       generated: true,
       invoice: createdInvoice,
@@ -808,6 +830,28 @@ export class BillingService {
           [organizationId]
         );
       }
+
+      // Notify payment receipt
+      import('@/lib/services/notificationService')
+        .then(({ notificationService }) => {
+          notificationService.createNotification({
+            organizationId,
+            userId,
+            category: 'BILLING',
+            type: 'PAYMENT_SUCCESS',
+            title: `Payment Received: ₹${payAmount.toFixed(2)}`,
+            message: `Payment applied to Invoice ${inv.invoice_number}. Status: ${newStatus}.`,
+            priority: 'SUCCESS',
+            link: `/dashboard/billing/invoices`,
+            metadata: {
+              invoiceId,
+              amount: payAmount,
+              reference: paymentReference || 'N/A',
+              status: newStatus,
+            },
+          }).catch((err) => console.error('Payment notification error:', err));
+        })
+        .catch(() => {});
 
       return {
         success: true,

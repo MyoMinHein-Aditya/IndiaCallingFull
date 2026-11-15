@@ -512,6 +512,26 @@ export function Sidebar({ user, organization, role, permissions = [] }: SidebarP
                   Integrations
                 </Link>
               )}
+              <Link
+                href="/dashboard/settings/notifications"
+                className={`block py-1.5 px-2.5 rounded-lg transition-colors ${
+                  pathname === '/dashboard/settings/notifications'
+                    ? 'text-[#EA580C] font-semibold bg-[#FFF1E6]'
+                    : 'hover:text-stone-900 hover:bg-[#FAF7F2]'
+                }`}
+              >
+                Notifications & Alerts
+              </Link>
+              <Link
+                href="/dashboard/settings/compliance"
+                className={`block py-1.5 px-2.5 rounded-lg transition-colors ${
+                  pathname === '/dashboard/settings/compliance'
+                    ? 'text-[#EA580C] font-semibold bg-[#FFF1E6]'
+                    : 'hover:text-stone-900 hover:bg-[#FAF7F2]'
+                }`}
+              >
+                Legal & Compliance
+              </Link>
             </div>
           )}
         </div>

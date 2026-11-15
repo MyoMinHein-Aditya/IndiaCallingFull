@@ -218,6 +218,27 @@ export class LeadService {
       await this.addLeadNote(lead.id, input.organizationId, input.notes.trim(), input.actorUserId);
     }
 
+    // Trigger Customer CRM Webhook (lead.created)
+    import('./crmWebhookService')
+      .then(({ crmWebhookService }) => {
+        crmWebhookService.dispatchEvent({
+          organizationId: input.organizationId,
+          eventType: 'lead.created',
+          data: {
+            leadId: lead.id,
+            fullName: lead.full_name,
+            phone: lead.phone_e164,
+            email: lead.email,
+            company: lead.company,
+            qualificationStatus: lead.qualification_status,
+            source: lead.source,
+            consentStatus: lead.consent_status,
+            createdAt: lead.created_at,
+          },
+        }).catch(() => {});
+      })
+      .catch(() => {});
+
     return {
       ...lead,
       maskedPhone: telecomCompliance.maskPhone(lead.phone_e164),
@@ -806,6 +827,15 @@ export class LeadService {
 
     if (lead.consent_status === 'REVOKED') {
       throw new Error('Cannot initiate call: Lead has explicitly revoked consent.');
+    }
+
+    // Check Organization Suppression / DND list
+    const supRes = await db.query(
+      `SELECT reason FROM public.compliance_suppression_list WHERE organization_id = $1 AND phone = $2`,
+      [organizationId, lead.phone_e164]
+    );
+    if ((supRes.rowCount ?? 0) > 0) {
+      throw new Error(`Cannot initiate call: Recipient is on the organization suppression list (${supRes.rows[0].reason}).`);
     }
 
     // 3. Resolve calling agent

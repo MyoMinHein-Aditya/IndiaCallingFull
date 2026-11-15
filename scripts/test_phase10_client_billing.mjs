@@ -222,5 +222,6 @@ test('Phase 10: Client Postpaid Billing Integration Suite', async (t) => {
     await client.query(`DELETE FROM public.billing_pricing_configs WHERE organization_id IN ($1, $2)`, [testOrgA, testOrgB]);
     await client.query(`DELETE FROM public.organizations WHERE id IN ($1, $2)`, [testOrgA, testOrgB]);
     client.release();
+    await db.pool.end();
   }
 });

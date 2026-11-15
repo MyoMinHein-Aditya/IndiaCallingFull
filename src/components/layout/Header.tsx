@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Calendar, Wallet, Phone } from 'lucide-react';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 interface HeaderProps {
   organization: {
@@ -53,6 +54,9 @@ export function Header({
             ₹{balance.toFixed(2)}
           </span>
         </div>
+
+        {/* In-App Notification Bell */}
+        <NotificationBell />
 
         {/* Date Filter */}
         <div className="flex items-center gap-1 bg-[#FAF7F2] border border-[#EBE6DC] rounded-xl p-1 text-xs">

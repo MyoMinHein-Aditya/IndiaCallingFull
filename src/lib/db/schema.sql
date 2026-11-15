@@ -235,6 +235,7 @@ CREATE TABLE IF NOT EXISTS public.credit_transactions (
     id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
     organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
     call_record_id VARCHAR(100) REFERENCES public.call_records(id) ON DELETE SET NULL,
+    agent_id VARCHAR(100) REFERENCES public.agents(id) ON DELETE SET NULL,
     type VARCHAR(50) NOT NULL CHECK (type IN ('TOPUP', 'RESERVATION', 'SETTLEMENT', 'RELEASE', 'REFUND', 'ADJUSTMENT')),
     amount_inr NUMERIC(12, 4) NOT NULL,
     balance_after_inr NUMERIC(12, 4) NOT NULL,
@@ -254,9 +255,14 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     description TEXT,
     start_time TIMESTAMPTZ NOT NULL,
     end_time TIMESTAMPTZ NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'CONFIRMED', 'CANCELLED', 'RESCHEDULED')),
+    status VARCHAR(50) NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'CONFIRMED', 'RESCHEDULED', 'CANCELLED', 'COMPLETED', 'NO_SHOW', 'SCHEDULED')),
+    timezone VARCHAR(50) NOT NULL DEFAULT 'Asia/Kolkata',
+    duration_minutes INT NOT NULL DEFAULT 30,
     meeting_link TEXT,
     calendar_event_id VARCHAR(255),
+    calendar_sync_status VARCHAR(50) NOT NULL DEFAULT 'NOT_CONFIGURED',
+    calendar_synced_at TIMESTAMPTZ,
+    cancellation_reason TEXT,
     attendee_name VARCHAR(255),
     attendee_email VARCHAR(255),
     attendee_phone VARCHAR(50),
@@ -264,6 +270,26 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
+
+
+-- 11B. CALENDAR SETTINGS TABLE
+CREATE TABLE IF NOT EXISTS public.calendar_settings (
+    organization_id VARCHAR(100) PRIMARY KEY REFERENCES public.organizations(id) ON DELETE CASCADE,
+    timezone VARCHAR(50) NOT NULL DEFAULT 'Asia/Kolkata',
+    working_days JSONB NOT NULL DEFAULT '[1,2,3,4,5,6]'::jsonb,
+    sunday_available BOOLEAN NOT NULL DEFAULT false,
+    working_hours_start VARCHAR(10) NOT NULL DEFAULT '09:30',
+    working_hours_end VARCHAR(10) NOT NULL DEFAULT '18:30',
+    slot_duration_minutes INT NOT NULL DEFAULT 30,
+    allow_holiday_booking BOOLEAN NOT NULL DEFAULT false,
+    custom_holidays JSONB NOT NULL DEFAULT '[]'::jsonb,
+    custom_blocked_dates JSONB NOT NULL DEFAULT '[]'::jsonb,
+    google_calendar_connected BOOLEAN NOT NULL DEFAULT false,
+    google_calendar_id VARCHAR(255),
+    google_calendar_auth JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
 -- 12. KNOWLEDGE BASE DOCUMENTS
 CREATE TABLE IF NOT EXISTS public.knowledge_documents (
     id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -375,3 +401,173 @@ CREATE INDEX IF NOT EXISTS idx_invoices_status ON public.invoices(status);
 CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON public.invoice_payments(invoice_id);
 CREATE INDEX IF NOT EXISTS idx_invoice_payments_org ON public.invoice_payments(organization_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_credit_tx_unique_settlement ON public.credit_transactions (call_record_id, type) WHERE type = 'SETTLEMENT' AND call_record_id IS NOT NULL;
+
+
+-- 16. CRM OUTGOING WEBHOOK CONFIGURATIONS
+CREATE TABLE IF NOT EXISTS public.crm_webhook_configs (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL DEFAULT 'Primary CRM Webhook',
+    url TEXT NOT NULL,
+    secret_encrypted TEXT NOT NULL,
+    secret_prefix VARCHAR(50) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    events JSONB NOT NULL DEFAULT '["lead.created", "call.completed", "appointment.created"]'::jsonb,
+    rate_limit_per_minute INT NOT NULL DEFAULT 60,
+    consecutive_failures INT NOT NULL DEFAULT 0,
+    last_delivery_at TIMESTAMPTZ,
+    last_delivery_status VARCHAR(50),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    CONSTRAINT uq_crm_webhook_org UNIQUE (organization_id)
+);
+
+-- 17. CRM OUTGOING WEBHOOK DELIVERIES
+CREATE TABLE IF NOT EXISTS public.crm_webhook_deliveries (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    config_id VARCHAR(100) REFERENCES public.crm_webhook_configs(id) ON DELETE CASCADE,
+    event_type VARCHAR(100) NOT NULL,
+    event_id VARCHAR(100) NOT NULL,
+    destination_url TEXT NOT NULL,
+    request_headers JSONB NOT NULL,
+    request_payload JSONB NOT NULL,
+    response_status INT,
+    response_headers JSONB,
+    response_body TEXT,
+    duration_ms INT,
+    status VARCHAR(50) NOT NULL CHECK (status IN ('DELIVERED', 'FAILED', 'PENDING_RETRY')),
+    attempt_number INT NOT NULL DEFAULT 1,
+    max_attempts INT NOT NULL DEFAULT 3,
+    next_retry_at TIMESTAMPTZ,
+    error_message TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_crm_webhook_deliveries_org ON public.crm_webhook_deliveries(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_crm_webhook_deliveries_event ON public.crm_webhook_deliveries(event_id);
+CREATE INDEX IF NOT EXISTS idx_crm_webhook_deliveries_retry ON public.crm_webhook_deliveries(status, next_retry_at);
+
+-- 18. USER NOTIFICATION PREFERENCES
+CREATE TABLE IF NOT EXISTS public.user_notification_preferences (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    in_app_campaigns BOOLEAN NOT NULL DEFAULT true,
+    in_app_calls BOOLEAN NOT NULL DEFAULT true,
+    in_app_appointments BOOLEAN NOT NULL DEFAULT true,
+    in_app_billing BOOLEAN NOT NULL DEFAULT true,
+    in_app_integrations BOOLEAN NOT NULL DEFAULT true,
+    email_campaigns BOOLEAN NOT NULL DEFAULT false,
+    email_calls BOOLEAN NOT NULL DEFAULT false,
+    email_appointments BOOLEAN NOT NULL DEFAULT true,
+    email_billing BOOLEAN NOT NULL DEFAULT true,
+    email_integrations BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    CONSTRAINT uq_user_org_notification_pref UNIQUE (user_id, organization_id)
+);
+
+-- 19. NOTIFICATIONS
+CREATE TABLE IF NOT EXISTS public.notifications (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    category VARCHAR(50) NOT NULL CHECK (category IN ('CAMPAIGN', 'CALL', 'APPOINTMENT', 'BILLING', 'INTEGRATION', 'SYSTEM')),
+    type VARCHAR(100) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    priority VARCHAR(20) NOT NULL DEFAULT 'INFO' CHECK (priority IN ('INFO', 'WARNING', 'CRITICAL', 'SUCCESS')),
+    link VARCHAR(255),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_read BOOLEAN NOT NULL DEFAULT false,
+    read_at TIMESTAMPTZ,
+    idempotency_key VARCHAR(255),
+    email_status VARCHAR(50) NOT NULL DEFAULT 'NOT_CONFIGURED' CHECK (email_status IN ('NOT_CONFIGURED', 'PENDING', 'SENT', 'FAILED', 'DISABLED_BY_PREFERENCE')),
+    email_sent_at TIMESTAMPTZ,
+    email_error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_org_read ON public.notifications(organization_id, user_id, is_read, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_org_unread ON public.notifications(organization_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_notifications_category ON public.notifications(category);
+CREATE INDEX IF NOT EXISTS idx_notifications_idempotency ON public.notifications(organization_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+-- 20. ORGANIZATION COMPLIANCE SETTINGS (TRAI/TCCCPR & DPDP ACT 2023)
+CREATE TABLE IF NOT EXISTS public.organization_compliance_settings (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    dlt_entity_id VARCHAR(100),
+    dlt_telemarketer_id VARCHAR(100),
+    dlt_header_id VARCHAR(20),
+    dlt_registration_status VARCHAR(50) NOT NULL DEFAULT 'PENDING' CHECK (dlt_registration_status IN ('REGISTERED', 'PENDING', 'NOT_REGISTERED', 'EXEMPT_INTERNAL')),
+    ai_disclosure_enabled BOOLEAN NOT NULL DEFAULT true,
+    ai_disclosure_text TEXT NOT NULL DEFAULT 'Namaste, this is an automated AI calling assistant from {{organization_name}}.',
+    call_recording_notice_enabled BOOLEAN NOT NULL DEFAULT true,
+    call_recording_notice_text TEXT NOT NULL DEFAULT 'This call is recorded for quality, service training, and regulatory compliance purposes.',
+    recording_consent_mode VARCHAR(50) NOT NULL DEFAULT 'MANDATORY_NOTICE' CHECK (recording_consent_mode IN ('MANDATORY_NOTICE', 'EXPLICIT_OPT_IN')),
+    default_calling_category VARCHAR(50) NOT NULL DEFAULT 'SERVICE_IMPLICIT' CHECK (default_calling_category IN ('TRANSACTIONAL', 'SERVICE_IMPLICIT', 'SERVICE_EXPLICIT', 'PROMOTIONAL')),
+    enforce_trai_hours BOOLEAN NOT NULL DEFAULT true,
+    sunday_calling_enabled BOOLEAN NOT NULL DEFAULT false,
+    national_holidays_restricted BOOLEAN NOT NULL DEFAULT true,
+    data_retention_days INT NOT NULL DEFAULT 180,
+    telephony_cdr_statutory_retention_days INT NOT NULL DEFAULT 730,
+    dpdp_dpo_contact VARCHAR(255),
+    legal_disclaimer_acknowledged BOOLEAN NOT NULL DEFAULT true,
+    regulatory_review_flagged BOOLEAN NOT NULL DEFAULT false,
+    regulatory_review_notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    CONSTRAINT uq_org_compliance_settings UNIQUE (organization_id)
+);
+
+-- 21. COMPLIANCE SUPPRESSION & DND LIST
+CREATE TABLE IF NOT EXISTS public.compliance_suppression_list (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    phone VARCHAR(50) NOT NULL,
+    reason VARCHAR(100) NOT NULL DEFAULT 'CUSTOMER_OPT_OUT' CHECK (reason IN ('CUSTOMER_OPT_OUT', 'TRAI_DND_REGISTRY', 'VOICE_KEYPRESS_STOP', 'LEGAL_REQUEST', 'ADMIN_ACTION')),
+    source VARCHAR(100) NOT NULL DEFAULT 'MANUAL' CHECK (source IN ('MANUAL', 'CALL_OPT_OUT', 'API', 'CSV_IMPORT', 'CUSTOMER_PORTAL')),
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    CONSTRAINT uq_org_phone_suppression UNIQUE (organization_id, phone)
+);
+
+-- 22. COMPLIANCE DELETION REQUESTS (DPDP RIGHT TO ERASURE)
+CREATE TABLE IF NOT EXISTS public.compliance_deletion_requests (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    requested_by_user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    customer_phone VARCHAR(50) NOT NULL,
+    customer_email VARCHAR(255),
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED')),
+    reason TEXT NOT NULL,
+    rejection_reason TEXT,
+    statutory_retention_notes TEXT,
+    processed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 23. COMPLIANCE CONSENT RECORDS
+CREATE TABLE IF NOT EXISTS public.compliance_consent_records (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    lead_id VARCHAR(100) REFERENCES public.leads(id) ON DELETE SET NULL,
+    phone VARCHAR(50) NOT NULL,
+    consent_status VARCHAR(50) NOT NULL CHECK (consent_status IN ('CONSENT_GRANTED', 'PENDING_CONSENT', 'REVOKED', 'EXPIRED')),
+    consent_source VARCHAR(100) NOT NULL,
+    consent_scope VARCHAR(100) NOT NULL DEFAULT 'SERVICE_AND_PROMOTIONAL',
+    proof_reference VARCHAR(255),
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    expires_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_suppression_org_phone ON public.compliance_suppression_list(organization_id, phone);
+CREATE INDEX IF NOT EXISTS idx_deletion_requests_org_status ON public.compliance_deletion_requests(organization_id, status);
+CREATE INDEX IF NOT EXISTS idx_consent_records_org_phone ON public.compliance_consent_records(organization_id, phone, consent_status);

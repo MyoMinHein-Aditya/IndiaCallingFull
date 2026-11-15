@@ -1,28 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { db } from '@/lib/db/db';
+import { appointmentService } from '@/lib/services/appointmentService';
 
 export async function GET(request: NextRequest) {
   try {
     const session = await requireSession(request);
+    const { searchParams } = new URL(request.url);
 
-    const res = await db.query(
-      `SELECT a.*, l.full_name as lead_full_name, l.phone_e164 as lead_phone
-       FROM public.appointments a
-       LEFT JOIN public.leads l ON a.lead_id = l.id
-       WHERE a.organization_id = $1
-       ORDER BY a.start_time ASC`,
-      [session.organizationId]
-    );
+    const filter = (searchParams.get('filter') || 'all') as 'all' | 'upcoming' | 'past';
+    const status = searchParams.get('status') || undefined;
+    const leadId = searchParams.get('leadId') || undefined;
+    const agentId = searchParams.get('agentId') || undefined;
+    const callRecordId = searchParams.get('callRecordId') || undefined;
+    const startDate = searchParams.get('startDate') || undefined;
+    const endDate = searchParams.get('endDate') || undefined;
+    const search = searchParams.get('search') || undefined;
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
+    const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
+
+    const result = await appointmentService.listAppointments({
+      organizationId: session.organizationId,
+      filter,
+      status,
+      leadId,
+      agentId,
+      callRecordId,
+      startDate,
+      endDate,
+      search,
+      limit,
+      offset,
+    });
 
     return NextResponse.json({
       success: true,
-      appointments: res.rows,
+      total: result.total,
+      appointments: result.appointments,
     });
   } catch (error: any) {
+    const statusCode = error.name === 'AuthenticationError' ? 401 : 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch appointments' },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }
@@ -36,51 +55,57 @@ export async function POST(request: NextRequest) {
       description,
       startTime,
       endTime,
+      timezone,
+      durationMinutes,
       attendeeName,
       attendeeEmail,
       attendeePhone,
       meetingLink,
       leadId,
       callRecordId,
+      agentId,
+      status,
     } = body;
 
-    if (!title || !startTime || !endTime) {
-      return NextResponse.json(
-        { error: 'title, startTime, and endTime are required' },
-        { status: 400 }
-      );
-    }
-
-    const res = await db.query(
-      `INSERT INTO public.appointments (
-         organization_id, lead_id, call_record_id, title, description,
-         start_time, end_time, status, meeting_link, attendee_name,
-         attendee_email, attendee_phone
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'SCHEDULED', $8, $9, $10, $11)
-       RETURNING *`,
-      [
-        session.organizationId,
-        leadId || null,
-        callRecordId || null,
-        title.trim(),
-        description || null,
-        startTime,
-        endTime,
-        meetingLink || 'https://meet.google.com/demo-slot',
-        attendeeName || null,
-        attendeeEmail || null,
-        attendeePhone || null,
-      ]
-    );
+    const appointment = await appointmentService.createAppointment({
+      organizationId: session.organizationId,
+      title,
+      description,
+      startTime,
+      endTime,
+      timezone,
+      durationMinutes,
+      attendeeName,
+      attendeeEmail,
+      attendeePhone,
+      meetingLink,
+      leadId,
+      callRecordId,
+      agentId,
+      status,
+    });
 
     return NextResponse.json({
       success: true,
-      appointment: res.rows[0],
+      appointment,
     });
   } catch (error: any) {
+    const isClientError =
+      error.message?.includes('required') ||
+      error.message?.includes('Invalid') ||
+      error.message?.includes('conflict') ||
+      error.message?.includes('Duplicate') ||
+      error.message?.includes('outside business working hours') ||
+      error.message?.includes('closed') ||
+      error.message?.includes('blocked') ||
+      error.message?.includes('non-working') ||
+      error.message?.includes('unauthorized') ||
+      error.message?.includes('not found');
+
+    const statusCode = error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500;
     return NextResponse.json(
       { error: error.message || 'Failed to create appointment' },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }
@@ -89,57 +114,53 @@ export async function PATCH(request: NextRequest) {
   try {
     const session = await requireSession(request);
     const body = await request.json().catch(() => ({}));
-    const { id, status, startTime, endTime, meetingLink } = body;
+    const { id, status, startTime, endTime, reason } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    const updates: string[] = [];
-    const values: any[] = [];
-
-    if (status !== undefined) {
-      values.push(status);
-      updates.push(`status = $${values.length}`);
-    }
-    if (startTime !== undefined) {
-      values.push(startTime);
-      updates.push(`start_time = $${values.length}`);
-    }
-    if (endTime !== undefined) {
-      values.push(endTime);
-      updates.push(`end_time = $${values.length}`);
-    }
-    if (meetingLink !== undefined) {
-      values.push(meetingLink);
-      updates.push(`meeting_link = $${values.length}`);
-    }
-
-    if (updates.length === 0) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
-    }
-
-    values.push(id, session.organizationId);
-    const res = await db.query(
-      `UPDATE public.appointments
-       SET ${updates.join(', ')}, updated_at = NOW()
-       WHERE id = $${values.length - 1} AND organization_id = $${values.length}
-       RETURNING *`,
-      values
-    );
-
-    if (res.rowCount === 0) {
-      return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
+    let appointment;
+    if (startTime) {
+      // Reschedule flow
+      appointment = await appointmentService.rescheduleAppointment({
+        id,
+        organizationId: session.organizationId,
+        newStartTime: startTime,
+        newEndTime: endTime,
+        reason,
+        actorUserId: session.userId,
+      });
+    } else if (status) {
+      if (status === 'CANCELLED') {
+        appointment = await appointmentService.cancelAppointment({
+          id,
+          organizationId: session.organizationId,
+          reason,
+          actorUserId: session.userId,
+        });
+      } else {
+        appointment = await appointmentService.updateStatus({
+          id,
+          organizationId: session.organizationId,
+          status,
+        });
+      }
+    } else {
+      return NextResponse.json({ error: 'No actionable fields provided to update' }, { status: 400 });
     }
 
     return NextResponse.json({
       success: true,
-      appointment: res.rows[0],
+      appointment,
     });
   } catch (error: any) {
+    const isConflict = error.message?.includes('conflict') || error.message?.includes('outside business working hours') || error.message?.includes('closed');
+    const isNotFound = error.message?.includes('not found');
+    const statusCode = error.name === 'AuthenticationError' ? 401 : isNotFound ? 404 : isConflict ? 409 : 400;
     return NextResponse.json(
       { error: error.message || 'Failed to update appointment' },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }
@@ -149,25 +170,29 @@ export async function DELETE(request: NextRequest) {
     const session = await requireSession(request);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
+    const reason = searchParams.get('reason') || undefined;
 
     if (!id) {
       return NextResponse.json({ error: 'id parameter is required' }, { status: 400 });
     }
 
-    const res = await db.query(
-      `DELETE FROM public.appointments WHERE id = $1 AND organization_id = $2 RETURNING id`,
-      [id, session.organizationId]
-    );
+    const appointment = await appointmentService.cancelAppointment({
+      id,
+      organizationId: session.organizationId,
+      reason,
+      actorUserId: session.userId,
+    });
 
-    if (res.rowCount === 0) {
-      return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, message: 'Appointment deleted' });
+    return NextResponse.json({
+      success: true,
+      message: 'Appointment cancelled successfully',
+      appointment,
+    });
   } catch (error: any) {
+    const statusCode = error.name === 'AuthenticationError' ? 401 : error.message?.includes('not found') ? 404 : 500;
     return NextResponse.json(
-      { error: error.message || 'Failed to delete appointment' },
-      { status: 500 }
+      { error: error.message || 'Failed to cancel appointment' },
+      { status: statusCode }
     );
   }
 }

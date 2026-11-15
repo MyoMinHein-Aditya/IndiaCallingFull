@@ -492,6 +492,57 @@ export class CallSyncService {
       ]
     );
 
+    // 14. Customer CRM Webhook Notification (call.completed)
+    if (normalizedStatus === 'COMPLETED') {
+      import('./crmWebhookService')
+        .then(({ crmWebhookService }) => {
+          crmWebhookService.dispatchEvent({
+            organizationId: call.organization_id,
+            eventType: 'call.completed',
+            data: {
+              callId: call.id,
+              executionId,
+              status: normalizedStatus,
+              recipientPhone: call.recipient_phone,
+              durationSeconds,
+              billableAmountInr: chargeInfo.customerCharge,
+              recordingUrl,
+              summary,
+              qualificationStatus,
+              extractionData,
+            },
+          }).catch(() => {});
+        })
+        .catch(() => {});
+
+      // 15. In-App Notification (CALL_COMPLETED / CALL_QUALIFIED)
+      if (durationSeconds > 0 || qualificationStatus === 'HOT' || qualificationStatus === 'WARM') {
+        const isQualified = qualificationStatus === 'HOT' || qualificationStatus === 'WARM';
+        import('./notificationService')
+          .then(({ notificationService }) => {
+            notificationService.createNotification({
+              organizationId: call.organization_id,
+              category: 'CALL',
+              type: isQualified ? 'CALL_QUALIFIED' : 'CALL_COMPLETED',
+              title: isQualified
+                ? `Qualified Lead: ${(extractionData as any)?.customer_name || 'Prospect'} (${qualificationStatus})`
+                : `Call Completed: ${call.recipient_phone}`,
+              message: summary || `Call duration: ${durationSeconds}s. Outcome: ${normalizedStatus}.`,
+              priority: isQualified ? 'SUCCESS' : 'INFO',
+              link: `/dashboard/calls`,
+              metadata: {
+                callId: call.id,
+                recipientPhone: call.recipient_phone,
+                durationSeconds,
+                qualificationStatus,
+              },
+              idempotencyKey: `call:${call.id}:COMPLETED`,
+            }).catch((err) => console.error('Call notification error:', err));
+          })
+          .catch(() => {});
+      }
+    }
+
     return {
       success: true,
       callId: call.id,
