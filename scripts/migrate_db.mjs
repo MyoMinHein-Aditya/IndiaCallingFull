@@ -10,7 +10,11 @@ const connectionString =
 
 async function migrate() {
   console.log('Connecting to PostgreSQL database:', connectionString.replace(/:[^:@]+@/, ':***@'));
-  const client = new Client({ connectionString });
+  const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+  const client = new Client({
+    connectionString,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
+  });
 
   try {
     await client.connect();
