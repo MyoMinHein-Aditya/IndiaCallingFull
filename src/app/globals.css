@@ -3,8 +3,17 @@
 @tailwind utilities;
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #f4f0ea;
+  --background: #FAF7F2;
+  --foreground: #18181B;
+  --card-bg: #FFFFFF;
+  --card-border: #EBE6DC;
+  --brand-orange: #FF6A00;
+  --brand-green: #00B853;
+}
+
+html {
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -13,31 +22,99 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom subtle scrollbar */
+/* Optimized smooth transitions & GPU layer promotion for smoother Vercel experience */
+* {
+  border-color: #EBE6DC;
+}
+
+.gpu-accelerated {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+/* Custom warm subtle scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0e0e0e;
+  background: #FAF7F2;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
+  background: #D8D2C6;
+  border-radius: 9999px;
+  border: 2px solid #FAF7F2;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #BDB4A5;
 }
 
-/* Glass panel */
+/* Glass panel / card in warm theme */
 .glass-panel {
-  background: rgba(18, 18, 18, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid #EBE6DC;
+}
+
+/* React Toastify Custom Warm Theme */
+.Toastify__toast-container {
+  z-index: 99999 !important;
+}
+
+.Toastify__toast {
+  font-family: inherit !important;
+  border-radius: 16px !important;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid #EBE6DC !important;
+  padding: 14px 16px !important;
+  background: #FFFFFF !important;
+  color: #18181B !important;
+}
+
+.Toastify__toast--success {
+  border-left: 4px solid #00B853 !important;
+}
+
+.Toastify__toast--error {
+  border-left: 4px solid #EF4444 !important;
+}
+
+.Toastify__toast--info {
+  border-left: 4px solid #FF6A00 !important;
+}
+
+.Toastify__toast--warning {
+  border-left: 4px solid #F59E0B !important;
+}
+
+.Toastify__progress-bar--success {
+  background: #00B853 !important;
+}
+
+.Toastify__progress-bar--error {
+  background: #EF4444 !important;
+}
+
+.Toastify__progress-bar--info {
+  background: #FF6A00 !important;
+}
+
+.Toastify__progress-bar--warning {
+  background: #F59E0B !important;
+}
+
+.Toastify__close-button {
+  color: #9CA3AF !important;
+}
+
+.Toastify__close-button:hover {
+  color: #4B5563 !important;
 }

@@ -159,7 +159,7 @@ export default function CallsPage() {
         );
       default:
         return (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">
             {syncStatus || 'UNKNOWN'}
           </span>
         );
@@ -182,7 +182,7 @@ export default function CallsPage() {
         );
       default:
         return (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">
             {callType || 'OUTBOUND'}
           </span>
         );
@@ -222,13 +222,13 @@ export default function CallsPage() {
         );
       case 'NOT_INTERESTED':
         return (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">
             NOT INTERESTED
           </span>
         );
       default:
         return (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">
             {qual || 'UNKNOWN'}
           </span>
         );
@@ -238,13 +238,13 @@ export default function CallsPage() {
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
             <PhoneCall className="w-6 h-6 text-emerald-400" />
             Call History & Telephony Records
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-stone-500 mt-1">
             Complete audit trail of all AI voice conversations, execution synchronization, ₹3.50/min billing deductions, and recordings.
           </p>
         </div>
@@ -252,14 +252,14 @@ export default function CallsPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard/calls/transcripts"
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-zinc-700 text-stone-700 transition-colors flex items-center gap-1.5"
           >
-            <FileText className="w-3.5 h-3.5 text-brand" />
+            <FileText className="w-3.5 h-3.5 text-[#FF6A00]" />
             Transcripts
           </Link>
           <Link
             href="/dashboard/calls/recordings"
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-zinc-700 text-stone-700 transition-colors flex items-center gap-1.5"
           >
             <Volume2 className="w-3.5 h-3.5 text-fuchsia-400" />
             Recordings
@@ -267,7 +267,7 @@ export default function CallsPage() {
           <button
             onClick={fetchCalls}
             disabled={loading}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-2"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-zinc-700 text-stone-700 transition-colors flex items-center gap-2"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -281,7 +281,7 @@ export default function CallsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-brand"
+            className="px-3 py-1.5 text-xs rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700 focus:outline-none focus:border-brand"
           >
             <option value="">All Statuses</option>
             <option value="COMPLETED">Completed</option>
@@ -293,7 +293,7 @@ export default function CallsPage() {
           <select
             value={qualificationFilter}
             onChange={(e) => setQualificationFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-brand"
+            className="px-3 py-1.5 text-xs rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700 focus:outline-none focus:border-brand"
           >
             <option value="">All Qualifications</option>
             <option value="HOT">Hot Leads</option>
@@ -305,7 +305,7 @@ export default function CallsPage() {
           </select>
         </div>
 
-        <div className="text-xs text-zinc-500">
+        <div className="text-xs text-stone-400">
           Showing {calls.length} call records
         </div>
       </div>
@@ -321,22 +321,22 @@ export default function CallsPage() {
       {/* Calls Table */}
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-zinc-400">Loading call history...</p>
+          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
+          <p className="text-sm text-stone-500">Loading call history...</p>
         </div>
       ) : calls.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl bg-zinc-900/20">
+        <div className="py-16 text-center border border-dashed border-[#EBE6DC] rounded-xl bg-[#FAF7F2]/20">
           <PhoneCall className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
-          <h3 className="text-base font-medium text-zinc-300">No call records found</h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1 mb-5">
+          <h3 className="text-base font-medium text-stone-700">No call records found</h3>
+          <p className="text-xs text-stone-400 max-w-sm mx-auto mt-1 mb-5">
             Outbound calls from campaigns and test calls will appear here in real-time.
           </p>
         </div>
       ) : (
-        <div className="border border-zinc-800 rounded-xl overflow-hidden bg-[#121215]">
+        <div className="border border-[#EBE6DC] rounded-xl overflow-hidden bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-zinc-900/80 text-zinc-400 border-b border-zinc-800 uppercase font-semibold text-[10px]">
+              <thead className="bg-[#FAF7F2] text-stone-500 border-b border-[#EBE6DC] uppercase font-semibold text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Date & Time</th>
                   <th className="py-3 px-4">Type</th>
@@ -359,27 +359,27 @@ export default function CallsPage() {
                   return (
                     <tr
                       key={call.id}
-                      className="hover:bg-zinc-800/30 transition-colors text-zinc-300 cursor-pointer"
+                      className="hover:bg-stone-100/30 transition-colors text-stone-700 cursor-pointer"
                       onClick={() => openCallDetails(call.id)}
                     >
-                      <td className="py-3 px-4 text-zinc-400 whitespace-nowrap">
+                      <td className="py-3 px-4 text-stone-500 whitespace-nowrap">
                         {call.start_time ? new Date(call.start_time).toLocaleString() : 'Recent'}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {getCallTypeBadge(call.call_type)}
                       </td>
-                      <td className="py-3 px-4 font-mono font-medium text-white whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono font-medium text-stone-900 whitespace-nowrap">
                         {call.maskedPhone}
                         {call.lead_name && (
-                          <span className="block text-[11px] font-sans text-zinc-400 font-normal">
+                          <span className="block text-[11px] font-sans text-stone-500 font-normal">
                             {call.lead_name}
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-zinc-300 whitespace-nowrap">
+                      <td className="py-3 px-4 text-stone-700 whitespace-nowrap">
                         {call.agent_name || 'AI Voice Specialist'}
                       </td>
-                      <td className="py-3 px-4 font-mono text-zinc-300 whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-stone-700 whitespace-nowrap">
                         {call.duration_seconds > 0 ? durStr : '0s'}
                       </td>
                       <td className="py-3 px-4 font-mono font-medium text-emerald-400 whitespace-nowrap">
@@ -410,7 +410,7 @@ export default function CallsPage() {
                             e.stopPropagation();
                             openCallDetails(call.id);
                           }}
-                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-medium"
+                          className="px-2.5 py-1 rounded bg-stone-100 hover:bg-zinc-700 text-stone-700 text-[11px] font-medium"
                         >
                           Details
                         </button>
@@ -427,26 +427,26 @@ export default function CallsPage() {
       {/* Call Detail Modal / Drawer */}
       {selectedCall && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+          <div className="bg-white shadow-sm border border-[#EBE6DC] rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
             <button
               onClick={() => setSelectedCall(null)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-500 hover:text-stone-900"
             >
               <X className="w-5 h-5" />
             </button>
 
             {/* Modal Header */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-5 pb-4 border-b border-zinc-800">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-5 pb-4 border-b border-[#EBE6DC]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
                   <PhoneCall className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-white flex items-center gap-2">
+                  <h3 className="font-semibold text-stone-900 flex items-center gap-2">
                     Call Details & Synchronization
                     {getCallTypeBadge(selectedCall.call_type)}
                   </h3>
-                  <p className="text-xs text-zinc-400 font-mono">
+                  <p className="text-xs text-stone-500 font-mono">
                     Execution: {selectedCall.bolna_execution_id || selectedCall.id}
                   </p>
                 </div>
@@ -457,7 +457,7 @@ export default function CallsPage() {
                 <button
                   onClick={() => handleManualSync(selectedCall.id)}
                   disabled={syncingId === selectedCall.id}
-                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-stone-900 transition-colors flex items-center gap-2 disabled:opacity-50"
                   title="Pull latest execution details, transcript, recording, and extractions from Bolna"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncingId === selectedCall.id ? 'animate-spin' : ''}`} />
@@ -487,8 +487,8 @@ export default function CallsPage() {
             <div className="space-y-4">
               {/* Authenticated Audio Player */}
               {selectedCall.recording_url ? (
-                <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 space-y-3">
-                  <div className="text-xs font-medium text-zinc-300 flex items-center justify-between">
+                <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3">
+                  <div className="text-xs font-medium text-stone-700 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <Volume2 className="w-4 h-4 text-emerald-400" />
                       Call Recording Audio (Secure Authenticated Stream)
@@ -496,7 +496,7 @@ export default function CallsPage() {
                     <a
                       href={`/api/calls/${selectedCall.id}/recording?mode=download`}
                       download={`call-recording-${selectedCall.id}.wav`}
-                      className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 bg-zinc-800 px-2 py-1 rounded"
+                      className="text-[11px] text-stone-500 hover:text-stone-900 flex items-center gap-1 bg-stone-100 px-2 py-1 rounded"
                     >
                       <Download className="w-3 h-3" />
                       Download
@@ -512,7 +512,7 @@ export default function CallsPage() {
                   </audio>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-zinc-900/40 border border-dashed border-zinc-800 text-xs text-zinc-500 flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-[#FAF7F2]/40 border border-dashed border-[#EBE6DC] text-xs text-stone-400 flex items-center gap-2">
                   <Volume2 className="w-4 h-4 text-zinc-600" />
                   Recording audio is either not available or still in post-processing at Bolna.
                 </div>
@@ -520,24 +520,24 @@ export default function CallsPage() {
 
               {/* Stats Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                  <div className="text-zinc-500">Duration</div>
-                  <div className="text-base font-semibold text-white mt-1">
+                <div className="p-3 rounded-lg bg-[#FAF7F2]/60 border border-[#EBE6DC]">
+                  <div className="text-stone-400">Duration</div>
+                  <div className="text-base font-semibold text-stone-900 mt-1">
                     {selectedCall.duration_seconds || 0}s
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                  <div className="text-zinc-500">Billable Amount</div>
+                <div className="p-3 rounded-lg bg-[#FAF7F2]/60 border border-[#EBE6DC]">
+                  <div className="text-stone-400">Billable Amount</div>
                   <div className="text-base font-semibold text-emerald-400 mt-1">
                     ₹{parseFloat(selectedCall.billable_amount_inr || '0').toFixed(2)}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                  <div className="text-zinc-500">Sync Status</div>
+                <div className="p-3 rounded-lg bg-[#FAF7F2]/60 border border-[#EBE6DC]">
+                  <div className="text-stone-400">Sync Status</div>
                   <div className="mt-1">{getSyncBadge(selectedCall.sync_status)}</div>
                 </div>
-                <div className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800">
-                  <div className="text-zinc-500">Qualification</div>
+                <div className="p-3 rounded-lg bg-[#FAF7F2]/60 border border-[#EBE6DC]">
+                  <div className="text-stone-400">Qualification</div>
                   <div className="mt-1">{getQualificationBadge(selectedCall.qualification_status)}</div>
                 </div>
               </div>
@@ -545,11 +545,11 @@ export default function CallsPage() {
               {/* Summary if present */}
               {selectedCall.summary && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-white flex items-center gap-2">
+                  <div className="text-xs font-semibold text-stone-900 flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-emerald-400" />
                     Call Executive Summary
                   </div>
-                  <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 leading-relaxed">
+                  <div className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700 leading-relaxed">
                     {selectedCall.summary}
                   </div>
                 </div>
@@ -557,11 +557,11 @@ export default function CallsPage() {
 
               {/* Transcript */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-white flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-brand" />
+                <div className="text-xs font-semibold text-stone-900 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#FF6A00]" />
                   Conversation Transcript
                 </div>
-                <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 max-h-60 overflow-y-auto text-xs text-zinc-300 whitespace-pre-wrap font-mono leading-relaxed">
+                <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] max-h-60 overflow-y-auto text-xs text-stone-700 whitespace-pre-wrap font-mono leading-relaxed">
                   {selectedCall.transcript_text || 'No transcript text available.'}
                 </div>
               </div>
@@ -569,12 +569,12 @@ export default function CallsPage() {
               {/* Extracted Structured Data */}
               {selectedCall.extraction_data && Object.keys(selectedCall.extraction_data).length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-white flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-brand" />
+                  <div className="text-xs font-semibold text-stone-900 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FF6A00]" />
                     AI Extracted Structured Data
                   </div>
-                  <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs">
-                    <pre className="text-zinc-300 overflow-x-auto text-[11px] leading-relaxed">
+                  <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs">
+                    <pre className="text-stone-700 overflow-x-auto text-[11px] leading-relaxed">
                       {JSON.stringify(selectedCall.extraction_data, null, 2)}
                     </pre>
                   </div>

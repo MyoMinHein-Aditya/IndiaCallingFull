@@ -14,8 +14,19 @@ import {
   CreditCard,
   X,
   ExternalLink,
+  DollarSign,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+
+interface PaymentHistoryItem {
+  id: string;
+  amountInr: number;
+  paymentMethod: string;
+  paymentReference: string;
+  notes?: string;
+  createdAt: string;
+}
 
 interface Invoice {
   id: string;
@@ -27,13 +38,20 @@ interface Invoice {
   connectedCalls: number;
   billableMinutes: number;
   subtotalInr: number;
+  taxRatePercent: number;
   taxInr: number;
+  taxBreakdown: Array<{ taxType: string; ratePercent: number; amountInr: number }>;
   totalAmountInr: number;
+  amountPaidInr: number;
+  outstandingBalanceInr: number;
   status: string;
   issueDate: string;
   dueDate: string;
+  gracePeriodEnd?: string;
   paidAt?: string;
   paymentReference?: string;
+  itemizedCharges: Array<{ description: string; units: string; amountInr: number }>;
+  payments?: PaymentHistoryItem[];
 }
 
 export default function InvoicesPage() {
@@ -42,8 +60,13 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payAmount, setPayAmount] = useState<string>('');
+  const [payMethod, setPayMethod] = useState<string>('NEFT');
+  const [payRef, setPayRef] = useState<string>('');
   const [paying, setPaying] = useState(false);
   const [paySuccess, setPaySuccess] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   const fetchInvoices = async () => {
     try {
@@ -64,37 +87,77 @@ export default function InvoicesPage() {
     fetchInvoices();
   }, []);
 
-  const handlePayInvoice = async (invoiceId: string) => {
+  const openInvoiceDetails = async (inv: Invoice) => {
+    setSelectedInvoice(inv);
+    // Fetch single invoice to load full payment history
+    try {
+      const res = await fetch(`/api/billing/invoices?id=${inv.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.invoice) {
+          setSelectedInvoice(data.invoice);
+        }
+      }
+    } catch {
+      // Retain already selected invoice
+    }
+  };
+
+  const openPaymentModal = (inv: Invoice) => {
+    setSelectedInvoice(inv);
+    setPayAmount(inv.outstandingBalanceInr.toFixed(2));
+    setPayRef(`NEFT-${Date.now().toString().slice(-8)}`);
+    setShowPayModal(true);
+  };
+
+  const handlePayInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedInvoice) return;
+
     try {
       setPaying(true);
       setPaySuccess(null);
+      const amountNum = parseFloat(payAmount);
+      if (isNaN(amountNum) || amountNum <= 0) {
+        throw new Error('Please enter a valid positive payment amount');
+      }
+
       const res = await fetch('/api/billing/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'pay',
-          invoiceId,
-          paymentReference: `NEFT-${Date.now().toString().slice(-8)}`,
+          invoiceId: selectedInvoice.id,
+          amount: amountNum,
+          paymentMethod: payMethod,
+          paymentReference: payRef.trim() || `PAY-${Date.now()}`,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to settle invoice');
 
-      setPaySuccess(`Invoice settled successfully. Calling access active.`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to record payment');
+
+      setPaySuccess(data.message || 'Payment recorded successfully.');
+      setShowPayModal(false);
       setSelectedInvoice(null);
       fetchInvoices();
     } catch (err: any) {
-      setError(err.message || 'Error settling invoice');
+      setError(err.message || 'Error recording payment');
     } finally {
       setPaying(false);
     }
   };
 
+  const filteredInvoices = invoices.filter((inv) => {
+    if (statusFilter === 'ALL') return true;
+    return inv.status === statusFilter;
+  });
+
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
       {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-zinc-400">
-        <Link href="/dashboard/billing" className="hover:text-white flex items-center gap-1 transition-colors">
+      <div className="flex items-center gap-2 text-xs text-stone-500">
+        <Link href="/dashboard/billing" className="hover:text-stone-900 flex items-center gap-1 transition-colors">
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Postpaid Usage & Billing
         </Link>
@@ -102,21 +165,21 @@ export default function InvoicesPage() {
         <span className="text-zinc-200">Tax Invoices & GST Receipts</span>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
             <Receipt className="w-6 h-6 text-brand" />
-            Tax Invoices & Statements
+            Tax Invoices & GST Receipts
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Official GST-compliant tax invoices generated at the end of each billing cycle.
+          <p className="text-sm text-stone-500 mt-1">
+            Official GST-compliant tax invoices. Supports full and partial payment recording.
           </p>
         </div>
 
         <button
           onClick={fetchInvoices}
           disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800 text-xs font-medium transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EBE6DC] bg-[#FAF7F2] text-stone-700 hover:text-stone-900 hover:bg-stone-100 text-xs font-medium transition-colors"
         >
           <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -125,68 +188,102 @@ export default function InvoicesPage() {
 
       {paySuccess && (
         <div className="p-4 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-300 text-sm flex items-center justify-between">
-          <span>{paySuccess}</span>
-          <button onClick={() => setPaySuccess(null)} className="text-xs underline hover:no-underline">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {paySuccess}
+          </span>
+          <button onClick={() => setPaySuccess(null)} className="text-xs underline hover:no-underline ml-4">
             Dismiss
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-300 text-sm">
-          {error}
+        <div className="p-4 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-300 text-sm flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button onClick={() => setError(null)} className="text-xs underline hover:no-underline ml-4">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Invoices List */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden">
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#EBE6DC] pb-2">
+        {['ALL', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE'].map((status) => (
+          <button
+            key={status}
+            onClick={() => setStatusFilter(status)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              statusFilter === status
+                ? 'bg-stone-100 text-stone-900'
+                : 'text-stone-500 hover:text-zinc-200 hover:bg-[#FAF7F2]'
+            }`}
+          >
+            {status.replace('_', ' ')}
+          </button>
+        ))}
+      </div>
+
+      {/* Invoices List Table */}
+      <div className="rounded-xl border border-[#EBE6DC] bg-[#FAF7F2]/50 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-900/90 text-zinc-400 border-b border-zinc-800 font-medium">
+            <thead className="bg-[#FAF7F2]/90 text-stone-500 border-b border-[#EBE6DC] font-medium">
               <tr>
                 <th className="py-3.5 px-4">Invoice #</th>
                 <th className="py-3.5 px-4">Billing Period</th>
-                <th className="py-3.5 px-4">Calls / Minutes</th>
+                <th className="py-3.5 px-4">Usage (Calls/Mins)</th>
                 <th className="py-3.5 px-4">Subtotal</th>
-                <th className="py-3.5 px-4">GST (18%)</th>
+                <th className="py-3.5 px-4">GST</th>
                 <th className="py-3.5 px-4">Total Amount</th>
+                <th className="py-3.5 px-4">Paid</th>
+                <th className="py-3.5 px-4">Outstanding</th>
                 <th className="py-3.5 px-4">Due Date</th>
                 <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Action</th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/50 text-zinc-300">
+            <tbody className="divide-y divide-zinc-800/50 text-stone-700">
               {loading && invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-zinc-500">
+                  <td colSpan={11} className="py-8 text-center text-stone-400">
                     Loading invoices...
                   </td>
                 </tr>
-              ) : invoices.length === 0 ? (
+              ) : filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-zinc-500">
-                    No closed cycle invoices yet. Usage is accumulating in your unbilled ledger on the billing overview page.
+                  <td colSpan={11} className="py-8 text-center text-stone-400">
+                    No invoices match the selected filter.
                   </td>
                 </tr>
               ) : (
-                invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-zinc-800/30 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
+                filteredInvoices.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-stone-100/30 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-stone-900 whitespace-nowrap">
                       {inv.invoiceNumber}
                     </td>
-                    <td className="py-3.5 px-4 text-zinc-400 whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-stone-500 whitespace-nowrap">
                       {new Date(inv.periodStart).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} –{' '}
-                      {new Date(inv.periodEnd).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {new Date(inv.periodEnd).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                     </td>
-                    <td className="py-3.5 px-4 text-zinc-300">
+                    <td className="py-3.5 px-4 text-stone-700">
                       {inv.connectedCalls} calls ({inv.billableMinutes} mins)
                     </td>
                     <td className="py-3.5 px-4">₹{inv.subtotalInr.toFixed(2)}</td>
-                    <td className="py-3.5 px-4 text-zinc-400">₹{inv.taxInr.toFixed(2)}</td>
-                    <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-stone-500">₹{inv.taxInr.toFixed(2)}</td>
+                    <td className="py-3.5 px-4 font-bold text-stone-900 whitespace-nowrap">
                       ₹{inv.totalAmountInr.toFixed(2)}
                     </td>
-                    <td className="py-3.5 px-4 text-zinc-400 whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-emerald-400 whitespace-nowrap">
+                      ₹{inv.amountPaidInr.toFixed(2)}
+                    </td>
+                    <td className={`py-3.5 px-4 font-bold whitespace-nowrap ${inv.outstandingBalanceInr > 0 ? 'text-amber-400' : 'text-stone-500'}`}>
+                      ₹{inv.outstandingBalanceInr.toFixed(2)}
+                    </td>
+                    <td className="py-3.5 px-4 text-stone-500 whitespace-nowrap">
                       {new Date(inv.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="py-3.5 px-4">
@@ -194,21 +291,40 @@ export default function InvoicesPage() {
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide ${
                           inv.status === 'PAID'
                             ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                            : inv.status === 'PARTIALLY_PAID'
+                            ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                             : inv.status === 'OVERDUE'
                             ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                            : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                         }`}
                       >
                         {inv.status}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
                       <button
-                        onClick={() => setSelectedInvoice(inv)}
-                        className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white text-[11px] font-medium transition-colors"
+                        onClick={() => openInvoiceDetails(inv)}
+                        className="px-2.5 py-1 rounded bg-stone-100 hover:bg-zinc-700 text-zinc-200 hover:text-stone-900 text-[11px] font-medium transition-colors"
                       >
-                        View Invoice
+                        View
                       </button>
+                      <a
+                        href={`/api/billing/invoices/${inv.id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 hover:bg-zinc-700 text-zinc-200 hover:text-stone-900 text-[11px] font-medium transition-colors"
+                      >
+                        <Download className="w-3 h-3" />
+                        PDF
+                      </a>
+                      {inv.outstandingBalanceInr > 0 && (
+                        <button
+                          onClick={() => openPaymentModal(inv)}
+                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-stone-900 text-[11px] font-semibold transition-colors"
+                        >
+                          Settle
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -218,69 +334,74 @@ export default function InvoicesPage() {
         </div>
       </div>
 
-      {/* Invoice Detail & Receipt Modal */}
-      {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            {/* Header */}
-            <div className="p-5 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50">
+      {/* Invoice Detail Modal */}
+      {selectedInvoice && !showPayModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-zinc-950 border border-[#EBE6DC] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]/50">
               <div className="flex items-center gap-2.5">
                 <FileText className="w-5 h-5 text-brand" />
-                <h3 className="font-bold text-base text-white">GST Tax Invoice: {selectedInvoice.invoiceNumber}</h3>
+                <h3 className="font-bold text-base text-stone-900">Tax Invoice: {selectedInvoice.invoiceNumber}</h3>
               </div>
               <button
                 onClick={() => setSelectedInvoice(null)}
-                className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors"
+                className="text-stone-500 hover:text-stone-900 p-1 rounded-lg hover:bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Printable Body */}
-            <div className="p-6 overflow-y-auto space-y-6 text-xs text-zinc-300">
-              {/* Companies Header */}
-              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-zinc-800/80">
+            <div className="p-6 overflow-y-auto space-y-6 text-xs text-stone-700">
+              {/* Header Details */}
+              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#EBE6DC]">
                 <div>
-                  <div className="font-bold text-white text-sm">INDIA CALLING AI SAAS</div>
-                  <div className="text-zinc-400 mt-1">Enterprise Voice AI Platform</div>
-                  <div className="text-zinc-400">Bengaluru, Karnataka, India</div>
-                  <div className="text-zinc-400">GSTIN: 29AABCU9603R1ZM</div>
+                  <div className="font-bold text-stone-900 text-sm">INDIA CALLING AI SAAS</div>
+                  <div className="text-stone-500 mt-1">Enterprise Voice AI Platform</div>
+                  <div className="text-stone-500">Bengaluru, Karnataka, India</div>
+                  <div className="text-stone-500">GSTIN: 29AABCU9603R1ZM</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-semibold text-white">Billed To:</div>
+                  <div className="font-semibold text-stone-900">Billed To:</div>
                   <div className="text-zinc-200 font-medium mt-1">{organization?.name || 'Client Organization'}</div>
-                  <div className="text-zinc-400">Industry: {organization?.industry || 'Enterprise'}</div>
-                  <div className="text-zinc-400">
-                    Cycle: {selectedInvoice.billingCycle} ({new Date(selectedInvoice.issueDate).toLocaleDateString('en-IN')})
+                  <div className="text-stone-500">Industry: {organization?.industry || 'Enterprise'}</div>
+                  <div className="text-stone-500">
+                    Period: {new Date(selectedInvoice.periodStart).toLocaleDateString('en-IN')} – {new Date(selectedInvoice.periodEnd).toLocaleDateString('en-IN')}
                   </div>
                 </div>
               </div>
 
               {/* Status and Due Date */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC]">
                 <div>
-                  <span className="text-zinc-400">Status: </span>
-                  <span
-                    className={`font-semibold ml-1 ${
-                      selectedInvoice.status === 'PAID'
-                        ? 'text-emerald-400'
-                        : selectedInvoice.status === 'OVERDUE'
-                        ? 'text-rose-400'
-                        : 'text-amber-400'
-                    }`}
-                  >
+                  <span className="text-stone-500 block text-[10px]">Status</span>
+                  <span className={`font-semibold ${
+                    selectedInvoice.status === 'PAID'
+                      ? 'text-emerald-400'
+                      : selectedInvoice.status === 'PARTIALLY_PAID'
+                      ? 'text-amber-400'
+                      : selectedInvoice.status === 'OVERDUE'
+                      ? 'text-rose-400'
+                      : 'text-blue-400'
+                  }`}>
                     {selectedInvoice.status}
                   </span>
-                  {selectedInvoice.paidAt && (
-                    <span className="text-zinc-500 ml-2">
-                      (Settled on {new Date(selectedInvoice.paidAt).toLocaleDateString('en-IN')})
-                    </span>
-                  )}
                 </div>
                 <div>
-                  <span className="text-zinc-400">Payment Due: </span>
-                  <span className="font-semibold text-white ml-1">
+                  <span className="text-stone-500 block text-[10px]">Payment Due</span>
+                  <span className="font-semibold text-stone-900">
                     {new Date(selectedInvoice.dueDate).toLocaleDateString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-stone-500 block text-[10px]">Amount Settled</span>
+                  <span className="font-semibold text-emerald-400">
+                    ₹{selectedInvoice.amountPaidInr.toFixed(2)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-stone-500 block text-[10px]">Outstanding</span>
+                  <span className={`font-bold ${selectedInvoice.outstandingBalanceInr > 0 ? 'text-amber-400' : 'text-stone-500'}`}>
+                    ₹{selectedInvoice.outstandingBalanceInr.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -288,70 +409,226 @@ export default function InvoicesPage() {
               {/* Line Items */}
               <div>
                 <table className="w-full text-left">
-                  <thead className="border-b border-zinc-800 text-zinc-400 pb-2">
+                  <thead className="border-b border-[#EBE6DC] text-stone-500 pb-2">
                     <tr>
                       <th className="py-2">Description</th>
                       <th className="py-2 text-right">Units</th>
-                      <th className="py-2 text-right">Rate</th>
                       <th className="py-2 text-right">Amount (INR)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/40">
-                    <tr>
-                      <td className="py-3">
-                        <div className="font-medium text-white">Postpaid Telephony & Voice AI Execution</div>
-                        <div className="text-zinc-400 text-[10px]">
-                          {selectedInvoice.connectedCalls} connected calls across campaign & manual dispatches
-                        </div>
-                      </td>
-                      <td className="py-3 text-right">{selectedInvoice.billableMinutes} mins</td>
-                      <td className="py-3 text-right">₹3.50</td>
-                      <td className="py-3 text-right font-medium text-white">
-                        ₹{selectedInvoice.subtotalInr.toFixed(2)}
-                      </td>
-                    </tr>
+                    {selectedInvoice.itemizedCharges.length > 0 ? (
+                      selectedInvoice.itemizedCharges.map((item, idx) => (
+                        <tr key={idx}>
+                          <td className="py-3">
+                            <div className="font-medium text-stone-900">{item.description}</div>
+                          </td>
+                          <td className="py-3 text-right text-stone-500">{item.units || '-'}</td>
+                          <td className="py-3 text-right font-medium text-stone-900">
+                            ₹{parseFloat(String(item.amountInr)).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td className="py-3">
+                          <div className="font-medium text-stone-900">Postpaid Telephony & Voice AI Execution</div>
+                          <div className="text-stone-500 text-[10px]">
+                            {selectedInvoice.connectedCalls} connected calls across dispatches
+                          </div>
+                        </td>
+                        <td className="py-3 text-right text-stone-500">{selectedInvoice.billableMinutes} mins</td>
+                        <td className="py-3 text-right font-medium text-stone-900">
+                          ₹{selectedInvoice.subtotalInr.toFixed(2)}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
 
-              {/* Totals */}
-              <div className="border-t border-zinc-800 pt-4 space-y-1.5 max-w-xs ml-auto text-right">
-                <div className="flex justify-between text-zinc-400">
+              {/* Tax & Totals */}
+              <div className="border-t border-[#EBE6DC] pt-4 space-y-1.5 max-w-xs ml-auto text-right">
+                <div className="flex justify-between text-stone-500">
                   <span>Subtotal:</span>
                   <span>₹{selectedInvoice.subtotalInr.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-zinc-400">
-                  <span>GST (18% IGST / CGST+SGST):</span>
-                  <span>₹{selectedInvoice.taxInr.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm font-bold text-white pt-2 border-t border-zinc-800">
-                  <span>Total Due:</span>
+                {selectedInvoice.taxBreakdown && selectedInvoice.taxBreakdown.length > 0 ? (
+                  selectedInvoice.taxBreakdown.map((tb, idx) => (
+                    <div key={idx} className="flex justify-between text-stone-500">
+                      <span>{tb.taxType}:</span>
+                      <span>₹{tb.amountInr.toFixed(2)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex justify-between text-stone-500">
+                    <span>GST (18%):</span>
+                    <span>₹{selectedInvoice.taxInr.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm font-bold text-stone-900 pt-2 border-t border-[#EBE6DC]">
+                  <span>Total Amount Due:</span>
                   <span>₹{selectedInvoice.totalAmountInr.toFixed(2)}</span>
                 </div>
+                <div className="flex justify-between text-xs text-emerald-400">
+                  <span>Amount Paid:</span>
+                  <span>₹{selectedInvoice.amountPaidInr.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-xs font-bold text-amber-400">
+                  <span>Remaining Outstanding:</span>
+                  <span>₹{selectedInvoice.outstandingBalanceInr.toFixed(2)}</span>
+                </div>
               </div>
+
+              {/* Payment Receipts History */}
+              {selectedInvoice.payments && selectedInvoice.payments.length > 0 && (
+                <div className="border-t border-[#EBE6DC] pt-4">
+                  <h4 className="text-xs font-semibold text-zinc-200 mb-2">Recorded Payment Receipts</h4>
+                  <div className="rounded-lg border border-[#EBE6DC] overflow-hidden">
+                    <table className="w-full text-[11px] text-left">
+                      <thead className="bg-[#FAF7F2] text-stone-500">
+                        <tr>
+                          <th className="p-2">Date</th>
+                          <th className="p-2">Method</th>
+                          <th className="p-2">Reference</th>
+                          <th className="p-2 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800">
+                        {selectedInvoice.payments.map((p) => (
+                          <tr key={p.id}>
+                            <td className="p-2 text-stone-500">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
+                            <td className="p-2">{p.paymentMethod}</td>
+                            <td className="p-2 font-mono text-stone-500">{p.paymentReference}</td>
+                            <td className="p-2 text-right font-medium text-emerald-400">₹{p.amountInr.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Footer Actions */}
-            <div className="p-4 border-t border-zinc-800 bg-zinc-900/60 flex items-center justify-between">
-              <button
-                onClick={() => window.print()}
-                className="px-3.5 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition-colors flex items-center gap-1.5"
+            {/* Footer */}
+            <div className="p-4 border-t border-[#EBE6DC] bg-[#FAF7F2]/60 flex items-center justify-between">
+              <a
+                href={`/api/billing/invoices/${selectedInvoice.id}/pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-1.5 rounded-lg border border-zinc-700 bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition-colors flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
-                Print / Save PDF
-              </button>
+                Download PDF
+              </a>
 
-              {selectedInvoice.status !== 'PAID' && (
+              {selectedInvoice.outstandingBalanceInr > 0 && (
                 <button
-                  onClick={() => handlePayInvoice(selectedInvoice.id)}
-                  disabled={paying}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors flex items-center gap-1.5"
+                  onClick={() => openPaymentModal(selectedInvoice)}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-stone-900 transition-colors flex items-center gap-1.5"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  {paying ? 'Processing Settlement...' : 'Settle Invoice (₹' + selectedInvoice.totalAmountInr.toFixed(2) + ')'}
+                  Settle Invoice (₹{selectedInvoice.outstandingBalanceInr.toFixed(2)})
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Record Payment Modal */}
+      {showPayModal && selectedInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-zinc-950 border border-[#EBE6DC] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]/50">
+              <h3 className="font-bold text-base text-stone-900 flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-emerald-400" />
+                Record Invoice Payment
+              </h3>
+              <button
+                onClick={() => setShowPayModal(false)}
+                className="text-stone-500 hover:text-stone-900 p-1 rounded-lg hover:bg-stone-100 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handlePayInvoice} className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="text-stone-500 block mb-1">Invoice Number</label>
+                <input
+                  type="text"
+                  disabled
+                  value={selectedInvoice.invoiceNumber}
+                  className="w-full px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-900 font-mono"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="text-stone-700 font-medium">Payment Amount (INR)</label>
+                  <span className="text-[11px] text-stone-500">
+                    Outstanding: ₹{selectedInvoice.outstandingBalanceInr.toFixed(2)}
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  max={selectedInvoice.outstandingBalanceInr}
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#FAF7F2] border border-zinc-700 text-stone-900 font-bold text-sm focus:border-emerald-500 focus:outline-none"
+                />
+                <p className="text-[10px] text-stone-500 mt-1">
+                  Enter full or partial payment amount. Server validates and updates remaining balance.
+                </p>
+              </div>
+
+              <div>
+                <label className="text-stone-700 block mb-1">Payment Method</label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-900 focus:outline-none"
+                >
+                  <option value="NEFT">NEFT / RTGS Bank Transfer</option>
+                  <option value="UPI">UPI AutoPay / QR</option>
+                  <option value="CARD">Corporate Debit / Credit Card</option>
+                  <option value="NETBANKING">Net Banking</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-stone-700 block mb-1">Payment Reference / UTR Number</label>
+                <input
+                  type="text"
+                  required
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  placeholder="e.g. UTR / Transaction ID"
+                  className="w-full px-3 py-2 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-900 font-mono focus:border-brand focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowPayModal(false)}
+                  className="px-4 py-2 rounded-lg bg-stone-100 hover:bg-zinc-700 text-stone-700 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={paying}
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-stone-900 font-semibold flex items-center gap-2"
+                >
+                  {paying ? 'Recording...' : 'Confirm Payment'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

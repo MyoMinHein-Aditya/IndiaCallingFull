@@ -43,8 +43,8 @@ export default function LeadAnalysisPage() {
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-zinc-400">
-        <Link href="/dashboard/leads" className="hover:text-white flex items-center gap-1 transition-colors">
+      <div className="flex items-center gap-2 text-xs text-stone-500">
+        <Link href="/dashboard/leads" className="hover:text-stone-900 flex items-center gap-1 transition-colors">
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Leads
         </Link>
@@ -52,13 +52,13 @@ export default function LeadAnalysisPage() {
         <span className="text-zinc-200">AI Conversation Intelligence</span>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
             <Sparkles className="w-6 h-6 text-brand" />
             AI Lead Intelligence & Conversation Analysis
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-stone-500 mt-1">
             Aggregated conversion funnels, intent detection, and structured parameters extracted across all calls.
           </p>
         </div>
@@ -66,7 +66,7 @@ export default function LeadAnalysisPage() {
         <button
           onClick={fetchAnalysis}
           disabled={loading}
-          className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center gap-2"
+          className="px-3.5 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-zinc-700 text-stone-700 flex items-center gap-2"
         >
           <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh Analysis
@@ -83,34 +83,34 @@ export default function LeadAnalysisPage() {
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
           <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-zinc-400">Analyzing speech records...</p>
+          <p className="text-sm text-stone-500">Analyzing speech records...</p>
         </div>
       ) : !data ? (
-        <div className="text-zinc-500 text-xs">No analysis data available.</div>
+        <div className="text-stone-400 text-xs">No analysis data available.</div>
       ) : (
         <div className="space-y-6">
           {/* Funnel Metrics */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-zinc-800 bg-[#121215]">
-              <div className="text-xs text-zinc-400">Total Leads Ingested</div>
-              <div className="text-2xl font-bold text-white mt-1">{data.funnel?.totalLeads}</div>
-              <div className="text-[11px] text-zinc-500 mt-1">Multi-tenant database records</div>
+            <div className="p-4 rounded-xl border border-[#EBE6DC] bg-white shadow-sm">
+              <div className="text-xs text-stone-500">Total Leads Ingested</div>
+              <div className="text-2xl font-bold text-stone-900 mt-1">{data.funnel?.totalLeads}</div>
+              <div className="text-[11px] text-stone-400 mt-1">Multi-tenant database records</div>
             </div>
 
-            <div className="p-4 rounded-xl border border-zinc-800 bg-[#121215]">
-              <div className="text-xs text-zinc-400">Contacted via Voice</div>
+            <div className="p-4 rounded-xl border border-[#EBE6DC] bg-white shadow-sm">
+              <div className="text-xs text-stone-500">Contacted via Voice</div>
               <div className="text-2xl font-bold text-sky-400 mt-1">{data.funnel?.contacted}</div>
               <div className="text-[11px] text-sky-400/80 mt-1">{data.funnel?.contactRate}% contact rate</div>
             </div>
 
-            <div className="p-4 rounded-xl border border-zinc-800 bg-[#121215]">
-              <div className="text-xs text-zinc-400">Positive Interest</div>
+            <div className="p-4 rounded-xl border border-[#EBE6DC] bg-white shadow-sm">
+              <div className="text-xs text-stone-500">Positive Interest</div>
               <div className="text-2xl font-bold text-amber-400 mt-1">{data.funnel?.interested}</div>
               <div className="text-[11px] text-amber-400/80 mt-1">{data.funnel?.interestRate}% interest rate</div>
             </div>
 
-            <div className="p-4 rounded-xl border border-zinc-800 bg-[#121215]">
-              <div className="text-xs text-zinc-400">Fully Qualified Leads</div>
+            <div className="p-4 rounded-xl border border-[#EBE6DC] bg-white shadow-sm">
+              <div className="text-xs text-stone-500">Fully Qualified Leads</div>
               <div className="text-2xl font-bold text-emerald-400 mt-1">{data.funnel?.qualified}</div>
               <div className="text-[11px] text-emerald-400/80 mt-1">{data.funnel?.qualificationRate}% conversion</div>
             </div>
@@ -126,7 +126,7 @@ export default function LeadAnalysisPage() {
                 </span>
                 <span className="text-xl font-bold text-rose-400">{data.qualifications?.HOT || 0}</span>
               </div>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500">
                 Prospects expressing immediate purchase intent, confirmed budgets, or requested instant manager callback.
               </p>
             </div>
@@ -139,7 +139,7 @@ export default function LeadAnalysisPage() {
                 </span>
                 <span className="text-xl font-bold text-amber-400">{data.qualifications?.WARM || 0}</span>
               </div>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500">
                 Connected calls with high engagement and questions about pricing, requiring automated follow-up.
               </p>
             </div>
@@ -152,21 +152,21 @@ export default function LeadAnalysisPage() {
                 </span>
                 <span className="text-xl font-bold text-sky-400">{data.qualifications?.COLD || 0}</span>
               </div>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500">
                 Short calls or prospects with low engagement; automatically deprioritized from immediate outreach.
               </p>
             </div>
           </div>
 
           {/* Sentiment Distribution */}
-          <div className="p-5 rounded-xl border border-zinc-800 bg-[#121215] space-y-3">
-            <div className="text-sm font-semibold text-white">Audience Sentiment Distribution</div>
+          <div className="p-5 rounded-xl border border-[#EBE6DC] bg-white shadow-sm space-y-3">
+            <div className="text-sm font-semibold text-stone-900">Audience Sentiment Distribution</div>
             <div className="flex items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5 text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                 Positive ({data.sentiments?.POSITIVE || 0})
               </div>
-              <div className="flex items-center gap-1.5 text-zinc-400">
+              <div className="flex items-center gap-1.5 text-stone-500">
                 <span className="w-2.5 h-2.5 rounded-full bg-zinc-500" />
                 Neutral ({data.sentiments?.NEUTRAL || 0})
               </div>
@@ -179,19 +179,19 @@ export default function LeadAnalysisPage() {
 
           {/* Recent Extractions Table */}
           <div className="space-y-3">
-            <div className="text-sm font-semibold text-white flex items-center gap-2">
+            <div className="text-sm font-semibold text-stone-900 flex items-center gap-2">
               <FileText className="w-4 h-4 text-brand" />
               Latest Analyzed Call Extractions
             </div>
 
             {data.recentExtractions?.length === 0 ? (
-              <div className="p-8 text-center border border-zinc-800 rounded-xl bg-zinc-900/30 text-xs text-zinc-500">
+              <div className="p-8 text-center border border-[#EBE6DC] rounded-xl bg-[#FAF7F2]/30 text-xs text-stone-400">
                 No analyzed calls recorded yet. Complete calls to see structured extractions.
               </div>
             ) : (
-              <div className="border border-zinc-800 rounded-xl overflow-hidden bg-[#121215]">
+              <div className="border border-[#EBE6DC] rounded-xl overflow-hidden bg-white shadow-sm">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-zinc-900/80 text-zinc-400 border-b border-zinc-800 uppercase font-semibold text-[10px]">
+                  <thead className="bg-[#FAF7F2] text-stone-500 border-b border-[#EBE6DC] uppercase font-semibold text-[10px]">
                     <tr>
                       <th className="py-2.5 px-4">Lead</th>
                       <th className="py-2.5 px-4">Agent</th>
@@ -203,17 +203,17 @@ export default function LeadAnalysisPage() {
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60">
                     {data.recentExtractions?.map((call: any) => (
-                      <tr key={call.id} className="hover:bg-zinc-800/30 text-zinc-300">
-                        <td className="py-2.5 px-4 font-medium text-white">
+                      <tr key={call.id} className="hover:bg-stone-100/30 text-stone-700">
+                        <td className="py-2.5 px-4 font-medium text-stone-900">
                           {call.lead_name || 'Prospect'}
                         </td>
-                        <td className="py-2.5 px-4 text-zinc-400">{call.agent_name || 'AI Voice'}</td>
-                        <td className="py-2.5 px-4 text-zinc-300 capitalize">{call.intent || 'Inquiry'}</td>
+                        <td className="py-2.5 px-4 text-stone-500">{call.agent_name || 'AI Voice'}</td>
+                        <td className="py-2.5 px-4 text-stone-700 capitalize">{call.intent || 'Inquiry'}</td>
                         <td className="py-2.5 px-4 font-semibold text-emerald-400">{call.qualification_status}</td>
-                        <td className="py-2.5 px-4 font-mono text-[11px] text-zinc-400">
+                        <td className="py-2.5 px-4 font-mono text-[11px] text-stone-500">
                           {call.extraction_data ? JSON.stringify(call.extraction_data) : '—'}
                         </td>
-                        <td className="py-2.5 px-4 text-zinc-500">
+                        <td className="py-2.5 px-4 text-stone-400">
                           {call.start_time ? new Date(call.start_time).toLocaleDateString() : 'Recent'}
                         </td>
                       </tr>

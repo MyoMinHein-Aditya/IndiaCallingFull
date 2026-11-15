@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { query, withTransaction } from '../db/db';
 import { UserRole } from '../auth/rbac';
 import { logAudit } from './auditService';
@@ -8,6 +9,7 @@ export interface CreateOrganizationInput {
   industry: string;
   legalName?: string;
   displayName?: string;
+  logoUrl?: string;
   description?: string;
   contactEmail?: string;
   contactPhone?: string;
@@ -20,7 +22,9 @@ export interface UpdateOrganizationInput {
   organizationId: string;
   actorUserId: string;
   actorRole: UserRole;
+  name?: string;
   displayName?: string;
+  logoUrl?: string;
   description?: string;
   contactEmail?: string;
   contactPhone?: string;
@@ -137,8 +141,12 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
 
   const current = currentRes.rows[0];
 
+  const updatedName =
+    input.name !== undefined
+      ? input.name
+      : (input.displayName !== undefined ? input.displayName : current.name);
   const updatedDisplayName =
-    input.displayName !== undefined ? input.displayName : current.display_name;
+    input.displayName !== undefined ? input.displayName : (input.name !== undefined ? input.name : current.display_name);
   const updatedDescription =
     input.description !== undefined ? input.description : current.description;
   const updatedContactEmail =
@@ -149,6 +157,8 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
     input.website !== undefined ? input.website : current.website;
   const updatedAddress =
     input.address !== undefined ? input.address : current.address;
+  const updatedLogoUrl =
+    input.logoUrl !== undefined ? input.logoUrl : current.logo_url;
   const updatedLegalName =
     input.legalName !== undefined && input.actorRole === 'ORGANIZATION_OWNER'
       ? input.legalName
@@ -162,6 +172,7 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
     `
     UPDATE public.organizations
     SET 
+      name = $11,
       display_name = $2,
       description = $3,
       contact_email = $4,
@@ -170,6 +181,7 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
       address = $7,
       legal_name = $8,
       business_profile = $9::jsonb,
+      logo_url = $10,
       updated_at = timezone('utc', now())
     WHERE id = $1
     RETURNING *;
@@ -184,6 +196,8 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
       updatedAddress,
       updatedLegalName,
       updatedBusinessProfile,
+      updatedLogoUrl,
+      updatedName,
     ]
   );
 
@@ -196,6 +210,7 @@ export async function updateOrganizationProfile(input: UpdateOrganizationInput) 
     details: {
       displayName: updatedDisplayName,
       hasLegalNameChange: !!input.legalName,
+      hasLogoChange: input.logoUrl !== undefined,
     },
   });
 
@@ -239,6 +254,28 @@ export async function updateMemberRole(
     throw new Error('Forbidden: Insufficient privileges to update member roles.');
   }
 
+  // Lookup target member to verify membership and identity
+  const memberLookup = await query(
+    `SELECT user_id, role FROM public.organization_members WHERE id = $1 AND organization_id = $2;`,
+    [targetMemberId, organizationId]
+  );
+
+  if (memberLookup.rowCount === 0) {
+    throw new Error('Member not found in organization.');
+  }
+
+  const targetMember = memberLookup.rows[0];
+
+  // Rule: Users are strictly forbidden from modifying their own role or organization permissions
+  if (targetMember.user_id === actorUserId) {
+    throw new Error('Forbidden: You cannot modify your own role or organization permissions.');
+  }
+
+  // Rule: Non-owners cannot modify or demote an OWNER
+  if (targetMember.role === 'ORGANIZATION_OWNER' && actorRole !== 'ORGANIZATION_OWNER') {
+    throw new Error('Forbidden: Only the ORGANIZATION_OWNER can modify owner permissions.');
+  }
+
   if (
     (newRole === 'ORGANIZATION_OWNER' || newRole === 'ORGANIZATION_ADMIN') &&
     actorRole !== 'ORGANIZATION_OWNER'
@@ -256,18 +293,121 @@ export async function updateMemberRole(
     [targetMemberId, organizationId, newRole]
   );
 
-  if (res.rowCount === 0) {
-    throw new Error('Member not found in organization.');
-  }
-
   await logAudit({
     organizationId,
     userId: actorUserId,
     action: 'MEMBER_ROLE_UPDATED',
     resourceType: 'ORGANIZATION_MEMBER',
     resourceId: targetMemberId,
-    details: { newRole },
+    details: {
+      targetUserId: targetMember.user_id,
+      previousRole: targetMember.role,
+      newRole,
+    },
   });
 
   return res.rows[0];
+}
+
+export async function updateUserProfile(params: {
+  userId: string;
+  organizationId: string;
+  fullName: string;
+  phone?: string;
+}) {
+  const cleanName = params.fullName?.trim();
+  if (!cleanName || cleanName.length < 2) {
+    throw new Error('Full name must be at least 2 characters long.');
+  }
+
+  const cleanPhone = params.phone ? params.phone.trim() : null;
+
+  const res = await query(
+    `
+    UPDATE public.users
+    SET 
+      full_name = $1,
+      phone = $2,
+      updated_at = timezone('utc', now())
+    WHERE id = $3
+    RETURNING id, email, full_name, phone, is_active, created_at, updated_at;
+    `,
+    [cleanName, cleanPhone, params.userId]
+  );
+
+  if (res.rowCount === 0) {
+    throw new Error('User not found.');
+  }
+
+  await logAudit({
+    organizationId: params.organizationId,
+    userId: params.userId,
+    action: 'USER_PROFILE_UPDATED',
+    resourceType: 'USER',
+    resourceId: params.userId,
+    details: {
+      fullName: cleanName,
+      phone: cleanPhone ? `${cleanPhone.slice(0, 3)}...` : null,
+    },
+  });
+
+  return res.rows[0];
+}
+
+export async function changeUserPassword(params: {
+  userId: string;
+  organizationId: string;
+  currentPassword: string;
+  newPassword: string;
+}) {
+  if (!params.currentPassword) {
+    throw new Error('Current password is required.');
+  }
+  if (!params.newPassword || params.newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters long.');
+  }
+  if (params.currentPassword === params.newPassword) {
+    throw new Error('New password must be different from current password.');
+  }
+
+  const userRes = await query(
+    `SELECT id, password_hash FROM public.users WHERE id = $1;`,
+    [params.userId]
+  );
+
+  if (userRes.rowCount === 0) {
+    throw new Error('User not found.');
+  }
+
+  const user = userRes.rows[0];
+  const isMatch = await bcrypt.compare(params.currentPassword, user.password_hash);
+  if (!isMatch) {
+    throw new Error('The current password provided is incorrect.');
+  }
+
+  const newHash = await bcrypt.hash(params.newPassword, 10);
+
+  await query(
+    `
+    UPDATE public.users
+    SET 
+      password_hash = $1,
+      updated_at = timezone('utc', now())
+    WHERE id = $2;
+    `,
+    [newHash, params.userId]
+  );
+
+  await logAudit({
+    organizationId: params.organizationId,
+    userId: params.userId,
+    action: 'USER_PASSWORD_CHANGED',
+    resourceType: 'USER',
+    resourceId: params.userId,
+    details: {
+      timestamp: new Date().toISOString(),
+    },
+  });
+
+  return { success: true };
 }

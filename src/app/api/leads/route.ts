@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { db } from '@/lib/db/db';
-import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
+import { leadService } from '@/lib/services/leadService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 
 export async function GET(request: NextRequest) {
@@ -10,54 +9,28 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     const status = searchParams.get('status');
-    const search = searchParams.get('search');
+    const qualificationStatus = searchParams.get('qualification') || searchParams.get('qualificationStatus');
     const campaignId = searchParams.get('campaignId');
+    const consentStatus = searchParams.get('consentStatus');
+    const search = searchParams.get('search');
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
 
-    let query = `
-      SELECT l.id, l.organization_id, l.campaign_id, l.full_name, l.phone_e164,
-             l.email, l.status, l.dynamic_variables, l.metadata, l.created_at, l.updated_at,
-             c.name as campaign_name
-      FROM public.leads l
-      LEFT JOIN public.campaigns c ON l.campaign_id = c.id
-      WHERE l.organization_id = $1
-    `;
-    const params: any[] = [session.organizationId];
-
-    if (status) {
-      params.push(status);
-      query += ` AND l.status = $${params.length}`;
-    }
-
-    if (campaignId) {
-      params.push(campaignId);
-      query += ` AND l.campaign_id = $${params.length}`;
-    }
-
-    if (search) {
-      params.push(`%${search}%`);
-      query += ` AND (l.full_name ILIKE $${params.length} OR l.phone_e164 ILIKE $${params.length} OR l.email ILIKE $${params.length})`;
-    }
-
-    query += ` ORDER BY l.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, offset);
-
-    const [leadsRes, countRes] = await Promise.all([
-      db.query(query, params),
-      db.query(
-        `SELECT COUNT(*)::int as total FROM public.leads WHERE organization_id = $1`,
-        [session.organizationId]
-      ),
-    ]);
+    const result = await leadService.listLeads({
+      organizationId: session.organizationId,
+      status,
+      qualificationStatus,
+      campaignId,
+      consentStatus,
+      search,
+      limit,
+      offset,
+    });
 
     return NextResponse.json({
       success: true,
-      total: countRes.rows[0]?.total || 0,
-      leads: leadsRes.rows.map((row) => ({
-        ...row,
-        maskedPhone: telecomCompliance.maskPhone(row.phone_e164),
-      })),
+      total: result.total,
+      leads: result.leads,
     });
   } catch (error: any) {
     return NextResponse.json(
@@ -72,62 +45,109 @@ export async function POST(request: NextRequest) {
     const session = await requireSession(request);
     const body = await request.json().catch(() => ({}));
 
-    // Support both single lead { fullName, phone, ... } or bulk { leads: [...] }
-    const rawLeads = Array.isArray(body.leads) ? body.leads : [body];
+    // Check if body is a CSV import
+    if (body.csvContent) {
+      const csvResult = await leadService.importLeadsFromCsv(
+        session.organizationId,
+        body.csvContent,
+        {
+          campaignId: body.campaignId,
+          confirmConsent: Boolean(body.confirmConsent),
+          consentSource: body.consentSource || 'CSV_IMPORT_EXPLICIT_CONFIRMATION',
+          skipDuplicates: body.skipDuplicates !== false,
+          source: body.source || 'CSV_IMPORT',
+        },
+        session.userId
+      );
 
-    if (rawLeads.length === 0 || !rawLeads[0].fullName || !rawLeads[0].phone) {
+      return NextResponse.json({
+        success: true,
+        ...csvResult,
+      });
+    }
+
+    // Check if bulk leads array
+    if (Array.isArray(body.leads)) {
+      const insertedLeads: any[] = [];
+      const errors: any[] = [];
+
+      for (let i = 0; i < body.leads.length; i++) {
+        const item = body.leads[i];
+        try {
+          const lead = await leadService.createLead({
+            organizationId: session.organizationId,
+            fullName: item.fullName || item.full_name || 'Prospect',
+            phone: item.phone || item.phone_e164,
+            email: item.email || null,
+            campaignId: item.campaignId || body.campaignId || null,
+            status: item.status || 'NEW',
+            qualificationStatus: item.qualificationStatus || item.qualification_status || 'UNQUALIFIED',
+            consentStatus: body.confirmConsent ? 'CONSENT_GRANTED' : item.consentStatus || 'PENDING_CONSENT',
+            consentSource: body.confirmConsent ? 'BULK_IMPORT_EXPLICIT' : null,
+            source: body.source || 'BULK_API',
+            notes: item.notes || null,
+            dynamicVariables: item.dynamicVariables || item.dynamic_variables || {},
+            metadata: item.metadata || {},
+            actorUserId: session.userId,
+            allowDuplicate: Boolean(body.allowDuplicate),
+          });
+          insertedLeads.push(lead);
+        } catch (err: any) {
+          errors.push({
+            index: i,
+            lead: item,
+            error: err.message,
+          });
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        insertedCount: insertedLeads.length,
+        leads: insertedLeads,
+        errors: errors.length > 0 ? errors : undefined,
+      });
+    }
+
+    // Single lead creation
+    if (!body.fullName || !body.phone) {
       return NextResponse.json(
-        { error: 'At least one valid lead with fullName and phone is required' },
+        { error: 'fullName and phone are required' },
         { status: 400 }
       );
     }
 
-    const insertedLeads: any[] = [];
-    const errors: any[] = [];
-
-    await db.transaction(async (client) => {
-      for (const item of rawLeads) {
-        if (!item.fullName || !item.phone) {
-          errors.push({ item, error: 'Missing name or phone' });
-          continue;
-        }
-
-        try {
-          const normalizedPhone = telecomCompliance.normalizeIndiaPhone(item.phone);
-          const res = await client.query(
-            `INSERT INTO public.leads (
-               organization_id, campaign_id, full_name, phone_e164,
-               email, status, dynamic_variables, metadata
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-             RETURNING *`,
-            [
-              session.organizationId,
-              item.campaignId || null,
-              item.fullName.trim(),
-              normalizedPhone,
-              item.email ? item.email.trim() : null,
-              item.status || 'NEW',
-              JSON.stringify(item.dynamicVariables || {}),
-              JSON.stringify(item.metadata || {}),
-            ]
-          );
-          insertedLeads.push(res.rows[0]);
-        } catch (err: any) {
-          errors.push({ item, error: err.message });
-        }
-      }
+    const lead = await leadService.createLead({
+      organizationId: session.organizationId,
+      fullName: body.fullName,
+      phone: body.phone,
+      email: body.email || null,
+      campaignId: body.campaignId || null,
+      status: body.status || 'NEW',
+      qualificationStatus: body.qualificationStatus || 'UNQUALIFIED',
+      consentStatus: body.confirmConsent ? 'CONSENT_GRANTED' : (body.consentStatus || 'PENDING_CONSENT'),
+      consentSource: body.confirmConsent ? 'DIRECT_EXPLICIT' : body.consentSource || null,
+      source: body.source || 'MANUAL',
+      notes: body.notes || null,
+      dynamicVariables: body.dynamicVariables || {},
+      metadata: body.metadata || {},
+      actorUserId: session.userId,
+      allowDuplicate: Boolean(body.allowDuplicate),
     });
 
     return NextResponse.json({
       success: true,
-      insertedCount: insertedLeads.length,
-      leads: insertedLeads,
-      errors: errors.length > 0 ? errors : undefined,
+      lead,
     });
   } catch (error: any) {
+    const isClientError =
+      error.message?.includes('Duplicate contact') ||
+      error.message?.includes('Invalid Indian phone') ||
+      error.message?.includes('required');
+
     return NextResponse.json(
-      { error: error.message || 'Failed to save leads' },
-      { status: 500 }
+      { error: error.message || 'Failed to save lead' },
+      { status: isClientError ? 400 : 500 }
     );
   }
 }

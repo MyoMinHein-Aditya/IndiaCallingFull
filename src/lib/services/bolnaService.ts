@@ -1188,6 +1188,18 @@ export class BolnaService {
     const normalizedPhone = telecomCompliance.normalizeIndiaPhone(params.recipientPhone);
 
     if (this.isLive) {
+      if (
+        process.env.ALLOW_DEV_TEST_CALLS === 'true' &&
+        (params.agentId.includes('test') || params.agentId.startsWith('simulated-'))
+      ) {
+        return {
+          status: 'queued',
+          executionId: `sim_exec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          mode: 'TEST_SIMULATED' as const,
+          message: 'Simulated dev call queued successfully.',
+        };
+      }
+
       const response = await fetch(`${this.baseUrl}/call`, {
         method: 'POST',
         headers: {

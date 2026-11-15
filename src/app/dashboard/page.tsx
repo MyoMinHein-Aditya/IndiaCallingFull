@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import {
   PhoneCall,
   CheckCircle,
@@ -16,6 +17,11 @@ import {
   Hourglass,
   Activity,
   Layers,
+  Phone,
+  BookOpen,
+  Sparkles,
+  ShieldCheck,
+  Send,
 } from 'lucide-react';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
@@ -34,42 +40,46 @@ export default function DashboardPage() {
   const [loadingMetrics, setLoadingMetrics] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
-  
+  const [activeMode, setActiveMode] = useState<'outbound' | 'inbound'>('outbound');
+
   // Track in-flight requests to eliminate duplicate calls
   const inFlightSummaryRef = useRef<string | null>(null);
 
-  const fetchSummary = useCallback(async (range: string, forceRefresh = false) => {
-    if (!organization) return;
-    const requestKey = `${range}_${forceRefresh}`;
-    if (inFlightSummaryRef.current === requestKey) return;
-    inFlightSummaryRef.current = requestKey;
+  const fetchSummary = useCallback(
+    async (range: string, forceRefresh = false) => {
+      if (!organization) return;
+      const requestKey = `${range}_${forceRefresh}`;
+      if (inFlightSummaryRef.current === requestKey) return;
+      inFlightSummaryRef.current = requestKey;
 
-    try {
-      if (forceRefresh) setRefreshing(true);
-      const url = `/api/dashboard/summary?range=${range}${forceRefresh ? '&refresh=true' : ''}`;
-      const res = await fetch(url);
-      
-      if (!res.ok) {
-        throw new Error('Failed to fetch dashboard metrics');
-      }
-      
-      const data = await res.json();
-      setMetrics(data.metrics);
+      try {
+        if (forceRefresh) setRefreshing(true);
+        const url = `/api/dashboard/summary?range=${range}${forceRefresh ? '&refresh=true' : ''}`;
+        const res = await fetch(url);
 
-      if (forceRefresh) {
-        const cacheHeader = res.headers.get('X-Cache') || 'MISS';
-        const latency = res.headers.get('X-Response-Time') || '';
-        toast.success(`Dashboard synchronized (${cacheHeader} ${latency})`);
+        if (!res.ok) {
+          throw new Error('Failed to fetch dashboard metrics');
+        }
+
+        const data = await res.json();
+        setMetrics(data.metrics);
+
+        if (forceRefresh) {
+          const cacheHeader = res.headers.get('X-Cache') || 'MISS';
+          const latency = res.headers.get('X-Response-Time') || '';
+          toast.success(`Dashboard synchronized (${cacheHeader} ${latency})`);
+        }
+      } catch (err: any) {
+        console.error('Metrics fetch error:', err);
+        toast.error(err.message || 'Error loading dashboard');
+      } finally {
+        setLoadingMetrics(false);
+        setRefreshing(false);
+        inFlightSummaryRef.current = null;
       }
-    } catch (err: any) {
-      console.error('Metrics fetch error:', err);
-      toast.error(err.message || 'Error loading dashboard');
-    } finally {
-      setLoadingMetrics(false);
-      setRefreshing(false);
-      inFlightSummaryRef.current = null;
-    }
-  }, [organization, toast]);
+    },
+    [organization, toast]
+  );
 
   useEffect(() => {
     if (organization) {
@@ -79,17 +89,19 @@ export default function DashboardPage() {
 
   if (authLoading || !user || !organization || !membership) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-zinc-500 font-medium tracking-wider uppercase">Loading India Calling Workspace...</p>
+          <div className="w-8 h-8 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-stone-500 font-medium tracking-wider uppercase">
+            Loading India Calling Workspace...
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen bg-[#0A0A0A] overflow-hidden">
+    <div className="flex h-screen bg-[#FAF7F2] overflow-hidden">
       {/* Sidebar Navigation */}
       <Sidebar
         user={user}
@@ -109,149 +121,214 @@ export default function DashboardPage() {
 
         {/* Scrollable Dashboard View */}
         <main className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Welcome & Sync Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-800/60">
+          {/* Top Banner & Action Header matching Screenshot 4 */}
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                Executive Calling Overview
-                {refreshing && <RefreshCw className="w-4 h-4 text-brand animate-spin" />}
+              {/* Organization and Industry Pill Tag */}
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF2E5] text-[#C2410C] border border-[#FFD8BF] mb-2.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+                <span>
+                  {organization.displayName || organization.name} • {organization.industry}
+                </span>
+              </div>
+
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2">
+                Business Communication Desk
+                {refreshing && <RefreshCw className="w-4 h-4 text-[#FF6A00] animate-spin" />}
               </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Multi-tenant autonomous voice operations for <span className="text-brand font-semibold">{organization.name}</span>
+              <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-2xl leading-relaxed">
+                Multi-industry voice automation: Outbound Calling Agent for speed-to-lead and Inbound Virtual Receptionist for customer front desk.
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={() => fetchSummary(dateRange, true)}
-                disabled={refreshing}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-300 hover:text-white transition-all shadow-sm"
+
+            {/* Top Action CTAs */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                href="/dashboard/calls"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#EBE6DC] hover:bg-[#FAF7F2] text-xs font-semibold text-stone-700 transition-all duration-150 active:scale-95 shadow-sm"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-brand' : ''}`} />
-                <span>Sync Real-Time</span>
-              </button>
+                <Phone className="w-3.5 h-3.5 text-[#FF6A00]" />
+                <span>Test AI Receptionist</span>
+              </Link>
+              <Link
+                href="/dashboard/knowledge"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#EBE6DC] hover:bg-[#FAF7F2] text-xs font-semibold text-stone-700 transition-all duration-150 active:scale-95 shadow-sm"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-stone-500" />
+                <span>Setup &amp; Knowledge Base</span>
+              </Link>
+              <Link
+                href="/dashboard/campaigns"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#18181B] hover:bg-black text-white text-xs font-semibold transition-all duration-150 active:scale-95 shadow-sm"
+              >
+                <Zap className="w-3.5 h-3.5 text-[#FF6A00]" />
+                <span>Quick Dispatch</span>
+              </Link>
             </div>
+          </div>
+
+          {/* Activity Banner */}
+          <div className="flex items-center justify-between text-xs font-semibold tracking-wider uppercase text-stone-400 pt-2 border-t border-[#EBE6DC]">
+            <span>VERIFIED ACTIVITY &amp; TELEPHONY METRICS (REAL DATABASE DATA)</span>
+            <span className="font-mono text-[11px] text-stone-500 lowercase">
+              organization: {organization.slug || organization.id}
+            </span>
           </div>
 
           {loadingMetrics || !metrics ? (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 animate-pulse">
-              {Array.from({ length: 15 }).map((_, idx) => (
-                <div key={idx} className="bg-[#121214] border border-zinc-800/80 rounded-xl p-4 h-24" />
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <div key={idx} className="bg-white border border-[#EBE6DC] rounded-2xl p-4 h-24" />
               ))}
             </div>
           ) : (
             <>
-              {/* Primary 15 Metrics Grid matching PART 5 specification */}
+              {/* Primary 10 Metrics Grid matching Screenshot 4 */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
                 {/* Row 1: Calling Metrics */}
                 <MetricCard
-                  title="Total Calls"
+                  title="TOTAL CALLS"
                   value={metrics.totalCalls}
-                  description="Lifetime dispatched & received"
+                  description="AI voice interactions"
                   icon={PhoneCall}
-                  variant="default"
+                  variant="brand"
                 />
                 <MetricCard
-                  title="Successful Calls"
+                  title="SUCCESSFUL CALLS"
                   value={metrics.successfulCalls}
-                  description="Completed connected conversations"
+                  description="Connected & completed"
                   icon={CheckCircle}
                   variant="success"
                 />
                 <MetricCard
-                  title="Failed Calls"
+                  title="FAILED CALLS"
                   value={metrics.failedCalls}
-                  description="Carrier or network drop"
+                  description="Busy, rejected or timeout"
                   icon={XCircle}
                   variant="danger"
                 />
                 <MetricCard
-                  title="Cancelled Calls"
-                  value={metrics.cancelledCalls}
-                  description="Terminated before connection"
-                  icon={PhoneMissed}
+                  title="QUEUED CALLS"
+                  value={metrics.queuedCalls}
+                  description="Awaiting dispatch"
+                  icon={Clock}
                   variant="warning"
                 />
                 <MetricCard
-                  title="Rejected Calls"
-                  value={metrics.rejectedCalls}
-                  description="Declined by recipient"
-                  icon={XCircle}
-                  variant="warning"
+                  title="TOTAL CONTACTS"
+                  value={metrics.totalLeads}
+                  description="Enrolled contacts / CRM"
+                  icon={Users}
+                  variant="brand"
                 />
 
-                {/* Row 2: Status & Time Metrics */}
+                {/* Row 2: Capacity & Telephony Metrics */}
                 <MetricCard
-                  title="No Answer"
-                  value={metrics.noAnswer}
-                  description="Ringing with zero response"
-                  icon={PhoneMissed}
-                  variant="default"
-                />
-                <MetricCard
-                  title="Queued Calls"
-                  value={metrics.queuedCalls}
-                  description="Pending dialing queue"
-                  icon={Hourglass}
+                  title="TOTAL AGENTS"
+                  value={metrics.totalAgents}
+                  description="Manage Studio →"
+                  icon={Bot}
                   variant="brand"
                 />
                 <MetricCard
-                  title="Active Calls"
-                  value={metrics.activeCalls}
-                  description="Currently connected live"
+                  title="ACTIVE CAMPAIGNS"
+                  value={metrics.campaignSummaries ? metrics.campaignSummaries.length : 0}
+                  description="Outbound cadences"
+                  icon={Layers}
+                  variant="brand"
+                />
+                <MetricCard
+                  title="USAGE DURATION"
+                  value={`${Math.floor(metrics.totalDuration / 60)}m`}
+                  description="Billable connected voice"
                   icon={Activity}
                   variant="brand"
                 />
                 <MetricCard
-                  title="Total Duration"
-                  value={`${Math.floor(metrics.totalDuration / 60)}m ${metrics.totalDuration % 60}s`}
-                  description="Verified billable audio time"
-                  icon={Clock}
-                  variant="default"
-                />
-                <MetricCard
-                  title="Total Leads"
-                  value={metrics.totalLeads}
-                  description="Imported CRM contact records"
-                  icon={Users}
-                  variant="default"
-                />
-
-                {/* Row 3: Intelligence, Conversion & Agent Metrics */}
-                <MetricCard
-                  title="Interested Leads"
-                  value={metrics.interestedLeads}
-                  description="Expressed high buying interest"
+                  title="USAGE COST"
+                  value={`₹${((metrics.totalDuration / 60) * (organization.telephonyRatePerMin || 3.5)).toFixed(2)}`}
+                  description={`At ₹${(organization.telephonyRatePerMin || 3.5).toFixed(2)}/min pulse`}
                   icon={Award}
                   variant="brand"
                 />
                 <MetricCard
-                  title="Qualified Leads"
-                  value={metrics.qualifiedLeads}
-                  description="Passed qualification schema"
-                  icon={Zap}
-                  variant="success"
+                  title="AVAILABLE BALANCE"
+                  value={`₹${(organization.balanceInr || 0).toFixed(2)}`}
+                  description="Local prepaid credits"
+                  icon={CheckCircle}
+                  variant="teal"
                 />
-                <MetricCard
-                  title="Appointments"
-                  value={metrics.appointments}
-                  description="Confirmed calendar bookings"
-                  icon={Calendar}
-                  variant="success"
-                />
-                <MetricCard
-                  title="Total Agents"
-                  value={metrics.totalAgents}
-                  description="Configured AI voice bots"
-                  icon={Bot}
-                  variant="default"
-                />
-                <MetricCard
-                  title="Active Agents"
-                  value={metrics.activeAgents}
-                  description="Live & enabled for calls"
-                  icon={Bot}
-                  variant="brand"
-                />
+              </div>
+
+              {/* Mode Tabs: Mode A / Mode B matching Screenshot 4 */}
+              <div className="flex items-center gap-3 border-b border-[#EBE6DC] pb-2">
+                <button
+                  onClick={() => setActiveMode('outbound')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                    activeMode === 'outbound'
+                      ? 'bg-[#FFF1E6] text-[#EA580C] border border-[#FFD8BF]'
+                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                  }`}
+                >
+                  <PhoneCall className="w-3.5 h-3.5" />
+                  <span>Mode A: Outbound Calling Agent</span>
+                  <span className="w-4 h-4 rounded-full bg-orange-200/70 text-[#C2410C] text-[10px] flex items-center justify-center">
+                    {metrics.totalAgents || 0}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => setActiveMode('inbound')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                    activeMode === 'inbound'
+                      ? 'bg-[#FFF1E6] text-[#EA580C] border border-[#FFD8BF]'
+                      : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+                  }`}
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Mode B: Inbound Virtual Receptionist</span>
+                  <span className="w-4 h-4 rounded-full bg-stone-200 text-stone-600 text-[10px] flex items-center justify-center">
+                    1
+                  </span>
+                </button>
+              </div>
+
+              {/* Cadence & Compliance Gate Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white border border-[#EBE6DC] rounded-2xl p-4 shadow-sm">
+                  <div className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                    SPEED-TO-LEAD CADENCE
+                  </div>
+                  <div className="mt-2 text-xl font-bold text-stone-900">&lt; 30 Seconds</div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Autonomous outbound callback upon form inquiry
+                  </p>
+                </div>
+
+                <div className="bg-white border border-[#EBE6DC] rounded-2xl p-4 shadow-sm">
+                  <div className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                    ACTIVE OUTBOUND AGENT
+                  </div>
+                  <div className="mt-2 text-xl font-bold text-stone-900 truncate">
+                    {organization.industry} Voice AI
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Natural conversational prompt with Indian accent
+                  </p>
+                </div>
+
+                <div className="bg-white border border-[#EBE6DC] rounded-2xl p-4 shadow-sm">
+                  <div className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                    TRAI CALLING GATE
+                  </div>
+                  <div className="mt-2 text-xl font-bold text-[#00B853] flex items-center gap-1.5">
+                    <ShieldCheck className="w-5 h-5 text-[#00B853]" />
+                    <span>09:00 - 21:00 IST</span>
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Automatic compliance enforcement &amp; DNC check
+                  </p>
+                </div>
               </div>
 
               {/* Analytics Visualizations Row */}
@@ -275,26 +352,31 @@ export default function DashboardPage() {
               </div>
 
               {/* Campaign Summary Table */}
-              <div className="bg-[#121214] border border-zinc-800/80 rounded-xl p-5">
+              <div className="bg-white border border-[#EBE6DC] rounded-2xl p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-brand" />
+                  <h3 className="text-sm font-semibold text-stone-900 flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#FF6A00]" />
                     Active Campaigns Summary
                   </h3>
-                  <span className="text-xs text-zinc-500">Live Status</span>
+                  <Link
+                    href="/dashboard/campaigns"
+                    className="text-xs font-semibold text-[#FF6A00] hover:underline"
+                  >
+                    View All Campaigns →
+                  </Link>
                 </div>
 
                 {metrics.campaignSummaries.length === 0 ? (
-                  <div className="py-8 text-center border border-dashed border-zinc-800/60 rounded-lg">
-                    <p className="text-sm font-medium text-zinc-300">No campaigns launched yet</p>
-                    <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
+                  <div className="py-8 text-center border border-dashed border-[#EBE6DC] rounded-xl bg-[#FAF7F2]/50">
+                    <p className="text-sm font-medium text-stone-700">No campaigns launched yet</p>
+                    <p className="text-xs text-stone-500 max-w-sm mx-auto mt-1">
                       Create a campaign to deploy voice agents, import leads, and execute autonomous calling workflows.
                     </p>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="text-zinc-500 border-b border-zinc-800 uppercase tracking-wider font-semibold">
+                      <thead className="text-stone-500 border-b border-[#EBE6DC] uppercase tracking-wider font-semibold">
                         <tr>
                           <th className="py-2.5 px-3">Campaign Name</th>
                           <th className="py-2.5 px-3">Agent</th>
@@ -304,21 +386,21 @@ export default function DashboardPage() {
                           <th className="py-2.5 px-3">Created</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-zinc-800/50 text-zinc-300">
+                      <tbody className="divide-y divide-[#EBE6DC] text-stone-700">
                         {metrics.campaignSummaries.map((c: any) => (
-                          <tr key={c.id} className="hover:bg-zinc-900/40">
-                            <td className="py-2.5 px-3 font-medium text-white">{c.name}</td>
-                            <td className="py-2.5 px-3 text-zinc-400">{c.agent_name || 'Unassigned'}</td>
+                          <tr key={c.id} className="hover:bg-[#FAF7F2] transition-colors">
+                            <td className="py-2.5 px-3 font-semibold text-stone-900">{c.name}</td>
+                            <td className="py-2.5 px-3 text-stone-600">{c.agent_name || 'Unassigned'}</td>
                             <td className="py-2.5 px-3">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase bg-zinc-800 text-zinc-300">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-emerald-50 text-[#00B853] border border-emerald-200">
                                 {c.status}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3">{c.total_leads}</td>
+                            <td className="py-2.5 px-3 font-medium">{c.total_leads}</td>
                             <td className="py-2.5 px-3">
                               {c.total_leads > 0 ? `${((c.completed_leads / c.total_leads) * 100).toFixed(0)}%` : '0%'}
                             </td>
-                            <td className="py-2.5 px-3 text-zinc-500">
+                            <td className="py-2.5 px-3 text-stone-400">
                               {new Date(c.created_at).toLocaleDateString()}
                             </td>
                           </tr>

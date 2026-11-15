@@ -115,6 +115,12 @@ export async function PUT(
       body.calendarSettings || incomingCanonical.calendarSettings || currentAgent.calendar_settings || {};
     const extractionSchema =
       body.extractionSchema || incomingCanonical.extractionSchema || currentAgent.extraction_schema || extractions;
+    const rawPrompt =
+      body.rawPrompt !== undefined
+        ? body.rawPrompt
+        : (body.raw_prompt !== undefined
+            ? body.raw_prompt
+            : (incomingCanonical.rawPrompt || incomingCanonical.originalPrompt || currentAgent.raw_prompt || null));
 
     const canonicalConfig = {
       ...existingCanonical,
@@ -123,6 +129,8 @@ export async function PUT(
       description,
       objective,
       agentMode,
+      rawPrompt,
+      originalPrompt: rawPrompt,
       primaryLanguage,
       voiceProvider,
       voiceId,
@@ -242,6 +250,7 @@ export async function PUT(
           pronunciation_dict = $19,
           calendar_settings = $20,
           extraction_schema = $21,
+          raw_prompt = $23,
           last_synced_at = $22,
           updated_at = timezone('utc', now())
         WHERE id = $1 AND organization_id = $2
@@ -270,6 +279,7 @@ export async function PUT(
           JSON.stringify(calendarSettings),
           JSON.stringify(extractionSchema),
           syncRes.synced ? new Date().toISOString() : currentAgent.last_synced_at,
+          rawPrompt,
         ]
       );
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { db } from '@/lib/db/db';
+import { campaignService } from '@/lib/services/campaignService';
+import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 
 export async function GET(
   request: NextRequest,
@@ -10,38 +11,17 @@ export async function GET(
     const session = await requireSession(request);
     const { id } = await params;
 
-    const res = await db.query(
-      `SELECT c.*, a.name as agent_name, a.bolna_agent_id
-       FROM public.campaigns c
-       LEFT JOIN public.agents a ON c.agent_id = a.id
-       WHERE c.id = $1 AND c.organization_id = $2`,
-      [id, session.organizationId]
-    );
-
-    if (res.rowCount === 0) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
-    }
-
-    const leadsCount = await db.query(
-      `SELECT
-         COUNT(*)::int as total,
-         COUNT(CASE WHEN status = 'NEW' OR status = 'QUEUED' THEN 1 END)::int as pending,
-         COUNT(CASE WHEN status = 'CONTACTED' THEN 1 END)::int as contacted,
-         COUNT(CASE WHEN status = 'INTERESTED' OR status = 'QUALIFIED' THEN 1 END)::int as qualified
-       FROM public.leads
-       WHERE campaign_id = $1 AND organization_id = $2`,
-      [id, session.organizationId]
-    );
+    const details = await campaignService.getCampaignDetails(id, session.organizationId);
 
     return NextResponse.json({
       success: true,
-      campaign: res.rows[0],
-      leadStats: leadsCount.rows[0],
+      ...details,
     });
   } catch (error: any) {
+    const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to fetch campaign' },
-      { status: 500 }
+      { status: isNotFound ? 404 : 500 }
     );
   }
 }
@@ -53,54 +33,52 @@ export async function PATCH(
   try {
     const session = await requireSession(request);
     const { id } = await params;
+
+    if (!hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
+      return NextResponse.json(
+        { error: 'Forbidden: Insufficient permissions to edit campaigns' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
 
-    const updates: string[] = [];
-    const values: any[] = [];
+    const updated = await campaignService.updateCampaign(
+      id,
+      session.organizationId,
+      {
+        name: body.name,
+        agentId: body.agentId,
+        status: body.status,
+        scheduleType: body.scheduleType,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        callingDays: body.callingDays,
+        dailyStartTime: body.dailyStartTime,
+        dailyEndTime: body.dailyEndTime,
+        concurrencyLimit: body.concurrencyLimit,
+        retryLimit: body.retryLimit,
+        maxAttemptsPerLead: body.maxAttemptsPerLead,
+        retryDelayMinutes: body.retryDelayMinutes,
+        retryOnUnanswered: body.retryOnUnanswered,
+        retryOnBusy: body.retryOnBusy,
+        retryOnFailed: body.retryOnFailed,
+        config: body.config,
+        actorUserId: session.userId,
+      }
+    );
 
-    if (body.name !== undefined) {
-      values.push(body.name);
-      updates.push(`name = $${values.length}`);
-    }
-
-    if (body.status !== undefined) {
-      values.push(body.status);
-      updates.push(`status = $${values.length}`);
-    }
-
-    if (body.concurrencyLimit !== undefined) {
-      values.push(body.concurrencyLimit);
-      updates.push(`concurrency_limit = $${values.length}`);
-    }
-
-    if (body.agentId !== undefined) {
-      values.push(body.agentId);
-      updates.push(`agent_id = $${values.length}`);
-    }
-
-    if (updates.length === 0) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
-    }
-
-    values.push(id, session.organizationId);
-    const query = `
-      UPDATE public.campaigns
-      SET ${updates.join(', ')}, updated_at = NOW()
-      WHERE id = $${values.length - 1} AND organization_id = $${values.length}
-      RETURNING *
-    `;
-
-    const res = await db.query(query, values);
-
-    if (res.rowCount === 0) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, campaign: res.rows[0] });
+    return NextResponse.json({
+      success: true,
+      campaign: updated,
+    });
   } catch (error: any) {
+    const isNotFound = error.message?.includes('not found');
+    const isClientError = error.message?.includes('does not belong');
+
     return NextResponse.json(
       { error: error.message || 'Failed to update campaign' },
-      { status: 500 }
+      { status: isNotFound ? 404 : isClientError ? 400 : 500 }
     );
   }
 }
@@ -113,20 +91,24 @@ export async function DELETE(
     const session = await requireSession(request);
     const { id } = await params;
 
-    const res = await db.query(
-      `DELETE FROM public.campaigns WHERE id = $1 AND organization_id = $2 RETURNING id`,
-      [id, session.organizationId]
-    );
-
-    if (res.rowCount === 0) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    if (!hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
+      return NextResponse.json(
+        { error: 'Forbidden: Insufficient permissions to delete campaigns' },
+        { status: 403 }
+      );
     }
 
-    return NextResponse.json({ success: true, message: 'Campaign deleted successfully' });
+    await campaignService.deleteCampaign(id, session.organizationId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Campaign deleted successfully',
+    });
   } catch (error: any) {
+    const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to delete campaign' },
-      { status: 500 }
+      { status: isNotFound ? 404 : 500 }
     );
   }
 }

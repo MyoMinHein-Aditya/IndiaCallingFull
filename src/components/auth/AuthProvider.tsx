@@ -9,23 +9,30 @@ export interface AuthUser {
   email: string;
   fullName: string;
   phone?: string;
+  createdAt?: string;
+  isActive?: boolean;
 }
 
 export interface AuthOrganization {
   id: string;
   name: string;
+  legalName?: string;
   slug: string;
   industry: string;
   displayName?: string;
+  logoUrl?: string;
   telephonyRatePerMin: number;
   balanceInr: number;
   reservedBalanceInr: number;
   businessProfile: Record<string, any>;
+  createdAt?: string;
+  isActive?: boolean;
 }
 
 export interface AuthMembership {
   role: UserRole;
   permissions: string[];
+  joinedAt?: string;
 }
 
 interface AuthContextType {

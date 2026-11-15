@@ -22,21 +22,28 @@ export interface AuthContext {
     email: string;
     fullName: string;
     phone?: string;
+    createdAt?: string;
+    isActive?: boolean;
   };
   organization: {
     id: string;
     name: string;
+    legalName?: string;
     slug: string;
     industry: string;
     displayName?: string;
+    logoUrl?: string;
     telephonyRatePerMin: number;
     balanceInr: number;
     reservedBalanceInr: number;
     businessProfile: Record<string, any>;
+    createdAt?: string;
+    isActive?: boolean;
   };
   membership: {
     role: UserRole;
     permissions: string[];
+    joinedAt?: string;
   };
 }
 
@@ -68,19 +75,7 @@ export async function getAuthContext(
     return null;
   }
 
-  let decoded = verifySessionToken(token);
-  if (!decoded && token.startsWith('bn-') && (token === process.env.BOLNA_API_KEY || token.length > 20)) {
-    const ownerRes = await query(
-      `SELECT om.user_id, om.organization_id, om.role FROM public.organization_members om WHERE om.role = 'OWNER' LIMIT 1`
-    );
-    if (ownerRes.rowCount && ownerRes.rowCount > 0) {
-      decoded = {
-        userId: ownerRes.rows[0].user_id,
-        organizationId: ownerRes.rows[0].organization_id,
-        role: ownerRes.rows[0].role as UserRole,
-      };
-    }
-  }
+  const decoded = verifySessionToken(token);
 
   if (!decoded || !decoded.userId || !decoded.organizationId) {
     return null;
@@ -95,19 +90,24 @@ export async function getAuthContext(
       u.full_name,
       u.phone,
       u.is_active AS user_active,
+      u.created_at AS user_created_at,
       o.id AS org_id,
       o.name AS org_name,
+      o.legal_name AS org_legal_name,
       o.slug AS org_slug,
       o.industry AS org_industry,
       o.display_name AS org_display_name,
+      o.logo_url AS org_logo_url,
       o.telephony_rate_per_min,
       o.balance_inr,
       o.reserved_balance_inr,
       o.business_profile,
       o.is_active AS org_active,
+      o.created_at AS org_created_at,
       om.role AS member_role,
       om.permissions AS member_permissions,
-      om.is_active AS member_active
+      om.is_active AS member_active,
+      om.created_at AS member_joined_at
     FROM public.users u
     JOIN public.organization_members om ON om.user_id = u.id AND om.organization_id = $2
     JOIN public.organizations o ON o.id = om.organization_id
@@ -133,23 +133,30 @@ export async function getAuthContext(
       email: row.email,
       fullName: row.full_name,
       phone: row.phone,
+      createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
+      isActive: Boolean(row.user_active),
     },
     organization: {
       id: row.org_id,
       name: row.org_name,
+      legalName: row.org_legal_name || row.org_name,
       slug: row.org_slug,
       industry: row.org_industry,
       displayName: row.org_display_name,
+      logoUrl: row.org_logo_url || undefined,
       telephonyRatePerMin: parseFloat(row.telephony_rate_per_min),
       balanceInr: parseFloat(row.balance_inr),
       reservedBalanceInr: parseFloat(row.reserved_balance_inr),
       businessProfile: row.business_profile || {},
+      createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
+      isActive: Boolean(row.org_active),
     },
     membership: {
       role: row.member_role as UserRole,
       permissions: Array.isArray(row.member_permissions)
         ? row.member_permissions
         : [],
+      joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
     },
   };
 }

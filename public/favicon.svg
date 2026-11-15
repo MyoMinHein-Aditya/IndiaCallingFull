@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <!-- Black rounded container -->
+  <rect width="100" height="100" rx="26" fill="#0C0D11" />
+  
+  <!-- Upward White Chevron Arrow -->
+  <path 
+    d="M26 48 L50 26 L74 48" 
+    stroke="#FFFFFF" 
+    stroke-width="9" 
+    stroke-linecap="round" 
+    stroke-linejoin="round" 
+  />
+  
+  <!-- 3 Equalizer / Indicator Bars (Indian Flag Palette) -->
+  <!-- Left bar: Saffron / Orange -->
+  <rect x="34.5" y="55" width="7" height="19" rx="3.5" fill="#FF6A00" />
+  
+  <!-- Middle bar: White (slightly taller) -->
+  <rect x="46.5" y="51" width="7" height="23" rx="3.5" fill="#FFFFFF" />
+  
+  <!-- Right bar: Green -->
+  <rect x="58.5" y="55" width="7" height="19" rx="3.5" fill="#00C853" />
+</svg>

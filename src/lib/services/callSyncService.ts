@@ -366,7 +366,8 @@ export class CallSyncService {
           `INSERT INTO public.credit_transactions (
              organization_id, call_record_id, type, amount_inr,
              balance_after_inr, reference_id, description, metadata
-           ) VALUES ($1, $2, 'SETTLEMENT', $3, $4, $5, $6, $7)`,
+           ) VALUES ($1, $2, 'SETTLEMENT', $3, $4, $5, $6, $7)
+           ON CONFLICT DO NOTHING`,
           [
             call.organization_id,
             call.id,

@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
         llm_model,
         canonical_config,
         prompt_canvas,
+        raw_prompt,
         last_synced_at,
         sync_error,
         created_at,
@@ -122,6 +123,12 @@ export async function POST(req: NextRequest) {
     const parentAgentId = body.parentAgentId || incomingCanonical.parentAgentId || null;
     const isSubagent = Boolean(body.isSubagent || incomingCanonical.isSubagent || parentAgentId);
     const agentRole = body.agentRole || incomingCanonical.agentRole || 'PRIMARY';
+    const rawPrompt =
+      body.rawPrompt ||
+      body.raw_prompt ||
+      incomingCanonical.rawPrompt ||
+      incomingCanonical.originalPrompt ||
+      null;
 
     // Prepare full canonical configuration encompassing all 7 sections
     const canonicalConfig = {
@@ -130,6 +137,8 @@ export async function POST(req: NextRequest) {
       description,
       objective,
       agentMode,
+      rawPrompt,
+      originalPrompt: rawPrompt,
       primaryLanguage,
       voiceProvider,
       voiceId,
@@ -248,6 +257,7 @@ export async function POST(req: NextRequest) {
           sync_status,
           canonical_config,
           prompt_canvas,
+          raw_prompt,
           inbound_welcome_message,
           outbound_welcome_message,
           pronunciation_dict,
@@ -260,7 +270,7 @@ export async function POST(req: NextRequest) {
           llm_model,
           last_synced_at,
           sync_error
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
         RETURNING *;
         `,
         [
@@ -277,6 +287,7 @@ export async function POST(req: NextRequest) {
           syncStatus,
           JSON.stringify(canonicalConfig),
           JSON.stringify(canvasSections),
+          rawPrompt,
           inboundWelcomeMessage || null,
           outboundWelcomeMessage || null,
           JSON.stringify(pronunciationDict),

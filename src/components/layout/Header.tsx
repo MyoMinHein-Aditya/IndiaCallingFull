@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calendar, Wallet, Phone, Sparkles } from 'lucide-react';
+import { Calendar, Wallet, Phone } from 'lucide-react';
 
 interface HeaderProps {
   organization: {
@@ -25,13 +25,13 @@ export function Header({
   const rate = organization.telephonyRatePerMin || 3.5;
 
   return (
-    <header className="h-16 border-b border-zinc-800/80 bg-[#0E0E10]/80 backdrop-blur-md px-6 flex items-center justify-between z-10 shrink-0">
+    <header className="h-16 border-b border-[#EBE6DC] bg-white/90 backdrop-blur-md px-6 flex items-center justify-between z-10 shrink-0 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
       {/* Left: Organization Title & Industry */}
       <div className="flex items-center gap-3">
-        <h1 className="text-base font-semibold text-white tracking-tight">
+        <h1 className="text-base font-semibold text-stone-900 tracking-tight">
           {organization.displayName || organization.name}
         </h1>
-        <span className="text-[11px] font-medium text-brand bg-brand/10 px-2 py-0.5 rounded-full border border-brand/20">
+        <span className="text-[11px] font-semibold text-[#C2410C] bg-[#FFF2E5] px-2.5 py-0.5 rounded-full border border-[#FFD8BF]">
           {organization.industry}
         </span>
       </div>
@@ -39,32 +39,32 @@ export function Header({
       {/* Right: Operational controls & Balance */}
       <div className="flex items-center gap-3">
         {/* Calling Rate Pill */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
-          <Phone className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-zinc-500">Rate:</span>
-          <span className="font-semibold text-white">₹{rate.toFixed(2)}/min</span>
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700">
+          <Phone className="w-3.5 h-3.5 text-[#00B853]" />
+          <span className="text-stone-500">Rate:</span>
+          <span className="font-semibold text-stone-900">₹{rate.toFixed(2)}/min</span>
         </div>
 
         {/* Credit Balance Pill */}
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
-          <Wallet className="w-3.5 h-3.5 text-brand" />
-          <span className="text-zinc-500">Balance:</span>
-          <span className={`font-semibold ${balance > 0 ? 'text-emerald-400' : 'text-zinc-300'}`}>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700">
+          <Wallet className="w-3.5 h-3.5 text-[#FF6A00]" />
+          <span className="text-stone-500">Balance:</span>
+          <span className={`font-semibold ${balance > 0 ? 'text-[#00B853]' : 'text-stone-900'}`}>
             ₹{balance.toFixed(2)}
           </span>
         </div>
 
         {/* Date Filter */}
-        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg p-1 text-xs">
-          <Calendar className="w-3.5 h-3.5 text-zinc-500 ml-1.5" />
+        <div className="flex items-center gap-1 bg-[#FAF7F2] border border-[#EBE6DC] rounded-xl p-1 text-xs">
+          <Calendar className="w-3.5 h-3.5 text-stone-400 ml-1.5" />
           {(['today', '7d', '30d', 'all'] as const).map((r) => (
             <button
               key={r}
               onClick={() => onDateRangeChange(r)}
-              className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-150 active:scale-95 ${
                 dateRange === r
-                  ? 'bg-zinc-800 text-white shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-white text-stone-900 shadow-sm border border-[#EBE6DC] font-semibold'
+                  : 'text-stone-500 hover:text-stone-800'
               }`}
             >
               {r === 'today' ? 'Today' : r === '7d' ? '7D' : r === '30d' ? '30D' : 'All'}

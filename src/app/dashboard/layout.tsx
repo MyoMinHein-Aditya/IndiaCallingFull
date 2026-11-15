@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { AuthProvider } from '@/components/auth/AuthProvider';
-import { ToastProvider } from '@/components/ui/Toast';
 
 export default function DashboardLayout({
   children,
@@ -11,9 +10,7 @@ export default function DashboardLayout({
 }) {
   return (
     <AuthProvider>
-      <ToastProvider>
-        {children}
-      </ToastProvider>
+      {children}
     </AuthProvider>
   );
 }

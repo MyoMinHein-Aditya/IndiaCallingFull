@@ -19,7 +19,21 @@ import {
   Sun,
   Snowflake,
   Sparkles,
+  Calendar,
+  Clock,
+  ShieldCheck,
+  ShieldAlert,
+  FileText,
+  ChevronRight,
+  Edit2,
+  MessageSquare,
+  History,
+  Check,
+  AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 interface Lead {
   id: string;
@@ -28,12 +42,72 @@ interface Lead {
   maskedPhone: string;
   email: string | null;
   status: string;
+  qualification_status: string;
+  consent_status: string;
+  source: string;
+  campaign_id: string | null;
   campaign_name: string | null;
   dynamic_variables: Record<string, any>;
+  notes: string | null;
   created_at: string;
+  updated_at: string;
+}
+
+interface CampaignOption {
+  id: string;
+  name: string;
+}
+
+interface AgentOption {
+  id: string;
+  name: string;
+  status: string;
+}
+
+interface LeadDetailData extends Lead {
+  calls?: Array<{
+    id: string;
+    agent_id: string;
+    agent_name?: string;
+    direction: string;
+    call_type: string;
+    status: string;
+    duration_seconds: number;
+    billableAmountInr: number;
+    recording_url?: string;
+    summary?: string;
+    qualification_status?: string;
+    created_at: string;
+  }>;
+  appointments?: Array<{
+    id: string;
+    title: string;
+    description?: string;
+    start_time: string;
+    end_time: string;
+    status: string;
+    meeting_link?: string;
+    created_at: string;
+  }>;
+  notesList?: Array<{
+    id: string;
+    content: string;
+    created_at: string;
+    author_name?: string;
+  }>;
+  activities?: Array<{
+    id: string;
+    activity_type: string;
+    description: string;
+    created_at: string;
+    author_name?: string;
+    metadata?: Record<string, any>;
+  }>;
 }
 
 export default function LeadsPage() {
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [totalLeads, setTotalLeads] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -41,32 +115,84 @@ export default function LeadsPage() {
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('');
+  const [qualificationFilter, setQualificationFilter] = useState('');
+  const [campaignFilter, setCampaignFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Dropdown options
+  const [campaigns, setCampaigns] = useState<CampaignOption[]>([]);
+  const [agents, setAgents] = useState<AgentOption[]>([]);
 
   // Modals
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
 
+  // Drawer / View Lead Profile
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [leadDetail, setLeadDetail] = useState<LeadDetailData | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'profile' | 'notes' | 'calls' | 'appointments' | 'activities'>('profile');
+  const [newNoteContent, setNewNoteContent] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
+
   // Single Add Lead Form
   const [newFullName, setNewFullName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newCampaignId, setNewCampaignId] = useState('');
+  const [newQualification, setNewQualification] = useState('UNQUALIFIED');
+  const [newConsentConfirmed, setNewConsentConfirmed] = useState(false);
+  const [newSource, setNewSource] = useState('MANUAL');
+  const [newNotes, setNewNotes] = useState('');
   const [savingLead, setSavingLead] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
   // CSV Import Form
   const [csvText, setCsvText] = useState(
-    'fullName,phone,email,budget,city\nRajesh Sharma,9876543210,rajesh@example.com,75 Lakhs,Mumbai\nPriya Patel,9823456789,priya@example.com,1.2 Crore,Ahmedabad\nVikram Singh,9811223344,vikram@example.com,50 Lakhs,Delhi'
+    'fullName,phone,email,qualification,budget,city\nRajesh Sharma,9876543210,rajesh@example.com,HOT,75 Lakhs,Mumbai\nPriya Patel,9823456789,priya@example.com,WARM,1.2 Crore,Ahmedabad\nVikram Singh,9811223344,vikram@example.com,CALLBACK_REQUESTED,50 Lakhs,Delhi'
   );
+  const [csvCampaignId, setCsvCampaignId] = useState('');
+  const [csvConsentConfirmed, setCsvConsentConfirmed] = useState(false);
+  const [csvSkipDuplicates, setCsvSkipDuplicates] = useState(true);
   const [importingCsv, setImportingCsv] = useState(false);
-  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvResultNotice, setCsvResultNotice] = useState<string | null>(null);
+  const [csvErrorsList, setCsvErrorsList] = useState<Array<{ row: number; error: string; name?: string; phone?: string }>>([]);
+
+  // Call Dispatch State
+  const [dispatchingCall, setDispatchingCall] = useState(false);
+  const [dispatchAgentId, setDispatchAgentId] = useState('');
+  const [dispatchMessage, setDispatchMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Load campaigns and agents
+  useEffect(() => {
+    async function loadMeta() {
+      try {
+        const [campRes, agentRes] = await Promise.all([
+          fetch('/api/campaigns').then((r) => (r.ok ? r.json() : { campaigns: [] })),
+          fetch('/api/agents').then((r) => (r.ok ? r.json() : { agents: [] })),
+        ]);
+        if (campRes.campaigns) setCampaigns(campRes.campaigns);
+        if (agentRes.agents) {
+          setAgents(agentRes.agents);
+          if (agentRes.agents.length > 0) {
+            setDispatchAgentId(agentRes.agents[0].id);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load metadata:', e);
+      }
+    }
+    loadMeta();
+  }, []);
 
   const fetchLeads = async () => {
     try {
       setLoading(true);
       setError(null);
       let url = '/api/leads?limit=100';
-      if (statusFilter) url += `&status=${statusFilter}`;
+      if (statusFilter) url += `&status=${encodeURIComponent(statusFilter)}`;
+      if (qualificationFilter) url += `&qualification=${encodeURIComponent(qualificationFilter)}`;
+      if (campaignFilter) url += `&campaignId=${encodeURIComponent(campaignFilter)}`;
       if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
 
       const res = await fetch(url);
@@ -83,11 +209,29 @@ export default function LeadsPage() {
 
   useEffect(() => {
     fetchLeads();
-  }, [statusFilter]);
+  }, [statusFilter, qualificationFilter, campaignFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     fetchLeads();
+  };
+
+  // View full lead profile
+  const handleOpenLeadDrawer = async (leadId: string) => {
+    setSelectedLeadId(leadId);
+    setDrawerTab('profile');
+    setDispatchMessage(null);
+    try {
+      setLoadingDetail(true);
+      const res = await fetch(`/api/leads/${leadId}`);
+      if (!res.ok) throw new Error('Failed to load lead profile');
+      const data = await res.json();
+      setLeadDetail(data.lead);
+    } catch (err: any) {
+      toast.error(err.message || 'Could not load lead profile');
+    } finally {
+      setLoadingDetail(false);
+    }
   };
 
   const handleAddSingleLead = async (e: React.FormEvent) => {
@@ -104,6 +248,12 @@ export default function LeadsPage() {
           fullName: newFullName.trim(),
           phone: newPhone.trim(),
           email: newEmail.trim() || null,
+          campaignId: newCampaignId || null,
+          qualificationStatus: newQualification,
+          confirmConsent: newConsentConfirmed,
+          consentStatus: newConsentConfirmed ? 'CONSENT_GRANTED' : 'PENDING_CONSENT',
+          source: newSource || 'MANUAL',
+          notes: newNotes.trim() || null,
         }),
       });
 
@@ -116,6 +266,10 @@ export default function LeadsPage() {
       setNewFullName('');
       setNewPhone('');
       setNewEmail('');
+      setNewCampaignId('');
+      setNewQualification('UNQUALIFIED');
+      setNewConsentConfirmed(false);
+      setNewNotes('');
       await fetchLeads();
     } catch (err: any) {
       setAddError(err.message || 'Error saving lead');
@@ -130,47 +284,19 @@ export default function LeadsPage() {
 
     try {
       setImportingCsv(true);
-      setCsvError(null);
-
-      // Parse CSV
-      const lines = csvText.trim().split('\n');
-      if (lines.length < 2) {
-        throw new Error('CSV must contain a header row and at least one lead row');
-      }
-
-      const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
-      const nameIdx = headers.indexOf('fullname') >= 0 ? headers.indexOf('fullname') : headers.indexOf('name');
-      const phoneIdx = headers.indexOf('phone') >= 0 ? headers.indexOf('phone') : headers.indexOf('mobile');
-      const emailIdx = headers.indexOf('email');
-
-      if (phoneIdx === -1) {
-        throw new Error('CSV must contain a "phone" column header');
-      }
-
-      const parsedLeads: any[] = [];
-      for (let i = 1; i < lines.length; i++) {
-        const row = lines[i].split(',').map((c) => c.trim());
-        if (!row[phoneIdx]) continue;
-
-        const dynVars: Record<string, string> = {};
-        headers.forEach((h, idx) => {
-          if (idx !== nameIdx && idx !== phoneIdx && idx !== emailIdx && row[idx]) {
-            dynVars[h] = row[idx];
-          }
-        });
-
-        parsedLeads.push({
-          fullName: nameIdx >= 0 && row[nameIdx] ? row[nameIdx] : 'Prospect',
-          phone: row[phoneIdx],
-          email: emailIdx >= 0 && row[emailIdx] ? row[emailIdx] : null,
-          dynamicVariables: dynVars,
-        });
-      }
+      setCsvResultNotice(null);
+      setCsvErrorsList([]);
 
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ leads: parsedLeads }),
+        body: JSON.stringify({
+          csvContent: csvText,
+          campaignId: csvCampaignId || null,
+          confirmConsent: csvConsentConfirmed,
+          skipDuplicates: csvSkipDuplicates,
+          source: 'CSV_IMPORT',
+        }),
       });
 
       const data = await res.json();
@@ -178,11 +304,21 @@ export default function LeadsPage() {
         throw new Error(data.error || 'Failed to import CSV');
       }
 
-      alert(`Successfully imported ${data.insertedCount} leads!`);
-      setCsvModalOpen(false);
+      setCsvResultNotice(
+        `Import completed: ${data.importedCount} imported, ${data.duplicateCount} duplicate(s) skipped/flagged, ${data.failedCount} error(s).`
+      );
+
+      if (data.errors && data.errors.length > 0) {
+        setCsvErrorsList(data.errors);
+      } else {
+        setTimeout(() => {
+          setCsvModalOpen(false);
+        }, 1500);
+      }
+
       await fetchLeads();
     } catch (err: any) {
-      setCsvError(err.message || 'Error processing CSV');
+      setCsvResultNotice(err.message || 'Error processing CSV');
     } finally {
       setImportingCsv(false);
     }
@@ -199,182 +335,454 @@ export default function LeadsPage() {
         setLeads((prev) =>
           prev.map((l) => (l.id === leadId ? { ...l, status: newStatus } : l))
         );
+        if (leadDetail && leadDetail.id === leadId) {
+          setLeadDetail({ ...leadDetail, status: newStatus });
+        }
       }
     } catch (err) {
       console.error(err);
     }
   };
 
-  const handleDeleteLead = async (leadId: string, name: string) => {
-    if (!confirm(`Delete lead "${name}"?`)) return;
+  const handleQualificationChange = async (leadId: string, newQual: string) => {
     try {
-      const res = await fetch(`/api/leads/${leadId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/leads/${leadId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ qualificationStatus: newQual }),
+      });
       if (res.ok) {
-        setLeads((prev) => prev.filter((l) => l.id !== leadId));
+        setLeads((prev) =>
+          prev.map((l) => (l.id === leadId ? { ...l, qualification_status: newQual } : l))
+        );
+        if (leadDetail && leadDetail.id === leadId) {
+          setLeadDetail({ ...leadDetail, qualification_status: newQual });
+          // refresh details for updated activities
+          handleOpenLeadDrawer(leadId);
+        }
       }
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLeadId || !newNoteContent.trim()) return;
+
+    try {
+      setAddingNote(true);
+      const res = await fetch(`/api/leads/${selectedLeadId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: newNoteContent.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to add note');
+      }
+      setNewNoteContent('');
+      toast.success('Note added to lead file');
+      await handleOpenLeadDrawer(selectedLeadId);
+    } catch (err: any) {
+      toast.error(err.message || 'Error adding note');
+    } finally {
+      setAddingNote(false);
+    }
+  };
+
+  const handleDispatchCall = async () => {
+    if (!selectedLeadId || !leadDetail) return;
+    if (leadDetail.status === 'DNC') {
+      toast.warning('Cannot initiate call: Lead is marked as Do Not Call (DNC).');
+      return;
+    }
+    if (leadDetail.consent_status === 'REVOKED') {
+      toast.warning('Cannot initiate call: Customer consent has been revoked.');
+      return;
+    }
+
+    const agreed = await confirm({
+      title: 'Dispatch Voice AI Call',
+      message: `Initiate authorized autonomous AI call to ${leadDetail.full_name} (${leadDetail.maskedPhone})?`,
+      confirmText: 'Dispatch AI Call',
+      variant: 'primary',
+    });
+    if (!agreed) return;
+
+    try {
+      setDispatchingCall(true);
+      setDispatchMessage(null);
+      const res = await fetch(`/api/leads/${selectedLeadId}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: dispatchAgentId || undefined }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to dispatch call');
+      }
+
+      toast.success(`Call dispatched to ${leadDetail.full_name}!`);
+      setDispatchMessage({
+        type: 'success',
+        text: `Call successfully dispatched via agent "${data.agentName || 'AI Assistant'}". Execution ID: ${data.executionId}`,
+      });
+
+      await handleOpenLeadDrawer(selectedLeadId);
+      await fetchLeads();
+    } catch (err: any) {
+      toast.error(err.message || 'Call dispatch failed');
+      setDispatchMessage({
+        type: 'error',
+        text: err.message || 'Call dispatch failed',
+      });
+    } finally {
+      setDispatchingCall(false);
+    }
+  };
+
+  const handleDeleteLead = async (leadId: string, name: string) => {
+    const agreed = await confirm({
+      title: 'Delete Lead Contact',
+      message: `Are you sure you want to delete lead "${name}"? This action cannot be undone.`,
+      confirmText: 'Delete Contact',
+      variant: 'danger',
+    });
+    if (!agreed) return;
+
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, { method: 'DELETE' });
+      if (res.ok) {
+        toast.success(`Lead "${name}" deleted`);
+        setLeads((prev) => prev.filter((l) => l.id !== leadId));
+        if (selectedLeadId === leadId) setSelectedLeadId(null);
+      } else {
+        toast.error('Failed to delete lead');
+      }
+    } catch (err: any) {
+      toast.error('Error deleting lead');
+      console.error(err);
+    }
+  };
+
+  const getQualificationBadge = (qual: string) => {
+    switch (qual) {
+      case 'HOT':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-500/10 text-rose-400 border border-rose-500/20">
+            <Flame className="w-3 h-3 text-rose-500" /> Hot
+          </span>
+        );
+      case 'WARM':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <Sun className="w-3 h-3 text-amber-500" /> Warm
+          </span>
+        );
+      case 'COLD':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <Snowflake className="w-3 h-3 text-blue-400" /> Cold
+          </span>
+        );
+      case 'CALLBACK_REQUESTED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <PhoneCall className="w-3 h-3 text-purple-400" /> Callback
+          </span>
+        );
+      case 'APPOINTMENT_REQUESTED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <Calendar className="w-3 h-3 text-emerald-400" /> Appt Requested
+          </span>
+        );
+      case 'NOT_INTERESTED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-zinc-800 text-zinc-400 border border-zinc-700">
+            Not Interested
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-zinc-900 text-zinc-500 border border-zinc-800">
+            Unqualified
+          </span>
+        );
+    }
+  };
+
+  const getConsentBadge = (consent: string) => {
+    switch (consent) {
+      case 'CONSENT_GRANTED':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Granted
+          </span>
+        );
+      case 'REVOKED':
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-medium">
+            <ShieldAlert className="w-3.5 h-3.5 text-rose-400" /> Revoked
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-medium">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /> Pending
+          </span>
+        );
     }
   };
 
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Users2 className="w-6 h-6 text-blue-400" />
-            Lead Management & Prospect Lists
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF2E5] text-[#C2410C] border border-[#FFD8BF] mb-2.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+            <span>Admission, Counseling &amp; Enrollment</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
+            <Users2 className="w-6 h-6 text-[#FF6A00]" />
+            Admission &amp; Course Counseling
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Centralized multi-tenant lead repository with dynamic customer variables, CSV imports, and status tracking.
+          <p className="text-sm text-stone-500 mt-1">
+            Assigned student enrollment cadences, qualification statuses, and automated AI outreach.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard/leads/analysis"
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors flex items-center gap-2"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] transition-all duration-150 active:scale-95 shadow-sm flex items-center gap-2"
           >
-            <Sparkles className="w-3.5 h-3.5 text-brand" />
-            AI Analysis
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+            AI Lead Insights
           </Link>
           <button
             onClick={() => setCsvModalOpen(true)}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors flex items-center gap-2"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] transition-all duration-150 active:scale-95 shadow-sm flex items-center gap-2"
           >
             <Upload className="w-3.5 h-3.5" />
             Import CSV
           </button>
           <button
             onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black transition-all shadow-md shadow-brand/20 flex items-center gap-2"
+            className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2 transition-all duration-150 active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            Add Lead
+            + Add Student Enrollment
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm flex items-center gap-3">
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-          {['', 'NEW', 'CONTACTED', 'INTERESTED', 'QUALIFIED', 'NOT_INTERESTED', 'DNC'].map((s) => (
+      <div className="space-y-3 bg-white border border-[#EBE6DC] p-4 rounded-2xl shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Qualification Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+            <span className="text-stone-500 font-semibold mr-1 text-[11px] uppercase tracking-wider">Filter:</span>
+            {[
+              { id: '', label: 'ALL' },
+              { id: 'NEW', label: 'NEW' },
+              { id: 'CONTACTED', label: 'CONTACTED' },
+              { id: 'QUALIFIED', label: 'QUALIFIED' },
+              { id: 'CLOSED', label: 'CLOSED' },
+            ].map((q) => (
+              <button
+                key={q.id}
+                onClick={() => setStatusFilter(q.id)}
+                className={`px-3 py-1.5 rounded-xl font-semibold whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                  statusFilter === q.id
+                    ? 'bg-[#18181B] text-white shadow-sm'
+                    : 'bg-[#FAF7F2] border border-[#EBE6DC] text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search */}
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <input
+              type="text"
+              placeholder="Search student enrollments by name, company, or phone..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="px-4 py-2 text-xs rounded-xl bg-[#FAF7F2] border border-[#E2DDD5] text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] w-72"
+            />
             <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
-                statusFilter === s
-                  ? 'bg-brand text-black font-semibold'
-                  : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
-              }`}
+              type="submit"
+              className="p-2 rounded-xl bg-[#18181B] text-white hover:bg-black transition-colors"
             >
-              {s ? s.replace('_', ' ') : 'All Leads'}
+              <Search className="w-4 h-4" />
             </button>
-          ))}
+          </form>
         </div>
 
-        {/* Search */}
-        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-          <input
-            type="text"
-            placeholder="Search leads..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-brand w-48"
-          />
-          <button
-            type="submit"
-            className="p-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-        </form>
+        {/* Secondary filters: Status & Campaign */}
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#EBE6DC] text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-stone-500">Qualification:</span>
+            <select
+              value={qualificationFilter}
+              onChange={(e) => setQualificationFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#E2DDD5] text-stone-700 focus:outline-none focus:border-[#FF6A00]"
+            >
+              <option value="">All Qualifications</option>
+              <option value="HOT">🔥 Hot</option>
+              <option value="WARM">☀️ Warm</option>
+              <option value="COLD">❄️ Cold</option>
+              <option value="CALLBACK_REQUESTED">📞 Callback</option>
+              <option value="APPOINTMENT_REQUESTED">📅 Appt Requested</option>
+              <option value="NOT_INTERESTED">Not Interested</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-stone-500">Campaign:</span>
+            <select
+              value={campaignFilter}
+              onChange={(e) => setCampaignFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#E2DDD5] text-stone-700 focus:outline-none focus:border-[#FF6A00] max-w-xs"
+            >
+              <option value="">All Campaigns</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(statusFilter || qualificationFilter || campaignFilter || searchQuery) && (
+            <button
+              onClick={() => {
+                setStatusFilter('');
+                setQualificationFilter('');
+                setCampaignFilter('');
+                setSearchQuery('');
+              }}
+              className="text-[#FF6A00] hover:underline text-[11px] ml-auto font-semibold"
+            >
+              Reset all filters
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Leads Table */}
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-zinc-400">Loading leads...</p>
+          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
+          <p className="text-sm text-stone-500">Loading verified enrollments...</p>
         </div>
       ) : leads.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl bg-zinc-900/20">
-          <Users2 className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
-          <h3 className="text-base font-medium text-zinc-300">No leads found</h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1 mb-5">
-            Add your customer database or upload a CSV file to begin calling campaigns.
+        <div className="py-20 text-center border border-[#EBE6DC] rounded-3xl bg-white shadow-sm flex flex-col items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-[#FAF7F2] flex items-center justify-center mb-4">
+            <Users2 className="w-8 h-8 text-stone-400" />
+          </div>
+          <h3 className="text-lg font-bold text-stone-900">No Student Enrollments Found</h3>
+          <p className="text-xs text-stone-500 max-w-sm mx-auto mt-1 mb-6">
+            Add your first contact or connect your website inbound forms to initiate automated qualification
           </p>
           <div className="flex items-center justify-center gap-3">
             <button
               onClick={() => setAddModalOpen(true)}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow"
+              className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm transition-all duration-150 active:scale-95"
             >
-              Add Lead
+              + Add Student Enrollment
             </button>
             <button
               onClick={() => setCsvModalOpen(true)}
-              className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white"
+              className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] shadow-sm transition-all duration-150 active:scale-95"
             >
-              Upload CSV
+              Import CSV
             </button>
           </div>
         </div>
       ) : (
-        <div className="border border-zinc-800 rounded-xl overflow-hidden bg-[#121215]">
+        <div className="border border-[#EBE6DC] rounded-2xl overflow-hidden bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-zinc-900/80 text-zinc-400 border-b border-zinc-800 uppercase font-semibold text-[10px]">
+              <thead className="bg-[#FAF7F2] text-stone-600 border-b border-[#EBE6DC] uppercase font-bold text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Lead Name</th>
-                  <th className="py-3 px-4">Phone (Masked)</th>
-                  <th className="py-3 px-4">Email</th>
+                  <th className="py-3 px-4">Indian Phone (Masked)</th>
+                  <th className="py-3 px-4">Qualification</th>
+                  <th className="py-3 px-4">Calling Status</th>
+                  <th className="py-3 px-4">Consent</th>
                   <th className="py-3 px-4">Campaign</th>
-                  <th className="py-3 px-4">Qualification / Status</th>
-                  <th className="py-3 px-4">Created Date</th>
+                  <th className="py-3 px-4">Source</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-[#EBE6DC]">
                 {leads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-zinc-800/30 text-zinc-300 transition-colors">
-                    <td className="py-3 px-4 font-medium text-white whitespace-nowrap">
-                      {lead.full_name}
+                  <tr
+                    key={lead.id}
+                    onClick={() => handleOpenLeadDrawer(lead.id)}
+                    className="hover:bg-[#FAF7F2] text-stone-700 transition-colors cursor-pointer group"
+                  >
+                    <td className="py-3 px-4 font-semibold text-stone-900 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span>{lead.full_name}</span>
+                        {lead.notes && (
+                          <span title="Has follow-up notes" className="text-stone-400">
+                            <FileText className="w-3 h-3 text-[#FF6A00]" />
+                          </span>
+                        )}
+                      </div>
+                      {lead.email && <div className="text-[11px] text-stone-400 font-normal">{lead.email}</div>}
                     </td>
-                    <td className="py-3 px-4 font-mono text-zinc-300 whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono text-stone-700 whitespace-nowrap">
                       {lead.maskedPhone}
                     </td>
-                    <td className="py-3 px-4 text-zinc-400 whitespace-nowrap">
-                      {lead.email || '—'}
+                    <td className="py-3 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        value={lead.qualification_status || 'UNQUALIFIED'}
+                        onChange={(e) => handleQualificationChange(lead.id, e.target.value)}
+                        className="text-[10px] font-bold uppercase rounded-lg px-2 py-1 bg-[#FAF7F2] border border-[#E2DDD5] text-stone-800 focus:outline-none focus:border-[#FF6A00]"
+                      >
+                        <option value="UNQUALIFIED">Unqualified</option>
+                        <option value="HOT">🔥 Hot</option>
+                        <option value="WARM">☀️ Warm</option>
+                        <option value="COLD">❄️ Cold</option>
+                        <option value="CALLBACK_REQUESTED">📞 Callback</option>
+                        <option value="APPOINTMENT_REQUESTED">📅 Appt Requested</option>
+                        <option value="NOT_INTERESTED">Not Interested</option>
+                      </select>
                     </td>
-                    <td className="py-3 px-4 text-zinc-400 whitespace-nowrap">
-                      {lead.campaign_name || 'Direct Import'}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
+                    <td className="py-3 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <select
                         value={lead.status}
                         onChange={(e) => handleStatusChange(lead.id, e.target.value)}
-                        className={`text-[10px] font-bold uppercase rounded px-2 py-1 bg-zinc-900 border border-zinc-700 focus:outline-none ${
+                        className={`text-[10px] font-bold uppercase rounded-lg px-2 py-1 bg-[#FAF7F2] border border-[#E2DDD5] focus:outline-none ${
                           lead.status === 'QUALIFIED'
-                            ? 'text-emerald-400 border-emerald-500/30'
+                            ? 'text-[#00B853] border-emerald-300 font-bold'
                             : lead.status === 'INTERESTED'
-                            ? 'text-amber-400 border-amber-500/30'
+                            ? 'text-[#FF6A00] border-orange-300 font-bold'
                             : lead.status === 'CONTACTED'
-                            ? 'text-blue-400 border-blue-500/30'
+                            ? 'text-blue-600 border-blue-300'
                             : lead.status === 'NOT_INTERESTED' || lead.status === 'DNC'
-                            ? 'text-rose-400 border-rose-500/30'
-                            : 'text-zinc-300'
+                            ? 'text-rose-600 border-rose-300'
+                            : 'text-stone-700'
                         }`}
                       >
                         <option value="NEW">NEW</option>
+                        <option value="QUEUED">QUEUED</option>
                         <option value="CONTACTED">CONTACTED</option>
                         <option value="INTERESTED">INTERESTED</option>
                         <option value="QUALIFIED">QUALIFIED</option>
@@ -382,22 +790,401 @@ export default function LeadsPage() {
                         <option value="DNC">DNC (DO NOT CALL)</option>
                       </select>
                     </td>
-                    <td className="py-3 px-4 text-zinc-500 whitespace-nowrap">
-                      {new Date(lead.created_at).toLocaleDateString()}
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {getConsentBadge(lead.consent_status)}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleDeleteLead(lead.id, lead.full_name)}
-                        className="p-1.5 rounded hover:bg-rose-500/20 text-zinc-500 hover:text-rose-400 transition-colors"
-                        title="Delete lead"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <td className="py-3 px-4 text-stone-500 whitespace-nowrap">
+                      {lead.campaign_name || <span className="text-stone-400">Direct / None</span>}
+                    </td>
+                    <td className="py-3 px-4 text-stone-400 text-[11px] whitespace-nowrap">
+                      {lead.source || 'MANUAL'}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleOpenLeadDrawer(lead.id)}
+                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                          title="View lead profile & history"
+                        >
+                          Profile
+                          <ChevronRight className="w-3 h-3 text-stone-400" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteLead(lead.id, lead.full_name)}
+                          className="p-1.5 rounded-lg hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors"
+                          title="Delete lead"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="p-3 bg-[#FAF7F2] border-t border-[#EBE6DC] text-xs text-stone-500 flex items-center justify-between">
+            <span>Showing {leads.length} of {totalLeads} total leads</span>
+            <span className="text-[11px] text-stone-400">Click any row to open lead profile, call history, and notes.</span>
+          </div>
+        </div>
+      )}
+
+      {/* Lead Profile Drawer / Modal */}
+      {selectedLeadId && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex justify-end animate-in fade-in duration-200">
+          <div className="bg-white border-l border-[#EBE6DC] w-full max-w-2xl h-full flex flex-col shadow-2xl relative animate-in slide-in-from-right duration-200">
+            {/* Header */}
+            <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-stone-900 text-lg">
+                    {loadingDetail ? 'Loading...' : leadDetail?.full_name}
+                  </h3>
+                  {leadDetail && getQualificationBadge(leadDetail.qualification_status)}
+                </div>
+                <p className="text-xs text-stone-500 mt-0.5 font-mono">
+                  {leadDetail?.maskedPhone} • {leadDetail?.email || 'No email registered'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSelectedLeadId(null)}
+                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Actions Bar */}
+            <div className="p-4 bg-white border-b border-[#EBE6DC] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-stone-600">Agent:</span>
+                <select
+                  value={dispatchAgentId}
+                  onChange={(e) => setDispatchAgentId(e.target.value)}
+                  className="px-2.5 py-1 text-xs rounded-lg bg-[#FAF7F2] border border-[#E2DDD5] text-stone-800 focus:outline-none focus:border-[#FF6A00]"
+                >
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                onClick={handleDispatchCall}
+                disabled={dispatchingCall}
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#00B853] hover:bg-[#00A148] text-white shadow-sm flex items-center gap-2 transition-all duration-150 active:scale-95 disabled:opacity-50"
+              >
+                {dispatchingCall ? (
+                  <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <PhoneCall className="w-3.5 h-3.5" />
+                )}
+                Call Lead Now
+              </button>
+            </div>
+
+            {/* Dispatch Feedback Notice */}
+            {dispatchMessage && (
+              <div
+                className={`p-3 text-xs border-b ${
+                  dispatchMessage.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/20 text-rose-300'
+                }`}
+              >
+                {dispatchMessage.text}
+              </div>
+            )}
+
+            {/* Navigation Tabs */}
+            <div className="flex items-center gap-1 px-5 border-b border-zinc-800 bg-zinc-900/20 text-xs font-medium">
+              {[
+                { id: 'profile', label: 'Overview & Profile', icon: FileText },
+                { id: 'notes', label: `Notes (${leadDetail?.notesList?.length || 0})`, icon: MessageSquare },
+                { id: 'calls', label: `Calls (${leadDetail?.calls?.length || 0})`, icon: PhoneCall },
+                { id: 'appointments', label: `Appointments (${leadDetail?.appointments?.length || 0})`, icon: Calendar },
+                { id: 'activities', label: `Timeline (${leadDetail?.activities?.length || 0})`, icon: History },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setDrawerTab(tab.id as any)}
+                    className={`py-3 px-3 flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
+                      drawerTab === tab.id
+                        ? 'border-brand text-brand font-semibold'
+                        : 'border-transparent text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Drawer Body Content */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {loadingDetail ? (
+                <div className="py-20 flex flex-col items-center justify-center space-y-2">
+                  <RotateCw className="w-6 h-6 text-brand animate-spin" />
+                  <p className="text-xs text-zinc-500">Loading lead records...</p>
+                </div>
+              ) : !leadDetail ? (
+                <p className="text-xs text-zinc-500">Lead profile unavailable</p>
+              ) : (
+                <>
+                  {/* TAB 1: OVERVIEW & PROFILE */}
+                  {drawerTab === 'profile' && (
+                    <div className="space-y-5 text-xs">
+                      {/* Grid Stats */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Consent Status</span>
+                          <div className="mt-1 flex items-center justify-between">
+                            {getConsentBadge(leadDetail.consent_status)}
+                            <button
+                              onClick={async () => {
+                                const newConsent =
+                                  leadDetail.consent_status === 'CONSENT_GRANTED'
+                                    ? 'REVOKED'
+                                    : 'CONSENT_GRANTED';
+                                await fetch(`/api/leads/${leadDetail.id}`, {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ consentStatus: newConsent }),
+                                });
+                                handleOpenLeadDrawer(leadDetail.id);
+                                fetchLeads();
+                              }}
+                              className="text-[10px] text-zinc-400 hover:text-brand underline"
+                            >
+                              Toggle
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Campaign</span>
+                          <span className="text-white font-medium block mt-1">
+                            {leadDetail.campaign_name || 'Direct / Unassigned'}
+                          </span>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Source</span>
+                          <span className="text-zinc-300 font-medium block mt-1">{leadDetail.source || 'MANUAL'}</span>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Created Date</span>
+                          <span className="text-zinc-300 font-medium block mt-1">
+                            {new Date(leadDetail.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Custom Dynamic Variables */}
+                      <div>
+                        <h4 className="font-semibold text-white mb-2 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-brand" /> Dynamic CRM Variables
+                        </h4>
+                        {Object.keys(leadDetail.dynamic_variables || {}).length === 0 ? (
+                          <div className="p-3 rounded-lg bg-zinc-900/50 border border-zinc-800 text-zinc-500 text-[11px]">
+                            No dynamic variables configured for this lead.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            {Object.entries(leadDetail.dynamic_variables).map(([key, val]) => (
+                              <div key={key} className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
+                                <span className="text-[10px] text-zinc-500 uppercase font-mono block">{key}</span>
+                                <span className="text-zinc-200 font-medium">{String(val)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Primary Note Preview */}
+                      {leadDetail.notes && (
+                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                          <span className="text-[10px] text-brand uppercase font-semibold block mb-1">Latest Follow-up Note</span>
+                          <p className="text-zinc-300 whitespace-pre-wrap">{leadDetail.notes}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 2: NOTES & FOLLOW-UPS */}
+                  {drawerTab === 'notes' && (
+                    <div className="space-y-4">
+                      {/* Add Note Form */}
+                      <form onSubmit={handleAddNote} className="space-y-2">
+                        <textarea
+                          rows={3}
+                          placeholder="Add customer follow-up notes, call remarks, property preference..."
+                          value={newNoteContent}
+                          onChange={(e) => setNewNoteContent(e.target.value)}
+                          className="w-full p-3 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-brand"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={addingNote || !newNoteContent.trim()}
+                            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow disabled:opacity-50 flex items-center gap-1.5"
+                          >
+                            {addingNote ? <RotateCw className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                            Save Note
+                          </button>
+                        </div>
+                      </form>
+
+                      {/* Notes List */}
+                      <div className="space-y-2.5 pt-2">
+                        {(leadDetail.notesList || []).length === 0 ? (
+                          <p className="text-xs text-zinc-500 py-6 text-center">No notes added yet.</p>
+                        ) : (
+                          leadDetail.notesList?.map((n) => (
+                            <div key={n.id} className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-1">
+                              <p className="text-zinc-200 whitespace-pre-wrap">{n.content}</p>
+                              <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1">
+                                <span>{n.author_name ? `By ${n.author_name}` : 'Staff Note'}</span>
+                                <span>{new Date(n.created_at).toLocaleString()}</span>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 3: CALL HISTORY */}
+                  {drawerTab === 'calls' && (
+                    <div className="space-y-3">
+                      {(leadDetail.calls || []).length === 0 ? (
+                        <div className="py-10 text-center text-xs text-zinc-500">
+                          <PhoneCall className="w-8 h-8 mx-auto mb-2 text-zinc-600" />
+                          No calls recorded yet for this lead.
+                        </div>
+                      ) : (
+                        leadDetail.calls?.map((c) => (
+                          <div key={c.id} className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-white flex items-center gap-1.5">
+                                <PhoneCall className="w-3.5 h-3.5 text-brand" />
+                                {c.direction} Call • {c.agent_name || 'AI Assistant'}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  c.status === 'COMPLETED'
+                                    ? 'bg-emerald-500/10 text-emerald-400'
+                                    : c.status === 'FAILED'
+                                    ? 'bg-rose-500/10 text-rose-400'
+                                    : 'bg-zinc-800 text-zinc-300'
+                                }`}
+                              >
+                                {c.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-4 text-[11px] text-zinc-400">
+                              <span>Duration: {c.duration_seconds}s</span>
+                              <span>Telephony Charge: ₹{c.billableAmountInr.toFixed(2)}</span>
+                              <span>{new Date(c.created_at).toLocaleString()}</span>
+                            </div>
+
+                            {c.summary && (
+                              <p className="text-[11px] text-zinc-300 bg-zinc-950 p-2 rounded border border-zinc-800/80">
+                                <strong className="text-brand">Summary:</strong> {c.summary}
+                              </p>
+                            )}
+
+                            {c.recording_url && (
+                              <div className="pt-1">
+                                <a
+                                  href={c.recording_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
+                                >
+                                  <ExternalLink className="w-3 h-3" /> Play Call Recording
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 4: APPOINTMENTS */}
+                  {drawerTab === 'appointments' && (
+                    <div className="space-y-3">
+                      {(leadDetail.appointments || []).length === 0 ? (
+                        <div className="py-10 text-center text-xs text-zinc-500">
+                          <Calendar className="w-8 h-8 mx-auto mb-2 text-zinc-600" />
+                          No appointments booked yet for this contact.
+                        </div>
+                      ) : (
+                        leadDetail.appointments?.map((app) => (
+                          <div key={app.id} className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-white">{app.title}</span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                {app.status}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-400">
+                              Scheduled: {new Date(app.start_time).toLocaleString()} – {new Date(app.end_time).toLocaleTimeString()}
+                            </p>
+                            {app.description && <p className="text-zinc-300 text-[11px]">{app.description}</p>}
+                            {app.meeting_link && (
+                              <a
+                                href={app.meeting_link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-brand hover:underline flex items-center gap-1 text-[11px]"
+                              >
+                                Join Meeting <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 5: TIMELINE & ACTIVITIES */}
+                  {drawerTab === 'activities' && (
+                    <div className="space-y-3">
+                      {(leadDetail.activities || []).length === 0 ? (
+                        <p className="text-xs text-zinc-500 py-6 text-center">No activity history recorded.</p>
+                      ) : (
+                        leadDetail.activities?.map((act) => (
+                          <div key={act.id} className="flex gap-3 text-xs border-l-2 border-zinc-800 pl-3 py-1">
+                            <div>
+                              <p className="text-zinc-200 font-medium">{act.description}</p>
+                              <div className="flex items-center gap-2 text-[10px] text-zinc-500 mt-0.5">
+                                <span className="font-mono text-brand uppercase">{act.activity_type}</span>
+                                <span>•</span>
+                                <span>{new Date(act.created_at).toLocaleString()}</span>
+                                {act.author_name && <span>• by {act.author_name}</span>}
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -405,7 +1192,7 @@ export default function LeadsPage() {
       {/* Add Single Lead Modal */}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setAddModalOpen(false)}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
@@ -413,45 +1200,125 @@ export default function LeadsPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-semibold text-white text-base mb-1">Add Lead</h3>
-            <p className="text-xs text-zinc-400 mb-4">Add a prospective customer contact</p>
+            <h3 className="font-semibold text-white text-base mb-1">Add Lead Manually</h3>
+            <p className="text-xs text-zinc-400 mb-4">
+              Add a contact with strict Indian phone number validation (+91) and consent recording.
+            </p>
 
             <form onSubmit={handleAddSingleLead} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Full Name</label>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Ramesh Kulkarni"
+                  placeholder="e.g. Rajesh Kumar"
                   value={newFullName}
                   onChange={(e) => setNewFullName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Indian Phone Number</label>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Indian Mobile Number *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-zinc-500 font-mono">+91</span>
+                  <span className="absolute left-3 top-2 text-xs text-zinc-500 font-mono">+91</span>
                   <input
                     type="tel"
                     required
                     placeholder="9876543210"
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
-                    className="w-full pl-12 pr-3 py-2 text-sm rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full pl-12 pr-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <p className="text-[10px] text-zinc-500 mt-1">Normalized automatically to strict E.164 (+91XXXXXXXXXX).</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Email (Optional)</label>
+                  <input
+                    type="email"
+                    placeholder="customer@example.com"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Campaign</label>
+                  <select
+                    value={newCampaignId}
+                    onChange={(e) => setNewCampaignId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  >
+                    <option value="">No Campaign (Direct)</option>
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Initial Qualification</label>
+                  <select
+                    value={newQualification}
+                    onChange={(e) => setNewQualification(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  >
+                    <option value="UNQUALIFIED">Unqualified</option>
+                    <option value="HOT">🔥 Hot</option>
+                    <option value="WARM">☀️ Warm</option>
+                    <option value="COLD">❄️ Cold</option>
+                    <option value="CALLBACK_REQUESTED">📞 Callback Requested</option>
+                    <option value="APPOINTMENT_REQUESTED">📅 Appointment Requested</option>
+                    <option value="NOT_INTERESTED">Not Interested</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Source Tag</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Website, Referral, Direct"
+                    value={newSource}
+                    onChange={(e) => setNewSource(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
 
+              {/* Consent Checkbox */}
+              <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={newConsentConfirmed}
+                    onChange={(e) => setNewConsentConfirmed(e.target.checked)}
+                    className="mt-0.5 rounded border-zinc-700 bg-zinc-950 text-brand focus:ring-0"
+                  />
+                  <div>
+                    <span className="font-semibold text-white">Explicit Customer Consent Obtained</span>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Confirm this customer has opted in for telephonic communications under TRAI guidelines.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Email (Optional)</label>
-                <input
-                  type="email"
-                  placeholder="ramesh@example.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                <label className="block text-xs font-medium text-zinc-300 mb-1">Follow-up Note (Optional)</label>
+                <textarea
+                  rows={2}
+                  placeholder="Notes regarding budget, preferences or previous conversation..."
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
                 />
               </div>
 
@@ -485,7 +1352,7 @@ export default function LeadsPage() {
       {/* CSV Import Modal */}
       {csvModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setCsvModalOpen(false)}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
@@ -499,30 +1366,91 @@ export default function LeadsPage() {
               </div>
               <div>
                 <h3 className="font-semibold text-white text-base">Bulk Lead CSV Import</h3>
-                <p className="text-xs text-zinc-400">Paste CSV data directly or import list</p>
+                <p className="text-xs text-zinc-400">Paste CSV with automatic duplicate detection & validation</p>
               </div>
             </div>
 
             <form onSubmit={handleImportCsv} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  CSV Content (Header row required)
+                  CSV Data (Header row required)
                 </label>
                 <textarea
-                  rows={8}
+                  rows={6}
                   required
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   className="w-full p-3 text-xs font-mono rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 focus:outline-none focus:border-brand"
                 />
                 <p className="text-[11px] text-zinc-500 mt-1">
-                  Supports custom dynamic variable columns (e.g. budget, city, property_type).
+                  Supported headers: <code className="text-zinc-300">fullName, phone, email, qualification, [custom CRM fields]</code>.
                 </p>
               </div>
 
-              {csvError && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
-                  {csvError}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300 mb-1">Assign to Campaign</label>
+                  <select
+                    value={csvCampaignId}
+                    onChange={(e) => setCsvCampaignId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  >
+                    <option value="">No Campaign (Direct)</option>
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center pt-5">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={csvSkipDuplicates}
+                      onChange={(e) => setCsvSkipDuplicates(e.target.checked)}
+                      className="rounded border-zinc-700 bg-zinc-950 text-brand"
+                    />
+                    Skip duplicate phone numbers
+                  </label>
+                </div>
+              </div>
+
+              {/* Statutory Consent Affirmation */}
+              <div className="p-3 rounded-lg bg-zinc-900/90 border border-amber-500/20 space-y-1">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={csvConsentConfirmed}
+                    onChange={(e) => setCsvConsentConfirmed(e.target.checked)}
+                    className="mt-0.5 rounded border-zinc-700 bg-zinc-950 text-brand focus:ring-0"
+                  />
+                  <div>
+                    <span className="font-semibold text-amber-300">Affirm Customer Consent</span>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      I confirm that these contacts have consented to telephonic communication.
+                      If unchecked, contacts will be stored as <code className="text-zinc-300">PENDING_CONSENT</code>.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {csvResultNotice && (
+                <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
+                  {csvResultNotice}
+                </div>
+              )}
+
+              {/* Row-Level CSV Errors Report */}
+              {csvErrorsList.length > 0 && (
+                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 max-h-36 overflow-y-auto space-y-1 text-xs">
+                  <span className="font-semibold text-rose-300 block mb-1">Row-level issues detected:</span>
+                  {csvErrorsList.map((err, i) => (
+                    <div key={i} className="text-rose-400 text-[11px]">
+                      Row {err.row}: {err.error} {err.phone ? `(${err.phone})` : ''}
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -532,7 +1460,7 @@ export default function LeadsPage() {
                   onClick={() => setCsvModalOpen(false)}
                   className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-800 text-zinc-300"
                 >
-                  Cancel
+                  Close
                 </button>
                 <button
                   type="submit"

@@ -17,6 +17,29 @@ CREATE TABLE IF NOT EXISTS public.users (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
+-- 8a. LEAD ACTIVITIES TABLE
+CREATE TABLE IF NOT EXISTS public.lead_activities (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    activity_type VARCHAR(50) NOT NULL,
+    description TEXT NOT NULL,
+    performed_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 8b. LEAD NOTES TABLE
+CREATE TABLE IF NOT EXISTS public.lead_notes (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
 -- 2. ORGANIZATIONS TABLE (TENANTS)
 CREATE TABLE IF NOT EXISTS public.organizations (
     id VARCHAR(100) PRIMARY KEY,
@@ -31,6 +54,7 @@ CREATE TABLE IF NOT EXISTS public.organizations (
     contact_phone VARCHAR(50),
     website VARCHAR(255),
     address TEXT,
+    logo_url TEXT,
     telephony_rate_per_min NUMERIC(10, 2) NOT NULL DEFAULT 3.50,
     balance_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
     reserved_balance_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
@@ -85,6 +109,7 @@ CREATE TABLE IF NOT EXISTS public.agents (
     sync_status VARCHAR(50) NOT NULL DEFAULT 'DRAFT' CHECK (sync_status IN ('DRAFT', 'SYNCED', 'PENDING', 'FAILED', 'MISMATCH', 'UNSUPPORTED', 'UNVERIFIABLE')),
     canonical_config JSONB NOT NULL DEFAULT '{}'::jsonb,
     prompt_canvas TEXT,
+    raw_prompt TEXT,
     inbound_welcome_message TEXT,
     outbound_welcome_message TEXT,
     pronunciation_dict JSONB DEFAULT '{}'::jsonb,
@@ -132,6 +157,14 @@ CREATE TABLE IF NOT EXISTS public.campaigns (
     total_leads INT NOT NULL DEFAULT 0,
     completed_leads INT NOT NULL DEFAULT 0,
     success_count INT NOT NULL DEFAULT 0,
+    calling_days JSONB DEFAULT '["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"]'::jsonb,
+    daily_start_time VARCHAR(10) DEFAULT '09:00',
+    daily_end_time VARCHAR(10) DEFAULT '21:00',
+    max_attempts_per_lead INT NOT NULL DEFAULT 2,
+    retry_delay_minutes INT NOT NULL DEFAULT 60,
+    retry_on_unanswered BOOLEAN NOT NULL DEFAULT TRUE,
+    retry_on_busy BOOLEAN NOT NULL DEFAULT TRUE,
+    retry_on_failed BOOLEAN NOT NULL DEFAULT FALSE,
     config JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
@@ -146,6 +179,14 @@ CREATE TABLE IF NOT EXISTS public.leads (
     phone_e164 VARCHAR(50) NOT NULL,
     email VARCHAR(255),
     status VARCHAR(50) NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'QUEUED', 'CONTACTED', 'INTERESTED', 'QUALIFIED', 'NOT_INTERESTED', 'NEEDS_REVIEW', 'DNC')),
+    qualification_status VARCHAR(50) DEFAULT 'UNQUALIFIED' CHECK (qualification_status IN ('HOT', 'WARM', 'COLD', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'NOT_INTERESTED', 'UNQUALIFIED', 'NEEDS_REVIEW')),
+    consent_status VARCHAR(50) DEFAULT 'PENDING_CONSENT' CHECK (consent_status IN ('CONSENT_GRANTED', 'PENDING_CONSENT', 'REVOKED', 'EXEMPT')),
+    consent_recorded_at TIMESTAMPTZ,
+    consent_source VARCHAR(100),
+    source VARCHAR(100) DEFAULT 'MANUAL',
+    notes TEXT,
+    call_attempts INT NOT NULL DEFAULT 0,
+    last_dispatched_at TIMESTAMPTZ,
     dynamic_variables JSONB DEFAULT '{}'::jsonb,
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
@@ -238,6 +279,21 @@ CREATE TABLE IF NOT EXISTS public.knowledge_documents (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
+-- 12b. KNOWLEDGE CHUNKS TABLE
+CREATE TABLE IF NOT EXISTS public.knowledge_chunks (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    document_id VARCHAR(100) NOT NULL REFERENCES public.knowledge_documents(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    chunk_index INT NOT NULL,
+    chunk_text TEXT NOT NULL,
+    token_count INT DEFAULT 0,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    CONSTRAINT uq_doc_chunk UNIQUE (document_id, chunk_index)
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON public.knowledge_chunks(document_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_org ON public.knowledge_chunks(organization_id);
+
 -- INDEXES FOR MULTI-TENANT PERFORMANCE & ISOLATION
 CREATE INDEX IF NOT EXISTS idx_users_email ON public.users(email);
 CREATE INDEX IF NOT EXISTS idx_org_members_org ON public.organization_members(organization_id);
@@ -251,3 +307,71 @@ CREATE INDEX IF NOT EXISTS idx_call_records_exec ON public.call_records(bolna_ex
 CREATE INDEX IF NOT EXISTS idx_credit_trans_org ON public.credit_transactions(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_appointments_org ON public.appointments(organization_id, start_time ASC);
 CREATE INDEX IF NOT EXISTS idx_knowledge_docs_org ON public.knowledge_documents(organization_id);
+
+-- 13. INVOICES TABLE
+CREATE TABLE IF NOT EXISTS public.invoices (
+    id VARCHAR(100) PRIMARY KEY,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    invoice_number VARCHAR(50) UNIQUE NOT NULL,
+    billing_cycle VARCHAR(20) DEFAULT 'MONTHLY',
+    period_start TIMESTAMPTZ NOT NULL,
+    period_end TIMESTAMPTZ NOT NULL,
+    total_calls INT DEFAULT 0,
+    connected_calls INT DEFAULT 0,
+    billable_seconds INT DEFAULT 0,
+    billable_minutes INT DEFAULT 0,
+    provider_cost_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    margin_amount_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    subtotal_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    tax_rate_percent NUMERIC(5, 2) DEFAULT 18.00,
+    tax_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    tax_breakdown JSONB DEFAULT '[]'::jsonb,
+    total_amount_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    amount_paid_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    outstanding_balance_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    status VARCHAR(30) DEFAULT 'ISSUED',
+    issue_date TIMESTAMPTZ DEFAULT NOW(),
+    due_date TIMESTAMPTZ NOT NULL,
+    grace_period_end TIMESTAMPTZ,
+    paid_at TIMESTAMPTZ,
+    payment_reference VARCHAR(100),
+    itemized_charges JSONB DEFAULT '[]'::jsonb,
+    pricing_snapshot JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 14. ADMIN PRICING CONFIGURATION
+CREATE TABLE IF NOT EXISTS public.billing_pricing_configs (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) REFERENCES public.organizations(id) ON DELETE CASCADE,
+    margin_per_minute_inr NUMERIC(10, 4) NOT NULL DEFAULT 1.0000,
+    billing_cycle VARCHAR(20) NOT NULL DEFAULT 'MONTHLY',
+    payment_terms_days INT NOT NULL DEFAULT 7,
+    grace_period_days INT NOT NULL DEFAULT 3,
+    tax_rate_percent NUMERIC(5, 2) NOT NULL DEFAULT 18.00,
+    tax_type VARCHAR(50) NOT NULL DEFAULT 'GST_18',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 15. INVOICE PAYMENTS LEDGER
+CREATE TABLE IF NOT EXISTS public.invoice_payments (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    invoice_id VARCHAR(100) NOT NULL REFERENCES public.invoices(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    amount_inr NUMERIC(12, 4) NOT NULL,
+    payment_method VARCHAR(50) NOT NULL DEFAULT 'NEFT',
+    payment_reference VARCHAR(100) NOT NULL,
+    notes TEXT,
+    recorded_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_org ON public.invoices(organization_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON public.invoices(status);
+CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON public.invoice_payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoice_payments_org ON public.invoice_payments(organization_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_credit_tx_unique_settlement ON public.credit_transactions (call_record_id, type) WHERE type = 'SETTLEMENT' AND call_record_id IS NOT NULL;

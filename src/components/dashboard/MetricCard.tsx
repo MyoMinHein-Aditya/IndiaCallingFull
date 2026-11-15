@@ -9,7 +9,7 @@ interface MetricCardProps {
   unit?: string;
   description?: string;
   icon: LucideIcon;
-  variant?: 'default' | 'success' | 'warning' | 'danger' | 'brand';
+  variant?: 'default' | 'success' | 'warning' | 'danger' | 'brand' | 'teal';
 }
 
 export function MetricCard({
@@ -21,28 +21,29 @@ export function MetricCard({
   variant = 'default',
 }: MetricCardProps) {
   const iconColors = {
-    default: 'text-zinc-400 bg-zinc-800/60 border-zinc-700/40',
-    success: 'text-emerald-400 bg-emerald-950/40 border-emerald-800/40',
-    warning: 'text-amber-400 bg-amber-950/40 border-amber-800/40',
-    danger: 'text-rose-400 bg-rose-950/40 border-rose-800/40',
-    brand: 'text-brand bg-brand/10 border-brand/20',
+    default: 'text-stone-500 bg-stone-100 border-stone-200',
+    success: 'text-[#00B853] bg-emerald-50 border-emerald-200',
+    warning: 'text-amber-600 bg-amber-50 border-amber-200',
+    danger: 'text-rose-600 bg-rose-50 border-rose-200',
+    brand: 'text-[#FF6A00] bg-orange-50 border-orange-200',
+    teal: 'text-teal-600 bg-teal-50 border-teal-200',
   };
 
   return (
-    <div className="bg-[#121214] border border-zinc-800/80 rounded-xl p-4 flex flex-col justify-between hover:border-zinc-700/80 transition-all shadow-sm">
+    <div className="bg-white border border-[#EBE6DC] rounded-2xl p-4 flex flex-col justify-between hover:border-orange-200/80 hover:shadow-md transition-all duration-200 shadow-sm">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-zinc-400 uppercase tracking-wider">{title}</span>
-        <div className={`p-2 rounded-lg border ${iconColors[variant]}`}>
+        <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">{title}</span>
+        <div className={`p-2 rounded-xl border ${iconColors[variant]} transition-transform duration-200 hover:scale-105`}>
           <Icon className="w-4 h-4 shrink-0" />
         </div>
       </div>
       <div className="mt-3">
-        <div className="text-2xl font-bold tracking-tight text-white flex items-baseline gap-1">
+        <div className="text-2xl font-bold tracking-tight text-stone-900 flex items-baseline gap-1">
           <span>{value}</span>
-          {unit && <span className="text-xs font-normal text-zinc-500">{unit}</span>}
+          {unit && <span className="text-xs font-normal text-stone-400">{unit}</span>}
         </div>
         {description && (
-          <p className="text-[11px] text-zinc-500 mt-1">{description}</p>
+          <p className="text-[11px] text-stone-400 mt-1 truncate">{description}</p>
         )}
       </div>
     </div>

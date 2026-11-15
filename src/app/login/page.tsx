@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
-import { ToastProvider, useToast } from '@/components/ui/Toast';
+import { Lock, Mail, ArrowRight, Sparkles } from 'lucide-react';
+import { useToast } from '@/components/ui/Toast';
+import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 
-function LoginForm() {
+export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
@@ -41,100 +42,104 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-brand/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#FAF7F2] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Background soft glow */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-orange-100/50 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="flex justify-center mb-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-brand to-amber-500 flex items-center justify-center font-bold text-black text-xl shadow-xl shadow-brand/20">
-            IC
-          </div>
-        </div>
-        <h2 className="text-center text-2xl font-bold tracking-tight text-white">
-          Sign in to India Calling
+      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 flex flex-col items-center">
+        <Link href="/" className="mb-4 transition-transform duration-200 hover:scale-105">
+          <IndiaCallingLogo size="lg" />
+        </Link>
+        <h2 className="text-center text-2xl font-bold tracking-tight text-stone-900">
+          Sign in to Your Voice Portal
         </h2>
-        <p className="mt-1 text-center text-xs text-zinc-400">
-          Enterprise Multi-Tenant AI Voice Calling Control Plane
+        <p className="mt-1 text-center text-xs text-stone-500">
+          Autonomous Conversational Voice Agent Infrastructure
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 sm:px-0">
-        <div className="bg-[#121214] py-8 px-6 sm:px-8 border border-zinc-800/80 rounded-2xl shadow-2xl">
-          <form className="space-y-4" onSubmit={handleSubmit}>
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+        <div className="bg-white py-8 px-6 shadow-[0_10px_30px_rgba(0,0,0,0.04)] sm:rounded-[24px] sm:px-10 border border-[#EBE6DC]">
+          <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Work Email Address
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+                Business Email <span className="text-[#FF6A00]">*</span>
               </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+              <div className="mt-1.5 relative rounded-xl">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                  <Mail className="h-4 w-4" />
+                </div>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-2.5 bg-white border border-[#E2DDD5] rounded-xl text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
                   placeholder="name@company.com"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Password
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600">
+                Password <span className="text-[#FF6A00]">*</span>
               </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+              <div className="mt-1.5 relative rounded-xl">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                  <Lock className="h-4 w-4" />
+                </div>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-2.5 bg-white border border-[#E2DDD5] rounded-xl text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
                   placeholder="••••••••"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
                 />
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full mt-2 py-2.5 px-4 rounded-lg bg-brand hover:bg-brand-hover text-black font-semibold text-sm transition-all shadow-lg shadow-brand/20 flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              {loading ? (
-                <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>Sign In to Dashboard</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <div className="flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 cursor-pointer text-stone-600">
+                <input
+                  type="checkbox"
+                  className="rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-[#FF6A00]"
+                />
+                Remember me
+              </label>
+              <a href="#" className="font-medium text-[#FF6A00] hover:text-[#E55F00] transition-colors">
+                Forgot password?
+              </a>
+            </div>
+
+            <div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-[#18181B] hover:bg-black transition-all duration-150 active:scale-[0.98] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <span>Sign In to Workspace</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-zinc-800/80 text-center">
-            <p className="text-xs text-zinc-400">
-              New business organization?{' '}
-              <Link href="/register" className="font-semibold text-brand hover:underline">
-                Create an Organization
+          <div className="mt-6 pt-5 border-t border-[#EBE6DC] text-center">
+            <p className="text-xs text-stone-500">
+              Don&apos;t have an account?{' '}
+              <Link href="/register" className="font-semibold text-[#FF6A00] hover:text-[#E55F00] transition-colors">
+                Register Workspace
               </Link>
             </p>
           </div>
         </div>
-
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-zinc-500">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Strict Multi-Tenant Isolation & Role-Based Access Control</span>
-        </div>
       </div>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <ToastProvider>
-      <LoginForm />
-    </ToastProvider>
   );
 }

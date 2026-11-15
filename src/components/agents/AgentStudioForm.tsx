@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import { REAL_ESTATE_EXTRACTION_SCHEMA } from '@/lib/services/extractionService';
 import { DEFAULT_INDIAN_PRONUNCIATION_RULES, PRONUNCIATION_TEST_LIBRARY } from '@/lib/services/pronunciationService';
+import { SinglePromptBuilder } from './SinglePromptBuilder';
+import type { ExtractedAgentConfiguration } from '@/lib/services/promptBuilderService';
 
 interface AgentStudioFormProps {
   initialData?: any;
@@ -47,6 +49,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Single Prompt Source (Phase 2)
+  const [rawPrompt, setRawPrompt] = useState(
+    initialData?.raw_prompt ||
+    initialData?.canonical_config?.rawPrompt ||
+    initialData?.canonical_config?.originalPrompt ||
+    ''
+  );
 
   // -------------------------------------------------------------
   // TAB 1: AGENT IDENTITY & PROMPT CANVAS
@@ -127,6 +137,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const [temperature, setTemperature] = useState(initialData?.canonical_config?.temperature ?? 0.2);
   const [maxTokens, setMaxTokens] = useState(initialData?.canonical_config?.maxTokens ?? 250);
   const [knowledgeDocs, setKnowledgeDocs] = useState<any[]>([]);
+  const [associatedKnowledgeIds, setAssociatedKnowledgeIds] = useState<string[]>(
+    initialData?.canonical_config?.knowledgeDocIds ||
+    initialData?.canonical_config?.associatedKnowledgeIds ||
+    []
+  );
 
   // -------------------------------------------------------------
   // TAB 3: LANGUAGES, VOICE & PRONUNCIATION
@@ -316,6 +331,85 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     }
   };
 
+  // Apply configuration generated from Single Prompt Builder
+  const handleApplyPromptConfig = (cfg: ExtractedAgentConfiguration) => {
+    setName(cfg.name);
+    setDescription(cfg.description);
+    setAgentPurpose(cfg.agentPurpose);
+    setAgentType(cfg.agentType);
+    setAgentMode(cfg.agentMode);
+    setBusinessRole(cfg.businessRole);
+    setPersonality(cfg.personality);
+    setTone(cfg.tone);
+    setSpeakingStyle(cfg.speakingStyle);
+    setFormality(cfg.formality);
+    setWarmth(cfg.warmth);
+    setOutboundWelcome(cfg.outboundWelcomeMessage);
+    setInboundWelcome(cfg.inboundWelcomeMessage);
+    setClosingMessage(cfg.closingMessage);
+    setUnresponsiveCheckMessage(cfg.unresponsiveCheckMessage);
+
+    // 9 Structured Canvas Sections
+    setSectionIdentity(cfg.canvasSections.identityDemeanour || '');
+    setSectionStarter(cfg.canvasSections.conversationStarter || '');
+    setSectionFlow(cfg.canvasSections.conversationFlow || '');
+    setSectionBusinessRules(cfg.canvasSections.businessRules || '');
+    setSectionKnowledge(cfg.canvasSections.knowledgeInfo || '');
+    setSectionQualification(cfg.canvasSections.qualificationInstructions || '');
+    setSectionGuardrails(cfg.canvasSections.guardrails || '');
+    setSectionClosing(cfg.canvasSections.closing || '');
+    setSectionHangup(cfg.canvasSections.hangupInstructions || '');
+
+    // Intelligence & Voice
+    setLlmProvider(cfg.llmProvider);
+    setLlmModel(cfg.llmModel);
+    setTemperature(cfg.temperature);
+    setMaxTokens(cfg.maxTokens);
+    setPrimaryLanguage(cfg.primaryLanguage);
+    setVoiceProvider(cfg.voiceProvider);
+    setVoiceId(cfg.voiceId);
+    setSpeakingRate(cfg.speakingRate);
+
+    // Calling & Timings
+    setMaxCallDuration(cfg.maxCallDuration);
+    setSilenceTimeout(cfg.silenceTimeout);
+    setEndpointingDelayMs(cfg.endpointingMs);
+    setInterruptionSensitivity(cfg.interruptionSensitivity);
+    setWordsBeforeInterruption(cfg.wordsBeforeInterruption);
+    setTranscriberKeywords(cfg.transcriberKeywords);
+
+    // Tools & Calendar
+    setEnableAppointmentTool(cfg.appointmentIntent.enabled);
+    setEnableTransferTool(cfg.humanHandoff.enabled);
+    if (cfg.humanHandoff.transferNumber) setTransferNumber(cfg.humanHandoff.transferNumber);
+    if (cfg.humanHandoff.transferPrompt) setTransferPrompt(cfg.humanHandoff.transferPrompt);
+
+    // Pronunciation Dictionary
+    setPronunciationList(
+      Object.entries(cfg.pronunciationDict).map(([term, phonetic]) => ({
+        term,
+        phonetic,
+      }))
+    );
+
+    // Extractions Schema
+    setExtractions(
+      cfg.extractions.map((e) => ({
+        name: e.name,
+        label: e.label || e.name,
+        dataType: e.dataType,
+        required: e.required,
+        description: e.description,
+      }))
+    );
+
+    // Store raw prompt
+    setRawPrompt(cfg.rawPrompt);
+
+    setSaveSuccess('Single Prompt configuration extracted & applied to Studio! Review each tab below and save.');
+    setActiveTab(0);
+  };
+
   // Save Agent Handler
   const handleSaveAgent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -404,6 +498,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
           transferPrompt: enableTransferTool ? transferPrompt : undefined,
         },
         extractions,
+        knowledgeDocIds: associatedKnowledgeIds,
+        rawPrompt,
+        originalPrompt: rawPrompt,
       };
 
       const payload = {
@@ -412,6 +509,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         objective: agentPurpose,
         agentType,
         agentMode,
+        rawPrompt,
+        raw_prompt: rawPrompt,
         primaryLanguage,
         voiceProvider,
         voiceId,
@@ -521,6 +620,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         </div>
       )}
 
+      {/* AI Single Prompt Builder (Phase 2 Enhancement) */}
+      <SinglePromptBuilder
+        initialPrompt={rawPrompt}
+        onApplyConfig={handleApplyPromptConfig}
+        agentMode={agentMode}
+        isEdit={isEdit}
+      />
+
       {/* 8 Navigation Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-zinc-800 pb-2 scrollbar-none">
         {tabs.map((tab) => {
@@ -555,6 +662,23 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               <Bot className="w-4 h-4 text-brand" />
               Agent Identity & Persona
             </h4>
+
+            {rawPrompt && (
+              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2 text-amber-300">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-medium">Single Prompt Source:</span>
+                  <span className="text-zinc-300 italic truncate max-w-xl">"{rawPrompt}"</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="text-amber-400 hover:underline shrink-0 text-[11px] ml-2"
+                >
+                  Edit Prompt Above ↑
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
@@ -874,31 +998,95 @@ ${sectionHangup}`}
 
             {/* Knowledge Base Documents */}
             <div className="pt-4 border-t border-zinc-800 space-y-3">
-              <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand" />
-                Organization Knowledge Base Documents
-              </h4>
-              <p className="text-xs text-zinc-400">
-                Documents are organization-isolated and indexed into Bolna knowledge retrieval.
-              </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-brand" />
+                    Associate Knowledge Sources with this Agent
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Select which organization knowledge documents ground this agent&apos;s voice responses.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/dashboard/knowledge')}
+                  className="text-xs text-brand hover:underline font-medium flex items-center gap-1"
+                >
+                  Manage Knowledge Base ↗
+                </button>
+              </div>
 
               <div className="space-y-2">
                 {knowledgeDocs.length === 0 ? (
-                  <div className="p-4 rounded-lg bg-zinc-900/40 border border-zinc-800 text-xs text-zinc-400 text-center">
-                    No documents uploaded yet. You can upload PDFs, DOCXs, or TXT files under Knowledge Base.
+                  <div className="p-4 rounded-lg bg-zinc-900/40 border border-zinc-800 text-xs text-zinc-400 text-center space-y-1">
+                    <p>No documents uploaded yet in this organization.</p>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/dashboard/knowledge')}
+                      className="text-brand hover:underline text-xs font-semibold"
+                    >
+                      Upload PDFs, FAQs, or Website URLs in Knowledge Base →
+                    </button>
                   </div>
                 ) : (
-                  knowledgeDocs.map((doc: any) => (
-                    <div key={doc.id} className="p-3 rounded-lg bg-zinc-900/60 border border-zinc-800 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-semibold text-white">{doc.title}</span>
-                        <span className="text-zinc-500 ml-2">({doc.file_type || 'text'})</span>
+                  knowledgeDocs.map((doc: any) => {
+                    const isChecked = associatedKnowledgeIds.includes(doc.id);
+                    const chunkCount = doc.chunk_count || doc.metadata?.chunkCount || 0;
+                    const errorMsg = doc.metadata?.error;
+
+                    return (
+                      <div
+                        key={doc.id}
+                        className={`p-3 rounded-lg border flex items-center justify-between text-xs transition-colors ${
+                          isChecked
+                            ? 'bg-zinc-900/90 border-brand/40 text-white'
+                            : 'bg-zinc-900/40 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                        }`}
+                      >
+                        <label className="flex items-center gap-3 cursor-pointer flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setAssociatedKnowledgeIds((prev) => [...prev, doc.id]);
+                              } else {
+                                setAssociatedKnowledgeIds((prev) => prev.filter((id) => id !== doc.id));
+                              }
+                            }}
+                            className="rounded border-zinc-700 text-brand focus:ring-0"
+                          />
+                          <div>
+                            <span className="font-semibold text-white">{doc.title}</span>
+                            <span className="text-zinc-500 ml-2 font-mono text-[11px]">
+                              ({doc.metadata?.sourceType?.toUpperCase() || doc.file_type || 'TEXT'})
+                            </span>
+                            {errorMsg && (
+                              <p className="text-[11px] text-rose-400 mt-0.5">Error: {errorMsg}</p>
+                            )}
+                          </div>
+                        </label>
+
+                        <div className="flex items-center gap-2">
+                          {doc.status === 'INDEXED' ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              INDEXED ({chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'})
+                            </span>
+                          ) : doc.status === 'PROCESSING' ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                              <RotateCw className="w-3 h-3 animate-spin" />
+                              PROCESSING
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                              FAILED
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {doc.status || 'INDEXED'}
-                      </span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
