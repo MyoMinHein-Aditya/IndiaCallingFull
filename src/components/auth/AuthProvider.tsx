@@ -40,6 +40,7 @@ interface AuthContextType {
   organization: AuthOrganization | null;
   membership: AuthMembership | null;
   loading: boolean;
+  error: string | null;
   isAuthenticated: boolean;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
@@ -57,11 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [organization, setOrganization] = useState<AuthOrganization | null>(null);
   const [membership, setMembership] = useState<AuthMembership | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const hasFetchedRef = useRef(false);
 
   const fetchSession = useCallback(async (force = false) => {
-    // If we already have authenticated session and not forced, reuse existing state
-    if (!force && hasFetchedRef.current && user && organization) {
+    // If we already fetched authenticated session and not forced, reuse existing state
+    if (!force && hasFetchedRef.current) {
       setLoading(false);
       return;
     }
@@ -87,23 +89,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(data.user);
       setOrganization(data.organization);
       setMembership(data.membership);
+      setAuthError(null);
       hasFetchedRef.current = true;
     } catch (err: any) {
       setUser(null);
       setOrganization(null);
       setMembership(null);
       hasFetchedRef.current = false;
+      setAuthError(err.message || 'Authentication failed');
 
-      // If 401 and currently in /dashboard, redirect to /login cleanly
-      if (err.status === 401 && pathname?.startsWith('/dashboard')) {
-        // Clear cookie client-side as safeguard
+      // If unauthorized, forbidden, or session invalid in /dashboard, redirect to /login
+      if ((err.status === 401 || err.status === 403) && pathname?.startsWith('/dashboard')) {
         document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
         router.replace('/login');
       }
     } finally {
       setLoading(false);
     }
-  }, [pathname, router, user, organization]);
+  }, [pathname, router]);
 
   useEffect(() => {
     fetchSession();
@@ -134,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         organization,
         membership,
         loading,
+        error: authError,
         isAuthenticated: !!user && !!organization,
         refreshAuth,
         logout,

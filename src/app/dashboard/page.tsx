@@ -34,7 +34,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
 
 export default function DashboardPage() {
-  const { user, organization, membership, loading: authLoading } = useAuth();
+  const { user, organization, membership, loading: authLoading, refreshAuth } = useAuth();
   const { toast } = useToast();
   const [metrics, setMetrics] = useState<any>(null);
   const [loadingMetrics, setLoadingMetrics] = useState(true);
@@ -87,7 +87,7 @@ export default function DashboardPage() {
     }
   }, [organization, dateRange, fetchSummary]);
 
-  if (authLoading || !user || !organization || !membership) {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -95,6 +95,38 @@ export default function DashboardPage() {
           <p className="text-xs text-stone-500 font-medium tracking-wider uppercase">
             Loading India Calling Workspace...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !organization || !membership) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
+        <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+            <XCircle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-stone-900">Session Expired or Unable to Load Workspace</h3>
+            <p className="text-xs text-stone-500 mt-1">
+              Could not retrieve user or organization profile. Please sign in again.
+            </p>
+          </div>
+          <div className="flex gap-2 justify-center pt-2">
+            <button
+              onClick={() => refreshAuth()}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 transition"
+            >
+              Retry
+            </button>
+            <Link
+              href="/login"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white transition"
+            >
+              Sign In
+            </Link>
+          </div>
         </div>
       </div>
     );

@@ -82,83 +82,88 @@ export async function getAuthContext(
   }
 
   // Validate directly against persistent database to guarantee fresh tenant context
-  const res = await query(
-    `
-    SELECT 
-      u.id AS user_id,
-      u.email,
-      u.full_name,
-      u.phone,
-      u.is_active AS user_active,
-      u.created_at AS user_created_at,
-      o.id AS org_id,
-      o.name AS org_name,
-      o.legal_name AS org_legal_name,
-      o.slug AS org_slug,
-      o.industry AS org_industry,
-      o.display_name AS org_display_name,
-      o.logo_url AS org_logo_url,
-      o.telephony_rate_per_min,
-      o.balance_inr,
-      o.reserved_balance_inr,
-      o.business_profile,
-      o.is_active AS org_active,
-      o.created_at AS org_created_at,
-      om.role AS member_role,
-      om.permissions AS member_permissions,
-      om.is_active AS member_active,
-      om.created_at AS member_joined_at
-    FROM public.users u
-    JOIN public.organization_members om ON om.user_id = u.id AND om.organization_id = $2
-    JOIN public.organizations o ON o.id = om.organization_id
-    WHERE u.id = $1
-    LIMIT 1;
-    `,
-    [decoded.userId, decoded.organizationId]
-  );
+  try {
+    const res = await query(
+      `
+      SELECT 
+        u.id AS user_id,
+        u.email,
+        u.full_name,
+        u.phone,
+        u.is_active AS user_active,
+        u.created_at AS user_created_at,
+        o.id AS org_id,
+        o.name AS org_name,
+        o.legal_name AS org_legal_name,
+        o.slug AS org_slug,
+        o.industry AS org_industry,
+        o.display_name AS org_display_name,
+        o.logo_url AS org_logo_url,
+        o.telephony_rate_per_min,
+        o.balance_inr,
+        o.reserved_balance_inr,
+        o.business_profile,
+        o.is_active AS org_active,
+        o.created_at AS org_created_at,
+        om.role AS member_role,
+        om.permissions AS member_permissions,
+        om.is_active AS member_active,
+        om.created_at AS member_joined_at
+      FROM public.users u
+      JOIN public.organization_members om ON om.user_id = u.id AND om.organization_id = $2
+      JOIN public.organizations o ON o.id = om.organization_id
+      WHERE u.id = $1
+      LIMIT 1;
+      `,
+      [decoded.userId, decoded.organizationId]
+    );
 
-  if (res.rowCount === 0) {
+    if (res.rowCount === 0) {
+      return null;
+    }
+
+    const row = res.rows[0];
+
+    if (!row.user_active || !row.org_active || !row.member_active) {
+      return null;
+    }
+
+    return {
+      user: {
+        id: row.user_id,
+        email: row.email,
+        fullName: row.full_name,
+        phone: row.phone,
+        createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
+        isActive: Boolean(row.user_active),
+      },
+      organization: {
+        id: row.org_id,
+        name: row.org_name,
+        legalName: row.org_legal_name || row.org_name,
+        slug: row.org_slug,
+        industry: row.org_industry,
+        displayName: row.org_display_name,
+        logoUrl: row.org_logo_url || undefined,
+        telephonyRatePerMin: parseFloat(row.telephony_rate_per_min),
+        balanceInr: parseFloat(row.balance_inr),
+        reservedBalanceInr: parseFloat(row.reserved_balance_inr),
+        businessProfile: row.business_profile || {},
+        createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
+        isActive: Boolean(row.org_active),
+      },
+      membership: {
+        role: row.member_role as UserRole,
+        permissions: Array.isArray(row.member_permissions)
+          ? row.member_permissions
+          : [],
+        joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
+      },
+    };
+  } catch (dbErr) {
+    console.error('getAuthContext query error:', dbErr);
     return null;
   }
-
-  const row = res.rows[0];
-
-  if (!row.user_active || !row.org_active || !row.member_active) {
-    return null;
-  }
-
-  return {
-    user: {
-      id: row.user_id,
-      email: row.email,
-      fullName: row.full_name,
-      phone: row.phone,
-      createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
-      isActive: Boolean(row.user_active),
-    },
-    organization: {
-      id: row.org_id,
-      name: row.org_name,
-      legalName: row.org_legal_name || row.org_name,
-      slug: row.org_slug,
-      industry: row.org_industry,
-      displayName: row.org_display_name,
-      logoUrl: row.org_logo_url || undefined,
-      telephonyRatePerMin: parseFloat(row.telephony_rate_per_min),
-      balanceInr: parseFloat(row.balance_inr),
-      reservedBalanceInr: parseFloat(row.reserved_balance_inr),
-      businessProfile: row.business_profile || {},
-      createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
-      isActive: Boolean(row.org_active),
-    },
-    membership: {
-      role: row.member_role as UserRole,
-      permissions: Array.isArray(row.member_permissions)
-        ? row.member_permissions
-        : [],
-      joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
-    },
-  };
 }
 
 export async function requireAuth(
