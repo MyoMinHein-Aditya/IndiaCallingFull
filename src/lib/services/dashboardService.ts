@@ -1,0 +1,285 @@
+import { query } from '../db/db';
+import { getCachedOrFetch, buildCacheKey } from '../redis/cache';
+
+export interface DashboardMetrics {
+  totalCalls: number;
+  successfulCalls: number;
+  failedCalls: number;
+  cancelledCalls: number;
+  rejectedCalls: number;
+  noAnswer: number;
+  queuedCalls: number;
+  activeCalls: number;
+  totalDuration: number;
+  totalLeads: number;
+  interestedLeads: number;
+  qualifiedLeads: number;
+  appointments: number;
+  totalAgents: number;
+  activeAgents: number;
+  callOutcomes: { status: string; count: number }[];
+  callVolumeTrends: { date: string; calls: number; duration: number }[];
+  leadConversion: { status: string; count: number }[];
+  agentPerformance: { agentId: string; name: string; totalCalls: number; successfulCalls: number; totalDuration: number }[];
+  recentActivity: any[];
+  campaignSummaries: any[];
+}
+
+async function queryDashboardMetricsFromDb(
+  organizationId: string,
+  dateRange: 'today' | '7d' | '30d' | 'all' = '30d'
+): Promise<DashboardMetrics> {
+  // Determine date filter clause
+  let dateClause = '';
+  if (dateRange === 'today') {
+    dateClause = "AND c.created_at >= date_trunc('day', timezone('utc', now()))";
+  } else if (dateRange === '7d') {
+    dateClause = "AND c.created_at >= timezone('utc', now()) - INTERVAL '7 days'";
+  } else if (dateRange === '30d') {
+    dateClause = "AND c.created_at >= timezone('utc', now()) - INTERVAL '30 days'";
+  }
+
+  // Execute all 10 analytical queries concurrently in parallel
+  const [
+    callAggRes,
+    leadAggRes,
+    apptRes,
+    agentAggRes,
+    outcomeRes,
+    trendsRes,
+    leadConvRes,
+    agentPerfRes,
+    recentActRes,
+    campaignRes,
+  ] = await Promise.all([
+    // 1. Call aggregates
+    query(
+      `
+      SELECT
+        COUNT(*)::int AS total_calls,
+        COUNT(CASE WHEN c.status = 'COMPLETED' THEN 1 END)::int AS successful_calls,
+        COUNT(CASE WHEN c.status = 'FAILED' THEN 1 END)::int AS failed_calls,
+        COUNT(CASE WHEN c.status = 'CANCELLED' THEN 1 END)::int AS cancelled_calls,
+        COUNT(CASE WHEN c.status = 'REJECTED' THEN 1 END)::int AS rejected_calls,
+        COUNT(CASE WHEN c.status = 'NO_ANSWER' THEN 1 END)::int AS no_answer_calls,
+        COUNT(CASE WHEN c.status IN ('INITIATED', 'RINGING') THEN 1 END)::int AS queued_calls,
+        COUNT(CASE WHEN c.status = 'IN_PROGRESS' THEN 1 END)::int AS active_calls,
+        COALESCE(SUM(c.duration_seconds), 0)::int AS total_duration
+      FROM public.call_records c
+      WHERE c.organization_id = $1 ${dateClause};
+      `,
+      [organizationId]
+    ),
+
+    // 2. Leads aggregates
+    query(
+      `
+      SELECT
+        COUNT(*)::int AS total_leads,
+        COUNT(CASE WHEN status = 'INTERESTED' THEN 1 END)::int AS interested_leads,
+        COUNT(CASE WHEN status = 'QUALIFIED' THEN 1 END)::int AS qualified_leads
+      FROM public.leads
+      WHERE organization_id = $1;
+      `,
+      [organizationId]
+    ),
+
+    // 3. Appointments aggregate
+    query(
+      `
+      SELECT COUNT(*)::int AS appointments
+      FROM public.appointments
+      WHERE organization_id = $1;
+      `,
+      [organizationId]
+    ),
+
+    // 4. Agents aggregates
+    query(
+      `
+      SELECT
+        COUNT(*)::int AS total_agents,
+        COUNT(CASE WHEN is_active = TRUE THEN 1 END)::int AS active_agents
+      FROM public.agents
+      WHERE organization_id = $1;
+      `,
+      [organizationId]
+    ),
+
+    // 5. Call outcome breakdown
+    query(
+      `
+      SELECT status, COUNT(*)::int AS count
+      FROM public.call_records c
+      WHERE c.organization_id = $1 ${dateClause}
+      GROUP BY status
+      ORDER BY count DESC;
+      `,
+      [organizationId]
+    ),
+
+    // 6. Call volume trends (grouped by day)
+    query(
+      `
+      SELECT 
+        to_char(c.created_at, 'YYYY-MM-DD') AS date,
+        COUNT(*)::int AS calls,
+        COALESCE(SUM(c.duration_seconds), 0)::int AS duration
+      FROM public.call_records c
+      WHERE c.organization_id = $1 ${dateClause}
+      GROUP BY to_char(c.created_at, 'YYYY-MM-DD')
+      ORDER BY date ASC;
+      `,
+      [organizationId]
+    ),
+
+    // 7. Lead conversion breakdown
+    query(
+      `
+      SELECT status, COUNT(*)::int AS count
+      FROM public.leads
+      WHERE organization_id = $1
+      GROUP BY status
+      ORDER BY count DESC;
+      `,
+      [organizationId]
+    ),
+
+    // 8. Agent performance
+    query(
+      `
+      SELECT 
+        a.id AS "agentId",
+        a.name,
+        COUNT(c.id)::int AS "totalCalls",
+        COUNT(CASE WHEN c.status = 'COMPLETED' THEN 1 END)::int AS "successfulCalls",
+        COALESCE(SUM(c.duration_seconds), 0)::int AS "totalDuration"
+      FROM public.agents a
+      LEFT JOIN public.call_records c ON c.agent_id = a.id
+      WHERE a.organization_id = $1
+      GROUP BY a.id, a.name
+      ORDER BY "totalCalls" DESC
+      LIMIT 10;
+      `,
+      [organizationId]
+    ),
+
+    // 9. Recent activity from audit_logs
+    query(
+      `
+      SELECT 
+        a.id,
+        a.action,
+        a.resource_type,
+        a.resource_id,
+        a.details,
+        a.created_at,
+        u.full_name AS user_name,
+        u.email AS user_email
+      FROM public.audit_logs a
+      LEFT JOIN public.users u ON u.id = a.user_id
+      WHERE a.organization_id = $1
+      ORDER BY a.created_at DESC
+      LIMIT 10;
+      `,
+      [organizationId]
+    ),
+
+    // 10. Campaign summaries
+    query(
+      `
+      SELECT 
+        cp.id,
+        cp.name,
+        cp.status,
+        cp.total_leads,
+        cp.completed_leads,
+        cp.success_count,
+        cp.created_at,
+        a.name AS agent_name
+      FROM public.campaigns cp
+      LEFT JOIN public.agents a ON a.id = cp.agent_id
+      WHERE cp.organization_id = $1
+      ORDER BY cp.created_at DESC
+      LIMIT 5;
+      `,
+      [organizationId]
+    ),
+  ]);
+
+  const callStats = callAggRes.rows[0] || {
+    total_calls: 0,
+    successful_calls: 0,
+    failed_calls: 0,
+    cancelled_calls: 0,
+    rejected_calls: 0,
+    no_answer_calls: 0,
+    queued_calls: 0,
+    active_calls: 0,
+    total_duration: 0,
+  };
+
+  const leadStats = leadAggRes.rows[0] || {
+    total_leads: 0,
+    interested_leads: 0,
+    qualified_leads: 0,
+  };
+
+  const appointmentsCount = apptRes.rows[0]?.appointments || 0;
+
+  const agentStats = agentAggRes.rows[0] || {
+    total_agents: 0,
+    active_agents: 0,
+  };
+
+  return {
+    totalCalls: callStats.total_calls,
+    successfulCalls: callStats.successful_calls,
+    failedCalls: callStats.failed_calls,
+    cancelledCalls: callStats.cancelled_calls,
+    rejectedCalls: callStats.rejected_calls,
+    noAnswer: callStats.no_answer_calls,
+    queuedCalls: callStats.queued_calls,
+    activeCalls: callStats.active_calls,
+    totalDuration: callStats.total_duration,
+    totalLeads: leadStats.total_leads,
+    interestedLeads: leadStats.interested_leads,
+    qualifiedLeads: leadStats.qualified_leads,
+    appointments: appointmentsCount,
+    totalAgents: agentStats.total_agents,
+    activeAgents: agentStats.active_agents,
+    callOutcomes: outcomeRes.rows,
+    callVolumeTrends: trendsRes.rows,
+    leadConversion: leadConvRes.rows,
+    agentPerformance: agentPerfRes.rows,
+    recentActivity: recentActRes.rows,
+    campaignSummaries: campaignRes.rows,
+  };
+}
+
+export async function getDashboardMetrics(
+  organizationId: string,
+  dateRange: 'today' | '7d' | '30d' | 'all' = '30d',
+  skipCache = false
+): Promise<{ metrics: DashboardMetrics; source: 'redis' | 'memory' | 'database'; latencyMs: number }> {
+  const cacheKey = buildCacheKey(organizationId, 'dashboard', dateRange);
+
+  if (skipCache) {
+    const start = Date.now();
+    const data = await queryDashboardMetricsFromDb(organizationId, dateRange);
+    return { metrics: data, source: 'database', latencyMs: Date.now() - start };
+  }
+
+  // 15 seconds TTL for dashboard aggregates (per Task 3 specifications)
+  const result = await getCachedOrFetch(
+    cacheKey,
+    () => queryDashboardMetricsFromDb(organizationId, dateRange),
+    { ttlSeconds: 15 }
+  );
+
+  return {
+    metrics: result.data,
+    source: result.source,
+    latencyMs: result.latencyMs,
+  };
+}
