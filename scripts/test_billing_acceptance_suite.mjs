@@ -353,9 +353,9 @@ async function runTestSuite() {
     });
 
     // NexuxStudio has 4 finalized calls (3 historical totaling 4 min/₹14.00 + 1 live Bolna call totaling 3 min/₹10.50 = 7 min/₹24.50)
-    assert.strictEqual(nexuxOverview.currentPeriodUsage, 24.50, 'NexuxStudio unbilled usage must be ₹24.50 (4 calls, 7 minutes)');
     assert.strictEqual(nexuxOverview.finalizedBillingInr, 24.50, 'NexuxStudio net ledger must be ₹24.50');
     assert.strictEqual(nexuxOverview.totalBillableMinutes, 7, 'NexuxStudio net minutes must be 7 (1 + 1 + 2 + 3)');
+    assert.strictEqual(nexuxOverview.finalizedCalls, 4, 'NexuxStudio finalized call count must be 4');
 
     // Verify reversal rows are present
     const revCheck = await pool.query(

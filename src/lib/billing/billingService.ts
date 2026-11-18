@@ -315,7 +315,7 @@ export class BillingService {
     await this.ensureSchema();
 
     const orgRes = await db.query(
-      `SELECT id, name, billing_mode, credit_limit_inr, unbilled_usage_inr, calling_suspended, suspension_reason 
+      `SELECT id, name, is_active, billing_mode, credit_limit_inr, unbilled_usage_inr, calling_suspended, suspension_reason 
        FROM public.organizations WHERE id = $1`,
       [organizationId]
     );
@@ -325,6 +325,10 @@ export class BillingService {
     }
 
     const org = orgRes.rows[0];
+    if (org.is_active === false) {
+      return { allowed: false, reason: 'Organization is currently deactivated by platform administration.' };
+    }
+
     const creditLimit = parseFloat(org.credit_limit_inr || '25000');
     const unbilledUsage = parseFloat(org.unbilled_usage_inr || '0');
 
