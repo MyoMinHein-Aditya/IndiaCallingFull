@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { bolnaService, compareConfiguration } from '@/lib/services/bolnaService';
+import { generateCorrelationId, logServerError, logServerInfo } from '@/lib/utils/structuredLogger';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync_check');
+
   try {
     const session = await requireSession(request);
     const { id: agentId } = await params;
@@ -17,17 +20,20 @@ export async function GET(
     );
 
     if (agentRes.rowCount === 0) {
-      return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Agent not found', correlationId }, { status: 404 });
     }
 
     const agent = agentRes.rows[0];
     const bolnaAgentId = agent.bolna_agent_id;
 
-    if (!bolnaAgentId || bolnaAgentId.startsWith('agent_') || bolnaAgentId.startsWith('local-')) {
+    if (!bolnaAgentId || bolnaAgentId.startsWith('agent_') || bolnaAgentId.startsWith('local-') || bolnaAgentId.startsWith('mock-')) {
       return NextResponse.json({
+        success: false,
         synced: false,
+        syncStatus: agent.sync_status || 'DRAFT',
         message: 'Agent has not been synchronized with Bolna Voice AI Cloud.',
         parity: null,
+        correlationId,
       });
     }
 
@@ -35,11 +41,13 @@ export async function GET(
     const bolnaLookup = await bolnaService.getAgentFromBolna(bolnaAgentId);
     if (!bolnaLookup.success || !bolnaLookup.agent) {
       return NextResponse.json({
+        success: false,
         synced: false,
         statusCode: bolnaLookup.statusCode,
         error: bolnaLookup.error || 'Failed to fetch agent from Bolna Cloud',
         parity: null,
-      });
+        correlationId,
+      }, { status: bolnaLookup.statusCode || 502 });
     }
 
     // Run field-level parity comparison
@@ -47,16 +55,18 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
+      synced: true,
       agentId,
       bolnaAgentId,
       syncStatus: agent.sync_status,
       lastSyncedAt: agent.last_synced_at,
       parity,
+      correlationId,
     });
   } catch (error: any) {
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
-      { error: error.message || 'Failed to check synchronization status' },
+      { error: error.message || 'Failed to check synchronization status', correlationId },
       { status: statusCode }
     );
   }
@@ -66,6 +76,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync');
+
   try {
     const session = await requireSession(request);
     const { id: agentId } = await params;
@@ -76,7 +88,7 @@ export async function POST(
     );
 
     if (agentRes.rowCount === 0) {
-      return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Agent not found', correlationId }, { status: 404 });
     }
 
     const agent = agentRes.rows[0];
@@ -92,9 +104,9 @@ export async function POST(
 
     // Handle Reverse Synchronization from Bolna Cloud back to India Calling
     if (isReverseSync) {
-      if (!agent.bolna_agent_id) {
+      if (!agent.bolna_agent_id || agent.bolna_agent_id.startsWith('local-')) {
         return NextResponse.json(
-          { error: 'Cannot reverse-sync an agent without an external Bolna Agent ID.' },
+          { error: 'Cannot reverse-sync an agent without an external Bolna Agent ID.', correlationId },
           { status: 400 }
         );
       }
@@ -102,7 +114,7 @@ export async function POST(
       const reverseRes = await bolnaService.reverseSyncAgent(agent.bolna_agent_id);
       if (!reverseRes.success || !reverseRes.extractedConfig) {
         return NextResponse.json(
-          { error: reverseRes.error || 'Failed to reverse sync agent from Bolna.' },
+          { error: reverseRes.error || 'Failed to reverse sync agent from Bolna.', correlationId },
           { status: 502 }
         );
       }
@@ -149,10 +161,12 @@ export async function POST(
 
       return NextResponse.json({
         success: true,
+        synced: true,
         message: 'Agent successfully reverse-synchronized from Bolna Cloud into India Calling.',
         extractedConfig: ext,
         unsupportedFields: reverseRes.unsupportedFields,
         syncStatus: 'SYNCED',
+        correlationId,
       });
     }
 
@@ -165,6 +179,9 @@ export async function POST(
         agentMode: agent.agent_mode,
         objective: agent.objective,
         promptCanvas: agent.prompt_canvas,
+        welcomeMessage: agent.agent_mode === 'INBOUND' ? agent.inbound_welcome_message : agent.outbound_welcome_message,
+        inboundWelcomeMessage: agent.inbound_welcome_message,
+        outboundWelcomeMessage: agent.outbound_welcome_message,
         primaryLanguage: agent.primary_language,
         voiceProvider: agent.voice_provider,
         voiceId: agent.voice_id,
@@ -181,7 +198,16 @@ export async function POST(
     );
 
     let parity = null;
-    if (syncResult.success && syncResult.bolnaAgentId) {
+    const isLiveSync = Boolean(
+      syncResult.success &&
+      syncResult.synced &&
+      syncResult.bolnaAgentId &&
+      !syncResult.bolnaAgentId.startsWith('local-') &&
+      !syncResult.bolnaAgentId.startsWith('mock-') &&
+      !syncResult.bolnaAgentId.startsWith('agent_')
+    );
+
+    if (isLiveSync) {
       await db.query(
         `UPDATE public.agents
          SET bolna_agent_id = $1,
@@ -198,28 +224,78 @@ export async function POST(
       if (verifyRes.success && verifyRes.agent) {
         parity = compareConfiguration(canonicalConfig, verifyRes.agent);
       }
-    } else {
-      await db.query(
-        `UPDATE public.agents
-         SET sync_status = 'FAILED',
-             sync_error = $1,
-             updated_at = NOW()
-         WHERE id = $2 AND organization_id = $3`,
-        [syncResult.error || 'Synchronization failed', agentId, session.organizationId]
-      );
+
+      logServerInfo({
+        correlationId,
+        route: `/api/agents/${agentId}/sync`,
+        method: 'POST',
+        category: 'BOLNA_API',
+        infoCode: 'AGENT_SYNCED_LIVE',
+        message: 'Agent synchronized and verified with Bolna Cloud.',
+        organizationId: session.organizationId,
+        userId: session.userId,
+        details: { agentId, bolnaAgentId: syncResult.bolnaAgentId, parityScore: parity?.parityPercentage },
+      });
+
+      return NextResponse.json({
+        success: true,
+        synced: true,
+        syncStatus: 'SYNCED',
+        bolnaAgentId: syncResult.bolnaAgentId,
+        message: 'Agent successfully synchronized with Bolna Voice AI Cloud.',
+        parity,
+        correlationId,
+      });
     }
 
-    return NextResponse.json({
-      success: syncResult.success,
-      syncStatus: syncResult.syncStatus,
-      bolnaAgentId: syncResult.bolnaAgentId || agent.bolna_agent_id,
-      message: syncResult.message || (syncResult.success ? 'Synchronized with Bolna Cloud' : syncResult.error),
-      parity,
+    // Handle Local Draft or Failed Sync
+    const isDraftLocal = syncResult.bolnaAgentId?.startsWith('local-') || !bolnaService.isLive;
+    const effectiveStatus = isDraftLocal ? 'DRAFT' : 'FAILED';
+    const effectiveError = syncResult.error || (
+      isDraftLocal
+        ? 'BOLNA_API_KEY is not configured with live credentials (starts with bn-). Agent remains in local DRAFT mode.'
+        : 'Synchronization with Bolna failed.'
+    );
+
+    await db.query(
+      `UPDATE public.agents
+       SET sync_status = $1,
+           sync_error = $2,
+           bolna_agent_id = COALESCE($3, bolna_agent_id),
+           updated_at = NOW()
+       WHERE id = $4 AND organization_id = $5`,
+      [effectiveStatus, effectiveError, syncResult.bolnaAgentId || null, agentId, session.organizationId]
+    );
+
+    logServerError({
+      correlationId,
+      route: `/api/agents/${agentId}/sync`,
+      method: 'POST',
+      category: 'BOLNA_API',
+      errorCode: isDraftLocal ? 'BOLNA_CREDENTIALS_INACTIVE' : 'BOLNA_SYNC_FAILED',
+      message: effectiveError,
+      organizationId: session.organizationId,
+      userId: session.userId,
+      details: { agentId, bolnaAgentId: syncResult.bolnaAgentId, isDraftLocal },
     });
+
+    return NextResponse.json(
+      {
+        success: false,
+        synced: false,
+        syncStatus: effectiveStatus,
+        bolnaAgentId: syncResult.bolnaAgentId || agent.bolna_agent_id,
+        error: effectiveError,
+        message: effectiveError,
+        parity: null,
+        correlationId,
+      },
+      { status: isDraftLocal ? 400 : 502 }
+    );
   } catch (error: any) {
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
-      { error: error.message || 'Failed to sync agent' },
+      { error: error.message || 'Failed to sync agent', correlationId },
       { status: statusCode }
     );
   }

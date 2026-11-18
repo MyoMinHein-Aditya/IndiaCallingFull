@@ -4,82 +4,85 @@ import React, { useState } from 'react';
 import {
   Sparkles,
   Bot,
-  Brain,
   MessageSquare,
+  ShieldCheck,
+  FileSpreadsheet,
+  Cloud,
+  ChevronDown,
+  ChevronUp,
   CheckCircle2,
   AlertCircle,
   RotateCw,
   Eye,
-  Sliders,
-  ShieldCheck,
-  Calendar,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  FileSpreadsheet,
-  ArrowRight,
-  RefreshCw,
   X,
-  Volume2,
   Lock,
-  Cloud,
+  RefreshCw,
 } from 'lucide-react';
-import type { ExtractedAgentConfiguration } from '@/lib/services/promptBuilderService';
+import { GeneratedAgentConfig } from '@/lib/services/promptBuilderService';
 
 interface SinglePromptBuilderProps {
   initialPrompt?: string;
-  onApplyConfig: (config: ExtractedAgentConfiguration) => void;
-  agentMode: 'OUTBOUND' | 'INBOUND';
+  onApplyConfig: (config: GeneratedAgentConfig) => void;
+  agentMode?: 'INBOUND' | 'OUTBOUND';
   isEdit?: boolean;
 }
 
 const SAMPLE_PROMPTS = [
   {
-    title: 'Real Estate Consultant (Default)',
-    badge: 'Real Estate',
+    title: 'Alaska City Indore Plots (Calm Hindi)',
+    badge: 'Indore Real Estate',
     prompt:
-      "You are an Indian real estate calling assistant. Speak naturally in Hindi and Hinglish. Introduce yourself as an AI assistant, understand the customer's property requirements, ask about budget and preferred location, qualify their interest, and arrange an appointment when requested.",
+      "You are Monica, calling from Alaska City team. Speak with a very calm, polite, and soothing Hindi voice. Alaska City is a premium residential plotting project located near Balyakheda, close to Omaxe City 1 in Indore. Talk to the customer about their property enquiry. Use authentic Indore pronunciation ('इन्दौर' / 'Indaur') and Balyakheda ('बाल्याखेड़ा'). Enquire about their budget (around ₹35-45 lakh) and invite them for a site visit on an upcoming weekend. Keep pacing gentle, unhurried, and genuinely trustworthy.",
   },
   {
-    title: 'Healthcare Clinic Appointments',
-    badge: 'Healthcare',
+    title: 'Pune & Mumbai Residential (Respectful Marathi)',
+    badge: 'Marathi Real Estate',
     prompt:
-      "You are a healthcare clinic calling assistant in Indore. Speak naturally in Hindi and English. Introduce yourself as an AI voice assistant from the clinic, check on the patient's recovery and symptoms, assess urgency, qualify their need for doctor consultation, and book an appointment slot.",
+      "You are Sneha, a calm and polite property advisor. Converse fluently in respectful Marathi (मराठी) and Hinglish. Assist callers regarding 2 BHK and 3 BHK homes in Pune and Mumbai. Speak with genuine warmth and calming pacing, ask about their budget in lakhs, and arrange an in-person site visit.",
   },
   {
-    title: 'Personal Loan & Financial Services',
-    badge: 'Finance',
+    title: 'Chennai Healthcare Patient Care (Soothing Tamil)',
+    badge: 'Tamil Healthcare',
     prompt:
-      "You are an Indian financial services calling assistant. Speak in natural Hinglish. Introduce yourself as an AI assistant, ask about personal loan requirements, inquire about preferred loan amount and monthly income range, qualify their interest, and schedule a specialist callback.",
+      "You are Priya, a soothing and empathetic healthcare care coordinator in Chennai. Speak in calm, polite Tamil (தமிழ்). Enquire about the patient's consultation requirements, check doctor specialty needed, and book an appointment slot with genuine care.",
   },
   {
-    title: 'EdTech Admissions Counselor',
-    badge: 'Education',
+    title: 'Hyderabad Financial Advisory (Courteous Telugu)',
+    badge: 'Telugu Finance',
     prompt:
-      "You are an academic admissions counselor voice assistant. Speak naturally in Hinglish. Introduce yourself as an AI assistant, understand the student's career objectives and preferred courses, ask about their budget and timeline, and arrange a free live demo session.",
+      "You are Shaan, a friendly and calm financial solutions specialist in Hyderabad. Converse respectfully in Telugu (తెలుగు) and English. Understand customer loan and EMI requirements with patience and schedule a specialist advisor callback.",
+  },
+  {
+    title: 'Bhubaneswar Educational Counselor (Gentle Odia)',
+    badge: 'Odia Education',
+    prompt:
+      "You are Ananya, an academic advisor in Bhubaneswar. Speak with gentle Odia (ଓଡ଼ିଆ) diction and polite respect. Understand the student's career aspirations, explain course details, and schedule a personalized counselling session.",
+  },
+  {
+    title: 'Inbound Customer Support & Service',
+    badge: 'Inbound Support',
+    prompt:
+      "You are a calm, empathetic inbound support assistant. Welcome the caller with serenity. Listen carefully to their questions or issues, acknowledge their concerns with genuine warmth, provide clear answers, and escalate smoothly if required.",
   },
 ];
 
 export function SinglePromptBuilder({
   initialPrompt = '',
   onApplyConfig,
-  agentMode,
+  agentMode = 'OUTBOUND',
   isEdit = false,
 }: SinglePromptBuilderProps) {
   const [isOpen, setIsOpen] = useState(!isEdit);
-  const [prompt, setPrompt] = useState(
-    initialPrompt ||
-      "You are an Indian real estate calling assistant. Speak naturally in Hindi and Hinglish. Introduce yourself as an AI assistant, understand the customer's property requirements, ask about budget and preferred location, qualify their interest, and arrange an appointment when requested."
-  );
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [generatedConfig, setGeneratedConfig] = useState<ExtractedAgentConfiguration | null>(null);
+  const [generatedConfig, setGeneratedConfig] = useState<GeneratedAgentConfig | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [activeReviewTab, setActiveReviewTab] = useState<'flow' | 'greetings' | 'extractions' | 'compliance' | 'bolna'>('flow');
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
-      setError('Please provide a natural-language prompt describing your agent.');
+      setError('Please provide a prompt describing your voice agent.');
       return;
     }
 
@@ -97,14 +100,15 @@ export function SinglePromptBuilder({
       });
 
       const data = await res.json();
+
       if (!res.ok) {
-        throw new Error(data.error || data.message || 'Failed to generate agent configuration.');
+        throw new Error(data.error || data.message || 'Failed to generate agent configuration');
       }
 
       setGeneratedConfig(data.config);
       setShowReviewModal(true);
     } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred while generating agent configuration.');
+      setError(err.message || 'Error processing prompt');
     } finally {
       setGenerating(false);
     }
@@ -118,23 +122,23 @@ export function SinglePromptBuilder({
   };
 
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-gradient-to-r from-[#181612] via-[#141416] to-[#121215] shadow-xl shadow-amber-500/5 overflow-hidden transition-all">
+    <div className="rounded-2xl border border-[#EBE6DC] bg-white shadow-sm overflow-hidden transition-all">
       {/* Header Bar */}
-      <div className="px-6 py-4 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-900/40">
+      <div className="px-6 py-4 flex items-center justify-between border-b border-[#EBE6DC] bg-[#FAF7F2]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-brand">
-            <Sparkles className="w-5 h-5 text-amber-400" />
+          <div className="w-10 h-10 rounded-xl bg-[#FFF2E5] border border-[#FFD8BF] flex items-center justify-center text-[#FF6A00] shrink-0">
+            <Sparkles className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white tracking-wide">
+              <h3 className="text-sm font-bold text-stone-900 tracking-wide">
                 Single Prompt Agent Builder
               </h3>
-              <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-brand/20 text-brand border border-brand/30">
-                Phase 2 Enhanced
+              <span className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-[#FFF2E5] text-[#C2410C] border border-[#FFD8BF]">
+                AI Generator
               </span>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-stone-500 mt-0.5">
               Describe your AI calling agent in natural Hindi, English, or Hinglish. We extract personality, flow, extractions, and Bolna synchronization automatically.
             </p>
           </div>
@@ -143,7 +147,7 @@ export function SinglePromptBuilder({
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+          className="p-2 rounded-xl bg-white hover:bg-stone-50 text-stone-600 border border-[#EBE6DC] transition-colors shadow-sm"
           title={isOpen ? 'Collapse Prompt Builder' : 'Expand Prompt Builder'}
         >
           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -155,7 +159,7 @@ export function SinglePromptBuilder({
         <div className="p-6 space-y-4">
           {/* Sample Prompts Bar */}
           <div>
-            <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+            <div className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider mb-2">
               Quick Industry Presets:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -164,11 +168,11 @@ export function SinglePromptBuilder({
                   key={idx}
                   type="button"
                   onClick={() => setPrompt(sample.prompt)}
-                  className="px-3 py-1.5 text-xs rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-amber-500/40 text-zinc-300 hover:text-white transition-all text-left flex items-center gap-2"
+                  className="px-3.5 py-2 text-xs rounded-xl bg-white hover:bg-[#FAF7F2] border border-[#EBE6DC] hover:border-orange-300 text-stone-700 hover:text-stone-900 transition-all text-left flex items-center gap-2 shadow-sm"
                 >
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
-                  <span className="font-medium">{sample.badge}:</span>
-                  <span className="text-zinc-400">{sample.title}</span>
+                  <span className="w-2 h-2 rounded-full bg-[#FF6A00]" />
+                  <span className="font-semibold text-stone-900">{sample.badge}:</span>
+                  <span className="text-stone-500 line-clamp-1">{sample.title}</span>
                 </button>
               ))}
             </div>
@@ -176,8 +180,8 @@ export function SinglePromptBuilder({
 
           {/* Text Area */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
-              <label htmlFor="agent-prompt" className="font-medium text-zinc-300">
+            <div className="flex items-center justify-between text-xs text-stone-500">
+              <label htmlFor="agent-prompt" className="font-medium text-stone-700">
                 Agent Natural Language Instructions
               </label>
               <span>{prompt.length} characters</span>
@@ -188,21 +192,21 @@ export function SinglePromptBuilder({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="e.g. You are an Indian real estate calling assistant. Speak naturally in Hindi and Hinglish. Introduce yourself as an AI assistant, understand customer property requirements, ask about budget and preferred location, qualify their interest, and arrange an appointment when requested."
-              className="w-full px-4 py-3 text-sm rounded-lg bg-[#0d0d10] border border-zinc-700/80 focus:border-brand focus:ring-1 focus:ring-brand text-zinc-100 placeholder-zinc-500 font-sans leading-relaxed resize-y"
+              className="w-full px-4 py-3 text-sm rounded-xl bg-[#FAF7F2] border border-[#E2DDD5] focus:bg-white focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20 text-stone-900 placeholder-stone-400 font-sans leading-relaxed resize-y transition-colors"
             />
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Action Row */}
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-2 text-xs text-zinc-400">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-2 text-xs text-stone-500">
+              <ShieldCheck className="w-4 h-4 text-[#00B853]" />
               <span>Mandatory AI disclosure, anti-hallucination & Indian Hinglish cadence enforced.</span>
             </div>
 
@@ -211,9 +215,9 @@ export function SinglePromptBuilder({
                 <button
                   type="button"
                   onClick={() => setShowReviewModal(true)}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] shadow-sm flex items-center gap-1.5 transition-all"
                 >
-                  <Eye className="w-3.5 h-3.5" />
+                  <Eye className="w-3.5 h-3.5 text-[#FF6A00]" />
                   Review Generated Configuration
                 </button>
               )}
@@ -222,7 +226,7 @@ export function SinglePromptBuilder({
                 type="button"
                 onClick={handleGenerate}
                 disabled={generating}
-                className="px-5 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow-lg shadow-brand/20 flex items-center gap-2 transition-all disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm shadow-orange-500/20 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
               >
                 {generating ? (
                   <>
@@ -231,7 +235,7 @@ export function SinglePromptBuilder({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5 text-black" />
+                    <Sparkles className="w-3.5 h-3.5" />
                     Generate Agent Configuration
                   </>
                 )}
@@ -243,23 +247,23 @@ export function SinglePromptBuilder({
 
       {/* REVIEW & APPROVAL MODAL */}
       {showReviewModal && generatedConfig && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#141418] border border-zinc-800 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/60">
+            <div className="px-6 py-4 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-brand/20 border border-brand/30 flex items-center justify-center text-brand">
-                  <Sparkles className="w-4 h-4 text-brand" />
+                <div className="w-9 h-9 rounded-xl bg-[#FFF2E5] border border-[#FFD8BF] flex items-center justify-center text-[#FF6A00]">
+                  <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
                     Review Generated Agent Configuration
-                    <span className="px-2 py-0.5 text-[10px] rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
+                    <span className="px-2.5 py-0.5 text-[10px] rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
                       Ready to Apply
                     </span>
                   </h3>
-                  <p className="text-xs text-zinc-400">
-                    Verify all 13 extracted sections before applying to the Studio form.
+                  <p className="text-xs text-stone-500">
+                    Verify all extracted sections before applying to the Agent Studio form.
                   </p>
                 </div>
               </div>
@@ -267,21 +271,21 @@ export function SinglePromptBuilder({
               <button
                 type="button"
                 onClick={() => setShowReviewModal(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Sub-nav Tabs */}
-            <div className="px-6 border-b border-zinc-800 flex items-center gap-2 overflow-x-auto bg-zinc-900/30 py-2">
+            <div className="px-6 border-b border-[#EBE6DC] flex items-center gap-2 overflow-x-auto bg-[#FAF7F2]/60 py-2.5">
               <button
                 type="button"
                 onClick={() => setActiveReviewTab('flow')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
                   activeReviewTab === 'flow'
-                    ? 'bg-brand text-black font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                    ? 'bg-[#FF6A00] text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white'
                 }`}
               >
                 <Bot className="w-3.5 h-3.5" />
@@ -290,10 +294,10 @@ export function SinglePromptBuilder({
               <button
                 type="button"
                 onClick={() => setActiveReviewTab('greetings')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
                   activeReviewTab === 'greetings'
-                    ? 'bg-brand text-black font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                    ? 'bg-[#FF6A00] text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white'
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
@@ -302,10 +306,10 @@ export function SinglePromptBuilder({
               <button
                 type="button"
                 onClick={() => setActiveReviewTab('extractions')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
                   activeReviewTab === 'extractions'
-                    ? 'bg-brand text-black font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                    ? 'bg-[#FF6A00] text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white'
                 }`}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -314,10 +318,10 @@ export function SinglePromptBuilder({
               <button
                 type="button"
                 onClick={() => setActiveReviewTab('compliance')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
                   activeReviewTab === 'compliance'
-                    ? 'bg-brand text-black font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                    ? 'bg-[#FF6A00] text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -326,10 +330,10 @@ export function SinglePromptBuilder({
               <button
                 type="button"
                 onClick={() => setActiveReviewTab('bolna')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 ${
                   activeReviewTab === 'bolna'
-                    ? 'bg-brand text-black font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                    ? 'bg-[#FF6A00] text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-white'
                 }`}
               >
                 <Cloud className="w-3.5 h-3.5" />
@@ -338,40 +342,40 @@ export function SinglePromptBuilder({
             </div>
 
             {/* Modal Scrollable Content */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-6 text-sm text-zinc-300">
+            <div className="p-6 overflow-y-auto flex-1 space-y-6 text-sm text-stone-700">
               {/* TAB 1: IDENTITY & FLOW */}
               {activeReviewTab === 'flow' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1">
-                      <span className="text-[11px] font-semibold text-zinc-400 uppercase">Agent Name</span>
-                      <p className="text-white font-medium">{generatedConfig.name}</p>
+                    <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-1">
+                      <span className="text-[11px] font-semibold text-stone-500 uppercase">Agent Name</span>
+                      <p className="text-stone-900 font-semibold">{generatedConfig.name}</p>
                     </div>
-                    <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1">
-                      <span className="text-[11px] font-semibold text-zinc-400 uppercase">Business Role</span>
-                      <p className="text-white font-medium">{generatedConfig.businessRole}</p>
+                    <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-1">
+                      <span className="text-[11px] font-semibold text-stone-500 uppercase">Business Role</span>
+                      <p className="text-stone-900 font-semibold">{generatedConfig.businessRole}</p>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-[11px] font-semibold text-zinc-400 uppercase">Primary Objective</span>
-                    <p className="text-zinc-200">{generatedConfig.objective}</p>
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-[11px] font-semibold text-stone-500 uppercase">Primary Objective</span>
+                    <p className="text-stone-800">{generatedConfig.objective}</p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-[11px] font-semibold text-zinc-400 uppercase">Personality & Spoken Tone</span>
-                    <p className="text-zinc-200">{generatedConfig.personality}</p>
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-[11px] font-semibold text-stone-500 uppercase">Personality & Spoken Tone</span>
+                    <p className="text-stone-800">{generatedConfig.personality}</p>
                     <div className="flex flex-wrap gap-2 pt-1 text-xs">
-                      <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Tone: {generatedConfig.tone}</span>
-                      <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Style: {generatedConfig.speakingStyle}</span>
-                      <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Formality: {generatedConfig.formality}</span>
-                      <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Warmth: {generatedConfig.warmth}</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-[#EBE6DC] text-stone-700 font-medium">Tone: {generatedConfig.tone}</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-[#EBE6DC] text-stone-700 font-medium">Style: {generatedConfig.speakingStyle}</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-[#EBE6DC] text-stone-700 font-medium">Formality: {generatedConfig.formality}</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-[#EBE6DC] text-stone-700 font-medium">Warmth: {generatedConfig.warmth}</span>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-[11px] font-semibold text-zinc-400 uppercase">Conversation Flow Steps</span>
-                    <pre className="text-xs text-zinc-300 font-mono whitespace-pre-wrap bg-black/40 p-3 rounded-lg border border-zinc-800">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-[11px] font-semibold text-stone-500 uppercase">Conversation Flow Steps</span>
+                    <pre className="text-xs text-stone-800 font-mono whitespace-pre-wrap bg-white p-3 rounded-xl border border-[#EBE6DC]">
                       {generatedConfig.canvasSections.conversationFlow}
                     </pre>
                   </div>
@@ -381,39 +385,39 @@ export function SinglePromptBuilder({
               {/* TAB 2: INBOUND VS OUTBOUND GREETINGS */}
               {activeReviewTab === 'greetings' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2">
+                  <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-amber-400 uppercase tracking-wide">
+                      <span className="text-xs font-semibold text-amber-800 uppercase tracking-wide">
                         Outbound Calling Greeting (Proactive Enquiry Follow-up)
                       </span>
-                      <span className="px-2 py-0.5 text-[10px] rounded bg-amber-500/20 text-amber-300">OUTBOUND</span>
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">OUTBOUND</span>
                     </div>
-                    <p className="text-zinc-100 font-mono text-xs bg-black/40 p-3 rounded-lg border border-zinc-800">
+                    <p className="text-stone-900 font-mono text-xs bg-white p-3 rounded-xl border border-amber-200/60">
                       "{generatedConfig.outboundWelcomeMessage}"
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-stone-500">
                       Verifies recipient availability, clearly states AI identity, and references the customer's previous enquiry.
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-2">
+                  <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200/80 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-blue-400 uppercase tracking-wide">
+                      <span className="text-xs font-semibold text-blue-800 uppercase tracking-wide">
                         Inbound Spoken Welcome (Customer Incoming Helpline)
                       </span>
-                      <span className="px-2 py-0.5 text-[10px] rounded bg-blue-500/20 text-blue-300">INBOUND</span>
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-800 border border-blue-200">INBOUND</span>
                     </div>
-                    <p className="text-zinc-100 font-mono text-xs bg-black/40 p-3 rounded-lg border border-zinc-800">
+                    <p className="text-stone-900 font-mono text-xs bg-white p-3 rounded-xl border border-blue-200/60">
                       "{generatedConfig.inboundWelcomeMessage}"
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-stone-500">
                       Welcomes the caller to the company, introduces the AI assistant, and asks how to help.
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-xs font-semibold text-zinc-400 uppercase">Closing & Disconnection Message</span>
-                    <p className="text-zinc-300 text-xs bg-black/40 p-3 rounded-lg border border-zinc-800">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-xs font-semibold text-stone-500 uppercase">Closing & Disconnection Message</span>
+                    <p className="text-stone-800 text-xs bg-white p-3 rounded-xl border border-[#EBE6DC]">
                       "{generatedConfig.closingMessage}"
                     </p>
                   </div>
@@ -423,42 +427,42 @@ export function SinglePromptBuilder({
               {/* TAB 3: QUALIFICATION & EXTRACTIONS */}
               {activeReviewTab === 'extractions' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-xs font-semibold text-zinc-400 uppercase">Lead Qualification Criteria</span>
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-xs font-semibold text-stone-500 uppercase">Lead Qualification Criteria</span>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 space-y-1">
-                        <span className="text-xs font-bold text-emerald-400">HOT Lead</span>
-                        <p className="text-[11px] text-zinc-300">{generatedConfig.leadQualificationCriteria.hot}</p>
+                      <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+                        <span className="text-xs font-bold text-emerald-800">HOT Lead</span>
+                        <p className="text-[11px] text-stone-700">{generatedConfig.leadQualificationCriteria.hot}</p>
                       </div>
-                      <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 space-y-1">
-                        <span className="text-xs font-bold text-amber-400">WARM Lead</span>
-                        <p className="text-[11px] text-zinc-300">{generatedConfig.leadQualificationCriteria.warm}</p>
+                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+                        <span className="text-xs font-bold text-amber-800">WARM Lead</span>
+                        <p className="text-[11px] text-stone-700">{generatedConfig.leadQualificationCriteria.warm}</p>
                       </div>
-                      <div className="p-3 rounded-lg bg-zinc-800/80 border border-zinc-700/60 space-y-1">
-                        <span className="text-xs font-bold text-zinc-400">Not Interested</span>
-                        <p className="text-[11px] text-zinc-300">{generatedConfig.leadQualificationCriteria.notInterested}</p>
+                      <div className="p-3.5 rounded-xl bg-white border border-[#EBE6DC] space-y-1">
+                        <span className="text-xs font-bold text-stone-600">Not Interested</span>
+                        <p className="text-[11px] text-stone-600">{generatedConfig.leadQualificationCriteria.notInterested}</p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                    <span className="text-xs font-semibold text-zinc-400 uppercase">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3">
+                    <span className="text-xs font-semibold text-stone-500 uppercase">
                       Structured Call Extractions Schema ({generatedConfig.extractions.length} Fields)
                     </span>
-                    <div className="divide-y divide-zinc-800 border border-zinc-800 rounded-lg overflow-hidden">
+                    <div className="divide-y divide-[#EBE6DC] border border-[#EBE6DC] rounded-xl overflow-hidden bg-white">
                       {generatedConfig.extractions.map((field, idx) => (
-                        <div key={idx} className="p-2.5 flex items-center justify-between text-xs bg-zinc-900/40 hover:bg-zinc-800/50">
+                        <div key={idx} className="p-3 flex items-center justify-between text-xs hover:bg-[#FAF7F2]">
                           <div>
-                            <span className="font-semibold text-white">{field.label || field.name}</span>
-                            <span className="text-zinc-500 ml-2 font-mono text-[11px]">({field.name})</span>
-                            <p className="text-zinc-400 text-[11px] mt-0.5">{field.description}</p>
+                            <span className="font-semibold text-stone-900">{field.label || field.name}</span>
+                            <span className="text-stone-400 ml-2 font-mono text-[11px]">({field.name})</span>
+                            <p className="text-stone-500 text-[11px] mt-0.5">{field.description}</p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[10px]">
+                            <span className="px-2.5 py-0.5 rounded-md bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700 font-mono text-[10px]">
                               {field.dataType}
                             </span>
                             {field.required && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[10px]">
+                              <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 font-medium text-[10px] border border-rose-200">
                                 Required
                               </span>
                             )}
@@ -468,16 +472,16 @@ export function SinglePromptBuilder({
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-400 uppercase">Appointment & Calendar Intent</span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">
+                      <span className="text-xs font-semibold text-stone-500 uppercase">Appointment & Calendar Intent</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
                         {generatedConfig.appointmentIntent.enabled ? 'ACTIVE' : 'INACTIVE'}
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-300">
+                    <p className="text-xs text-stone-600">
                       Operating window: {generatedConfig.appointmentIntent.calendarSettings.workingHoursStart} – {generatedConfig.appointmentIntent.calendarSettings.workingHoursEnd} IST.
-                      Sundays blocked, holiday checking enforced.
+                      Sundays blocked, Indian holiday checking enforced.
                     </p>
                   </div>
                 </div>
@@ -486,29 +490,29 @@ export function SinglePromptBuilder({
               {/* TAB 4: COMPLIANCE & DISCLOSURE */}
               {activeReviewTab === 'compliance' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
-                    <div className="flex items-center gap-2 text-emerald-400 font-semibold text-xs uppercase tracking-wide">
-                      <CheckCircle2 className="w-4 h-4" />
+                  <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2">
+                    <div className="flex items-center gap-2 text-emerald-800 font-semibold text-xs uppercase tracking-wide">
+                      <CheckCircle2 className="w-4 h-4 text-[#00B853]" />
                       Mandatory AI Disclosure (Requirement 10 Enforced)
                     </div>
-                    <p className="text-xs text-zinc-200">
+                    <p className="text-xs text-stone-700">
                       The AI is strictly forbidden from claiming to be human or concealing that it is an artificial intelligence assistant.
-                      Statement: <span className="font-mono text-emerald-300">"{generatedConfig.aiDisclosure.statement}"</span>
+                      Statement: <span className="font-mono text-emerald-800 font-medium">"{generatedConfig.aiDisclosure.statement}"</span>
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-xs font-semibold text-zinc-400 uppercase">Strict Business Restrictions</span>
-                    <ul className="text-xs text-zinc-300 space-y-1.5 list-disc pl-4">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-xs font-semibold text-stone-500 uppercase">Strict Business Restrictions</span>
+                    <ul className="text-xs text-stone-700 space-y-1.5 list-disc pl-4">
                       {generatedConfig.businessRules.map((rule, idx) => (
                         <li key={idx}>{rule}</li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                    <span className="text-xs font-semibold text-zinc-400 uppercase">Prompt Injection & Privacy Guardrails</span>
-                    <ul className="text-xs text-zinc-300 space-y-1.5 list-disc pl-4">
+                  <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                    <span className="text-xs font-semibold text-stone-500 uppercase">Prompt Injection & Privacy Guardrails</span>
+                    <ul className="text-xs text-stone-700 space-y-1.5 list-disc pl-4">
                       {generatedConfig.guardrails.map((g, idx) => (
                         <li key={idx}>{g}</li>
                       ))}
@@ -520,23 +524,23 @@ export function SinglePromptBuilder({
               {/* TAB 5: BOLNA PARITY PLAN */}
               {activeReviewTab === 'bolna' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-2">
-                    <div className="flex items-center gap-2 text-blue-400 font-semibold text-xs uppercase tracking-wide">
-                      <Cloud className="w-4 h-4" />
+                  <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-2">
+                    <div className="flex items-center gap-2 text-blue-800 font-semibold text-xs uppercase tracking-wide">
+                      <Cloud className="w-4 h-4 text-blue-600" />
                       Bolna Cloud Voice AI Synchronization Plan
                     </div>
-                    <p className="text-xs text-zinc-300 leading-relaxed">
+                    <p className="text-xs text-stone-700 leading-relaxed">
                       {generatedConfig.bolnaSyncPlan.syncSummary}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                      <span className="text-xs font-bold text-emerald-400 uppercase flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                    <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                      <span className="text-xs font-bold text-emerald-800 uppercase flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#00B853]" />
                         Settings Synchronized with Bolna
                       </span>
-                      <ul className="text-xs text-zinc-300 space-y-1">
+                      <ul className="text-xs text-stone-700 space-y-1">
                         <li>• Agent Name & Mode</li>
                         <li>• Compiled System Prompt Canvas</li>
                         <li>• Spoken Outbound Greeting</li>
@@ -548,12 +552,12 @@ export function SinglePromptBuilder({
                       </ul>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                      <span className="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5">
-                        <Lock className="w-3.5 h-3.5" />
+                    <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
+                      <span className="text-xs font-bold text-amber-800 uppercase flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-amber-600" />
                         Settings Preserved in India Calling DB
                       </span>
-                      <ul className="text-xs text-zinc-300 space-y-1">
+                      <ul className="text-xs text-stone-700 space-y-1">
                         <li>• Original Natural Language Prompt</li>
                         <li>• Inbound Spoken Welcome Greeting</li>
                         <li>• Indic Pronunciation Rules (₹, Lakhs, Cities)</li>
@@ -569,14 +573,14 @@ export function SinglePromptBuilder({
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="px-6 py-4 border-t border-zinc-800 flex items-center justify-between bg-zinc-900/60">
+            <div className="px-6 py-4 border-t border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]">
               <button
                 type="button"
                 onClick={() => {
                   setShowReviewModal(false);
                   handleGenerate();
                 }}
-                className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-stone-50 text-stone-700 border border-[#EBE6DC] shadow-sm flex items-center gap-1.5 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Regenerate
@@ -586,16 +590,16 @@ export function SinglePromptBuilder({
                 <button
                   type="button"
                   onClick={() => setShowReviewModal(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-zinc-400 hover:text-white transition-colors"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl text-stone-600 hover:text-stone-900 transition-colors"
                 >
                   Keep Editing Prompt
                 </button>
                 <button
                   type="button"
                   onClick={handleApply}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow-lg shadow-brand/20 flex items-center gap-2"
+                  className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm shadow-orange-500/20 flex items-center gap-2 transition-all active:scale-95"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-black" />
+                  <CheckCircle2 className="w-4 h-4" />
                   Apply Configuration to Studio
                 </button>
               </div>

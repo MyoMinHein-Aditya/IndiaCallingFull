@@ -1,63 +1,433 @@
 import { Pool, QueryResult, QueryResultRow } from 'pg';
 
-const connectionString =
+const rawConnectionString =
   process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.POSTGRES_PRISMA_URL ||
+  process.env.SUPABASE_DB_URL ||
   'postgresql://postgres:postgres@localhost:5432/indiacalling_v2';
 
-// Singleton pool pattern for Next.js hot reload safety
-declare global {
-  // eslint-disable-next-line no-var
-  var __dbPool: Pool | undefined;
-}
+const connectionString = rawConnectionString.trim().replace(/^["']|["']$/g, '');
 
-const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+const isLocal =
+  connectionString.includes('localhost') ||
+  connectionString.includes('127.0.0.1') ||
+  connectionString.includes('sslmode=disable');
 
-export const pool: Pool =
-  global.__dbPool ||
-  new Pool({
+// Singleton pool pattern for Next.js hot reload, multi-route imports, and serverless container reuse
+const globalForDb = globalThis as unknown as {
+  __dbPool?: Pool;
+  __dbSchemaEnsured?: boolean;
+  __dbSchemaPromise?: Promise<void>;
+};
+
+function createDatabasePool(): Pool {
+  // Pool max configuration: Default 20 for development & production to support concurrent dashboard analytics
+  const poolMax = process.env.DB_POOL_MAX
+    ? parseInt(process.env.DB_POOL_MAX, 10)
+    : 20;
+
+  const p = new Pool({
     connectionString,
-    max: 20,
+    max: poolMax,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
     ssl: isLocal ? false : { rejectUnauthorized: false },
+    // Enable TCP keep-alive to drop stale connections cleanly
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  global.__dbPool = pool;
+  // Attach error listener exactly once per pool instance to prevent unhandled background errors
+  p.on('error', (err) => {
+    console.error('[pg-pool] Unexpected background client error:', err.message);
+  });
+
+  return p;
+}
+
+export const pool: Pool = globalForDb.__dbPool || createDatabasePool();
+globalForDb.__dbPool = pool;
+
+/**
+ * Returns connection parameters safely without leaking sensitive passwords or tokens.
+ */
+export function getSafeConnectionInfo(): {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  ssl: boolean;
+  poolMax: number;
+} {
+  const poolMax = process.env.DB_POOL_MAX
+    ? parseInt(process.env.DB_POOL_MAX, 10)
+    : 20;
+
+  try {
+    const u = new URL(connectionString);
+    return {
+      host: u.hostname || 'localhost',
+      port: u.port || '5432',
+      database: u.pathname.replace(/^\//, '') || 'indiacalling_v2',
+      user: u.username ? '***' : '',
+      ssl: !isLocal,
+      poolMax,
+    };
+  } catch {
+    return {
+      host: 'localhost',
+      port: '5432',
+      database: 'indiacalling_v2',
+      user: '***',
+      ssl: false,
+      poolMax,
+    };
+  }
+}
+
+/**
+ * Checks PostgreSQL health independently of Redis or external services.
+ */
+export async function checkDatabaseHealth(): Promise<{
+  status: 'healthy' | 'degraded' | 'offline';
+  latencyMs: number;
+  pool: {
+    total: number;
+    idle: number;
+    waiting: number;
+  };
+  connection: ReturnType<typeof getSafeConnectionInfo>;
+  error?: string;
+}> {
+  const start = Date.now();
+  const connInfo = getSafeConnectionInfo();
+
+  try {
+    const res = await pool.query('SELECT 1 AS healthy;');
+    const latencyMs = Date.now() - start;
+
+    if (res.rows?.[0]?.healthy === 1) {
+      return {
+        status: latencyMs > 2000 ? 'degraded' : 'healthy',
+        latencyMs,
+        pool: {
+          total: pool.totalCount,
+          idle: pool.idleCount,
+          waiting: pool.waitingCount,
+        },
+        connection: connInfo,
+      };
+    }
+
+    return {
+      status: 'degraded',
+      latencyMs,
+      pool: {
+        total: pool.totalCount,
+        idle: pool.idleCount,
+        waiting: pool.waitingCount,
+      },
+      connection: connInfo,
+      error: 'Unexpected query response from database',
+    };
+  } catch (err: any) {
+    return {
+      status: 'offline',
+      latencyMs: Date.now() - start,
+      pool: {
+        total: pool.totalCount,
+        idle: pool.idleCount,
+        waiting: pool.waitingCount,
+      },
+      connection: connInfo,
+      error: err.message || 'Database connection error',
+    };
+  }
+}
+
+// Self-healing schema validation with concurrent deduplication and fast check
+async function ensureSchemaOnce(): Promise<void> {
+  if (globalForDb.__dbSchemaEnsured) return;
+
+  if (globalForDb.__dbSchemaPromise) {
+    return globalForDb.__dbSchemaPromise;
+  }
+
+  globalForDb.__dbSchemaPromise = (async () => {
+    try {
+      // 1. Fast check: If agent_versions exists, schema is already initialized
+      const checkRes = await pool.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions' LIMIT 1;"
+      );
+
+      // Run incremental schema migrations idempotently
+      const incrementalMigrations = [
+        `CREATE TABLE IF NOT EXISTS public.projects (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          name VARCHAR(255) NOT NULL,
+          description TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_enabled BOOLEAN DEFAULT FALSE;`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_destination_type VARCHAR(20) DEFAULT 'PHONE';`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_destination VARCHAR(255);`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_prompt TEXT;`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_pre_tool_message TEXT;`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS transfer_sync_status VARCHAR(50) DEFAULT 'DISABLED';`,
+        `ALTER TABLE public.agents ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
+        `ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS billable_duration_seconds INT;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS billable_minutes INT;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS actual_duration_seconds INT;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS call_started_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS call_ended_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS dispatch_accepted_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_received_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_status VARCHAR(50);`,
+        `CREATE TABLE IF NOT EXISTS public.demo_invoices (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          invoice_number VARCHAR(100) NOT NULL UNIQUE,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          period_start TIMESTAMPTZ NOT NULL,
+          period_end TIMESTAMPTZ NOT NULL,
+          taxable_amount_inr NUMERIC(12, 2) NOT NULL,
+          tax_rate_percent NUMERIC(5, 2) NOT NULL DEFAULT 18.00,
+          tax_amount_inr NUMERIC(12, 2) NOT NULL,
+          cgst_amount_inr NUMERIC(12, 2) NOT NULL,
+          sgst_amount_inr NUMERIC(12, 2) NOT NULL,
+          igst_amount_inr NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+          total_amount_inr NUMERIC(12, 2) NOT NULL,
+          billable_minutes INT NOT NULL,
+          call_count INT NOT NULL,
+          status VARCHAR(50) NOT NULL DEFAULT 'UNPAID',
+          itemized_breakdown JSONB DEFAULT '[]'::jsonb,
+          gstin_displayed VARCHAR(50) DEFAULT 'DEMO-NOT-REGISTERED',
+          notes TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.demo_payments (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          demo_invoice_id VARCHAR(100) REFERENCES public.demo_invoices(id) ON DELETE CASCADE,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          amount_inr NUMERIC(12, 2) NOT NULL,
+          payment_reference VARCHAR(100) NOT NULL,
+          payment_method VARCHAR(50) NOT NULL DEFAULT 'MOCK_UPI',
+          payment_status VARCHAR(50) NOT NULL DEFAULT 'COMPLETED',
+          simulated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          notes TEXT
+        );`
+      ];
+
+      for (const mStmt of incrementalMigrations) {
+        try {
+          await pool.query(mStmt);
+        } catch {
+          // safe skip
+        }
+      }
+
+      // 2. Otherwise run creation statements once
+      const tableCreationStatements = [
+        `CREATE TABLE IF NOT EXISTS public.agent_versions (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          agent_id VARCHAR(100) NOT NULL REFERENCES public.agents(id) ON DELETE CASCADE,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          version_number INT NOT NULL,
+          bolna_version_id VARCHAR(100),
+          config_snapshot JSONB NOT NULL,
+          changelog TEXT,
+          is_published BOOLEAN NOT NULL DEFAULT FALSE,
+          created_by UUID,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          CONSTRAINT uq_agent_version UNIQUE (agent_id, version_number)
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.lead_activities (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          lead_id VARCHAR(100) NOT NULL,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          activity_type VARCHAR(50) NOT NULL,
+          description TEXT NOT NULL,
+          performed_by UUID,
+          metadata JSONB DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.lead_notes (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          lead_id VARCHAR(100) NOT NULL,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          content TEXT NOT NULL,
+          created_by UUID,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.appointments (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          lead_id VARCHAR(100),
+          call_record_id VARCHAR(100),
+          agent_id VARCHAR(100),
+          title VARCHAR(255) NOT NULL,
+          description TEXT,
+          start_time TIMESTAMPTZ NOT NULL,
+          end_time TIMESTAMPTZ NOT NULL,
+          timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
+          duration_minutes INT DEFAULT 30,
+          status VARCHAR(50) NOT NULL DEFAULT 'CONFIRMED',
+          attendee_name VARCHAR(255) NOT NULL,
+          attendee_email VARCHAR(255),
+          attendee_phone VARCHAR(50),
+          meeting_link TEXT,
+          cancellation_reason TEXT,
+          calendar_sync_status VARCHAR(50) DEFAULT 'NOT_CONFIGURED',
+          calendar_synced_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.calendar_settings (
+          organization_id VARCHAR(100) PRIMARY KEY REFERENCES public.organizations(id) ON DELETE CASCADE,
+          provider VARCHAR(50) NOT NULL DEFAULT 'LOCAL',
+          google_access_token TEXT,
+          google_refresh_token TEXT,
+          google_token_expiry TIMESTAMPTZ,
+          selected_calendar_id VARCHAR(255) DEFAULT 'primary',
+          slot_duration_minutes INT DEFAULT 30,
+          buffer_minutes INT DEFAULT 15,
+          daily_start_time VARCHAR(10) DEFAULT '09:00',
+          daily_end_time VARCHAR(10) DEFAULT '18:00',
+          business_days JSONB DEFAULT '["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"]'::jsonb,
+          timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
+          is_active BOOLEAN DEFAULT TRUE,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.credit_transactions (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          amount_inr NUMERIC(12, 4) NOT NULL,
+          transaction_type VARCHAR(50) NOT NULL,
+          description TEXT NOT NULL,
+          reference_id VARCHAR(100),
+          balance_after_inr NUMERIC(12, 4) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.billing_pricing_configs (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) REFERENCES public.organizations(id) ON DELETE CASCADE,
+          telephony_cost_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 1.8000,
+          markup_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 1.7000,
+          effective_rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.invoice_payments (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          invoice_id VARCHAR(100) NOT NULL,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          amount_inr NUMERIC(12, 4) NOT NULL,
+          payment_method VARCHAR(50) NOT NULL,
+          payment_reference VARCHAR(255),
+          notes TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+      ];
+
+      for (const stmt of tableCreationStatements) {
+        try {
+          await pool.query(stmt);
+        } catch {
+          // Safe skip if exists
+        }
+      }
+
+      globalForDb.__dbSchemaEnsured = true;
+    } catch (err) {
+      console.warn('[db] Self-healing schema validation skipped:', err instanceof Error ? err.message : err);
+      globalForDb.__dbSchemaEnsured = true;
+    } finally {
+      globalForDb.__dbSchemaPromise = undefined;
+    }
+  })();
+
+  return globalForDb.__dbSchemaPromise;
 }
 
 export async function query<T extends QueryResultRow = any>(
   text: string,
   params?: any[]
 ): Promise<QueryResult<T>> {
-  const start = Date.now();
-  try {
-    const res = await pool.query<T>(text, params);
-    const duration = Date.now() - start;
-    if (process.env.DEBUG_SQL === 'true') {
-      console.log('Executed query', { text, duration, rows: res.rowCount });
-    }
-    return res;
-  } catch (error) {
-    console.error('Database query error:', { text, error });
-    throw error;
+  if (!globalForDb.__dbSchemaEnsured) {
+    await ensureSchemaOnce();
   }
+
+  const start = Date.now();
+  let attempts = 0;
+  const maxAttempts = 2; // Bounded retry: exactly 1 retry for transient dropped connections
+
+  while (attempts < maxAttempts) {
+    attempts++;
+    try {
+      const res = await pool.query<T>(text, params);
+      const duration = Date.now() - start;
+      if (process.env.DEBUG_SQL === 'true') {
+        console.log('Executed query', { text: text.slice(0, 100), duration, rows: res.rowCount });
+      }
+      return res;
+    } catch (error: any) {
+      const isTransientConnError =
+        error.code === 'ECONNRESET' ||
+        error.code === 'ECONNREFUSED' ||
+        error.code === '57P01' ||
+        error.code === '57P02' ||
+        error.code === '57P03' ||
+        error.message?.includes('Connection terminated') ||
+        error.message?.includes('connection timeout') ||
+        error.message?.includes('timeout expired');
+
+      if (isTransientConnError && attempts < maxAttempts) {
+        console.warn(`[db] Transient connection failure on attempt ${attempts}, retrying in 100ms:`, error.message);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        continue;
+      }
+
+      console.error('Database query error:', {
+        text: text.slice(0, 150),
+        message: error.message,
+        code: error.code,
+      });
+      throw error;
+    }
+  }
+
+  throw new Error('Database query failed after retry');
 }
 
 export async function withTransaction<T>(
   callback: (client: import('pg').PoolClient) => Promise<T>
 ): Promise<T> {
   const client = await pool.connect();
+  let clientDiscarded = false;
+
   try {
     await client.query('BEGIN');
     const result = await callback(client);
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch (rbErr: any) {
+      console.warn('[db] Rollback failed, discarding client from pool:', rbErr?.message || rbErr);
+      clientDiscarded = true;
+      client.release(true); // Destroy corrupted client so pool is not polluted
+    }
     throw error;
   } finally {
-    client.release();
+    if (!clientDiscarded) {
+      client.release();
+    }
   }
 }
 
@@ -66,6 +436,8 @@ export const db = {
   transaction: withTransaction,
   withTransaction,
   pool,
+  getSafeConnectionInfo,
+  checkDatabaseHealth,
 };
 
 export default db;

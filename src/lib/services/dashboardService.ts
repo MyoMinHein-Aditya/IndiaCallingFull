@@ -10,7 +10,14 @@ export interface DashboardMetrics {
   noAnswer: number;
   queuedCalls: number;
   activeCalls: number;
+  testCalls: number;
+  campaignCalls: number;
   totalDuration: number;
+  totalBillableDuration: number;
+  totalProviderCost: number;
+  totalMainAgents: number;
+  activeSubAgents: number;
+  estimatedChargesInr: number;
   totalLeads: number;
   interestedLeads: number;
   qualifiedLeads: number;
@@ -23,6 +30,7 @@ export interface DashboardMetrics {
   agentPerformance: { agentId: string; name: string; totalCalls: number; successfulCalls: number; totalDuration: number }[];
   recentActivity: any[];
   campaignSummaries: any[];
+  recentCalls: any[];
 }
 
 async function queryDashboardMetricsFromDb(
@@ -39,7 +47,7 @@ async function queryDashboardMetricsFromDb(
     dateClause = "AND c.created_at >= timezone('utc', now()) - INTERVAL '30 days'";
   }
 
-  // Execute all 10 analytical queries concurrently in parallel
+  // Execute analytical queries concurrently in parallel
   const [
     callAggRes,
     leadAggRes,
@@ -51,6 +59,7 @@ async function queryDashboardMetricsFromDb(
     agentPerfRes,
     recentActRes,
     campaignRes,
+    recentCallsRes,
   ] = await Promise.all([
     // 1. Call aggregates
     query(
@@ -63,8 +72,13 @@ async function queryDashboardMetricsFromDb(
         COUNT(CASE WHEN c.status = 'REJECTED' THEN 1 END)::int AS rejected_calls,
         COUNT(CASE WHEN c.status = 'NO_ANSWER' THEN 1 END)::int AS no_answer_calls,
         COUNT(CASE WHEN c.status IN ('INITIATED', 'RINGING') THEN 1 END)::int AS queued_calls,
-        COUNT(CASE WHEN c.status = 'IN_PROGRESS' THEN 1 END)::int AS active_calls,
-        COALESCE(SUM(c.duration_seconds), 0)::int AS total_duration
+        COUNT(CASE WHEN c.status IN ('IN_PROGRESS', 'CONNECTED', 'RINGING') THEN 1 END)::int AS active_calls,
+        COUNT(CASE WHEN c.call_type = 'TEST' THEN 1 END)::int AS test_calls,
+        COUNT(CASE WHEN c.call_type = 'CAMPAIGN' OR c.call_type = 'OUTBOUND' OR c.call_type IS NULL THEN 1 END)::int AS campaign_calls,
+        COALESCE(SUM(c.duration_seconds), 0)::int AS total_duration,
+        COALESCE(SUM(COALESCE(c.billable_seconds, c.duration_seconds)), 0)::int AS total_billable_duration,
+        COALESCE(SUM(c.billable_amount_inr), 0)::numeric AS estimated_charges,
+        COALESCE(SUM(c.provider_cost), 0)::numeric AS total_provider_cost
       FROM public.call_records c
       WHERE c.organization_id = $1 ${dateClause};
       `,
@@ -99,7 +113,9 @@ async function queryDashboardMetricsFromDb(
       `
       SELECT
         COUNT(*)::int AS total_agents,
-        COUNT(CASE WHEN is_active = TRUE THEN 1 END)::int AS active_agents
+        COUNT(CASE WHEN is_active = TRUE THEN 1 END)::int AS active_agents,
+        COUNT(CASE WHEN is_subagent = FALSE OR parent_agent_id IS NULL THEN 1 END)::int AS total_main_agents,
+        COUNT(CASE WHEN is_subagent = TRUE AND is_active = TRUE THEN 1 END)::int AS active_sub_agents
       FROM public.agents
       WHERE organization_id = $1;
       `,
@@ -205,6 +221,33 @@ async function queryDashboardMetricsFromDb(
       `,
       [organizationId]
     ),
+
+    // 11. Recent Agent-Initiated Calls
+    query(
+      `
+      SELECT
+        c.id,
+        c.status,
+        c.duration_seconds,
+        c.billable_amount_inr,
+        c.recipient_phone,
+        c.recording_url,
+        c.transcript_text,
+        c.summary,
+        c.extraction_data,
+        c.created_at,
+        COALESCE(a.name, 'Default Voice Agent') AS agent_name,
+        COALESCE(p.name, cp.name, 'Direct Outbound') AS project_name
+      FROM public.call_records c
+      LEFT JOIN public.agents a ON a.id = c.agent_id
+      LEFT JOIN public.campaigns cp ON cp.id = c.campaign_id
+      LEFT JOIN public.projects p ON p.id = c.project_id OR p.id = cp.project_id
+      WHERE c.organization_id = $1
+      ORDER BY c.created_at DESC
+      LIMIT 12;
+      `,
+      [organizationId]
+    ),
   ]);
 
   const callStats = callAggRes.rows[0] || {
@@ -216,7 +259,12 @@ async function queryDashboardMetricsFromDb(
     no_answer_calls: 0,
     queued_calls: 0,
     active_calls: 0,
+    test_calls: 0,
+    campaign_calls: 0,
     total_duration: 0,
+    total_billable_duration: 0,
+    estimated_charges: 0,
+    total_provider_cost: 0,
   };
 
   const leadStats = leadAggRes.rows[0] || {
@@ -230,6 +278,8 @@ async function queryDashboardMetricsFromDb(
   const agentStats = agentAggRes.rows[0] || {
     total_agents: 0,
     active_agents: 0,
+    total_main_agents: 0,
+    active_sub_agents: 0,
   };
 
   return {
@@ -241,7 +291,14 @@ async function queryDashboardMetricsFromDb(
     noAnswer: callStats.no_answer_calls,
     queuedCalls: callStats.queued_calls,
     activeCalls: callStats.active_calls,
+    testCalls: callStats.test_calls ?? 0,
+    campaignCalls: callStats.campaign_calls ?? 0,
     totalDuration: callStats.total_duration,
+    totalBillableDuration: callStats.total_billable_duration ?? callStats.total_duration,
+    totalProviderCost: parseFloat(callStats.total_provider_cost || '0'),
+    totalMainAgents: agentStats.total_main_agents ?? agentStats.total_agents,
+    activeSubAgents: agentStats.active_sub_agents ?? 0,
+    estimatedChargesInr: parseFloat(callStats.estimated_charges || '0'),
     totalLeads: leadStats.total_leads,
     interestedLeads: leadStats.interested_leads,
     qualifiedLeads: leadStats.qualified_leads,
@@ -254,6 +311,7 @@ async function queryDashboardMetricsFromDb(
     agentPerformance: agentPerfRes.rows,
     recentActivity: recentActRes.rows,
     campaignSummaries: campaignRes.rows,
+    recentCalls: recentCallsRes.rows,
   };
 }
 

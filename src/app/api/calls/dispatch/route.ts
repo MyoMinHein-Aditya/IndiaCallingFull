@@ -5,6 +5,7 @@ import { bolnaService } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 import { billingService } from '@/lib/billing/billingService';
+import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -106,6 +107,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const dispatchRequestedAt = new Date();
+    const providerRequestStartedAt = new Date();
+
     const dispatchRes = await bolnaService.dispatchCall({
       agentId: bolnaAgentId,
       recipientPhone: normalizedPhone,
@@ -119,19 +123,35 @@ export async function POST(request: NextRequest) {
       bypassCallingHours: process.env.ALLOW_DEV_TEST_CALLS === 'true',
     });
 
-    // 5. Insert call record with call_type and sync_status
+    const providerResponseReceivedAt = new Date();
+    const dispatchAcceptedAt = new Date();
+    const processingDurationSeconds = Math.max(
+      0,
+      Math.round((providerResponseReceivedAt.getTime() - dispatchRequestedAt.getTime()) / 1000)
+    );
+
+    // 5. Insert call record with call_type, billing clock, and sync_status
     const callRes = await db.query(
       `INSERT INTO public.call_records (
-         organization_id, agent_id, lead_id, bolna_execution_id,
-         direction, call_type, status, sync_status, recipient_phone, caller_phone, start_time
-       ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW())
+         organization_id, user_id, agent_id, lead_id, provider_execution_id, bolna_execution_id,
+         direction, call_type, status, sync_status, recipient_phone, caller_phone,
+         start_time, dispatch_requested_at, provider_request_started_at,
+         provider_response_received_at, dispatch_accepted_at, processing_duration_seconds,
+         billing_status, rate_per_minute
+       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 3.5000)
        RETURNING *`,
       [
         session.organizationId,
+        session.userId,
         agentId,
         leadId || null,
         dispatchRes.executionId,
         normalizedPhone,
+        dispatchRequestedAt,
+        providerRequestStartedAt,
+        providerResponseReceivedAt,
+        dispatchAcceptedAt,
+        processingDurationSeconds,
       ]
     );
 
@@ -161,9 +181,20 @@ export async function POST(request: NextRequest) {
       executionId: dispatchRes.executionId,
     });
   } catch (error: any) {
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/calls/dispatch',
+        method: request.method,
+        category: 'TELEPHONY',
+        errorCode: 'CALL_DISPATCH_ERROR',
+        message: error.message || 'Failed to dispatch call',
+      },
+      error
+    );
     return NextResponse.json(
-      { error: error.message || 'Failed to dispatch call' },
-      { status: 500 }
+      { error: error.message || 'Failed to dispatch call', correlationId },
+      { status: statusCode }
     );
   }
 }

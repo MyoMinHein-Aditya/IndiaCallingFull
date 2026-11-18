@@ -36,6 +36,20 @@ export interface TaxBreakdownItem {
   amountInr: number;
 }
 
+export const DEFAULT_CUSTOMER_RATE_PER_MIN = 3.50;
+
+export interface FinalizeBillingResult {
+  settled: boolean;
+  isDuplicate: boolean;
+  billableDurationSeconds: number;
+  billableMinutes: number;
+  customerChargeInr: number;
+  amountPaise: number;
+  providerCostInr: number;
+  providerCostPaise: number;
+  discrepancySeconds: number;
+}
+
 export class BillingService {
   private schemaInitialized = false;
 
@@ -62,7 +76,63 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS cost_sync_status VARCHAR(30) DEFAULT 'PENDING',
         ADD COLUMN IF NOT EXISTS provider_cost_currency VARCHAR(10) DEFAULT 'INR',
         ADD COLUMN IF NOT EXISTS applied_margin_inr NUMERIC(10, 4) DEFAULT 0.0000,
-        ADD COLUMN IF NOT EXISTS admin_margin_rate NUMERIC(10, 4) DEFAULT 0.0000;
+        ADD COLUMN IF NOT EXISTS admin_margin_rate NUMERIC(10, 4) DEFAULT 0.0000,
+        ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS campaign_started_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS dispatch_requested_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS provider_request_started_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS dispatch_accepted_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS provider_execution_id VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS call_started_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS call_ended_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS transcript_available_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS transcript_received_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS billing_stopped_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS billing_duration_seconds INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS actual_call_duration_seconds INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS billable_duration_seconds INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS billable_minutes INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+        ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS customer_charge_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS bolna_duration_seconds INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ;
+
+        CREATE TABLE IF NOT EXISTS public.billing_ledger (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+          call_id VARCHAR(100) REFERENCES public.call_records(id) ON DELETE SET NULL,
+          provider VARCHAR(50) NOT NULL DEFAULT 'bolna',
+          provider_execution_id VARCHAR(100) UNIQUE,
+          transaction_type VARCHAR(50) NOT NULL DEFAULT 'CALL_USAGE',
+          call_type VARCHAR(50) DEFAULT 'OUTBOUND',
+          dispatch_accepted_at TIMESTAMPTZ,
+          billing_stopped_at TIMESTAMPTZ,
+          billable_duration_seconds INT NOT NULL DEFAULT 0,
+          billable_minutes INT NOT NULL DEFAULT 0,
+          rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+          amount_paise INT NOT NULL DEFAULT 0,
+          amount_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+          call_charge_paise INT NOT NULL DEFAULT 0,
+          reversal_reference_id VARCHAR(100),
+          provider_cost_paise INT NOT NULL DEFAULT 0,
+          provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+          currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+          idempotency_key VARCHAR(100) UNIQUE,
+          description TEXT,
+          metadata JSONB DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now())
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_org ON public.billing_ledger(organization_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_exec ON public.billing_ledger(provider_execution_id);
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_call ON public.billing_ledger(call_id);
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_user ON public.billing_ledger(user_id);
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_reversal ON public.billing_ledger(reversal_reference_id);
       `);
 
       // 3. Create admin pricing configuration table
@@ -400,28 +470,18 @@ export class BillingService {
       };
     }
 
-    // Commercial per-started-minute rounding
-    // 145s -> 3 mins, 180s -> 3 mins, 181s -> 4 mins
+    // Commercial per-started-minute rounding (1-minute ceiling)
+    // 8s -> 1 min (₹3.50), 35s -> 1 min (₹3.50), 60s -> 1 min (₹3.50), 61s -> 2 min (₹7.00), 120s -> 2 min (₹7.00), 180s -> 3 min (₹10.50)
     const billableMinutes = Math.max(1, Math.ceil(duration / 60));
+    const effectiveRate = ratePerMin !== undefined ? ratePerMin : DEFAULT_CUSTOMER_RATE_PER_MIN;
+    const ratePaise = Math.round(effectiveRate * 100);
+    const chargePaise = billableMinutes * ratePaise;
+    const preTaxSubtotalInr = Number((chargePaise / 100).toFixed(2));
 
-    let marginInr: number;
-    let providerCostInr: number;
-    let preTaxSubtotalInr: number;
-
-    if (ratePerMin !== undefined && actualProviderCost === 0) {
-      // Legacy compatibility mode: if caller provided ratePerMin (e.g. ₹3.50)
-      preTaxSubtotalInr = Math.round(billableMinutes * ratePerMin * 10000) / 10000;
-      marginInr = Math.round(billableMinutes * adminMarginPerMin * 10000) / 10000;
-      providerCostInr = Math.max(0, Math.round((preTaxSubtotalInr - marginInr) * 10000) / 10000);
-    } else {
-      // Locked business decision formula
-      providerCostInr = Math.round(Math.max(0, actualProviderCost) * 10000) / 10000;
-      marginInr = Math.round(billableMinutes * adminMarginPerMin * 10000) / 10000;
-      preTaxSubtotalInr = Math.round((providerCostInr + marginInr) * 10000) / 10000;
-    }
-
-    const taxInr = Math.round((preTaxSubtotalInr * (taxRatePercent / 100)) * 100) / 100;
-    const totalAmountInr = Math.round((preTaxSubtotalInr + taxInr) * 100) / 100;
+    const providerCostInr = Math.round(Math.max(0, actualProviderCost) * 100) / 100;
+    const marginInr = Math.max(0, Number((preTaxSubtotalInr - providerCostInr).toFixed(2)));
+    const taxInr = taxRatePercent > 0 ? Number((preTaxSubtotalInr * (taxRatePercent / 100)).toFixed(2)) : 0;
+    const totalAmountInr = Number((preTaxSubtotalInr + taxInr).toFixed(2));
 
     return {
       durationSeconds: duration,
@@ -522,7 +582,10 @@ export class BillingService {
   }
 
   /**
-   * Generates a tax invoice for an organization
+   * Generates a tax invoice for an organization from finalized, verified billing records.
+   * Customer billing rate: ₹3.50 per billable minute.
+   * Itemizes: accepted call count, no-answer eligible count, billable duration,
+   * billable minutes, rate ₹3.50, subtotal, applicable GST, total, and call references.
    */
   public async generateInvoice(params: {
     organizationId: string;
@@ -535,10 +598,13 @@ export class BillingService {
     const pricing = await this.getPricingConfig(organizationId);
     const cycle = billingCycle || pricing.billingCycle;
 
-    // 1. Gather all unbilled call records
+    // 1. Gather all finalized unbilled call records
     const unbilledRes = await db.query(
       `SELECT id, duration_seconds, billable_seconds, billable_amount_inr,
-              provider_cost, applied_margin_inr, cost_sync_status, start_time
+              provider_cost, applied_margin_inr, cost_sync_status, start_time,
+              status, recipient_phone, provider_execution_id, bolna_execution_id,
+              billing_duration_seconds, actual_call_duration_seconds, billable_minutes,
+              call_charge_paise, customer_charge_paise, rate_per_minute
        FROM public.call_records
        WHERE organization_id = $1 AND billing_status = 'UNBILLED'
        ORDER BY start_time ASC`,
@@ -553,39 +619,31 @@ export class BillingService {
       };
     }
 
-    // Check for calls with unverified/pending provider cost
-    const pendingCostCalls = calls.filter(
-      (c) => c.duration_seconds > 0 && c.cost_sync_status === 'PENDING'
-    );
-    if (pendingCostCalls.length > 0 && process.env.STRICT_COST_RECONCILIATION === 'true') {
-      return {
-        generated: false,
-        message: `Cannot generate final invoice: ${pendingCostCalls.length} completed call(s) have pending provider cost reconciliation.`,
-      };
-    }
-
     const totalCalls = calls.length;
-    const connectedCalls = calls.filter((c) => (c.duration_seconds || 0) > 0).length;
-    const billableSeconds = calls.reduce((sum, c) => sum + (c.billable_seconds || 0), 0);
-    const billableMinutes = calls.reduce(
-      (sum, c) => sum + (c.duration_seconds > 0 ? Math.max(1, Math.ceil(c.duration_seconds / 60)) : 0),
+    const noAnswerCalls = calls.filter((c) => (c.status || '').toUpperCase() === 'NO_ANSWER').length;
+    const connectedCalls = calls.filter((c) => (c.status || '').toUpperCase() === 'COMPLETED').length;
+    const totalDurationSeconds = calls.reduce(
+      (sum, c) => sum + parseInt(c.billing_duration_seconds || c.duration_seconds || '0', 10),
       0
     );
+    const billableSeconds = calls.reduce((sum, c) => sum + (c.billable_seconds || 0), 0);
+    const billableMinutes = calls.reduce(
+      (sum, c) => sum + (c.billable_minutes || (c.duration_seconds > 0 ? Math.max(1, Math.ceil(c.duration_seconds / 60)) : 1)),
+      0
+    );
+
+    // Rate: ₹3.50 per billable minute
+    const ratePerMin = 3.5000;
+    const subtotalInr = Number((billableMinutes * ratePerMin).toFixed(2));
+    const taxRatePercent = pricing.taxRatePercent;
+    const taxInr = taxRatePercent > 0 ? Number((subtotalInr * (taxRatePercent / 100)).toFixed(2)) : 0;
+    const totalAmountInr = Number((subtotalInr + taxInr).toFixed(2));
 
     const totalProviderCostInr = calls.reduce(
       (sum, c) => sum + parseFloat(c.provider_cost || '0'),
       0
     );
-    const totalMarginInr = calls.reduce(
-      (sum, c) => sum + parseFloat(c.applied_margin_inr || '0'),
-      0
-    );
-
-    // Subtotal = Provider Cost + Margin
-    const subtotalInr = Math.round((totalProviderCostInr + totalMarginInr) * 10000) / 10000;
-    const taxRatePercent = pricing.taxRatePercent;
-    const taxInr = Math.round((subtotalInr * (taxRatePercent / 100)) * 100) / 100;
-    const totalAmountInr = Math.round((subtotalInr + taxInr) * 100) / 100;
+    const totalMarginInr = Math.max(0, Number((subtotalInr - totalProviderCostInr).toFixed(2)));
 
     const now = new Date();
     const periodStart = params.customPeriod?.start || new Date(now.getTime() - (cycle === 'WEEKLY' ? 7 : 30) * 24 * 60 * 60 * 1000);
@@ -613,17 +671,21 @@ export class BillingService {
 
     const itemizedCharges = [
       {
-        description: 'Voice AI & Carrier Telephony Execution (Actual Provider Cost)',
-        units: `${billableMinutes} mins (${connectedCalls} connected calls)`,
-        rateInr: null,
-        amountInr: Math.round(totalProviderCostInr * 100) / 100,
+        description: 'India Calling Voice Telephony Usage (₹3.50/min, 1-min ceiling)',
+        units: `${billableMinutes} billable mins (${totalCalls} accepted calls, ${noAnswerCalls} no-answer attempts)`,
+        rateInr: ratePerMin,
+        amountInr: subtotalInr,
       },
-      {
-        description: 'India Calling Voice Platform Margin & Intelligence Fee',
-        units: `${billableMinutes} mins`,
-        rateInr: pricing.marginPerMinuteInr,
-        amountInr: Math.round(totalMarginInr * 100) / 100,
-      },
+      ...calls.map((c) => ({
+        callId: c.id,
+        executionId: c.provider_execution_id || c.bolna_execution_id,
+        recipientPhone: c.recipient_phone,
+        status: c.status,
+        durationSeconds: c.billing_duration_seconds || c.duration_seconds || 0,
+        billableMinutes: c.billable_minutes || 1,
+        rateInr: ratePerMin,
+        amountInr: parseFloat(c.billable_amount_inr || '3.50'),
+      })),
     ];
 
     const pricingSnapshot = {
@@ -633,6 +695,12 @@ export class BillingService {
       billingCycle: cycle,
       paymentTermsDays: pricing.paymentTermsDays,
       gracePeriodDays: pricing.gracePeriodDays,
+      ratePerMinute: ratePerMin,
+      acceptedCallCount: totalCalls,
+      noAnswerCallCount: noAnswerCalls,
+      connectedCallCount: connectedCalls,
+      billableDurationSeconds: totalDurationSeconds,
+      billableMinutes,
     };
 
     let createdInvoice: any;
@@ -870,7 +938,7 @@ export class BillingService {
   public async getBillingOverview(organizationId: string) {
     await this.ensureSchema();
 
-    const [orgRes, usageRes, invoicesRes, paymentsRes] = await Promise.all([
+    const [orgRes, usageRes, invoicesRes, paymentsRes, ledgerRes, callCountsRes] = await Promise.all([
       db.query(
         `SELECT id, name, telephony_rate_per_min, balance_inr, 
                 COALESCE(unbilled_usage_inr, 0) as unbilled_usage_inr,
@@ -898,7 +966,8 @@ export class BillingService {
       ),
       db.query(
         `SELECT id, invoice_number, total_amount_inr, amount_paid_inr,
-                outstanding_balance_inr, status, due_date, grace_period_end
+                outstanding_balance_inr, status, due_date, grace_period_end,
+                period_start, period_end, total_calls, billable_minutes
          FROM public.invoices
          WHERE organization_id = $1
          ORDER BY due_date ASC`,
@@ -911,6 +980,25 @@ export class BillingService {
          ORDER BY created_at DESC LIMIT 1`,
         [organizationId]
       ),
+      db.query(
+        `SELECT
+           COUNT(*)::int as total_entries,
+           COALESCE(SUM(amount_inr), 0)::numeric as net_ledger_inr,
+           COALESCE(SUM(amount_paise), 0)::bigint as net_ledger_paise,
+           COALESCE(SUM(billable_minutes), 0)::int as net_billable_minutes
+         FROM public.billing_ledger
+         WHERE organization_id = $1`,
+        [organizationId]
+      ),
+      db.query(
+        `SELECT
+           COUNT(CASE WHEN billing_status = 'PENDING_RECONCILIATION' THEN 1 END)::int as pending_transcript_calls,
+           COUNT(CASE WHEN billing_finalized_at IS NOT NULL THEN 1 END)::int as finalized_calls,
+           COUNT(CASE WHEN billing_status = 'IN_PROGRESS' THEN 1 END)::int as in_progress_calls
+         FROM public.call_records
+         WHERE organization_id = $1`,
+        [organizationId]
+      ),
     ]);
 
     if ((orgRes.rowCount ?? 0) === 0) {
@@ -921,10 +1009,18 @@ export class BillingService {
     const usage = usageRes.rows[0] || {};
     const invoices = invoicesRes.rows;
     const lastPayment = paymentsRes.rows[0] || null;
+    const ledger = ledgerRes.rows[0] || {};
+    const callCounts = callCountsRes.rows[0] || {};
 
-    const totalMinutes = Math.ceil(parseInt(usage.billable_seconds || '0', 10) / 60);
-    const unbilledMinutes = Math.ceil(parseInt(usage.unbilled_seconds || '0', 10) / 60);
-    const unbilledUsage = parseFloat(usage.unbilled_spent_inr || org.unbilled_usage_inr || '0');
+    const totalBillableMinutes = parseInt(ledger.net_billable_minutes || '0', 10);
+    const finalizedBillingInr = parseFloat(ledger.net_ledger_inr || '0');
+    const finalizedCalls = callCounts.finalized_calls || 0;
+    const pendingTranscriptCalls = callCounts.pending_transcript_calls || 0;
+    const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * 3.50).toFixed(2));
+    const inProgressCalls = callCounts.in_progress_calls || 0;
+    const callsProcessed = usage.total_calls || 0;
+    const currentPeriodUsage = parseFloat(org.unbilled_usage_inr || '0');
+    const currentPeriodMinutes = totalBillableMinutes;
 
     // Calculate total outstanding balance across unpaid invoices
     const unpaidInvoices = invoices.filter((i) => i.status !== 'PAID' && i.status !== 'VOID');
@@ -962,12 +1058,13 @@ export class BillingService {
       billingMode: org.billing_mode,
       billingCycle: org.billing_cycle,
       telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
-      currentPeriodUsage: unbilledUsage,
-      currentPeriodMinutes: unbilledMinutes,
-      unbilledUsage,
-      unbilledMinutes,
+      currentPeriodUsage,
+      currentPeriodMinutes,
+      unbilledUsage: currentPeriodUsage,
+      unbilledMinutes: currentPeriodMinutes,
       creditLimit: parseFloat(org.credit_limit_inr || '25000'),
       outstandingAmount: Math.round(outstandingAmount * 100) / 100,
+      totalOutstandingAmount: Math.round(outstandingAmount * 100) / 100,
       overdueAmount: Math.round(overdueAmount * 100) / 100,
       nextDueDate,
       paymentStatus,
@@ -975,8 +1072,15 @@ export class BillingService {
       suspensionReason: org.suspension_reason,
       totalSpent: parseFloat(usage.total_spent_inr || '0'),
       totalCalls: usage.total_calls || 0,
+      callsProcessed,
       completedCalls: usage.completed_calls || 0,
-      totalBillableMinutes: totalMinutes,
+      totalBillableMinutes,
+      finalizedCalls,
+      finalizedBillingInr,
+      pendingTranscriptCalls,
+      pendingTranscriptBillingInr,
+      inProgressCalls,
+      recentInvoices: invoices.slice(0, 10),
       cycleStart,
       cycleEnd,
       lastPayment: lastPayment
@@ -1065,6 +1169,549 @@ export class BillingService {
       totalBillableMinutes: totalMinutes,
       totalExpenditure: Math.round(totalExpenditure * 100) / 100,
       calls,
+    };
+  }
+
+  /**
+   * Starts the dispatch-to-terminal billing clock when provider accepts dispatch
+   */
+  public async recordDispatchAccepted(params: {
+    callRecordId: string;
+    organizationId: string;
+    executionId: string;
+    userId?: string | null;
+    ratePerMinute?: number;
+    callType?: string;
+    dispatchAcceptedAt?: Date | string;
+    dispatchRequestedAt?: Date | string;
+    providerRequestStartedAt?: Date | string;
+    campaignStartedAt?: Date | string;
+  }): Promise<void> {
+    await this.ensureSchema();
+    const rate = params.ratePerMinute !== undefined ? params.ratePerMinute : DEFAULT_CUSTOMER_RATE_PER_MIN;
+    const acceptedAt = params.dispatchAcceptedAt ? new Date(params.dispatchAcceptedAt) : new Date();
+
+    await db.query(
+      `UPDATE public.call_records
+       SET dispatch_accepted_at = COALESCE(dispatch_accepted_at, $1),
+           dispatch_requested_at = COALESCE(dispatch_requested_at, $2),
+           provider_request_started_at = COALESCE(provider_request_started_at, $3),
+           campaign_started_at = COALESCE(campaign_started_at, $4),
+           provider_execution_id = COALESCE(provider_execution_id, $5),
+           bolna_execution_id = COALESCE(bolna_execution_id, $5),
+           billing_status = 'IN_PROGRESS',
+           user_id = COALESCE(user_id, $6),
+           rate_per_minute = $7,
+           call_type = COALESCE(call_type, $8),
+           updated_at = NOW()
+       WHERE id = $9 AND organization_id = $10`,
+      [
+        acceptedAt,
+        params.dispatchRequestedAt ? new Date(params.dispatchRequestedAt) : null,
+        params.providerRequestStartedAt ? new Date(params.providerRequestStartedAt) : null,
+        params.campaignStartedAt ? new Date(params.campaignStartedAt) : null,
+        params.executionId,
+        params.userId || null,
+        rate,
+        params.callType || 'OUTBOUND',
+        params.callRecordId,
+        params.organizationId,
+      ]
+    );
+  }
+
+  /**
+   * Finalizes call billing upon terminal status (completed, failed, busy, no-answer, etc.)
+   * Enforces exact paise representation, idempotency via UNIQUE provider_execution_id,
+   * CEIL minute rounding (MAX(1, CEIL(sec/60)) * 350 paise), and transcript-based finalization.
+   */
+  public async finalizeCallBilling(params: {
+    callRecordId: string;
+    executionId: string;
+    organizationId: string;
+    terminalStatus: string;
+    terminalTimestamp?: Date | string;
+    actualProviderCost?: number;
+    bolnaDurationSeconds?: number;
+    userId?: string | null;
+    callType?: string;
+    transcriptAvailableAt?: Date | string | null;
+    transcriptReceivedAt?: Date | string | null;
+    transcriptText?: string | null;
+    isAttempted?: boolean;
+    campaignStartedAt?: Date | string | null;
+    dispatchRequestedAt?: Date | string | null;
+    providerRequestStartedAt?: Date | string | null;
+    dispatchAcceptedAt?: Date | string | null;
+    callStartedAt?: Date | string | null;
+    callEndedAt?: Date | string | null;
+  }): Promise<FinalizeBillingResult & { pendingReconciliation?: boolean }> {
+    await this.ensureSchema();
+
+    const {
+      callRecordId,
+      executionId,
+      organizationId,
+      terminalStatus,
+      terminalTimestamp,
+      actualProviderCost = 0,
+      bolnaDurationSeconds = 0,
+    } = params;
+
+    // 1. Idempotency check: exactly one finalized billing entry per accepted provider_execution_id
+    const existingLedger = await db.query(
+      `SELECT id, amount_inr, amount_paise, billable_minutes, billable_duration_seconds
+       FROM public.billing_ledger
+       WHERE provider_execution_id = $1`,
+      [executionId]
+    );
+
+    if (existingLedger.rowCount && existingLedger.rowCount > 0) {
+      const row = existingLedger.rows[0];
+      return {
+        settled: true,
+        isDuplicate: true,
+        billableDurationSeconds: row.billable_duration_seconds || 0,
+        billableMinutes: row.billable_minutes || 0,
+        customerChargeInr: parseFloat(row.amount_inr || '0'),
+        amountPaise: row.amount_paise || 0,
+        providerCostInr: actualProviderCost,
+        providerCostPaise: Math.round(actualProviderCost * 100),
+        discrepancySeconds: 0,
+      };
+    }
+
+    // 2. Fetch call record with tenant isolation
+    const callRes = await db.query(
+      `SELECT * FROM public.call_records WHERE id = $1 AND organization_id = $2`,
+      [callRecordId, organizationId]
+    );
+
+    if (callRes.rowCount === 0) {
+      throw new Error(`Call record ${callRecordId} not found for organization ${organizationId}`);
+    }
+
+    const call = callRes.rows[0];
+    const termUpper = (terminalStatus || call.status || 'INITIATED').toUpperCase();
+
+    // 3. Billing Eligibility
+    // Rule A & B: Local validation failure or provider rejection -> ₹0
+    const isDispatchRejected = termUpper === 'REJECTED' || params.isAttempted === false;
+    if (isDispatchRejected) {
+      await db.query(
+        `UPDATE public.call_records
+         SET status = $1,
+             billable_duration_seconds = 0,
+             billable_minutes = 0,
+             call_charge_paise = 0,
+             customer_charge_paise = 0,
+             billable_amount_inr = 0.0000,
+             rate_per_minute = 3.5000,
+             billing_status = 'UNBILLED',
+             billing_finalized_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $2 AND organization_id = $3`,
+        [terminalStatus, callRecordId, organizationId]
+      );
+
+      return {
+        settled: true,
+        isDuplicate: false,
+        billableDurationSeconds: 0,
+        billableMinutes: 0,
+        customerChargeInr: 0,
+        amountPaise: 0,
+        providerCostInr: 0,
+        providerCostPaise: 0,
+        discrepancySeconds: 0,
+      };
+    }
+
+    // Rule C, D, E, F: Provider accepted dispatch and call reached telephony
+    const hasTranscript = Boolean(params.transcriptText || call.transcript_text);
+    const isNoAnswerOrFailed = ['NO_ANSWER', 'BUSY', 'FAILED', 'CANCELLED'].includes(termUpper);
+
+    // Section 4: If completed call has no transcript yet, keep bill in PENDING_RECONCILIATION
+    if (termUpper === 'COMPLETED' && !hasTranscript && !params.transcriptAvailableAt) {
+      await db.query(
+        `UPDATE public.call_records
+         SET status = 'COMPLETED',
+             billing_status = 'PENDING_RECONCILIATION',
+             sync_status = 'PENDING',
+             updated_at = NOW()
+         WHERE id = $1 AND organization_id = $2`,
+        [callRecordId, organizationId]
+      );
+
+      return {
+        settled: false,
+        isDuplicate: false,
+        pendingReconciliation: true,
+        billableDurationSeconds: 0,
+        billableMinutes: 0,
+        customerChargeInr: 0,
+        amountPaise: 0,
+        providerCostInr: actualProviderCost,
+        providerCostPaise: Math.round(actualProviderCost * 100),
+        discrepancySeconds: 0,
+      };
+    }
+
+    // 4. Resolve Independent Required Timestamps
+    const campaignStartedAt = params.campaignStartedAt
+      ? new Date(params.campaignStartedAt)
+      : call.campaign_started_at ? new Date(call.campaign_started_at) : null;
+
+    const dispatchRequestedAt = params.dispatchRequestedAt
+      ? new Date(params.dispatchRequestedAt)
+      : call.dispatch_requested_at ? new Date(call.dispatch_requested_at) : null;
+
+    const providerRequestStartedAt = params.providerRequestStartedAt
+      ? new Date(params.providerRequestStartedAt)
+      : call.provider_request_started_at ? new Date(call.provider_request_started_at) : null;
+
+    const dispatchAcceptedAt = params.dispatchAcceptedAt
+      ? new Date(params.dispatchAcceptedAt)
+      : call.dispatch_accepted_at
+      ? new Date(call.dispatch_accepted_at)
+      : call.start_time
+      ? new Date(call.start_time)
+      : new Date();
+
+    const callStartedAt = params.callStartedAt
+      ? new Date(params.callStartedAt)
+      : call.call_started_at
+      ? new Date(call.call_started_at)
+      : dispatchAcceptedAt;
+
+    const callEndedAt = params.callEndedAt
+      ? new Date(params.callEndedAt)
+      : call.call_ended_at
+      ? new Date(call.call_ended_at)
+      : terminalTimestamp
+      ? new Date(terminalTimestamp)
+      : new Date();
+
+    const transcriptAvailableAt = params.transcriptAvailableAt
+      ? new Date(params.transcriptAvailableAt)
+      : hasTranscript
+      ? (call.transcript_available_at ? new Date(call.transcript_available_at) : (terminalTimestamp ? new Date(terminalTimestamp) : new Date()))
+      : null;
+
+    const transcriptReceivedAt = params.transcriptReceivedAt
+      ? new Date(params.transcriptReceivedAt)
+      : hasTranscript
+      ? (call.transcript_received_at ? new Date(call.transcript_received_at) : new Date())
+      : null;
+
+    const billingFinalizedAt = new Date();
+
+    // 5. Calculate Configured Billable Duration
+    // For calls with transcript: accepted dispatch to transcript availability interval
+    // For no-answer / failed telephony attempts: provider terminal timestamp
+    let billableDurationSeconds = 0;
+    if (transcriptAvailableAt && dispatchAcceptedAt) {
+      const elapsed = Math.round((transcriptAvailableAt.getTime() - dispatchAcceptedAt.getTime()) / 1000);
+      billableDurationSeconds = elapsed > 0 ? elapsed : bolnaDurationSeconds;
+    } else if (terminalTimestamp && dispatchAcceptedAt) {
+      const elapsed = Math.round((new Date(terminalTimestamp).getTime() - dispatchAcceptedAt.getTime()) / 1000);
+      billableDurationSeconds = elapsed > 0 ? elapsed : bolnaDurationSeconds;
+    } else {
+      billableDurationSeconds = bolnaDurationSeconds;
+    }
+
+    if (billableDurationSeconds <= 0 && bolnaDurationSeconds > 0) {
+      billableDurationSeconds = bolnaDurationSeconds;
+    }
+
+    // 6. Apply Exact Pricing Rule:
+    // Rate: ₹3.50 per billable minute.
+    // billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
+    // call_charge_paise = billable_minutes * 350
+    const billableMinutes = Math.max(1, Math.ceil(billableDurationSeconds / 60));
+    const ratePerMin = 3.5000;
+    const ratePaise = 350;
+    const callChargePaise = billableMinutes * ratePaise;
+    const subtotalPaise = callChargePaise;
+
+    // Fetch active pricing for tax configuration
+    const pricingRes = await db.query(
+      `SELECT processing_pricing_type, processing_fee_inr, tax_configured,
+              cgst_rate_percent, sgst_rate_percent, igst_rate_percent, tax_mode, gstin
+       FROM public.billing_pricing_configs
+       WHERE (organization_id = $1 OR organization_id IS NULL) AND is_active = TRUE
+       ORDER BY organization_id NULLS LAST
+       LIMIT 1`,
+      [organizationId]
+    );
+    const pricingRow = pricingRes.rows[0] || {};
+
+    let taxAmountPaise = 0;
+    let taxBreakdown: any = {};
+    const taxConfigured = Boolean(pricingRow.tax_configured);
+
+    if (taxConfigured && subtotalPaise > 0) {
+      const cgstRate = parseFloat(pricingRow.cgst_rate_percent ?? '9.0');
+      const sgstRate = parseFloat(pricingRow.sgst_rate_percent ?? '9.0');
+      const cgstPaise = Math.round(subtotalPaise * (cgstRate / 100));
+      const sgstPaise = Math.round(subtotalPaise * (sgstRate / 100));
+      taxAmountPaise = cgstPaise + sgstPaise;
+      taxBreakdown = {
+        tax_configured: true,
+        mode: pricingRow.tax_mode || 'INTRA_STATE',
+        cgst_rate_percent: cgstRate,
+        cgst_paise: cgstPaise,
+        sgst_rate_percent: sgstRate,
+        sgst_paise: sgstPaise,
+        total_tax_paise: taxAmountPaise,
+      };
+    } else {
+      taxBreakdown = {
+        tax_configured: false,
+        status: 'PENDING',
+        note: 'Tax pending until organization GSTIN and tax mode are configured',
+      };
+    }
+
+    const totalCustomerChargePaise = subtotalPaise + taxAmountPaise;
+    const customerChargeInr = totalCustomerChargePaise / 100;
+    const amountPaise = totalCustomerChargePaise;
+
+    const providerCostPaise = Math.round(actualProviderCost * 100);
+    const providerCostStatus = actualProviderCost > 0 ? 'RECONCILED' : 'ESTIMATED';
+    const grossMarginPaise = totalCustomerChargePaise - providerCostPaise;
+    const durationDiscrepancySeconds = billableDurationSeconds - bolnaDurationSeconds;
+    const finalUserId = params.userId || call.user_id || null;
+    const finalCallType = params.callType || call.call_type || 'OUTBOUND';
+
+    const pricingBreakdown = {
+      processing_fee_paise: 0,
+      processing_fee_inr: 0,
+      call_usage_fee_paise: callChargePaise,
+      call_usage_fee_inr: callChargePaise / 100,
+      billable_duration_seconds: billableDurationSeconds,
+      actual_call_duration_seconds: bolnaDurationSeconds,
+      billable_minutes: billableMinutes,
+      rate_per_minute: ratePerMin,
+      tax_amount_paise: taxAmountPaise,
+      tax_amount_inr: taxAmountPaise / 100,
+      total_customer_charge_paise: totalCustomerChargePaise,
+      total_customer_charge_inr: customerChargeInr,
+      provider_cost_paise: providerCostPaise,
+      provider_cost_inr: actualProviderCost,
+      gross_margin_paise: grossMarginPaise,
+      gross_margin_inr: grossMarginPaise / 100,
+      provider_cost_status: providerCostStatus,
+    };
+
+    // 7. Atomic Settlement Transaction
+    await db.transaction(async (client) => {
+      // 1. Insert into public.billing_ledger (ACID, ON CONFLICT DO NOTHING for executionId)
+      await client.query(
+        `INSERT INTO public.billing_ledger (
+           organization_id, user_id, call_id, provider, provider_execution_id,
+           transaction_type, call_type, dispatch_accepted_at, billing_stopped_at,
+           billable_duration_seconds, billable_minutes, rate_per_minute,
+           amount_paise, amount_inr, provider_cost_paise, provider_cost_inr,
+           processing_fee_paise, call_usage_fee_paise, tax_amount_paise, gross_margin_paise,
+           call_charge_paise, currency, idempotency_key, description, metadata,
+           created_at, billing_finalized_at
+         ) VALUES (
+           $1, $2, $3, 'bolna', $4,
+           'CALL_USAGE', $5, $6, $7,
+           $8, $9, $10,
+           $11, $12, $13, $14,
+           0, $15, $16, $17,
+           $18, 'INR', $19, $20, $21,
+           NOW(), $22
+         )
+         ON CONFLICT (provider_execution_id) DO NOTHING`,
+        [
+          organizationId,
+          finalUserId,
+          callRecordId,
+          executionId,
+          finalCallType,
+          dispatchAcceptedAt,
+          callEndedAt,
+          billableDurationSeconds,
+          billableMinutes,
+          ratePerMin,
+          amountPaise,
+          customerChargeInr,
+          providerCostPaise,
+          actualProviderCost,
+          callChargePaise,
+          taxAmountPaise,
+          grossMarginPaise,
+          callChargePaise,
+          `ledger_${executionId}`,
+          `Call Usage: ${billableDurationSeconds}s (${billableMinutes} min @ ₹${ratePerMin.toFixed(2)}/min) - Execution ${executionId}`,
+          JSON.stringify({
+            executionId,
+            terminalStatus,
+            bolnaDurationSeconds,
+            durationDiscrepancySeconds,
+            pricingBreakdown,
+            taxBreakdown,
+          }),
+          billingFinalizedAt,
+        ]
+      );
+
+      // Ensure credit_transactions table is updated for legacy compatibility
+      await client.query(
+        `INSERT INTO public.credit_transactions (
+           organization_id, call_record_id, type, amount_inr,
+           balance_after_inr, reference_id, description, metadata
+         ) VALUES ($1, $2, 'SETTLEMENT', $3, 0, $4, $5, $6)
+         ON CONFLICT DO NOTHING`,
+        [
+          organizationId,
+          callRecordId,
+          customerChargeInr,
+          executionId,
+          `Call settlement: ${billableDurationSeconds}s (${billableMinutes} min @ ₹${ratePerMin.toFixed(2)}/min)`,
+          JSON.stringify({ executionId, billableMinutes, amountPaise }),
+        ]
+      );
+
+      // 2. Update call_records with all Section 5 required timestamps & amounts
+      await client.query(
+        `UPDATE public.call_records
+         SET status = $1,
+             campaign_started_at = COALESCE($2, campaign_started_at),
+             dispatch_requested_at = COALESCE($3, dispatch_requested_at),
+             provider_request_started_at = COALESCE($4, provider_request_started_at),
+             dispatch_accepted_at = COALESCE($5, dispatch_accepted_at),
+             provider_execution_id = COALESCE($6, provider_execution_id),
+             call_started_at = COALESCE($7, call_started_at),
+             call_ended_at = COALESCE($8, call_ended_at),
+             transcript_available_at = $9,
+             transcript_received_at = $10,
+             billing_stopped_at = $8,
+             billing_duration_seconds = $11,
+             actual_call_duration_seconds = $12,
+             billable_duration_seconds = $11,
+             billable_seconds = $13,
+             billable_minutes = $14,
+             rate_per_minute = $15,
+             call_charge_paise = $16,
+             customer_charge_paise = $17,
+             total_customer_charge_paise = $17,
+             call_usage_fee_paise = $16,
+             processing_fee_paise = 0,
+             tax_amount_paise = $18,
+             billable_amount_inr = $19,
+             billing_finalized_at = $20,
+             tax_breakdown = $21::jsonb,
+             pricing_breakdown = $22::jsonb,
+             provider_cost_status = $23,
+             provider_cost = $24,
+             provider_cost_paise = $25,
+             bolna_duration_seconds = $12,
+             duration_discrepancy_seconds = $26,
+             billing_status = 'UNBILLED',
+             user_id = COALESCE(user_id, $27),
+             updated_at = NOW()
+         WHERE id = $28`,
+        [
+          terminalStatus,
+          campaignStartedAt,
+          dispatchRequestedAt,
+          providerRequestStartedAt,
+          dispatchAcceptedAt,
+          executionId,
+          callStartedAt,
+          callEndedAt,
+          transcriptAvailableAt,
+          transcriptReceivedAt,
+          billableDurationSeconds,
+          bolnaDurationSeconds,
+          billableMinutes * 60,
+          billableMinutes,
+          ratePerMin,
+          callChargePaise,
+          totalCustomerChargePaise,
+          taxAmountPaise,
+          customerChargeInr,
+          billingFinalizedAt,
+          JSON.stringify(taxBreakdown),
+          JSON.stringify(pricingBreakdown),
+          providerCostStatus,
+          actualProviderCost,
+          providerCostPaise,
+          durationDiscrepancySeconds,
+          finalUserId,
+          callRecordId,
+        ]
+      );
+
+      // 3. Accumulate unbilled usage on organization if charge > 0
+      if (customerChargeInr > 0) {
+        await client.query(
+          `UPDATE public.organizations
+           SET unbilled_usage_inr = COALESCE(unbilled_usage_inr, 0) + $1,
+               updated_at = NOW()
+           WHERE id = $2`,
+          [customerChargeInr, organizationId]
+        );
+      }
+    });
+
+    return {
+      settled: true,
+      isDuplicate: false,
+      billableDurationSeconds,
+      billableMinutes,
+      customerChargeInr,
+      amountPaise,
+      providerCostInr: actualProviderCost,
+      providerCostPaise,
+      discrepancySeconds: durationDiscrepancySeconds,
+    };
+  }
+
+  /**
+   * Fetches independent ledger entries from public.billing_ledger
+   */
+  public async getLedgerEntries(
+    organizationId: string,
+    options: { limit?: number; offset?: number } = {}
+  ) {
+    await this.ensureSchema();
+    const limit = Math.min(options.limit || 50, 200);
+    const offset = Math.max(options.offset || 0, 0);
+
+    const [rowsRes, countRes] = await Promise.all([
+      db.query(
+        `SELECT bl.*, cr.recipient_phone, a.name as agent_name
+         FROM public.billing_ledger bl
+         LEFT JOIN public.call_records cr ON bl.call_id = cr.id
+         LEFT JOIN public.agents a ON cr.agent_id = a.id
+         WHERE bl.organization_id = $1
+         ORDER BY bl.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [organizationId, limit, offset]
+      ),
+      db.query(
+        `SELECT COUNT(*)::int as total,
+                COALESCE(SUM(amount_paise), 0)::bigint as total_paise,
+                COALESCE(SUM(amount_inr), 0)::numeric as total_inr,
+                COALESCE(SUM(billable_minutes), 0)::int as total_minutes
+         FROM public.billing_ledger
+         WHERE organization_id = $1`,
+        [organizationId]
+      ),
+    ]);
+
+    return {
+      success: true,
+      total: countRes.rows[0]?.total || 0,
+      totalPaise: parseInt(countRes.rows[0]?.total_paise || '0', 10),
+      totalInr: parseFloat(countRes.rows[0]?.total_inr || '0'),
+      totalMinutes: countRes.rows[0]?.total_minutes || 0,
+      entries: rowsRes.rows,
     };
   }
 }

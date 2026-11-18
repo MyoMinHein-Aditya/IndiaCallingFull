@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { Header } from '@/components/layout/Header';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { UserRole } from '@/lib/auth/rbac';
@@ -80,31 +78,16 @@ export default function TeamPage() {
   const isAdmin = membership.role === 'ORGANIZATION_ADMIN' || isOwner;
 
   return (
-    <div className="flex h-screen bg-[#FAF7F2] overflow-hidden">
-      <Sidebar
-        user={user}
-        organization={organization}
-        role={membership.role}
-        permissions={membership.permissions}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header
-          organization={organization}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-        />
-
-        <main className="flex-1 overflow-y-auto p-6 max-w-6xl mx-auto w-full space-y-6">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-stone-900 flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-purple-600" />
-              Team Members &amp; Role-Based Access Control
-            </h2>
-            <p className="text-xs text-stone-500 mt-1">
-              Manage organization memberships, seat permissions, and access privileges.
-            </p>
-          </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-[#292524] flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-[#FF6A00]" />
+          Team Members &amp; Role-Based Access Control
+        </h2>
+        <p className="text-xs text-[#78716C] mt-1">
+          Manage organization memberships, seat permissions, and access privileges.
+        </p>
+      </div>
 
           <div className="bg-white border border-[#EBE6DC] rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-[#EBE6DC] flex items-center justify-between">
@@ -192,8 +175,6 @@ export default function TeamPage() {
               </table>
             </div>
           </div>
-        </main>
-      </div>
     </div>
   );
 }

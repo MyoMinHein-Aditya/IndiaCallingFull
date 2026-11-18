@@ -5,6 +5,24 @@ import { query, withTransaction } from '@/lib/db/db';
 import { bolnaService } from '@/lib/services/bolnaService';
 import { logAudit } from '@/lib/services/auditService';
 import { invalidateTenantCache } from '@/lib/redis/cache';
+import { logServerError } from '@/lib/utils/structuredLogger';
+import {
+  FIXED_TTS_PROVIDER,
+  FIXED_TTS_MODEL,
+  resolveApprovedVoice,
+  isApprovedVoice,
+  isApprovedTtsProvider,
+  isApprovedTtsModel,
+} from '@/lib/services/voiceRegistry';
+import {
+  FIXED_LLM_PROVIDER,
+  FIXED_LLM_FAMILY,
+  FIXED_LLM_MODEL_FAMILY_NAME,
+  getFixedLlmDeployment,
+  isApprovedLlmProvider,
+  isApprovedLlmModel,
+  validateLlmParameters,
+} from '@/lib/services/llmRegistry';
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.AGENT_VIEW);
@@ -12,11 +30,21 @@ export async function GET(req: NextRequest) {
   const { auth } = authResult;
 
   try {
+    const { searchParams } = new URL(req.url);
+    const includeSubagents = searchParams.get('includeSubagents') === 'true';
+
+    const filterClause = includeSubagents
+      ? 'WHERE organization_id = $1'
+      : 'WHERE organization_id = $1 AND (is_subagent = FALSE OR is_subagent IS NULL)';
+
     const res = await query(
       `
       SELECT 
         id,
         organization_id,
+        parent_agent_id,
+        is_subagent,
+        agent_role,
         bolna_agent_id,
         name,
         description,
@@ -35,12 +63,17 @@ export async function GET(req: NextRequest) {
         canonical_config,
         prompt_canvas,
         raw_prompt,
+        inbound_welcome_message,
+        outbound_welcome_message,
+        pronunciation_dict,
+        calendar_settings,
+        extraction_schema,
         last_synced_at,
         sync_error,
         created_at,
         updated_at
       FROM public.agents
-      WHERE organization_id = $1
+      ${filterClause}
       ORDER BY created_at DESC;
       `,
       [auth.organization.id]
@@ -51,8 +84,22 @@ export async function GET(req: NextRequest) {
       agents: res.rows,
     });
   } catch (err: any) {
-    console.error('List agents error:', err);
-    return NextResponse.json({ error: 'Failed to fetch agents', message: err.message }, { status: 500 });
+    const correlationId = logServerError(
+      {
+        route: req.nextUrl?.pathname || '/api/agents',
+        method: req.method,
+        category: 'DATABASE',
+        errorCode: 'FETCH_AGENTS_ERROR',
+        message: err.message || 'Failed to fetch agents',
+        organizationId: auth.organization.id,
+        userId: auth.user.id,
+      },
+      err
+    );
+    return NextResponse.json(
+      { error: 'Failed to fetch agents', message: err.message, correlationId },
+      { status: 500 }
+    );
   }
 }
 
@@ -70,11 +117,136 @@ export async function POST(req: NextRequest) {
     const objective = body.objective || incomingCanonical.objective || '';
     const agentMode = body.agentMode || incomingCanonical.agentMode || 'OUTBOUND';
     const primaryLanguage = body.primaryLanguage || incomingCanonical.primaryLanguage || 'hi-IN';
-    const voiceProvider = body.voiceProvider || incomingCanonical.voiceProvider || 'elevenlabs';
-    const voiceId = body.voiceId || incomingCanonical.voiceId || 'swara';
-    const voiceGender = body.voiceGender || incomingCanonical.voiceGender || 'Female';
-    const llmProvider = body.llmProvider || incomingCanonical.llmProvider || 'openai';
-    const llmModel = body.llmModel || incomingCanonical.llmModel || 'gpt-4.1-mini';
+    // 1. Enforce Fixed TTS Provider (ElevenLabs only)
+    const rawVoiceProvider = body.voiceProvider || incomingCanonical.voiceProvider || body.ttsProvider || incomingCanonical.ttsProvider;
+    if (rawVoiceProvider && !isApprovedTtsProvider(rawVoiceProvider)) {
+      return NextResponse.json(
+        { error: 'Invalid TTS provider. Only ElevenLabs is supported.' },
+        { status: 400 }
+      );
+    }
+
+    // 2. Enforce Fixed TTS Model (Eleven Multilingual v2 only)
+    const rawVoiceModel = body.ttsModel || body.voiceModel || incomingCanonical.ttsModel || incomingCanonical.voiceModel;
+    if (rawVoiceModel && !isApprovedTtsModel(rawVoiceModel)) {
+      return NextResponse.json(
+        { error: 'Invalid TTS model. Only Eleven Multilingual v2 (eleven_multilingual_v2) is supported.' },
+        { status: 400 }
+      );
+    }
+
+    // 3. Enforce Approved Voices (Zara, Tia Mirza, Hemang, Vivek)
+    const rawVoiceId = body.voiceId || incomingCanonical.voiceId;
+    if (rawVoiceId && !isApprovedVoice(rawVoiceId)) {
+      return NextResponse.json(
+        { error: 'Invalid voice. Allowed voices are Zara, Tia Mirza, Hemang, and Vivek.' },
+        { status: 400 }
+      );
+    }
+
+    const approvedVoice = resolveApprovedVoice(rawVoiceId);
+    const voiceProvider = FIXED_TTS_PROVIDER;
+    const voiceModel = FIXED_TTS_MODEL;
+    const voiceId = approvedVoice.id;
+    const voiceDisplayName = approvedVoice.displayName;
+    const voiceGender = approvedVoice.gender === 'female' ? 'Female' : 'Male';
+
+    // 4. Enforce Fixed LLM Provider (Azure OpenAI only)
+    const rawLlmProvider = body.llmProvider || incomingCanonical.llmProvider;
+    if (rawLlmProvider && !isApprovedLlmProvider(rawLlmProvider)) {
+      return NextResponse.json(
+        { error: 'Invalid LLM provider. Only Azure OpenAI (azure) is supported.' },
+        { status: 400 }
+      );
+    }
+
+    // 5. Enforce Fixed LLM Model (GPT-4.1 mini only)
+    const rawLlmModel = body.llmModel || incomingCanonical.llmModel;
+    if (rawLlmModel && !isApprovedLlmModel(rawLlmModel)) {
+      return NextResponse.json(
+        { error: 'Invalid LLM model. Only Azure GPT-4.1 mini is supported.' },
+        { status: 400 }
+      );
+    }
+
+    // 6. Validate and enforce Transfer Call configuration (Task 2)
+    const effectiveTools = incomingCanonical.tools || body.toolsConfig || {};
+    const transferEnabled = Boolean(
+      body.transferEnabled ??
+      body.transferToHuman ??
+      incomingCanonical.transferEnabled ??
+      incomingCanonical.transferToHuman ??
+      effectiveTools.transferEnabled ??
+      effectiveTools.transferToHuman
+    );
+
+    const transferDestType = String(
+      body.transferDestinationType ??
+      incomingCanonical.transferDestinationType ??
+      effectiveTools.transferDestinationType ??
+      'PHONE'
+    ).toUpperCase() as 'PHONE' | 'SIP';
+
+    const rawTransferDest = String(
+      body.transferDestination ??
+      body.transferNumber ??
+      incomingCanonical.transferDestination ??
+      incomingCanonical.transferNumber ??
+      effectiveTools.transferDestination ??
+      effectiveTools.transferNumber ??
+      ''
+    ).trim();
+
+    const transferPrompt = String(
+      body.transferPrompt ||
+      body.transfer_prompt ||
+      incomingCanonical.transferPrompt ||
+      incomingCanonical.transfer_prompt ||
+      effectiveTools.transferPrompt ||
+      'Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason.'
+    ).trim();
+
+    const transferPreToolMessage = String(
+      body.transferPreToolMessage ||
+      body.transfer_pre_tool_message ||
+      incomingCanonical.transferPreToolMessage ||
+      incomingCanonical.transfer_pre_tool_message ||
+      effectiveTools.transferPreToolMessage ||
+      "Sure, I'll transfer the call for you. Please wait a moment."
+    ).trim();
+
+    if (transferEnabled) {
+      if (!rawTransferDest) {
+        return NextResponse.json(
+          { error: 'Transfer destination is required when Call Transfer is enabled.' },
+          { status: 400 }
+        );
+      }
+      if (transferDestType === 'PHONE') {
+        const isE164 = /^\+[1-9]\d{6,14}$/.test(rawTransferDest);
+        if (!isE164) {
+          return NextResponse.json(
+            { error: 'Destination phone number must be in valid international E.164 format (e.g. +91XXXXXXXXXX).' },
+            { status: 400 }
+          );
+        }
+      } else if (transferDestType === 'SIP') {
+        const isSip = /^sips?:[a-zA-Z0-9_.!~*'();&=+$,%#-]+@[a-zA-Z0-9_.-]+/.test(rawTransferDest) || /^sips?:.+/.test(rawTransferDest);
+        if (!isSip) {
+          return NextResponse.json(
+            { error: 'Invalid SIP trunk URI. Destination must be a valid SIP URI (e.g. sip:agent@pbx.example.com).' },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    const { temperature, maxTokens } = validateLlmParameters({
+      temperature: incomingCanonical.temperature ?? body.temperature,
+      maxTokens: incomingCanonical.maxTokens ?? body.maxTokens,
+    });
+    const llmProvider = FIXED_LLM_PROVIDER;
+    const llmModel = getFixedLlmDeployment();
 
     const canvasSections =
       incomingCanonical.canvasSections ||
@@ -90,8 +262,6 @@ export async function POST(req: NextRequest) {
       '';
 
     const systemPrompt = body.systemPrompt || incomingCanonical.systemPrompt || '';
-    const temperature = incomingCanonical.temperature ?? body.temperature ?? 0.2;
-    const maxTokens = incomingCanonical.maxTokens ?? body.maxTokens ?? 150;
     const speakingRate = incomingCanonical.speakingRate ?? body.speakingRate ?? 1.0;
     const maxDuration = incomingCanonical.maxDuration ?? body.maxCallDuration ?? body.maxDuration ?? 600;
     const silenceTimeout = incomingCanonical.silenceTimeout ?? body.silenceTimeout ?? 10;
@@ -114,8 +284,18 @@ export async function POST(req: NextRequest) {
 
     const outboundWelcomeMessage =
       body.outboundWelcomeMessage ||
+      body.outbound_welcome_message ||
       incomingCanonical.outboundWelcomeMessage ||
       welcomeMessage;
+
+    const hangupMessage =
+      body.hangupMessage ||
+      body.hangup_message ||
+      incomingCanonical.hangupMessage ||
+      incomingCanonical.hangup_message ||
+      null;
+
+    const transferNumber = rawTransferDest || null;
 
     const pronunciationDict = body.pronunciationDict || incomingCanonical.pronunciationDict || {};
     const calendarSettings = body.calendarSettings || incomingCanonical.calendarSettings || {};
@@ -141,7 +321,11 @@ export async function POST(req: NextRequest) {
       originalPrompt: rawPrompt,
       primaryLanguage,
       voiceProvider,
+      ttsProvider: voiceProvider,
+      voiceModel,
+      ttsModel: voiceModel,
       voiceId,
+      voiceDisplayName,
       voiceGender,
       llmProvider,
       llmModel,
@@ -162,7 +346,16 @@ export async function POST(req: NextRequest) {
       parentAgentId,
       isSubagent,
       agentRole,
-      tools,
+      tools: {
+        ...(typeof tools === 'object' && !Array.isArray(tools) ? tools : {}),
+        transferToHuman: transferEnabled,
+        transferEnabled,
+        transferDestinationType: transferDestType,
+        transferDestination: rawTransferDest,
+        transferNumber: transferDestType === 'PHONE' ? rawTransferDest : undefined,
+        transferPrompt,
+        transferPreToolMessage,
+      },
       extractions,
       sectionA_conversation: {
         welcomeMessage: isOutbound ? outboundWelcomeMessage : inboundWelcomeMessage,
@@ -174,13 +367,18 @@ export async function POST(req: NextRequest) {
       sectionB_intelligence: {
         llmProvider,
         llmModel,
+        llmFamily: FIXED_LLM_FAMILY,
         maxTokens,
         temperature,
       },
       sectionC_languages: {
         primaryLanguage,
         voiceProvider,
+        ttsProvider: voiceProvider,
+        voiceModel,
+        ttsModel: voiceModel,
         voiceId,
+        voiceDisplayName,
         voiceGender,
         speakingRate,
         sttProvider: 'deepgram',
@@ -212,6 +410,15 @@ export async function POST(req: NextRequest) {
         welcomeMessage: isOutbound ? outboundWelcomeMessage : inboundWelcomeMessage,
         inboundWelcomeMessage,
         outboundWelcomeMessage,
+        hangupMessage,
+        hangup_message: hangupMessage,
+        raw_prompt: rawPrompt,
+        transfer_enabled: transferEnabled,
+        transfer_destination_type: transferDestType,
+        transfer_destination: rawTransferDest,
+        transfer_prompt: transferPrompt,
+        transfer_number: rawTransferDest,
+        transfer_pre_tool_message: transferPreToolMessage,
         canvasSections,
         systemPrompt,
         llmProvider,
@@ -235,8 +442,11 @@ export async function POST(req: NextRequest) {
     );
 
     const bolnaAgentId = syncRes.bolnaAgentId || null;
-    const syncStatus = syncRes.synced ? 'SYNCED' : 'FAILED';
+    const syncStatus = syncRes.synced ? 'SYNCED' : (syncRes.syncStatus || (syncRes.error ? 'FAILED' : 'DRAFT'));
     const syncError = syncRes.error || null;
+    const transferSyncStatus = transferEnabled
+      ? (syncRes.synced ? 'SYNCED' : (syncRes.error ? 'FAILED' : 'PENDING_SYNC'))
+      : 'DISABLED';
 
     // Persist in PostgreSQL
     const savedAgent = await withTransaction(async (client) => {
@@ -264,13 +474,25 @@ export async function POST(req: NextRequest) {
           calendar_settings,
           extraction_schema,
           primary_language,
+          voice_provider,
           voice_id,
           voice_gender,
           llm_provider,
           llm_model,
           last_synced_at,
-          sync_error
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+          sync_error,
+          hangup_message,
+          transfer_prompt,
+          transfer_number,
+          prompt_version,
+          temperature,
+          azure_deployment,
+          transfer_enabled,
+          transfer_destination_type,
+          transfer_destination,
+          transfer_pre_tool_message,
+          transfer_sync_status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)
         RETURNING *;
         `,
         [
@@ -294,12 +516,24 @@ export async function POST(req: NextRequest) {
           JSON.stringify(calendarSettings),
           JSON.stringify(extractionSchema),
           primaryLanguage,
+          voiceProvider,
           voiceId,
           voiceGender,
           llmProvider,
           llmModel,
           syncRes.synced ? new Date().toISOString() : null,
           syncError,
+          hangupMessage,
+          transferPrompt,
+          rawTransferDest || null,
+          1,
+          temperature,
+          llmModel,
+          transferEnabled,
+          transferDestType,
+          rawTransferDest || null,
+          transferPreToolMessage,
+          transferSyncStatus,
         ]
       );
 
@@ -341,7 +575,21 @@ export async function POST(req: NextRequest) {
       agent: savedAgent,
     });
   } catch (err: any) {
-    console.error('Create agent error:', err);
-    return NextResponse.json({ error: 'Failed to create agent', message: err.message }, { status: 500 });
+    const correlationId = logServerError(
+      {
+        route: req.nextUrl?.pathname || '/api/agents',
+        method: req.method,
+        category: 'DATABASE',
+        errorCode: 'CREATE_AGENT_ERROR',
+        message: err.message || 'Failed to create agent',
+        organizationId: auth.organization.id,
+        userId: auth.user.id,
+      },
+      err
+    );
+    return NextResponse.json(
+      { error: 'Failed to create agent', message: err.message, correlationId },
+      { status: 500 }
+    );
   }
 }

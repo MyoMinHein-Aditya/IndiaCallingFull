@@ -16,8 +16,6 @@ import {
   Sparkles,
   Info,
 } from 'lucide-react';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { Header } from '@/components/layout/Header';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
 
@@ -164,24 +162,9 @@ export default function NotificationPreferencesPage() {
   ];
 
   return (
-    <div className="flex h-screen bg-[#FAF7F2] overflow-hidden">
-      <Sidebar
-        user={user}
-        organization={organization}
-        role={membership.role}
-        permissions={membership.permissions}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header
-          organization={organization}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-        />
-
-        <main className="flex-1 overflow-y-auto p-6 max-w-5xl mx-auto w-full space-y-6 pb-12">
-          {/* Header Title */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 pb-12">
+      {/* Header Title */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E7E0D5] pb-5">
             <div>
               <div className="flex items-center gap-2">
                 <Bell className="w-5 h-5 text-[#FF6A00]" />
@@ -313,8 +296,6 @@ export default function NotificationPreferencesPage() {
               </button>
             </div>
           </form>
-        </main>
-      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { leadService } from '@/lib/services/leadService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,6 +12,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status');
     const qualificationStatus = searchParams.get('qualification') || searchParams.get('qualificationStatus');
     const campaignId = searchParams.get('campaignId');
+    const agentId = searchParams.get('agentId');
     const consentStatus = searchParams.get('consentStatus');
     const search = searchParams.get('search');
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
@@ -21,6 +23,7 @@ export async function GET(request: NextRequest) {
       status,
       qualificationStatus,
       campaignId,
+      agentId,
       consentStatus,
       search,
       limit,
@@ -33,9 +36,20 @@ export async function GET(request: NextRequest) {
       leads: result.leads,
     });
   } catch (error: any) {
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/leads',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: 'FETCH_LEADS_ERROR',
+        message: error.message || 'Failed to fetch leads',
+      },
+      error
+    );
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch leads' },
-      { status: 500 }
+      { error: error.message || 'Failed to fetch leads', correlationId },
+      { status: statusCode }
     );
   }
 }
@@ -44,6 +58,28 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
     const body = await request.json().catch(() => ({}));
+
+    // Check if body is an Excel (.xlsx / .xls) import
+    const excelData = body.base64File || body.fileContent || body.excelContent || body.workbook;
+    if (excelData) {
+      const excelResult = await leadService.importLeadsFromWorkbook(
+        session.organizationId,
+        excelData,
+        {
+          campaignId: body.campaignId,
+          confirmConsent: Boolean(body.confirmConsent),
+          consentSource: body.consentSource || 'EXCEL_IMPORT_EXPLICIT_CONFIRMATION',
+          skipDuplicates: body.skipDuplicates !== false,
+          source: body.source || 'EXCEL_IMPORT',
+        },
+        session.userId
+      );
+
+      return NextResponse.json({
+        success: true,
+        ...excelResult,
+      });
+    }
 
     // Check if body is a CSV import
     if (body.csvContent) {
@@ -86,10 +122,12 @@ export async function POST(request: NextRequest) {
             consentSource: body.confirmConsent ? 'BULK_IMPORT_EXPLICIT' : null,
             source: body.source || 'BULK_API',
             notes: item.notes || null,
+            customMessage: item.customMessage || item.message || null,
             dynamicVariables: item.dynamicVariables || item.dynamic_variables || {},
             metadata: item.metadata || {},
             actorUserId: session.userId,
             allowDuplicate: Boolean(body.allowDuplicate),
+            reuseExisting: item.reuseExisting ?? body.reuseExisting ?? Boolean(item.campaignId || body.campaignId),
           });
           insertedLeads.push(lead);
         } catch (err: any) {
@@ -129,10 +167,12 @@ export async function POST(request: NextRequest) {
       consentSource: body.confirmConsent ? 'DIRECT_EXPLICIT' : body.consentSource || null,
       source: body.source || 'MANUAL',
       notes: body.notes || null,
+      customMessage: body.customMessage || body.message || null,
       dynamicVariables: body.dynamicVariables || {},
       metadata: body.metadata || {},
       actorUserId: session.userId,
       allowDuplicate: Boolean(body.allowDuplicate),
+      reuseExisting: body.reuseExisting ?? Boolean(body.campaignId),
     });
 
     return NextResponse.json({
@@ -144,10 +184,22 @@ export async function POST(request: NextRequest) {
       error.message?.includes('Duplicate contact') ||
       error.message?.includes('Invalid Indian phone') ||
       error.message?.includes('required');
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500);
+
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/leads',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: isClientError ? 'LEAD_VALIDATION_ERROR' : 'SAVE_LEAD_ERROR',
+        message: error.message || 'Failed to save lead',
+      },
+      error
+    );
 
     return NextResponse.json(
-      { error: error.message || 'Failed to save lead' },
-      { status: isClientError ? 400 : 500 }
+      { error: error.message || 'Failed to save lead', correlationId },
+      { status: statusCode }
     );
   }
 }

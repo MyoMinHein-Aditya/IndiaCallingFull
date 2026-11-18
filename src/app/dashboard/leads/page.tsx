@@ -49,6 +49,7 @@ interface Lead {
   campaign_name: string | null;
   dynamic_variables: Record<string, any>;
   notes: string | null;
+  custom_message?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -501,13 +502,13 @@ export default function LeadsPage() {
         );
       case 'NOT_INTERESTED':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-zinc-800 text-zinc-400 border border-zinc-700">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-stone-100 text-stone-600 border border-[#EBE6DC]">
             Not Interested
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-zinc-900 text-zinc-500 border border-zinc-800">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-stone-50 text-stone-500 border border-[#EBE6DC]">
             Unqualified
           </span>
         );
@@ -903,7 +904,7 @@ export default function LeadsPage() {
             )}
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-1 px-5 border-b border-zinc-800 bg-zinc-900/20 text-xs font-medium">
+            <div className="flex items-center gap-1 px-5 border-b border-[#EBE6DC] bg-[#FAF7F2] text-xs font-medium">
               {[
                 { id: 'profile', label: 'Overview & Profile', icon: FileText },
                 { id: 'notes', label: `Notes (${leadDetail?.notesList?.length || 0})`, icon: MessageSquare },
@@ -918,8 +919,8 @@ export default function LeadsPage() {
                     onClick={() => setDrawerTab(tab.id as any)}
                     className={`py-3 px-3 flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap ${
                       drawerTab === tab.id
-                        ? 'border-brand text-brand font-semibold'
-                        : 'border-transparent text-zinc-400 hover:text-white'
+                        ? 'border-[#FF6A00] text-[#FF6A00] font-semibold'
+                        : 'border-transparent text-stone-500 hover:text-stone-900'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -933,11 +934,11 @@ export default function LeadsPage() {
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {loadingDetail ? (
                 <div className="py-20 flex flex-col items-center justify-center space-y-2">
-                  <RotateCw className="w-6 h-6 text-brand animate-spin" />
-                  <p className="text-xs text-zinc-500">Loading lead records...</p>
+                  <RotateCw className="w-6 h-6 text-[#FF6A00] animate-spin" />
+                  <p className="text-xs text-stone-500">Loading lead records...</p>
                 </div>
               ) : !leadDetail ? (
-                <p className="text-xs text-zinc-500">Lead profile unavailable</p>
+                <p className="text-xs text-stone-500">Lead profile unavailable</p>
               ) : (
                 <>
                   {/* TAB 1: OVERVIEW & PROFILE */}
@@ -945,8 +946,8 @@ export default function LeadsPage() {
                     <div className="space-y-5 text-xs">
                       {/* Grid Stats */}
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
-                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Consent Status</span>
+                        <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                          <span className="text-stone-500 block text-[10px] uppercase font-semibold">Consent Status</span>
                           <div className="mt-1 flex items-center justify-between">
                             {getConsentBadge(leadDetail.consent_status)}
                             <button
@@ -963,28 +964,28 @@ export default function LeadsPage() {
                                 handleOpenLeadDrawer(leadDetail.id);
                                 fetchLeads();
                               }}
-                              className="text-[10px] text-zinc-400 hover:text-brand underline"
+                              className="text-[10px] text-stone-500 hover:text-[#FF6A00] underline"
                             >
                               Toggle
                             </button>
                           </div>
                         </div>
 
-                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
-                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Campaign</span>
-                          <span className="text-white font-medium block mt-1">
+                        <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                          <span className="text-stone-500 block text-[10px] uppercase font-semibold">Campaign</span>
+                          <span className="text-stone-900 font-medium block mt-1">
                             {leadDetail.campaign_name || 'Direct / Unassigned'}
                           </span>
                         </div>
 
-                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
-                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Source</span>
-                          <span className="text-zinc-300 font-medium block mt-1">{leadDetail.source || 'MANUAL'}</span>
+                        <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                          <span className="text-stone-500 block text-[10px] uppercase font-semibold">Source</span>
+                          <span className="text-stone-700 font-medium block mt-1">{leadDetail.source || 'MANUAL'}</span>
                         </div>
 
-                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
-                          <span className="text-zinc-500 block text-[10px] uppercase font-semibold">Created Date</span>
-                          <span className="text-zinc-300 font-medium block mt-1">
+                        <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                          <span className="text-stone-500 block text-[10px] uppercase font-semibold">Created Date</span>
+                          <span className="text-stone-700 font-medium block mt-1">
                             {new Date(leadDetail.created_at).toLocaleString()}
                           </span>
                         </div>
@@ -992,19 +993,19 @@ export default function LeadsPage() {
 
                       {/* Custom Dynamic Variables */}
                       <div>
-                        <h4 className="font-semibold text-white mb-2 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-brand" /> Dynamic CRM Variables
+                        <h4 className="font-semibold text-stone-900 mb-2 flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" /> Dynamic CRM Variables
                         </h4>
                         {Object.keys(leadDetail.dynamic_variables || {}).length === 0 ? (
-                          <div className="p-3 rounded-lg bg-zinc-900/50 border border-zinc-800 text-zinc-500 text-[11px]">
+                          <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-500 text-[11px]">
                             No dynamic variables configured for this lead.
                           </div>
                         ) : (
                           <div className="grid grid-cols-2 gap-2">
                             {Object.entries(leadDetail.dynamic_variables).map(([key, val]) => (
-                              <div key={key} className="p-2.5 rounded-lg bg-zinc-900 border border-zinc-800">
-                                <span className="text-[10px] text-zinc-500 uppercase font-mono block">{key}</span>
-                                <span className="text-zinc-200 font-medium">{String(val)}</span>
+                              <div key={key} className="p-2.5 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                                <span className="text-[10px] text-stone-500 uppercase font-mono block">{key}</span>
+                                <span className="text-stone-800 font-medium">{String(val)}</span>
                               </div>
                             ))}
                           </div>
@@ -1013,9 +1014,19 @@ export default function LeadsPage() {
 
                       {/* Primary Note Preview */}
                       {leadDetail.notes && (
-                        <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
-                          <span className="text-[10px] text-brand uppercase font-semibold block mb-1">Latest Follow-up Note</span>
-                          <p className="text-zinc-300 whitespace-pre-wrap">{leadDetail.notes}</p>
+                        <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC]">
+                          <span className="text-[10px] text-[#FF6A00] uppercase font-semibold block mb-1">Latest Follow-up Note</span>
+                          <p className="text-stone-700 whitespace-pre-wrap">{leadDetail.notes}</p>
+                        </div>
+                      )}
+
+                      {/* Custom Message / Instructions Preview */}
+                      {(leadDetail.custom_message || leadDetail.dynamic_variables?.message) && (
+                        <div className="p-3 rounded-lg bg-orange-50/60 border border-orange-200">
+                          <span className="text-[10px] text-[#FF6A00] uppercase font-semibold block mb-1">Custom Message / Prompt</span>
+                          <p className="text-stone-800 whitespace-pre-wrap">
+                            {leadDetail.custom_message || leadDetail.dynamic_variables?.message}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -1031,13 +1042,13 @@ export default function LeadsPage() {
                           placeholder="Add customer follow-up notes, call remarks, property preference..."
                           value={newNoteContent}
                           onChange={(e) => setNewNoteContent(e.target.value)}
-                          className="w-full p-3 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-brand"
+                          className="w-full p-3 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 placeholder-stone-400 focus:outline-none focus:border-[#FF6A00]"
                         />
                         <div className="flex justify-end">
                           <button
                             type="submit"
                             disabled={addingNote || !newNoteContent.trim()}
-                            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow disabled:opacity-50 flex items-center gap-1.5"
+                            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm disabled:opacity-50 flex items-center gap-1.5"
                           >
                             {addingNote ? <RotateCw className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
                             Save Note
@@ -1048,12 +1059,12 @@ export default function LeadsPage() {
                       {/* Notes List */}
                       <div className="space-y-2.5 pt-2">
                         {(leadDetail.notesList || []).length === 0 ? (
-                          <p className="text-xs text-zinc-500 py-6 text-center">No notes added yet.</p>
+                          <p className="text-xs text-stone-500 py-6 text-center">No notes added yet.</p>
                         ) : (
                           leadDetail.notesList?.map((n) => (
-                            <div key={n.id} className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-1">
-                              <p className="text-zinc-200 whitespace-pre-wrap">{n.content}</p>
-                              <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1">
+                            <div key={n.id} className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-xs space-y-1">
+                              <p className="text-stone-800 whitespace-pre-wrap">{n.content}</p>
+                              <div className="flex items-center justify-between text-[10px] text-stone-500 pt-1">
                                 <span>{n.author_name ? `By ${n.author_name}` : 'Staff Note'}</span>
                                 <span>{new Date(n.created_at).toLocaleString()}</span>
                               </div>
@@ -1068,40 +1079,40 @@ export default function LeadsPage() {
                   {drawerTab === 'calls' && (
                     <div className="space-y-3">
                       {(leadDetail.calls || []).length === 0 ? (
-                        <div className="py-10 text-center text-xs text-zinc-500">
-                          <PhoneCall className="w-8 h-8 mx-auto mb-2 text-zinc-600" />
+                        <div className="py-10 text-center text-xs text-stone-500">
+                          <PhoneCall className="w-8 h-8 mx-auto mb-2 text-stone-400" />
                           No calls recorded yet for this lead.
                         </div>
                       ) : (
                         leadDetail.calls?.map((c) => (
-                          <div key={c.id} className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-2">
+                          <div key={c.id} className="p-3.5 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-xs space-y-2">
                             <div className="flex items-center justify-between">
-                              <span className="font-semibold text-white flex items-center gap-1.5">
-                                <PhoneCall className="w-3.5 h-3.5 text-brand" />
+                              <span className="font-semibold text-stone-900 flex items-center gap-1.5">
+                                <PhoneCall className="w-3.5 h-3.5 text-[#FF6A00]" />
                                 {c.direction} Call • {c.agent_name || 'AI Assistant'}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                                   c.status === 'COMPLETED'
-                                    ? 'bg-emerald-500/10 text-emerald-400'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                     : c.status === 'FAILED'
-                                    ? 'bg-rose-500/10 text-rose-400'
-                                    : 'bg-zinc-800 text-zinc-300'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-stone-100 text-stone-700 border border-[#EBE6DC]'
                                 }`}
                               >
                                 {c.status}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-4 text-[11px] text-zinc-400">
+                            <div className="flex items-center gap-4 text-[11px] text-stone-500">
                               <span>Duration: {c.duration_seconds}s</span>
                               <span>Telephony Charge: ₹{c.billableAmountInr.toFixed(2)}</span>
                               <span>{new Date(c.created_at).toLocaleString()}</span>
                             </div>
 
                             {c.summary && (
-                              <p className="text-[11px] text-zinc-300 bg-zinc-950 p-2 rounded border border-zinc-800/80">
-                                <strong className="text-brand">Summary:</strong> {c.summary}
+                              <p className="text-[11px] text-stone-700 bg-white p-2 rounded border border-[#EBE6DC]">
+                                <strong className="text-[#FF6A00]">Summary:</strong> {c.summary}
                               </p>
                             )}
 
@@ -1111,7 +1122,7 @@ export default function LeadsPage() {
                                   href={c.recording_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-[11px] text-blue-400 hover:underline flex items-center gap-1"
+                                  className="text-[11px] text-blue-600 hover:underline flex items-center gap-1"
                                 >
                                   <ExternalLink className="w-3 h-3" /> Play Call Recording
                                 </a>
@@ -1127,29 +1138,29 @@ export default function LeadsPage() {
                   {drawerTab === 'appointments' && (
                     <div className="space-y-3">
                       {(leadDetail.appointments || []).length === 0 ? (
-                        <div className="py-10 text-center text-xs text-zinc-500">
-                          <Calendar className="w-8 h-8 mx-auto mb-2 text-zinc-600" />
+                        <div className="py-10 text-center text-xs text-stone-500">
+                          <Calendar className="w-8 h-8 mx-auto mb-2 text-stone-400" />
                           No appointments booked yet for this contact.
                         </div>
                       ) : (
                         leadDetail.appointments?.map((app) => (
-                          <div key={app.id} className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs space-y-1.5">
+                          <div key={app.id} className="p-3.5 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-xs space-y-1.5">
                             <div className="flex items-center justify-between">
-                              <span className="font-semibold text-white">{app.title}</span>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              <span className="font-semibold text-stone-900">{app.title}</span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 {app.status}
                               </span>
                             </div>
-                            <p className="text-[11px] text-zinc-400">
+                            <p className="text-[11px] text-stone-500">
                               Scheduled: {new Date(app.start_time).toLocaleString()} – {new Date(app.end_time).toLocaleTimeString()}
                             </p>
-                            {app.description && <p className="text-zinc-300 text-[11px]">{app.description}</p>}
+                            {app.description && <p className="text-stone-700 text-[11px]">{app.description}</p>}
                             {app.meeting_link && (
                               <a
                                 href={app.meeting_link}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-brand hover:underline flex items-center gap-1 text-[11px]"
+                                className="text-[#FF6A00] hover:underline flex items-center gap-1 text-[11px]"
                               >
                                 Join Meeting <ExternalLink className="w-3 h-3" />
                               </a>
@@ -1164,14 +1175,14 @@ export default function LeadsPage() {
                   {drawerTab === 'activities' && (
                     <div className="space-y-3">
                       {(leadDetail.activities || []).length === 0 ? (
-                        <p className="text-xs text-zinc-500 py-6 text-center">No activity history recorded.</p>
+                        <p className="text-xs text-stone-500 py-6 text-center">No activity history recorded.</p>
                       ) : (
                         leadDetail.activities?.map((act) => (
-                          <div key={act.id} className="flex gap-3 text-xs border-l-2 border-zinc-800 pl-3 py-1">
+                          <div key={act.id} className="flex gap-3 text-xs border-l-2 border-[#EBE6DC] pl-3 py-1">
                             <div>
-                              <p className="text-zinc-200 font-medium">{act.description}</p>
-                              <div className="flex items-center gap-2 text-[10px] text-zinc-500 mt-0.5">
-                                <span className="font-mono text-brand uppercase">{act.activity_type}</span>
+                              <p className="text-stone-800 font-medium">{act.description}</p>
+                              <div className="flex items-center gap-2 text-[10px] text-stone-500 mt-0.5">
+                                <span className="font-mono text-[#FF6A00] uppercase">{act.activity_type}</span>
                                 <span>•</span>
                                 <span>{new Date(act.created_at).toLocaleString()}</span>
                                 {act.author_name && <span>• by {act.author_name}</span>}
@@ -1191,67 +1202,67 @@ export default function LeadsPage() {
 
       {/* Add Single Lead Modal */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setAddModalOpen(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-semibold text-white text-base mb-1">Add Lead Manually</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+            <h3 className="font-semibold text-stone-900 text-base mb-1">Add Lead Manually</h3>
+            <p className="text-xs text-stone-500 mb-4">
               Add a contact with strict Indian phone number validation (+91) and consent recording.
             </p>
 
             <form onSubmit={handleAddSingleLead} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Full Name *</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Rajesh Kumar"
                   value={newFullName}
                   onChange={(e) => setNewFullName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Indian Mobile Number *</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">Indian Mobile Number *</label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-zinc-500 font-mono">+91</span>
+                  <span className="absolute left-3 top-2 text-xs text-stone-400 font-mono">+91</span>
                   <input
                     type="tel"
                     required
                     placeholder="9876543210"
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
-                    className="w-full pl-12 pr-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full pl-12 pr-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
-                <p className="text-[10px] text-zinc-500 mt-1">Normalized automatically to strict E.164 (+91XXXXXXXXXX).</p>
+                <p className="text-[10px] text-stone-500 mt-1">Normalized automatically to strict E.164 (+91XXXXXXXXXX).</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">Email (Optional)</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Email (Optional)</label>
                   <input
                     type="email"
                     placeholder="customer@example.com"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">Campaign</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Campaign</label>
                   <select
                     value={newCampaignId}
                     onChange={(e) => setNewCampaignId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   >
                     <option value="">No Campaign (Direct)</option>
                     {campaigns.map((c) => (
@@ -1265,11 +1276,11 @@ export default function LeadsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">Initial Qualification</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Initial Qualification</label>
                   <select
                     value={newQualification}
                     onChange={(e) => setNewQualification(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   >
                     <option value="UNQUALIFIED">Unqualified</option>
                     <option value="HOT">🔥 Hot</option>
@@ -1282,29 +1293,29 @@ export default function LeadsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">Source Tag</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Source Tag</label>
                   <input
                     type="text"
                     placeholder="e.g. Website, Referral, Direct"
                     value={newSource}
                     onChange={(e) => setNewSource(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
               </div>
 
               {/* Consent Checkbox */}
-              <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2">
+              <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
                 <label className="flex items-start gap-2.5 cursor-pointer text-xs">
                   <input
                     type="checkbox"
                     checked={newConsentConfirmed}
                     onChange={(e) => setNewConsentConfirmed(e.target.checked)}
-                    className="mt-0.5 rounded border-zinc-700 bg-zinc-950 text-brand focus:ring-0"
+                    className="mt-0.5 rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-0"
                   />
                   <div>
-                    <span className="font-semibold text-white">Explicit Customer Consent Obtained</span>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <span className="font-semibold text-stone-900">Explicit Customer Consent Obtained</span>
+                    <p className="text-[11px] text-stone-500 mt-0.5">
                       Confirm this customer has opted in for telephonic communications under TRAI guidelines.
                     </p>
                   </div>
@@ -1312,18 +1323,18 @@ export default function LeadsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Follow-up Note (Optional)</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">Follow-up Note (Optional)</label>
                 <textarea
                   rows={2}
                   placeholder="Notes regarding budget, preferences or previous conversation..."
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               {addError && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                   {addError}
                 </div>
               )}
@@ -1332,14 +1343,14 @@ export default function LeadsPage() {
                 <button
                   type="button"
                   onClick={() => setAddModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-800 text-zinc-300"
+                  className="px-4 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingLead}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm"
                 >
                   {savingLead ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : 'Save Lead'}
                 </button>
@@ -1351,28 +1362,28 @@ export default function LeadsPage() {
 
       {/* CSV Import Modal */}
       {csvModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setCsvModalOpen(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+              <div className="w-9 h-9 rounded-xl bg-orange-50 border border-[#FF6A00]/20 flex items-center justify-center text-[#FF6A00]">
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-white text-base">Bulk Lead CSV Import</h3>
-                <p className="text-xs text-zinc-400">Paste CSV with automatic duplicate detection & validation</p>
+                <h3 className="font-semibold text-stone-900 text-base">Bulk Lead CSV Import</h3>
+                <p className="text-xs text-stone-500">Paste CSV with automatic duplicate detection & validation</p>
               </div>
             </div>
 
             <form onSubmit={handleImportCsv} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-stone-700 mb-1">
                   CSV Data (Header row required)
                 </label>
                 <textarea
@@ -1380,20 +1391,20 @@ export default function LeadsPage() {
                   required
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
-                  className="w-full p-3 text-xs font-mono rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 focus:outline-none focus:border-brand"
+                  className="w-full p-3 text-xs font-mono rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                 />
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Supported headers: <code className="text-zinc-300">fullName, phone, email, qualification, [custom CRM fields]</code>.
+                <p className="text-[11px] text-stone-500 mt-1">
+                  Supported headers: <code className="text-stone-700">fullName, phone, email, qualification, [custom CRM fields]</code>.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">Assign to Campaign</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Assign to Campaign</label>
                   <select
                     value={csvCampaignId}
                     onChange={(e) => setCsvCampaignId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                   >
                     <option value="">No Campaign (Direct)</option>
                     {campaigns.map((c) => (
@@ -1405,12 +1416,12 @@ export default function LeadsPage() {
                 </div>
 
                 <div className="flex items-center pt-5">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-zinc-300">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs text-stone-700">
                     <input
                       type="checkbox"
                       checked={csvSkipDuplicates}
                       onChange={(e) => setCsvSkipDuplicates(e.target.checked)}
-                      className="rounded border-zinc-700 bg-zinc-950 text-brand"
+                      className="rounded border-[#E2DDD5] text-[#FF6A00]"
                     />
                     Skip duplicate phone numbers
                   </label>
@@ -1418,36 +1429,36 @@ export default function LeadsPage() {
               </div>
 
               {/* Statutory Consent Affirmation */}
-              <div className="p-3 rounded-lg bg-zinc-900/90 border border-amber-500/20 space-y-1">
+              <div className="p-3 rounded-lg bg-amber-50/80 border border-amber-200/80 space-y-1">
                 <label className="flex items-start gap-2.5 cursor-pointer text-xs">
                   <input
                     type="checkbox"
                     checked={csvConsentConfirmed}
                     onChange={(e) => setCsvConsentConfirmed(e.target.checked)}
-                    className="mt-0.5 rounded border-zinc-700 bg-zinc-950 text-brand focus:ring-0"
+                    className="mt-0.5 rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-0"
                   />
                   <div>
-                    <span className="font-semibold text-amber-300">Affirm Customer Consent</span>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <span className="font-semibold text-amber-800">Affirm Customer Consent</span>
+                    <p className="text-[11px] text-stone-600 mt-0.5">
                       I confirm that these contacts have consented to telephonic communication.
-                      If unchecked, contacts will be stored as <code className="text-zinc-300">PENDING_CONSENT</code>.
+                      If unchecked, contacts will be stored as <code className="text-stone-700">PENDING_CONSENT</code>.
                     </p>
                   </div>
                 </label>
               </div>
 
               {csvResultNotice && (
-                <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
+                <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700">
                   {csvResultNotice}
                 </div>
               )}
 
               {/* Row-Level CSV Errors Report */}
               {csvErrorsList.length > 0 && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 max-h-36 overflow-y-auto space-y-1 text-xs">
-                  <span className="font-semibold text-rose-300 block mb-1">Row-level issues detected:</span>
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 max-h-36 overflow-y-auto space-y-1 text-xs">
+                  <span className="font-semibold text-rose-700 block mb-1">Row-level issues detected:</span>
                   {csvErrorsList.map((err, i) => (
-                    <div key={i} className="text-rose-400 text-[11px]">
+                    <div key={i} className="text-rose-600 text-[11px]">
                       Row {err.row}: {err.error} {err.phone ? `(${err.phone})` : ''}
                     </div>
                   ))}
@@ -1458,14 +1469,14 @@ export default function LeadsPage() {
                 <button
                   type="button"
                   onClick={() => setCsvModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-800 text-zinc-300"
+                  className="px-4 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC]"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
                   disabled={importingCsv}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow flex items-center gap-2"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2"
                 >
                   {importingCsv ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                   Import Leads

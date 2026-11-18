@@ -14,13 +14,14 @@ import { db } from '../db/db';
 import { bolnaService } from './bolnaService';
 import { extractionService } from './extractionService';
 import { telecomCompliance } from '../compliance/telecomCompliance';
+import { billingService } from '../billing/billingService';
 
 export interface SyncExecutionResult {
   success: boolean;
   callId?: string;
   executionId: string;
   status: string;
-  syncStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  syncStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'SYNCED';
   durationSeconds: number;
   billableAmountInr: number;
   recordingUrl?: string | null;
@@ -115,7 +116,7 @@ export class CallSyncService {
     }
 
     // 2. Fetch latest execution details from Bolna if webhook payload is missing crucial data
-    let fullExecution = webhookPayload || {};
+    let fullExecution = webhookPayload ? { ...webhookPayload } : {};
     const rawStatus = (fullExecution.status || '').toLowerCase();
     const needsBolnaFetch =
       !webhookPayload ||
@@ -127,7 +128,23 @@ export class CallSyncService {
       try {
         const liveExec = await bolnaService.getExecution(executionId);
         if (liveExec) {
-          fullExecution = { ...liveExec, ...fullExecution };
+          fullExecution = {
+            ...liveExec,
+            ...fullExecution,
+            transcript: liveExec.transcript || fullExecution.transcript,
+            summary: liveExec.summary || fullExecution.summary,
+            telephony_data: {
+              ...(liveExec.telephony_data || {}),
+              ...(fullExecution.telephony_data || {}),
+            },
+            recording_url: liveExec.telephony_data?.recording_url || liveExec.recording_url || fullExecution.recording_url,
+            total_cost: liveExec.total_cost ?? fullExecution.total_cost,
+            extracted_data: {
+              ...(liveExec.extracted_data || {}),
+              ...(fullExecution.extracted_data || {}),
+            },
+            termination_reason: liveExec.termination_reason || liveExec.telephony_data?.hangup_reason || fullExecution.termination_reason,
+          };
         }
       } catch (err: any) {
         console.warn(`[CallSyncService] Could not fetch live execution from Bolna (${executionId}):`, err.message);
@@ -212,9 +229,29 @@ export class CallSyncService {
         ? fullExecution.messages.map((m: any) => `${m.role}: ${m.content}`).join('\n')
         : call.transcript_text || null);
 
-    const transcriptJson = Array.isArray(fullExecution.messages)
+    let transcriptJson = Array.isArray(fullExecution.messages)
       ? fullExecution.messages
-      : call.transcript_json || [];
+      : (Array.isArray(fullExecution.conversation_history)
+        ? fullExecution.conversation_history
+        : call.transcript_json || []);
+
+    if ((!transcriptJson || transcriptJson.length === 0) && transcriptText) {
+      const lines = transcriptText.split('\n');
+      const turns: Array<{ role: string; content: string }> = [];
+      for (const line of lines) {
+        const match = line.match(/^(assistant|user|agent|caller|system):\s*(.*)$/i);
+        if (match) {
+          const rawRole = match[1].toLowerCase();
+          const role = (rawRole === 'agent' || rawRole === 'assistant') ? 'assistant' : 'user';
+          turns.push({ role, content: match[2].trim() });
+        } else if (line.trim() && turns.length > 0) {
+          turns[turns.length - 1].content += ' ' + line.trim();
+        }
+      }
+      if (turns.length > 0) {
+        transcriptJson = turns;
+      }
+    }
 
     // 6. Extract Provider Metadata & Costs
     const providerMetadata = {
@@ -267,22 +304,24 @@ export class CallSyncService {
     const intent = fullExecution.intent || extractionResult.fields.product_or_service_requirement || 'INQUIRY';
 
     // 10. Billing Calculation (Part 8 & Task 1 Idempotency Rules)
+    const isAttempted = normalizedStatus !== 'REJECTED';
     const isConnected = normalizedStatus === 'COMPLETED' && durationSeconds > 0;
-    const chargeInfo = telecomCompliance.calculateCustomerCharge(durationSeconds, isConnected, orgRate);
+    const isNoAnswer = normalizedStatus === 'NO_ANSWER';
+    const isEligible = isAttempted && (isConnected || isNoAnswer || ['BUSY', 'FAILED', 'CANCELLED'].includes(normalizedStatus));
+    const chargeInfo = telecomCompliance.calculateCustomerCharge(durationSeconds, isEligible, orgRate);
 
     // 11. Determine Sync Completion Status
-    let syncStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' = 'PENDING';
+    let syncStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'SYNCED' = 'PENDING';
     if (bolnaStatus === 'call-disconnected') {
       syncStatus = 'PENDING';
     } else if (!isTerminal) {
       syncStatus = 'IN_PROGRESS';
     } else {
-      // Terminal state: mark COMPLETED if recording or transcript is available,
-      // or if call failed/busy with zero duration where media will not be generated
-      if (recordingUrl || transcriptText || ['FAILED', 'BUSY', 'NO_ANSWER', 'REJECTED', 'CANCELLED'].includes(normalizedStatus)) {
-        syncStatus = 'COMPLETED';
+      // Terminal state: mark SYNCED if transcript is available or if no-answer/failed/busy
+      if (transcriptText || ['FAILED', 'BUSY', 'NO_ANSWER', 'REJECTED', 'CANCELLED'].includes(normalizedStatus)) {
+        syncStatus = 'SYNCED';
       } else {
-        // Delayed Bolna post-processing (recording/transcript still compiling)
+        // Delayed Bolna post-processing (transcript still compiling)
         syncStatus = 'PENDING';
       }
     }
@@ -323,6 +362,9 @@ export class CallSyncService {
              intent = $16,
              termination_reason = COALESCE($17, termination_reason),
              end_time = CASE WHEN $18 THEN COALESCE(end_time, NOW()) ELSE end_time END,
+             billing_stopped_at = CASE WHEN $18 OR $20 THEN COALESCE(billing_stopped_at, NOW()) ELSE billing_stopped_at END,
+             call_ended_at = CASE WHEN $18 OR $20 THEN COALESCE(call_ended_at, NOW()) ELSE call_ended_at END,
+             bolna_duration_seconds = CASE WHEN $21 > 0 THEN $21 ELSE bolna_duration_seconds END,
              updated_at = NOW()
          WHERE id = $19`,
         [
@@ -345,52 +387,10 @@ export class CallSyncService {
           terminationReason,
           isTerminal,
           call.id,
+          bolnaStatus === 'call-disconnected',
+          durationSeconds,
         ]
       );
-
-      // Postpaid Billing Settlement (Strictly Idempotent)
-      if (isTerminal && chargeInfo.customerCharge > 0 && !isDuplicateBilling) {
-        const updateOrg = await client.query(
-          `UPDATE public.organizations
-           SET unbilled_usage_inr = COALESCE(unbilled_usage_inr, 0) + $1,
-               updated_at = NOW()
-           WHERE id = $2
-           RETURNING unbilled_usage_inr, balance_inr`,
-          [chargeInfo.customerCharge, call.organization_id]
-        );
-
-        const currentUnbilled = parseFloat(updateOrg.rows[0]?.unbilled_usage_inr || '0');
-        const balance = parseFloat(updateOrg.rows[0]?.balance_inr || '0');
-
-        await client.query(
-          `INSERT INTO public.credit_transactions (
-             organization_id, call_record_id, type, amount_inr,
-             balance_after_inr, reference_id, description, metadata
-           ) VALUES ($1, $2, 'SETTLEMENT', $3, $4, $5, $6, $7)
-           ON CONFLICT DO NOTHING`,
-          [
-            call.organization_id,
-            call.id,
-            chargeInfo.customerCharge,
-            balance,
-            executionId,
-            `Call execution billing: ${chargeInfo.durationSeconds}s (${chargeInfo.billedMinutes} min at ₹${orgRate.toFixed(2)}/min). Execution: ${executionId}`,
-            JSON.stringify({
-              executionId,
-              durationSeconds: chargeInfo.durationSeconds,
-              billedMinutes: chargeInfo.billedMinutes,
-              ratePerMinute: orgRate,
-              billingMode: 'POSTPAID',
-              unbilledUsageInr: currentUnbilled,
-            }),
-          ]
-        );
-
-        await client.query(
-          `UPDATE public.call_records SET billing_status = 'UNBILLED' WHERE id = $1`,
-          [call.id]
-        );
-      }
 
       // Lead Management & Deduplication
       const extractedPhone = extractionData.phone_number || call.recipient_phone;
@@ -468,6 +468,38 @@ export class CallSyncService {
         );
       }
     });
+
+    // Postpaid Billing Settlement via Independent Billing Engine (Strictly Idempotent)
+    if (isTerminal) {
+      try {
+        const hasTranscript = Boolean(transcriptText);
+        const providerCreated = fullExecution.created_at ? new Date(fullExecution.created_at) : null;
+        const providerUpdated = fullExecution.updated_at ? new Date(fullExecution.updated_at) : null;
+        const providerInitiated = fullExecution.initiated_at ? new Date(fullExecution.initiated_at) : null;
+
+        const billingRes = await billingService.finalizeCallBilling({
+          callRecordId: call.id,
+          executionId,
+          organizationId: call.organization_id,
+          terminalStatus: normalizedStatus,
+          terminalTimestamp: providerUpdated || call.end_time || new Date(),
+          actualProviderCost: providerCost,
+          bolnaDurationSeconds: durationSeconds,
+          userId: options.requestedByUserId || call.user_id,
+          callType: call.call_type || 'OUTBOUND',
+          transcriptAvailableAt: hasTranscript ? (providerUpdated || new Date()) : null,
+          transcriptReceivedAt: hasTranscript ? new Date() : null,
+          transcriptText: transcriptText || null,
+          isAttempted,
+          dispatchAcceptedAt: call.dispatch_accepted_at ? new Date(call.dispatch_accepted_at) : providerCreated,
+          callStartedAt: call.call_started_at ? new Date(call.call_started_at) : (providerInitiated || call.start_time),
+          callEndedAt: call.call_ended_at ? new Date(call.call_ended_at) : providerUpdated,
+        });
+        isDuplicateBilling = billingRes.isDuplicate;
+      } catch (billingErr: any) {
+        console.error('[CallSyncService] Billing finalization warning:', billingErr.message);
+      }
+    }
 
     // 13. Audit Log
     await db.query(
@@ -557,6 +589,156 @@ export class CallSyncService {
       extractionData,
       isDuplicate: isDuplicateBilling,
       message: 'Call execution synchronized successfully',
+    };
+  }
+
+  /**
+   * Reconciles incomplete, pending, or stale calls directly from Bolna Cloud.
+   * Ensures missed or delayed webhooks are recovered and settled idempotently.
+   */
+  async reconcileIncompleteCalls(organizationId?: string): Promise<{
+    scanned: number;
+    reconciled: number;
+    failed: number;
+    details: Array<{ callId: string; executionId: string; status: string; chargeInr: number }>;
+  }> {
+    let queryText = `
+      SELECT id, bolna_execution_id, organization_id, status, sync_status, created_at
+      FROM public.call_records
+      WHERE bolna_execution_id IS NOT NULL
+        AND (
+          sync_status IN ('PENDING', 'IN_PROGRESS')
+          OR (status NOT IN ('COMPLETED', 'FAILED', 'BUSY', 'NO_ANSWER', 'CANCELLED', 'REJECTED') AND created_at < NOW() - INTERVAL '2 minutes')
+        )
+    `;
+    const params: any[] = [];
+    if (organizationId) {
+      queryText += ` AND organization_id = $1`;
+      params.push(organizationId);
+    }
+    queryText += ` ORDER BY created_at DESC LIMIT 50`;
+
+    const res = await db.query(queryText, params);
+    let reconciledCount = 0;
+    let failedCount = 0;
+    const details: Array<{ callId: string; executionId: string; status: string; chargeInr: number }> = [];
+
+    for (const row of res.rows) {
+      try {
+        const syncRes = await this.syncExecution(row.bolna_execution_id, undefined, {
+          organizationId: row.organization_id,
+        });
+        if (syncRes.success) {
+          reconciledCount++;
+          details.push({
+            callId: row.id,
+            executionId: row.bolna_execution_id,
+            status: syncRes.status,
+            chargeInr: syncRes.billableAmountInr,
+          });
+        } else {
+          failedCount++;
+        }
+      } catch {
+        failedCount++;
+      }
+    }
+
+    return {
+      scanned: res.rowCount || 0,
+      reconciled: reconciledCount,
+      failed: failedCount,
+      details,
+    };
+  }
+
+  /**
+   * Explicitly fetches and ingests complete call execution data from Bolna Cloud:
+   * GET /executions/:id
+   * Ingests transcript_text, transcript_json, recording_url, summary,
+   * extraction_data, duration, provider cost, and termination reason.
+   */
+  async syncCallExecution(
+    callId: string,
+    bolnaExecutionId: string,
+    options: { organizationId?: string } = {}
+  ): Promise<SyncExecutionResult> {
+    if (!bolnaExecutionId) {
+      throw new Error('Bolna execution ID is required');
+    }
+
+    let bolnaData: any = null;
+    if (bolnaService.isLive) {
+      try {
+        bolnaData = await bolnaService.getExecution(bolnaExecutionId);
+      } catch (err: any) {
+        console.warn(`[CallSyncService] Fetch execution failed for ${bolnaExecutionId}:`, err.message);
+      }
+    }
+
+    return this.syncExecution(bolnaExecutionId, bolnaData, {
+      organizationId: options.organizationId,
+    });
+  }
+
+  /**
+   * Reconciles all pending calls where execution data or transcript is incomplete.
+   */
+  async reconcilePendingCalls(organizationId?: string): Promise<{
+    scanned: number;
+    reconciled: number;
+    failed: number;
+    details: Array<{ callId: string; executionId: string; status: string; chargeInr: number }>;
+  }> {
+    let queryText = `
+      SELECT id, bolna_execution_id, organization_id, status, sync_status, created_at, transcript_text
+      FROM public.call_records
+      WHERE bolna_execution_id IS NOT NULL
+        AND (
+          sync_status IN ('PENDING', 'IN_PROGRESS')
+          OR transcript_text IS NULL
+          OR (status NOT IN ('COMPLETED', 'FAILED', 'BUSY', 'NO_ANSWER', 'CANCELLED', 'REJECTED') AND created_at < NOW() - INTERVAL '1 minute')
+        )
+    `;
+    const params: any[] = [];
+    if (organizationId) {
+      queryText += ` AND organization_id = $1`;
+      params.push(organizationId);
+    }
+    queryText += ` ORDER BY created_at DESC LIMIT 50`;
+
+    const res = await db.query(queryText, params);
+    let reconciledCount = 0;
+    let failedCount = 0;
+    const details: Array<{ callId: string; executionId: string; status: string; chargeInr: number }> = [];
+
+    for (const row of res.rows) {
+      try {
+        const syncRes = await this.syncCallExecution(row.id, row.bolna_execution_id, {
+          organizationId: row.organization_id,
+        });
+        if (syncRes.success) {
+          reconciledCount++;
+          details.push({
+            callId: row.id,
+            executionId: row.bolna_execution_id,
+            status: syncRes.status,
+            chargeInr: syncRes.billableAmountInr,
+          });
+        } else {
+          failedCount++;
+        }
+      } catch (err: any) {
+        console.warn(`[CallSyncService] Reconcile pending call ${row.id} failed:`, err.message);
+        failedCount++;
+      }
+    }
+
+    return {
+      scanned: res.rowCount || 0,
+      reconciled: reconciledCount,
+      failed: failedCount,
+      details,
     };
   }
 }

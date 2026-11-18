@@ -195,28 +195,35 @@ export async function invalidateTenantCache(
 
   let invalidatedCount = 0;
 
-  // Clear in-memory entries matching pattern
-  for (const k of memoryCache.keys()) {
-    if (k.startsWith(`ic:org:${organizationId}:`)) {
-      if (!namespace || k.includes(`:${namespace}`)) {
-        memoryCache.delete(k);
-        invalidatedCount++;
+  try {
+    // Clear in-memory entries matching pattern
+    for (const k of memoryCache.keys()) {
+      if (k.startsWith(`ic:org:${organizationId}:`)) {
+        if (!namespace || k.includes(`:${namespace}`)) {
+          memoryCache.delete(k);
+          invalidatedCount++;
+        }
       }
     }
-  }
 
-  // Clear Redis keys matching pattern
-  if (isRedisAvailable()) {
-    try {
-      const keys = await redis.keys(pattern);
-      if (keys.length > 0) {
-        await redis.del(...keys);
-        invalidatedCount += keys.length;
+    // Clear Redis keys matching pattern safely
+    if (isRedisAvailable()) {
+      try {
+        const keys = await redis.keys(pattern);
+        if (keys.length > 0) {
+          await redis.del(...keys);
+          invalidatedCount += keys.length;
+        }
+      } catch (err) {
+        if (process.env.DEBUG_CACHE === 'true') {
+          console.warn('[cache] Redis invalidation skipped (Redis unavailable):', err);
+        }
       }
-    } catch (err) {
-      if (process.env.DEBUG_CACHE === 'true') {
-        console.warn('Redis invalidation error:', err);
-      }
+    }
+  } catch (outerErr) {
+    // Defensive guard: cache invalidation must NEVER disrupt database transactions or CRUD operations
+    if (process.env.DEBUG_CACHE === 'true') {
+      console.warn('[cache] Invalidation caught error:', outerErr);
     }
   }
 

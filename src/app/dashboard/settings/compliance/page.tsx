@@ -22,14 +22,14 @@ import {
   Info,
   ExternalLink,
 } from 'lucide-react';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { Header } from '@/components/layout/Header';
 import { useToast } from '@/components/ui/Toast';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/components/auth/AuthProvider';
 
 export default function ComplianceSettingsPage() {
   const { user, organization, membership, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'TELECOM' | 'SUPPRESSION' | 'CONSENT' | 'DPDP'>('TELECOM');
   const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
@@ -198,7 +198,13 @@ export default function ComplianceSettingsPage() {
   };
 
   const handleRemoveSuppression = async (phone: string) => {
-    if (!confirm('Remove this number from the suppression list?')) return;
+    const agreed = await confirm({
+      title: 'Remove from Suppression',
+      message: `Are you sure you want to remove ${phone} from the suppression list?`,
+      confirmText: 'Remove',
+      variant: 'warning',
+    });
+    if (!agreed) return;
     try {
       const res = await fetch(`/api/compliance/suppression?phone=${encodeURIComponent(phone)}`, {
         method: 'DELETE',
@@ -270,11 +276,16 @@ export default function ComplianceSettingsPage() {
   };
 
   const handleProcessDeletion = async (requestId: string, action: 'APPROVE_PURGE' | 'REJECT') => {
-    const promptMsg =
-      action === 'APPROVE_PURGE'
-        ? 'Approve and purge prospect personal information under DPDP Act 2023? Statutory CDR duration will remain anonymized.'
-        : 'Reject this data deletion request?';
-    if (!confirm(promptMsg)) return;
+    const agreed = await confirm({
+      title: action === 'APPROVE_PURGE' ? 'Approve DPDP Data Erasure' : 'Reject Data Erasure',
+      message:
+        action === 'APPROVE_PURGE'
+          ? 'Approve and purge prospect personal information under DPDP Act 2023? Statutory CDR duration will remain anonymized.'
+          : 'Reject this data deletion request?',
+      confirmText: action === 'APPROVE_PURGE' ? 'Approve & Purge' : 'Reject Request',
+      variant: action === 'APPROVE_PURGE' ? 'danger' : 'primary',
+    });
+    if (!agreed) return;
 
     try {
       const res = await fetch('/api/compliance/deletion', {
@@ -305,48 +316,33 @@ export default function ComplianceSettingsPage() {
   }
 
   return (
-    <div className="flex h-screen bg-[#FAF7F2] overflow-hidden">
-      <Sidebar
-        user={user}
-        organization={organization}
-        role={membership.role}
-        permissions={membership.permissions}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <Header
-          organization={organization}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-        />
-
-        <main className="flex-1 overflow-y-auto p-6 max-w-6xl mx-auto w-full space-y-6 pb-12">
-          {/* Header Title & Overview */}
-          <div className="border-b border-[#EBE6DC] pb-5">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-[#FFF2E5] border border-[#FFD8BF] text-[#FF6A00]">
-                <Scale className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-stone-900 tracking-tight">
-                  Legal & Telecom Regulatory Compliance
-                </h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  TRAI / TCCCPR 2018 regulatory safeguards, DLT headers, AI transparency disclosures, and DPDP Act 2023 controls.
-                </p>
-              </div>
-            </div>
-
-            {/* Mandatory Regulatory Disclaimer Banner */}
-            <div className="mt-4 p-3.5 rounded-2xl bg-[#FFF9EB] border border-[#FDE68A] flex items-start gap-3">
-              <Info className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-              <div className="text-xs text-[#92400E] leading-relaxed">
-                <span className="font-semibold">Regulatory Notice & Professional Legal Disclaimer:</span>{' '}
-                India Calling automated compliance tools provide operational guardrails under the Telecom Commercial Communications Customer Preference Regulations (TCCCPR, 2018) and the Digital Personal Data Protection Act (DPDP Act, 2023). 
-                Passing software validation checks does not constitute legal certification or professional counsel. Organizations are legally responsible for registering Principal Entity IDs on carrier DLT portals and obtaining consent.
-              </div>
-            </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 pb-12">
+      {/* Header Title & Overview */}
+      <div className="border-b border-[#E7E0D5] pb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-[#FFF1E6] border border-[#FFD8BF] text-[#FF6A00]">
+            <Scale className="w-5 h-5" />
           </div>
+          <div>
+            <h2 className="text-xl font-bold text-[#292524] tracking-tight">
+              Legal & Telecom Regulatory Compliance
+            </h2>
+            <p className="text-xs text-[#78716C] mt-0.5">
+              Telecom Regulatory Authority of India (TRAI), DLT Scrubbing, Consent Records & Digital Personal Data Protection
+            </p>
+          </div>
+        </div>
+
+        {/* Mandatory Regulatory Disclaimer Banner */}
+        <div className="mt-4 p-3.5 rounded-2xl bg-[#FFF9EB] border border-[#FDE68A] flex items-start gap-3">
+          <Info className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#92400E] leading-relaxed">
+            <span className="font-semibold">Regulatory Notice & Professional Legal Disclaimer:</span>{' '}
+            India Calling automated compliance tools provide operational guardrails under the Telecom Commercial Communications Customer Preference Regulations (TCCCPR, 2018) and the Digital Personal Data Protection Act (DPDP Act, 2023). 
+            Passing software validation checks does not constitute legal certification or professional counsel. Organizations are legally responsible for registering Principal Entity IDs on carrier DLT portals and obtaining consent.
+          </div>
+        </div>
+      </div>
 
           {/* Interactive Calling Eligibility Simulator Card */}
           <div className="bg-white rounded-2xl border border-[#EBE6DC] shadow-sm p-5">
@@ -906,8 +902,6 @@ export default function ComplianceSettingsPage() {
               </div>
             </div>
           )}
-        </main>
-      </div>
 
       {/* Modal: Add Suppression */}
       {showAddSuppressionModal && (

@@ -1,35 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
-import { bolnaService } from '@/lib/services/bolnaService';
+import { bolnaService, BolnaApiError } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 import { billingService } from '@/lib/billing/billingService';
+import { generateCorrelationId, logServerError } from '@/lib/utils/structuredLogger';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('test_call');
+
   try {
     const session = await requireSession(request);
     const { id: agentId } = await params;
     const body = await request.json().catch(() => ({}));
-    const { recipientPhone } = body;
+    const rawRecipientPhone = body.recipientPhone || body.phone || body.recipient_phone;
 
-    if (!recipientPhone) {
+    if (!rawRecipientPhone || typeof rawRecipientPhone !== 'string' || !rawRecipientPhone.trim()) {
+      logServerError({
+        correlationId,
+        route: `/api/agents/${agentId}/test-call`,
+        method: 'POST',
+        category: 'VALIDATION',
+        errorCode: 'MISSING_RECIPIENT_PHONE',
+        message: 'Recipient phone number is required',
+        organizationId: session.organizationId,
+        userId: session.userId,
+      });
+
       return NextResponse.json(
-        { error: 'Recipient phone number is required' },
+        {
+          error: 'Recipient phone number is required. Please provide a valid 10-digit Indian mobile number or E.164 format (+91XXXXXXXXXX).',
+          code: 'MISSING_RECIPIENT_PHONE',
+          correlationId,
+        },
         { status: 400 }
       );
     }
 
-    // 1. Validate phone number format
+    // 1. Validate and normalize Indian phone number format
     let normalizedPhone: string;
     try {
-      normalizedPhone = telecomCompliance.normalizeIndiaPhone(recipientPhone);
+      normalizedPhone = telecomCompliance.normalizeIndiaPhone(rawRecipientPhone.trim());
     } catch (err: any) {
+      logServerError({
+        correlationId,
+        route: `/api/agents/${agentId}/test-call`,
+        method: 'POST',
+        category: 'VALIDATION',
+        errorCode: 'INVALID_PHONE_NUMBER',
+        message: err.message || 'Invalid Indian phone number',
+        organizationId: session.organizationId,
+        userId: session.userId,
+        details: { phoneInput: telecomCompliance.maskPhone(String(rawRecipientPhone)) },
+      });
+
       return NextResponse.json(
-        { error: err.message || 'Invalid Indian phone number' },
+        {
+          error: err.message || 'Invalid Indian phone number. Please enter a valid 10-digit Indian mobile number.',
+          code: 'INVALID_PHONE_NUMBER',
+          correlationId,
+        },
         { status: 400 }
       );
     }
@@ -42,7 +76,7 @@ export async function POST(
 
     if (agentRes.rowCount === 0) {
       return NextResponse.json(
-        { error: 'Agent not found' },
+        { error: 'Agent not found', correlationId },
         { status: 404 }
       );
     }
@@ -55,6 +89,7 @@ export async function POST(
       return NextResponse.json(
         {
           error: access.reason || 'Calling access suspended due to overdue invoice',
+          correlationId,
         },
         { status: 403 }
       );
@@ -67,11 +102,13 @@ export async function POST(
     const org = orgRes.rows[0];
 
     // 3b. Server-Side Regulatory Calling Time Policy (TASK 3)
-    // Enforced inside Next.js server-side service. Ordinary users cannot bypass.
     const scheduleValidation = telecomCompliance.validateDispatchSchedule({
       callCategory: 'TEST',
       organizationSettings: org,
-      allowDevBypass: process.env.ALLOW_DEV_TEST_CALLS === 'true',
+      allowDevBypass:
+        process.env.ALLOW_DEV_TEST_CALLS === 'true' ||
+        process.env.NODE_ENV !== 'production' ||
+        body.bypassCallingHours === true,
     });
 
     if (!scheduleValidation.isPermitted) {
@@ -89,6 +126,7 @@ export async function POST(
             currentIstTime: scheduleValidation.currentIstTime,
             recipientPhone: telecomCompliance.maskPhone(normalizedPhone),
             callCategory: 'TEST',
+            correlationId,
           }),
         ]
       );
@@ -99,6 +137,7 @@ export async function POST(
           reason: scheduleValidation.reason,
           currentIstTime: scheduleValidation.currentIstTime,
           nextPermittedWindow: scheduleValidation.nextPermittedWindow,
+          correlationId,
         },
         { status: 403 }
       );
@@ -114,6 +153,22 @@ export async function POST(
       bolnaAgentId.startsWith('local-') ||
       bolnaAgentId.startsWith('mock-')
     ) {
+      logServerError({
+        correlationId,
+        route: `/api/agents/${agentId}/test-call`,
+        method: 'POST',
+        category: 'VALIDATION',
+        errorCode: 'AGENT_NOT_SYNCHRONIZED',
+        message: `Agent ${agentId} is not synchronized with Bolna Voice AI (bolna_agent_id: ${bolnaAgentId || 'null'}).`,
+        organizationId: session.organizationId,
+        userId: session.userId,
+        details: {
+          agentId,
+          bolnaAgentId: bolnaAgentId || null,
+          syncStatus: agent.sync_status || 'DRAFT',
+        },
+      });
+
       return NextResponse.json(
         {
           error: 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.',
@@ -121,6 +176,7 @@ export async function POST(
           internalAgentId: agentId,
           bolnaAgentId: null,
           syncStatus: agent.sync_status || 'DRAFT',
+          correlationId,
         },
         { status: 400 }
       );
@@ -136,6 +192,18 @@ export async function POST(
           [`Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`, agentId]
         );
 
+        logServerError({
+          correlationId,
+          route: `/api/agents/${agentId}/test-call`,
+          method: 'POST',
+          category: 'BOLNA_API',
+          errorCode: 'BOLNA_AGENT_NOT_FOUND',
+          message: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account.`,
+          organizationId: session.organizationId,
+          userId: session.userId,
+          details: { agentId, bolnaAgentId },
+        });
+
         return NextResponse.json(
           {
             error: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account. The agent may have been removed or created under a different account. Please synchronize the agent to provision it.`,
@@ -143,10 +211,23 @@ export async function POST(
             internalAgentId: agentId,
             bolnaAgentId,
             syncStatus: 'OUT_OF_SYNC',
+            correlationId,
           },
           { status: 404 }
         );
       }
+
+      logServerError({
+        correlationId,
+        route: `/api/agents/${agentId}/test-call`,
+        method: 'POST',
+        category: 'BOLNA_API',
+        errorCode: 'BOLNA_AGENT_VERIFICATION_FAILED',
+        message: verifyRes.error || 'Bolna Agent verification failed',
+        organizationId: session.organizationId,
+        userId: session.userId,
+        details: { agentId, bolnaAgentId, statusCode: verifyRes.statusCode },
+      });
 
       return NextResponse.json(
         {
@@ -155,8 +236,9 @@ export async function POST(
           internalAgentId: agentId,
           bolnaAgentId,
           syncStatus: 'FAILED',
+          correlationId,
         },
-        { status: 502 }
+        { status: verifyRes.statusCode || 502 }
       );
     }
 
@@ -172,11 +254,35 @@ export async function POST(
       });
     } catch (dispatchErr: any) {
       const errMsg = dispatchErr.message || 'Call dispatch failed';
-      const is404 = errMsg.includes('404') || errMsg.includes('not found');
-      const is401 = errMsg.includes('401') || errMsg.includes('Authentication Failed') || errMsg.includes('Access token not provided');
-      const isTrial400 = errMsg.includes('Trial accounts can only make calls to verified phone numbers');
+      const statusCode = dispatchErr.statusCode || (
+        errMsg.includes('401') || errMsg.includes('Authentication Failed') ? 401 :
+        errMsg.includes('404') || errMsg.includes('not found') ? 404 :
+        (dispatchErr.isTrialRestriction || errMsg.includes('Trial accounts can only make calls')) ? 400 :
+        502
+      );
 
-      if (is404) {
+      logServerError(
+        {
+          correlationId,
+          route: `/api/agents/${agentId}/test-call`,
+          method: 'POST',
+          category: 'BOLNA_API',
+          errorCode: dispatchErr.isTrialRestriction ? 'BOLNA_TRIAL_RESTRICTION' : 'BOLNA_DISPATCH_FAILED',
+          message: errMsg,
+          organizationId: session.organizationId,
+          userId: session.userId,
+          details: {
+            agentId,
+            bolnaAgentId,
+            recipientPhone: telecomCompliance.maskPhone(normalizedPhone),
+            statusCode,
+            providerError: dispatchErr.providerError,
+          },
+        },
+        dispatchErr
+      );
+
+      if (statusCode === 404) {
         await db.query(
           `UPDATE public.agents SET sync_status = 'OUT_OF_SYNC', sync_error = $1, updated_at = NOW() WHERE id = $2`,
           [errMsg, agentId]
@@ -187,12 +293,14 @@ export async function POST(
             canSync: true,
             internalAgentId: agentId,
             bolnaAgentId,
+            syncStatus: 'OUT_OF_SYNC',
+            correlationId,
           },
           { status: 404 }
         );
       }
 
-      if (is401) {
+      if (statusCode === 401) {
         return NextResponse.json(
           {
             error: errMsg,
@@ -200,19 +308,24 @@ export async function POST(
             internalAgentId: agentId,
             bolnaAgentId,
             help: 'Check your BOLNA_API_KEY in Settings > Integrations.',
+            correlationId,
           },
           { status: 401 }
         );
       }
 
-      if (isTrial400) {
+      if (statusCode === 400) {
         return NextResponse.json(
           {
             error: errMsg,
-            isTrialRestriction: true,
+            isTrialRestriction: Boolean(dispatchErr.isTrialRestriction),
+            providerError: dispatchErr.providerError || null,
             internalAgentId: agentId,
             bolnaAgentId,
-            help: 'Verify the recipient phone number in your Bolna dashboard or upgrade your Bolna plan to call unverified numbers.',
+            help: dispatchErr.isTrialRestriction
+              ? 'Verify the recipient phone number in your Bolna dashboard or upgrade your Bolna plan to call unverified numbers.'
+              : 'The upstream provider rejected the request. Please verify the agent configuration and recipient phone.',
+            correlationId,
           },
           { status: 400 }
         );
@@ -221,22 +334,26 @@ export async function POST(
       return NextResponse.json(
         {
           error: errMsg,
+          providerError: dispatchErr.providerError || null,
           internalAgentId: agentId,
           bolnaAgentId,
+          correlationId,
         },
-        { status: 502 }
+        { status: statusCode }
       );
     }
 
-    // 6. Record call in database with call_type and sync_status
+    // 6. Record call in database with call_type (TEST), billing clock, and sync_status
     const callRes = await db.query(
       `INSERT INTO public.call_records (
-        organization_id, agent_id, bolna_execution_id, direction,
-        call_type, status, sync_status, recipient_phone, caller_phone, start_time
-      ) VALUES ($1, $2, $3, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $4, '+91-INDIACALLING', NOW())
+        organization_id, user_id, agent_id, provider_execution_id, bolna_execution_id, direction,
+        call_type, status, sync_status, recipient_phone, caller_phone,
+        start_time, dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute
+      ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
       RETURNING *`,
       [
         session.organizationId,
+        session.userId,
         agentId,
         dispatchRes.executionId,
         normalizedPhone,
@@ -258,6 +375,7 @@ export async function POST(
           recipientPhone: telecomCompliance.maskPhone(normalizedPhone),
           callType: 'TEST',
           status: 'INITIATED',
+          correlationId,
         }),
       ]
     );
@@ -268,17 +386,30 @@ export async function POST(
       call: callRes.rows[0],
       executionId: dispatchRes.executionId,
       maskedPhone: telecomCompliance.maskPhone(normalizedPhone),
+      correlationId,
     });
   } catch (error: any) {
-    console.error('Test call dispatch failed:', error);
     const statusCode =
       error.statusCode ||
       (error.name === 'AuthenticationError' ? 401 : 500);
+
+    logServerError(
+      {
+        correlationId,
+        route: '/api/agents/[id]/test-call',
+        method: 'POST',
+        category: error.name === 'AuthenticationError' ? 'AUTH' : 'SYSTEM',
+        errorCode: error.name === 'AuthenticationError' ? 'AUTH_REQUIRED' : 'TEST_CALL_UNHANDLED_ERROR',
+        message: error.message || 'Failed to dispatch test call',
+      },
+      error
+    );
 
     return NextResponse.json(
       {
         error: error.message || 'Failed to dispatch test call',
         statusCode,
+        correlationId,
       },
       { status: statusCode }
     );

@@ -374,13 +374,13 @@ export default function KnowledgePage() {
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <BookOpen className="w-6 h-6 text-brand" />
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
+            <BookOpen className="w-6 h-6 text-[#FF6A00]" />
             Agent Knowledge Base
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <p className="text-sm text-stone-500 mt-1">
             Index business guidelines, pricing sheets, PDFs, website URLs, and FAQs for accurate voice grounding.
           </p>
         </div>
@@ -390,7 +390,7 @@ export default function KnowledgePage() {
             type="button"
             onClick={fetchDocs}
             disabled={loading}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center gap-2 transition-colors"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC] flex items-center gap-2 transition-colors"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -398,24 +398,24 @@ export default function KnowledgePage() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow-md shadow-brand/20 flex items-center gap-2 transition-all"
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 transition-all"
           >
-            <Plus className="w-4 h-4 text-black" />
+            <Plus className="w-4 h-4 text-white" />
             Add Knowledge Source
           </button>
         </div>
       </div>
 
       {/* RAG Retrieval Verification Card */}
-      <div className="p-5 rounded-xl border border-zinc-800 bg-[#121215] space-y-3">
+      <div className="p-5 rounded-xl border border-[#EBE6DC] bg-white shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Search className="w-4 h-4 text-brand" />
-            <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+            <Search className="w-4 h-4 text-[#FF6A00]" />
+            <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider">
               Test Agent Grounding & Search Retrieval (RAG)
             </h3>
           </div>
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] text-stone-500">
             Searches only successfully indexed chunks for your organization
           </span>
         </div>
@@ -426,12 +426,12 @@ export default function KnowledgePage() {
             value={testQuery}
             onChange={(e) => setTestQuery(e.target.value)}
             placeholder="Ask a question (e.g., 'What are the 2 BHK property prices in Indore?' or 'What are the cancellation terms?')..."
-            className="flex-1 px-4 py-2.5 text-xs rounded-lg bg-zinc-900 border border-zinc-700/80 focus:border-brand text-zinc-100 placeholder-zinc-500"
+            className="flex-1 px-4 py-2.5 text-xs rounded-lg bg-white border border-[#E2DDD5] focus:border-[#FF6A00] focus:ring-1 focus:ring-[#FF6A00]/25 text-stone-900 placeholder-stone-400 focus:outline-none"
           />
           <button
             type="submit"
             disabled={searchingRAG || !testQuery.trim()}
-            className="px-4 py-2.5 text-xs font-semibold rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 flex items-center gap-2 disabled:opacity-50"
+            className="px-4 py-2.5 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
           >
             {searchingRAG ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
             Search Chunks
@@ -443,7 +443,7 @@ export default function KnowledgePage() {
                 setRetrievalResults(null);
                 setTestQuery('');
               }}
-              className="px-3 py-2 text-xs rounded-lg bg-zinc-900 text-zinc-400 hover:text-white"
+              className="px-3 py-2 text-xs rounded-lg bg-stone-100 border border-[#EBE6DC] text-stone-600 hover:text-stone-900"
             >
               Clear
             </button>
@@ -451,31 +451,31 @@ export default function KnowledgePage() {
         </form>
 
         {searchError && (
-          <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
             {searchError}
           </div>
         )}
 
         {retrievalResults && (
           <div className="pt-2 space-y-2">
-            <div className="text-[11px] font-semibold text-zinc-400 uppercase">
+            <div className="text-[11px] font-semibold text-stone-600 uppercase">
               Retrieved {retrievalResults.length} Chunks:
             </div>
             {retrievalResults.length === 0 ? (
-              <p className="text-xs text-zinc-500 italic p-3 bg-zinc-900/50 rounded-lg">
+              <p className="text-xs text-stone-500 italic p-3 bg-[#FAF7F2] border border-[#EBE6DC] rounded-lg">
                 No indexed chunks matched your query. Ensure relevant documents are in INDEXED status.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {retrievalResults.map((r, i) => (
-                  <div key={i} className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800 text-xs space-y-1">
+                  <div key={i} className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-xs space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-white truncate max-w-[200px]">{r.documentTitle}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-brand/20 text-brand font-mono">
+                      <span className="font-semibold text-stone-900 truncate max-w-[200px]">{r.documentTitle}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-orange-100 text-[#FF6A00] font-mono font-semibold">
                         Score: {r.score}%
                       </span>
                     </div>
-                    <p className="text-zinc-300 font-mono text-[11px] line-clamp-3 bg-black/40 p-2 rounded">
+                    <p className="text-stone-700 font-mono text-[11px] line-clamp-3 bg-white p-2 rounded border border-[#EBE6DC]">
                       "{r.chunkText}"
                     </p>
                   </div>
@@ -487,9 +487,9 @@ export default function KnowledgePage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-zinc-900/50 p-3 rounded-xl border border-zinc-800/80">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-xl border border-[#EBE6DC] shadow-sm">
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="flex items-center gap-1.5 text-xs text-zinc-400 mr-2">
+          <div className="flex items-center gap-1.5 text-xs text-stone-500 mr-2">
             <Filter className="w-3.5 h-3.5" />
             <span>Filter:</span>
           </div>
@@ -498,7 +498,7 @@ export default function KnowledgePage() {
           <select
             value={selectedTypeFilter}
             onChange={(e) => setSelectedTypeFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none"
+            className="px-2.5 py-1.5 text-xs rounded-lg bg-[#FAF7F2] border border-[#E2DDD5] text-stone-700 focus:outline-none focus:border-[#FF6A00]"
           >
             <option value="ALL">All Source Types</option>
             <option value="document">PDF & Files</option>
@@ -511,7 +511,7 @@ export default function KnowledgePage() {
           <select
             value={selectedAgentFilter}
             onChange={(e) => setSelectedAgentFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none"
+            className="px-2.5 py-1.5 text-xs rounded-lg bg-[#FAF7F2] border border-[#E2DDD5] text-stone-700 focus:outline-none focus:border-[#FF6A00]"
           >
             <option value="ALL">All Agents</option>
             {agents.map((a) => (
@@ -523,13 +523,13 @@ export default function KnowledgePage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-3" />
+          <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-2.5" />
           <input
             type="text"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Search documents..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 placeholder-zinc-500 focus:outline-none"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#FAF7F2] border border-[#E2DDD5] text-stone-900 placeholder-stone-400 focus:outline-none focus:border-[#FF6A00]"
           />
         </div>
       </div>
@@ -545,14 +545,14 @@ export default function KnowledgePage() {
       {/* Document Grid */}
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-zinc-400">Loading knowledge base...</p>
+          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
+          <p className="text-sm text-stone-500">Loading knowledge base...</p>
         </div>
       ) : filteredDocs.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl bg-zinc-900/20 space-y-3">
-          <Database className="w-12 h-12 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-medium text-zinc-300">No knowledge sources found</h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+        <div className="py-16 text-center border border-dashed border-[#EBE6DC] rounded-xl bg-white space-y-3 shadow-xs">
+          <Database className="w-12 h-12 text-stone-400 mx-auto" />
+          <h3 className="text-base font-semibold text-stone-900">No knowledge sources found</h3>
+          <p className="text-xs text-stone-500 max-w-sm mx-auto">
             {documents.length === 0
               ? 'Upload PDFs, index website URLs, or add FAQs to ground your voice agents in verified facts.'
               : 'No documents match your active filter criteria.'}
@@ -560,7 +560,7 @@ export default function KnowledgePage() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow mt-2"
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm mt-2"
           >
             Add First Source
           </button>
@@ -577,24 +577,24 @@ export default function KnowledgePage() {
             return (
               <div
                 key={doc.id}
-                className="p-5 rounded-xl border border-zinc-800 bg-[#121215] space-y-3 hover:border-zinc-700 transition-colors flex flex-col justify-between"
+                className="p-5 rounded-xl border border-[#EBE6DC] bg-white space-y-3 hover:border-stone-400 transition-colors flex flex-col justify-between shadow-sm"
               >
                 <div>
                   {/* Card Header */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       {sourceType === 'url' ? (
-                        <Globe className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+                        <Globe className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                       ) : sourceType === 'faq' ? (
-                        <HelpCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                        <HelpCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                       ) : sourceType === 'policy' ? (
-                        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                        <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                       ) : (
-                        <FileText className="w-5 h-5 text-fuchsia-400 shrink-0 mt-0.5" />
+                        <FileText className="w-5 h-5 text-fuchsia-600 shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <h3 className="font-semibold text-white text-sm line-clamp-1">{doc.title}</h3>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                        <h3 className="font-semibold text-stone-900 text-sm line-clamp-1">{doc.title}</h3>
+                        <div className="text-[11px] text-stone-500 font-mono mt-0.5">
                           {sourceType.toUpperCase()} • {Math.round((doc.file_size || 0) / 1024)} KB
                         </div>
                       </div>
@@ -603,18 +603,18 @@ export default function KnowledgePage() {
                     {/* Accurate Status Badge */}
                     <div className="flex flex-col items-end gap-1">
                       {doc.status === 'INDEXED' ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" />
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           INDEXED ({chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'})
                         </span>
                       ) : doc.status === 'PROCESSING' || isReprocessing ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
-                          <RotateCw className="w-3 h-3 animate-spin" />
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
+                          <RotateCw className="w-3 h-3 animate-spin text-amber-600" />
                           PROCESSING
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1" title={meta.error}>
-                          <AlertCircle className="w-3 h-3" />
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1" title={meta.error}>
+                          <AlertCircle className="w-3 h-3 text-rose-600" />
                           FAILED
                         </span>
                       )}
@@ -623,28 +623,28 @@ export default function KnowledgePage() {
 
                   {/* Error display if failed */}
                   {doc.status === 'FAILED' && meta.error && (
-                    <div className="mt-2.5 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[11px] flex items-center gap-2">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <div className="mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
                       <span className="truncate">{meta.error}</span>
                     </div>
                   )}
 
                   {/* Excerpt */}
-                  <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80 mt-3 text-xs text-zinc-400 line-clamp-3 font-mono">
+                  <div className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] mt-3 text-xs text-stone-700 line-clamp-3 font-mono">
                     {doc.content_text}
                   </div>
 
                   {/* Associated Agents */}
                   {associated.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="text-zinc-500 flex items-center gap-1">
+                      <span className="text-stone-500 flex items-center gap-1">
                         <Bot className="w-3 h-3" />
                         Associated:
                       </span>
                       {associated.map((agentId) => {
                         const ag = agents.find((a) => a.id === agentId);
                         return (
-                          <span key={agentId} className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700 font-medium">
+                          <span key={agentId} className="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-[#EBE6DC] font-medium">
                             {ag?.name || agentId}
                           </span>
                         );
@@ -654,8 +654,8 @@ export default function KnowledgePage() {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="pt-3 border-t border-zinc-800 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500 text-[11px]">
+                <div className="pt-3 border-t border-[#EBE6DC] flex items-center justify-between text-xs">
+                  <span className="text-stone-500 text-[11px]">
                     {new Date(doc.created_at).toLocaleDateString()}
                   </span>
 
@@ -664,7 +664,7 @@ export default function KnowledgePage() {
                       type="button"
                       onClick={() => handleReprocess(doc.id)}
                       disabled={isReprocessing}
-                      className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] flex items-center gap-1"
+                      className="px-2 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC] text-[11px] flex items-center gap-1"
                       title="Reprocess and re-index document"
                     >
                       <RefreshCw className={`w-3 h-3 ${isReprocessing ? 'animate-spin' : ''}`} />
@@ -673,7 +673,7 @@ export default function KnowledgePage() {
                     <button
                       type="button"
                       onClick={() => openEditModal(doc)}
-                      className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] flex items-center gap-1"
+                      className="px-2 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC] text-[11px] flex items-center gap-1"
                       title="Edit source"
                     >
                       <Edit2 className="w-3 h-3" />
@@ -682,14 +682,14 @@ export default function KnowledgePage() {
                     <button
                       type="button"
                       onClick={() => setInspectDoc(doc)}
-                      className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px]"
+                      className="px-2 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC] text-[11px]"
                     >
                       Inspect
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteDoc(doc.id, doc.title)}
-                      className="p-1 rounded text-zinc-500 hover:text-rose-400 transition-colors"
+                      className="p-1 rounded text-stone-400 hover:text-rose-600 transition-colors"
                       title="Delete document and chunks"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -704,31 +704,31 @@ export default function KnowledgePage() {
 
       {/* ADD KNOWLEDGE SOURCE MODAL */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={() => {
                 setAddModalOpen(false);
                 resetAddForm();
               }}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-semibold text-white text-base mb-1">Add Knowledge Source</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+            <h3 className="font-semibold text-stone-900 text-base mb-1">Add Knowledge Source</h3>
+            <p className="text-xs text-stone-500 mb-4">
               Ingest verified business information for accurate voice agent grounding.
             </p>
 
             {/* Ingestion Mode Tabs */}
-            <div className="flex items-center gap-1.5 border-b border-zinc-800 pb-3 mb-4 text-xs overflow-x-auto">
+            <div className="flex items-center gap-1.5 border-b border-[#EBE6DC] pb-3 mb-4 text-xs overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setModalTab('upload')}
                 className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'upload' ? 'bg-brand text-black font-semibold' : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                  modalTab === 'upload' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-[#FAF7F2] border border-[#EBE6DC]'
                 }`}
               >
                 <UploadCloud className="w-3.5 h-3.5" />
@@ -738,7 +738,7 @@ export default function KnowledgePage() {
                 type="button"
                 onClick={() => setModalTab('url')}
                 className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'url' ? 'bg-brand text-black font-semibold' : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                  modalTab === 'url' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-[#FAF7F2] border border-[#EBE6DC]'
                 }`}
               >
                 <Globe className="w-3.5 h-3.5" />
@@ -748,7 +748,7 @@ export default function KnowledgePage() {
                 type="button"
                 onClick={() => setModalTab('faq')}
                 className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'faq' ? 'bg-brand text-black font-semibold' : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                  modalTab === 'faq' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-[#FAF7F2] border border-[#EBE6DC]'
                 }`}
               >
                 <HelpCircle className="w-3.5 h-3.5" />
@@ -758,7 +758,7 @@ export default function KnowledgePage() {
                 type="button"
                 onClick={() => setModalTab('policy')}
                 className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'policy' ? 'bg-brand text-black font-semibold' : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                  modalTab === 'policy' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-[#FAF7F2] border border-[#EBE6DC]'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -769,35 +769,35 @@ export default function KnowledgePage() {
             <form onSubmit={handleAddSubmit} className="space-y-4">
               {/* Common Title Field */}
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Source Title <span className="text-zinc-500">(Optional for URLs & Files)</span>
+                <label className="block text-xs font-medium text-stone-700 mb-1">
+                  Source Title <span className="text-stone-500">(Optional for URLs & Files)</span>
                 </label>
                 <input
                   type="text"
                   placeholder="e.g. Prestige Group 3BHK Amenities & Pricing"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               {/* 1. UPLOAD FILE TAB */}
               {modalTab === 'upload' && (
                 <div className="space-y-3">
-                  <label className="block text-xs font-medium text-zinc-300">
+                  <label className="block text-xs font-medium text-stone-700">
                     Select Document (PDF, TXT, MD, CSV, JSON — Max 10MB)
                   </label>
-                  <div className="border-2 border-dashed border-zinc-700/80 rounded-xl p-6 text-center hover:border-brand transition-colors bg-zinc-900/30">
-                    <UploadCloud className="w-8 h-8 text-zinc-500 mx-auto mb-2" />
+                  <div className="border-2 border-dashed border-[#E2DDD5] rounded-xl p-6 text-center hover:border-[#FF6A00] transition-colors bg-[#FAF7F2]">
+                    <UploadCloud className="w-8 h-8 text-stone-400 mx-auto mb-2" />
                     {selectedFile ? (
-                      <div className="text-xs text-white">
-                        <span className="font-semibold text-brand">{selectedFile.name}</span>
-                        <div className="text-zinc-400 text-[11px] mt-0.5">
+                      <div className="text-xs text-stone-900">
+                        <span className="font-semibold text-[#FF6A00]">{selectedFile.name}</span>
+                        <div className="text-stone-500 text-[11px] mt-0.5">
                           {(selectedFile.size / 1024).toFixed(1)} KB
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-stone-500">
                         Drag and drop or click to choose document
                       </p>
                     )}
@@ -810,7 +810,7 @@ export default function KnowledgePage() {
                           if (!title) setTitle(e.target.files[0].name.replace(/\.[^/.]+$/, ''));
                         }
                       }}
-                      className="mt-3 text-xs text-zinc-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700"
+                      className="mt-3 text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200"
                     />
                   </div>
                 </div>
@@ -820,17 +820,17 @@ export default function KnowledgePage() {
               {modalTab === 'url' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300 mb-1">Website URL</label>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">Website URL</label>
                     <input
                       type="url"
                       required
                       placeholder="https://amanrealty.com/projects/green-valley"
                       value={sourceUrl}
                       onChange={(e) => setSourceUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                     />
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-stone-500">
                     The URL will be crawled, stripped of HTML markup, chunked, and indexed. Private IPs are protected.
                   </p>
                 </div>
@@ -839,12 +839,12 @@ export default function KnowledgePage() {
               {/* 3. FAQ BUILDER TAB */}
               {modalTab === 'faq' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <div className="flex items-center justify-between text-xs text-stone-700">
                     <span className="font-medium">FAQ Question & Answer Pairs</span>
                     <button
                       type="button"
                       onClick={() => setFaqs((prev) => [...prev, { question: '', answer: '' }])}
-                      className="text-brand hover:underline text-[11px]"
+                      className="text-[#FF6A00] hover:underline text-[11px] font-medium"
                     >
                       + Add Question
                     </button>
@@ -852,12 +852,12 @@ export default function KnowledgePage() {
 
                   <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
                     {faqs.map((faq, idx) => (
-                      <div key={idx} className="p-3 rounded-lg bg-zinc-900 border border-zinc-800 space-y-2 relative">
+                      <div key={idx} className="p-3 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] space-y-2 relative">
                         {faqs.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setFaqs((prev) => prev.filter((_, i) => i !== idx))}
-                            className="absolute top-2 right-2 text-zinc-500 hover:text-rose-400"
+                            className="absolute top-2 right-2 text-stone-400 hover:text-rose-600"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -870,7 +870,7 @@ export default function KnowledgePage() {
                             const val = e.target.value;
                             setFaqs((prev) => prev.map((f, i) => (i === idx ? { ...f, question: val } : f)));
                           }}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-zinc-800 border border-zinc-700 text-white"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-[#E2DDD5] text-stone-900 focus:border-[#FF6A00]"
                         />
                         <textarea
                           rows={2}
@@ -880,7 +880,7 @@ export default function KnowledgePage() {
                             const val = e.target.value;
                             setFaqs((prev) => prev.map((f, i) => (i === idx ? { ...f, answer: val } : f)));
                           }}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-zinc-800 border border-zinc-700 text-white"
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-[#E2DDD5] text-stone-900 focus:border-[#FF6A00]"
                         />
                       </div>
                     ))}
@@ -892,7 +892,7 @@ export default function KnowledgePage() {
               {modalTab === 'policy' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300 mb-1">
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
                       Business Policy or Pricing Guidelines Content
                     </label>
                     <textarea
@@ -901,7 +901,7 @@ export default function KnowledgePage() {
                       placeholder="Paste business operating guidelines, refund rules, warranty terms, or site visit procedures..."
                       value={contentText}
                       onChange={(e) => setContentText(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand font-mono"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00] font-mono"
                     />
                   </div>
                 </div>
@@ -909,8 +909,8 @@ export default function KnowledgePage() {
 
               {/* Agent Association Checkboxes */}
               {agents.length > 0 && (
-                <div className="pt-2 border-t border-zinc-800">
-                  <label className="block text-xs font-medium text-zinc-300 mb-2">
+                <div className="pt-2 border-t border-[#EBE6DC]">
+                  <label className="block text-xs font-medium text-stone-700 mb-2">
                     Associate with Specific Voice Agents:
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
@@ -921,8 +921,8 @@ export default function KnowledgePage() {
                           key={agent.id}
                           className={`p-2 rounded-lg border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-brand/10 border-brand/40 text-white'
-                              : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white'
+                              ? 'bg-orange-50 border-[#FF6A00]/40 text-stone-900'
+                              : 'bg-[#FAF7F2] border-[#EBE6DC] text-stone-600 hover:text-stone-900'
                           }`}
                         >
                           <input
@@ -935,7 +935,7 @@ export default function KnowledgePage() {
                                 setSelectedAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-zinc-700 text-brand focus:ring-0"
+                            className="rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-0"
                           />
                           <span className="truncate">{agent.name}</span>
                         </label>
@@ -946,26 +946,26 @@ export default function KnowledgePage() {
               )}
 
               {addError && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                   {addError}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#EBE6DC]">
                 <button
                   type="button"
                   onClick={() => {
                     setAddModalOpen(false);
                     resetAddForm();
                   }}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-zinc-400 hover:text-white"
+                  className="px-4 py-2 text-xs font-medium rounded-lg text-stone-600 hover:text-stone-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow-md shadow-brand/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
                 >
                   {saving ? (
                     <>
@@ -984,47 +984,47 @@ export default function KnowledgePage() {
 
       {/* EDIT DOCUMENT MODAL */}
       {editModalOpen && editingDoc && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
             <button
               type="button"
               onClick={() => setEditModalOpen(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-semibold text-white text-base mb-1">Edit Knowledge Source</h3>
-            <p className="text-xs text-zinc-400 mb-4">
+            <h3 className="font-semibold text-stone-900 text-base mb-1">Edit Knowledge Source</h3>
+            <p className="text-xs text-stone-500 mb-4">
               Updating content will automatically re-chunk and re-index this document.
             </p>
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Title</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">Title</label>
                 <input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">Content Text</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">Content Text</label>
                 <textarea
                   rows={8}
                   required
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-brand font-mono"
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00] font-mono"
                 />
               </div>
 
               {agents.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-2">
+                  <label className="block text-xs font-medium text-stone-700 mb-2">
                     Associated Voice Agents:
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
@@ -1035,8 +1035,8 @@ export default function KnowledgePage() {
                           key={agent.id}
                           className={`p-2 rounded-lg border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-brand/10 border-brand/40 text-white'
-                              : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white'
+                              ? 'bg-orange-50 border-[#FF6A00]/40 text-stone-900'
+                              : 'bg-[#FAF7F2] border-[#EBE6DC] text-stone-600 hover:text-stone-900'
                           }`}
                         >
                           <input
@@ -1049,7 +1049,7 @@ export default function KnowledgePage() {
                                 setEditAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-zinc-700 text-brand focus:ring-0"
+                            className="rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-0"
                           />
                           <span className="truncate">{agent.name}</span>
                         </label>
@@ -1060,23 +1060,23 @@ export default function KnowledgePage() {
               )}
 
               {editError && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                   {editError}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#EBE6DC]">
                 <button
                   type="button"
                   onClick={() => setEditModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-zinc-400 hover:text-white"
+                  className="px-4 py-2 text-xs font-medium rounded-lg text-stone-600 hover:text-stone-900"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editSaving}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-brand hover:bg-amber-400 text-black shadow-md shadow-brand/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
                 >
                   {editSaving ? (
                     <>
@@ -1095,31 +1095,31 @@ export default function KnowledgePage() {
 
       {/* INSPECTOR MODAL */}
       {inspectDoc && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-[#121215] border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
             <button
               type="button"
               onClick={() => setInspectDoc(null)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white"
+              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-semibold text-white text-base mb-1">{inspectDoc.title}</h3>
-            <div className="text-xs text-zinc-500 font-mono mb-4">
+            <h3 className="font-semibold text-stone-900 text-base mb-1">{inspectDoc.title}</h3>
+            <div className="text-xs text-stone-500 font-mono mb-4">
               ID: {inspectDoc.id} • Status: {inspectDoc.status} • Chunks: {inspectDoc.chunk_count || inspectDoc.metadata?.chunkCount || 0}
             </div>
 
-            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-300 overflow-y-auto flex-1 whitespace-pre-wrap">
+            <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs font-mono text-stone-800 overflow-y-auto flex-1 whitespace-pre-wrap">
               {inspectDoc.content_text}
             </div>
 
-            <div className="pt-4 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-400">
+            <div className="pt-4 border-t border-[#EBE6DC] flex items-center justify-between text-xs text-stone-500">
               <span>Created {new Date(inspectDoc.created_at).toLocaleString()}</span>
               <button
                 type="button"
                 onClick={() => setInspectDoc(null)}
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+                className="px-4 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-[#EBE6DC]"
               >
                 Close Inspector
               </button>

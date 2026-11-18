@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { appointmentService } from '@/lib/services/appointmentService';
+import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,9 +39,19 @@ export async function GET(request: NextRequest) {
       appointments: result.appointments,
     });
   } catch (error: any) {
-    const statusCode = error.name === 'AuthenticationError' ? 401 : 500;
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/appointments',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: 'FETCH_APPOINTMENTS_ERROR',
+        message: error.message || 'Failed to fetch appointments',
+      },
+      error
+    );
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch appointments' },
+      { error: error.message || 'Failed to fetch appointments', correlationId },
       { status: statusCode }
     );
   }
@@ -102,9 +113,19 @@ export async function POST(request: NextRequest) {
       error.message?.includes('unauthorized') ||
       error.message?.includes('not found');
 
-    const statusCode = error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500;
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500);
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/appointments',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: isClientError ? 'APPOINTMENT_VALIDATION_ERROR' : 'CREATE_APPOINTMENT_ERROR',
+        message: error.message || 'Failed to create appointment',
+      },
+      error
+    );
     return NextResponse.json(
-      { error: error.message || 'Failed to create appointment' },
+      { error: error.message || 'Failed to create appointment', correlationId },
       { status: statusCode }
     );
   }

@@ -194,7 +194,10 @@ export class ExtractionService {
     } = params;
 
     const turns: Array<{ role: string; text: string }> = Array.isArray(transcript)
-      ? transcript.map((t) => ({ role: t.role, text: t.content }))
+      ? transcript.map((t: any) => ({
+          role: String(t.role || 'unknown').toLowerCase(),
+          text: String(t.content || t.message || t.text || '').trim(),
+        }))
       : String(transcript || '')
           .split('\n')
           .map((line) => {
@@ -357,7 +360,7 @@ export class ExtractionService {
           val = kws;
         } else if (def.name === 'customer_questions') {
           const questions = customerTurns
-            .map((t) => t.text)
+            .map((t) => String(t.text || ''))
             .filter((txt) => txt.includes('?') || /(?:kya|kab|kaise|how|what|is there)/i.test(txt));
           val = questions.length > 0 ? questions : [];
         } else if (def.name === 'objections') {

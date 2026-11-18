@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/session';
+import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { complianceService } from '@/lib/services/complianceService';
 
 export async function GET(request: NextRequest) {
@@ -13,8 +13,9 @@ export async function GET(request: NextRequest) {
       disclaimer: complianceService.REGULATORY_DISCLAIMER,
     });
   } catch (err: any) {
-    if (err.message?.includes('Unauthorized') || err.message?.includes('session')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authStatus = getAuthErrorStatus(err);
+    if (authStatus) {
+      return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
     }
     console.error('Get compliance settings error:', err);
     return NextResponse.json(
@@ -41,8 +42,9 @@ export async function PUT(request: NextRequest) {
       settings: updated,
     });
   } catch (err: any) {
-    if (err.message?.includes('Unauthorized') || err.message?.includes('session')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authStatus = getAuthErrorStatus(err);
+    if (authStatus) {
+      return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
     }
     // Safeguard violation returns 422
     if (err.message?.includes('Mandatory Legal Safeguard')) {

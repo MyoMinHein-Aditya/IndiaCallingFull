@@ -112,6 +112,12 @@ CREATE TABLE IF NOT EXISTS public.agents (
     raw_prompt TEXT,
     inbound_welcome_message TEXT,
     outbound_welcome_message TEXT,
+    hangup_message TEXT DEFAULT 'धन्यवाद जी, आपका दिन शुभ रहे।',
+    transfer_prompt TEXT DEFAULT 'बिल्कुल जी, मैं आपकी कॉल हमारी sales team से connect करवा देती हूँ। एक पल रुकिए।',
+    transfer_number VARCHAR(50) DEFAULT '+919876543210',
+    prompt_version INT NOT NULL DEFAULT 1,
+    temperature NUMERIC(3, 2) NOT NULL DEFAULT 0.20,
+    azure_deployment VARCHAR(100) DEFAULT 'gpt-4.1-mini',
     pronunciation_dict JSONB DEFAULT '{}'::jsonb,
     calendar_settings JSONB DEFAULT '{}'::jsonb,
     extraction_schema JSONB DEFAULT '[]'::jsonb,
@@ -138,6 +144,7 @@ CREATE TABLE IF NOT EXISTS public.agent_versions (
     config_snapshot JSONB NOT NULL,
     changelog TEXT,
     is_published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
     CONSTRAINT uq_agent_version UNIQUE (agent_id, version_number)
 );
@@ -185,6 +192,7 @@ CREATE TABLE IF NOT EXISTS public.leads (
     consent_source VARCHAR(100),
     source VARCHAR(100) DEFAULT 'MANUAL',
     notes TEXT,
+    custom_message TEXT,
     call_attempts INT NOT NULL DEFAULT 0,
     last_dispatched_at TIMESTAMPTZ,
     dynamic_variables JSONB DEFAULT '{}'::jsonb,
@@ -220,6 +228,18 @@ CREATE TABLE IF NOT EXISTS public.call_records (
     qualification_status VARCHAR(50) DEFAULT 'UNKNOWN' CHECK (qualification_status IN ('HOT', 'WARM', 'COLD', 'NOT_INTERESTED', 'CALLBACK_REQUESTED', 'CALLBACK_REQUIRED', 'APPOINTMENT_REQUESTED', 'UNQUALIFIED', 'INVALID_LEAD', 'QUALIFICATION_INCOMPLETE', 'NEEDS_REVIEW', 'UNKNOWN')),
     evidence_citations JSONB DEFAULT '[]'::jsonb,
     provider_metadata JSONB DEFAULT '{}'::jsonb,
+    user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    dispatch_accepted_at TIMESTAMPTZ,
+    call_started_at TIMESTAMPTZ,
+    call_ended_at TIMESTAMPTZ,
+    billing_stopped_at TIMESTAMPTZ,
+    billable_duration_seconds INT NOT NULL DEFAULT 0,
+    billable_minutes INT NOT NULL DEFAULT 0,
+    rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+    customer_charge_paise INT NOT NULL DEFAULT 0,
+    provider_cost_paise INT NOT NULL DEFAULT 0,
+    bolna_duration_seconds INT NOT NULL DEFAULT 0,
+    duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
     sync_status VARCHAR(50) DEFAULT 'PENDING' CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED')),
     transfer_status VARCHAR(50),
     transfer_destination VARCHAR(50),
@@ -571,3 +591,84 @@ CREATE TABLE IF NOT EXISTS public.compliance_consent_records (
 CREATE INDEX IF NOT EXISTS idx_suppression_org_phone ON public.compliance_suppression_list(organization_id, phone);
 CREATE INDEX IF NOT EXISTS idx_deletion_requests_org_status ON public.compliance_deletion_requests(organization_id, status);
 CREATE INDEX IF NOT EXISTS idx_consent_records_org_phone ON public.compliance_consent_records(organization_id, phone, consent_status);
+
+-- 24. AI MANAGER CONVERSATIONS
+CREATE TABLE IF NOT EXISTS public.ai_conversations (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL DEFAULT 'AI Conversation',
+    status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED', 'DELETED')),
+    context JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 25. AI MANAGER MESSAGES
+CREATE TABLE IF NOT EXISTS public.ai_messages (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    conversation_id VARCHAR(100) NOT NULL REFERENCES public.ai_conversations(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    role VARCHAR(50) NOT NULL CHECK (role IN ('system', 'user', 'assistant', 'tool')),
+    content TEXT NOT NULL,
+    tool_calls JSONB DEFAULT '[]'::jsonb,
+    tool_call_id VARCHAR(100),
+    name VARCHAR(100),
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 10B. BILLING LEDGER (INDEPENDENT FINANCIAL LEDGER)
+CREATE TABLE IF NOT EXISTS public.billing_ledger (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    call_id VARCHAR(100) REFERENCES public.call_records(id) ON DELETE SET NULL,
+    provider VARCHAR(50) NOT NULL DEFAULT 'bolna',
+    provider_execution_id VARCHAR(100) UNIQUE,
+    transaction_type VARCHAR(50) NOT NULL DEFAULT 'CALL_USAGE',
+    call_type VARCHAR(50) DEFAULT 'OUTBOUND',
+    dispatch_accepted_at TIMESTAMPTZ,
+    billing_stopped_at TIMESTAMPTZ,
+    billable_duration_seconds INT NOT NULL DEFAULT 0,
+    billable_minutes INT NOT NULL DEFAULT 0,
+    rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+    amount_paise INT NOT NULL DEFAULT 0,
+    amount_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+    provider_cost_paise INT NOT NULL DEFAULT 0,
+    provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    idempotency_key VARCHAR(100) UNIQUE,
+    description TEXT,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_billing_ledger_org ON public.billing_ledger(organization_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_billing_ledger_exec ON public.billing_ledger(provider_execution_id);
+CREATE INDEX IF NOT EXISTS idx_billing_ledger_call ON public.billing_ledger(call_id);
+CREATE INDEX IF NOT EXISTS idx_billing_ledger_user ON public.billing_ledger(user_id);
+
+-- 26. AI MANAGER PENDING ACTIONS & APPROVALS
+CREATE TABLE IF NOT EXISTS public.ai_pending_actions (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    conversation_id VARCHAR(100) NOT NULL REFERENCES public.ai_conversations(id) ON DELETE CASCADE,
+    tool_name VARCHAR(100) NOT NULL,
+    tool_params JSONB NOT NULL DEFAULT '{}'::jsonb,
+    preview_summary TEXT NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'EXECUTED', 'FAILED')),
+    idempotency_key VARCHAR(100) UNIQUE,
+    execution_result JSONB,
+    error_message TEXT,
+    executed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_conversations_org ON public.ai_conversations(organization_id, user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_conv ON public.ai_messages(conversation_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_org ON public.ai_messages(organization_id);
+CREATE INDEX IF NOT EXISTS idx_ai_pending_actions_org ON public.ai_pending_actions(organization_id, status);
+CREATE INDEX IF NOT EXISTS idx_ai_pending_actions_conv ON public.ai_pending_actions(conversation_id);

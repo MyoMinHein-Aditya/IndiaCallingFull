@@ -826,9 +826,11 @@ export class CampaignService {
         const callInsert = await db.query(
           `INSERT INTO public.call_records (
              organization_id, campaign_id, agent_id, lead_id,
-             bolna_execution_id, direction, call_type, status,
-             sync_status, recipient_phone, caller_phone, start_time
-           ) VALUES ($1, $2, $3, $4, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW())
+             provider_execution_id, bolna_execution_id, direction, call_type, status,
+             sync_status, recipient_phone, caller_phone, start_time,
+             campaign_started_at, dispatch_requested_at, provider_request_started_at,
+             dispatch_accepted_at, billing_status, rate_per_minute
+           ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
            RETURNING id`,
           [
             organizationId,
@@ -837,6 +839,7 @@ export class CampaignService {
             lead.id,
             dispatchResult.executionId,
             lead.phone_e164,
+            campaign.start_time || new Date(),
           ]
         );
 

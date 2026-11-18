@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AuthProvider } from '@/components/auth/AuthProvider';
+import { DashboardShell } from '@/components/layout/DashboardShell';
 
 export default function DashboardLayout({
   children,
@@ -10,7 +11,9 @@ export default function DashboardLayout({
 }) {
   return (
     <AuthProvider>
-      {children}
+      <DashboardShell>
+        {children}
+      </DashboardShell>
     </AuthProvider>
   );
 }

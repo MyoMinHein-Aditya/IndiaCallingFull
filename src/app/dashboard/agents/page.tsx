@@ -18,10 +18,35 @@ import {
   Globe2,
   PhoneCall,
   X,
+  PhoneForwarded,
+  Copy,
+  Check,
+  LayoutGrid,
+  List,
+  Users,
+  ChevronDown,
+  ChevronRight,
+  ShieldCheck,
+  Sliders,
+  Scale,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+
+interface SubAgent {
+  id: string;
+  parent_agent_id: string;
+  name: string;
+  agent_role: string;
+  is_active: boolean;
+  sync_status: string;
+  bolna_agent_id: string | null;
+  primary_language?: string;
+  voice_provider?: string;
+  voice_id?: string;
+  created_at: string;
+}
 
 interface Agent {
   id: string;
@@ -41,6 +66,9 @@ interface Agent {
   last_synced_at: string | null;
   sync_error: string | null;
   created_at: string;
+  is_subagent?: boolean;
+  parent_agent_id?: string | null;
+  subAgents?: SubAgent[];
 }
 
 export default function AgentsPage() {
@@ -48,9 +76,25 @@ export default function AgentsPage() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [subAgentsMap, setSubAgentsMap] = useState<Record<string, SubAgent[]>>({});
+  const [expandedMainAgents, setExpandedMainAgents] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'SYNCED' | 'DRAFT'>('ALL');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Add Sub-Agent Modal
+  const [subAgentModalOpen, setSubAgentModalOpen] = useState(false);
+  const [targetMainAgent, setTargetMainAgent] = useState<Agent | null>(null);
+  const [subAgentForm, setSubAgentForm] = useState({
+    name: '',
+    agentRole: 'SPECIALIST',
+    description: '',
+    customPrompt: '',
+  });
+  const [creatingSubAgent, setCreatingSubAgent] = useState(false);
 
   // Test Call Modal state
   const [testModalOpen, setTestModalOpen] = useState(false);
@@ -59,27 +103,48 @@ export default function AgentsPage() {
   const [testCalling, setTestCalling] = useState(false);
   const [testCallResult, setTestCallResult] = useState<any | null>(null);
   const [testCallError, setTestCallError] = useState<string | null>(null);
-  const [syncNeeded, setSyncNeeded] = useState(false);
-  const [syncInProgress, setSyncInProgress] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  // Syncing & Deleting states
-  const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Workload Call Distribution Simulator
+  const [distSimTotalCalls, setDistSimTotalCalls] = useState(10);
+  const [distSimSelectedAgents, setDistSimSelectedAgents] = useState<string[]>([]);
 
   const fetchAgents = async () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('/api/agents');
+      const res = await fetch(`/api/agents?_t=${Date.now()}`);
       if (!res.ok) {
         throw new Error('Failed to load agents');
       }
       const data = await res.json();
-      setAgents(data.agents || []);
+      const mainAgents: Agent[] = data.agents || [];
+      setAgents(mainAgents);
+
+      // Pre-select first 2 agents for the distribution preview if available
+      if (mainAgents.length > 0 && distSimSelectedAgents.length === 0) {
+        setDistSimSelectedAgents(mainAgents.slice(0, 2).map((a) => a.id));
+      }
+
+      // Fetch subagents for each main agent asynchronously
+      mainAgents.forEach(async (main) => {
+        try {
+          const subRes = await fetch(`/api/agents/${main.id}/subagents`);
+          if (subRes.ok) {
+            const subData = await subRes.json();
+            if (subData.subAgents) {
+              setSubAgentsMap((prev) => ({
+                ...prev,
+                [main.id]: subData.subAgents,
+              }));
+            }
+          }
+        } catch {
+          // Non-blocking
+        }
+      });
     } catch (err: any) {
       setError(err.message || 'Error fetching agents');
-      toast.error(err.message || 'Error fetching agents');
+      toast.error('Failed to load agents');
     } finally {
       setLoading(false);
     }
@@ -89,102 +154,108 @@ export default function AgentsPage() {
     fetchAgents();
   }, []);
 
-  const handleSyncAgent = async (agent: Agent) => {
+  const toggleExpand = (agentId: string) => {
+    setExpandedMainAgents((prev) => ({
+      ...prev,
+      [agentId]: !prev[agentId],
+    }));
+  };
+
+  const handleOpenAddSubAgent = (agent: Agent) => {
+    setTargetMainAgent(agent);
+    setSubAgentForm({
+      name: `${agent.name} - Specialist`,
+      agentRole: 'SPECIALIST',
+      description: `Specialized child agent inherited from ${agent.name}`,
+      customPrompt: '',
+    });
+    setSubAgentModalOpen(true);
+  };
+
+  const handleCreateSubAgent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetMainAgent || !subAgentForm.name.trim()) return;
+
     try {
-      setSyncingId(agent.id);
-      const res = await fetch(`/api/agents/${agent.id}/sync`, { method: 'POST' });
+      setCreatingSubAgent(true);
+      const res = await fetch(`/api/agents/${targetMainAgent.id}/subagents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: subAgentForm.name.trim(),
+          agentRole: subAgentForm.agentRole,
+          description: subAgentForm.description,
+          customPrompt: subAgentForm.customPrompt,
+        }),
+      });
+
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to sync agent with Bolna');
+        throw new Error(data.error || 'Failed to create sub-agent');
       }
-      toast.success(`Agent "${agent.name}" synchronized with Bolna Cloud!`);
-      await fetchAgents();
+
+      toast.success('Optional Sub-Agent created successfully!');
+      setSubAgentModalOpen(false);
+
+      // Refresh subagents for parent
+      const subRes = await fetch(`/api/agents/${targetMainAgent.id}/subagents`);
+      if (subRes.ok) {
+        const subData = await subRes.json();
+        setSubAgentsMap((prev) => ({
+          ...prev,
+          [targetMainAgent.id]: subData.subAgents || [],
+        }));
+      }
+      setExpandedMainAgents((prev) => ({ ...prev, [targetMainAgent.id]: true }));
     } catch (err: any) {
-      toast.error(`Sync error: ${err.message}`);
+      toast.error(err.message || 'Failed to create sub-agent');
     } finally {
-      setSyncingId(null);
+      setCreatingSubAgent(false);
     }
   };
 
   const handleDeleteAgent = async (agentId: string, agentName: string) => {
-    const agreed = await confirm({
-      title: 'Delete AI Agent',
-      message: `Are you sure you want to delete agent "${agentName}"? This action cannot be undone.`,
+    const ok = await confirm({
+      title: 'Delete AI Voice Agent',
+      message: `Are you sure you want to delete agent "${agentName}"? This action permanently removes local configuration and unlinks the Bolna voice runner.`,
       confirmText: 'Delete Agent',
       variant: 'danger',
     });
-
-    if (!agreed) return;
+    if (!ok) return;
 
     try {
-      setDeletingId(agentId);
       const res = await fetch(`/api/agents/${agentId}`, { method: 'DELETE' });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to delete agent');
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to delete agent');
       }
       toast.success(`Agent "${agentName}" deleted successfully`);
-      await fetchAgents();
+      setAgents((prev) => prev.filter((a) => a.id !== agentId));
     } catch (err: any) {
-      toast.error(`Delete error: ${err.message}`);
-    } finally {
-      setDeletingId(null);
+      toast.error(err.message || 'Error deleting agent');
     }
   };
 
-  const handleSyncFromModal = async () => {
-    if (!selectedAgent) return;
-    try {
-      setSyncInProgress(true);
-      setTestCallError(null);
-      setSyncNotice(null);
-
-      const res = await fetch(`/api/agents/${selectedAgent.id}/sync`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Synchronization failed.');
-      }
-
-      setSyncNotice(`Agent successfully synchronized with Bolna (ID: ${data.agent.bolna_agent_id}). You can now place test calls.`);
-      setSyncNeeded(false);
-      setSelectedAgent(data.agent);
-      toast.success('Agent synchronized successfully!');
-      await fetchAgents();
-    } catch (err: any) {
-      setTestCallError(`Synchronization failed: ${err.message}`);
-      toast.error(`Synchronization failed: ${err.message}`);
-    } finally {
-      setSyncInProgress(false);
-    }
-  };
-
-  const handleDispatchTestCall = async (e: React.FormEvent) => {
+  const handleTestCall = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAgent || !testPhone) return;
+    if (!selectedAgent || !testPhone.trim()) return;
 
     try {
       setTestCalling(true);
       setTestCallError(null);
       setTestCallResult(null);
-      setSyncNeeded(false);
-      setSyncNotice(null);
 
       const res = await fetch(`/api/agents/${selectedAgent.id}/test-call`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipientPhone: testPhone }),
+        body: JSON.stringify({
+          phone: testPhone.trim(),
+        }),
       });
 
       const data = await res.json();
-
       if (!res.ok) {
-        if (data.syncNeeded) {
-          setSyncNeeded(true);
-        }
-        throw new Error(data.error || 'Test call failed');
+        throw new Error(data.error || 'Test call failed to initiate');
       }
 
       setTestCallResult(data);
@@ -197,311 +268,701 @@ export default function AgentsPage() {
     }
   };
 
+  const copyBolnaId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    setCopiedId(id);
+    toast.success('Bolna Agent ID copied to clipboard');
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
   const filteredAgents = agents.filter((a) => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      a.name.toLowerCase().includes(q) ||
-      (a.objective && a.objective.toLowerCase().includes(q)) ||
-      (a.bolna_agent_id && a.bolna_agent_id.toLowerCase().includes(q))
-    );
+    const matchSearch =
+      !searchQuery ||
+      a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (a.objective && a.objective.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (a.bolna_agent_id && a.bolna_agent_id.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const matchStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'SYNCED' && a.sync_status === 'SYNCED') ||
+      (statusFilter === 'DRAFT' && a.sync_status !== 'SYNCED');
+
+    return matchSearch && matchStatus;
   });
 
   return (
-    <div className="p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E7E0D5] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
-            <Bot className="w-6 h-6 text-[#FF6A00]" />
-            Agent Studio &amp; Configurator
-          </h1>
-          <p className="text-sm text-stone-500 mt-1">
-            Build, configure, and synchronize autonomous voice calling agents with the Bolna Voice AI Cloud.
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#292524] flex items-center gap-2.5">
+              <Bot className="w-6 h-6 text-[#FF6A00]" />
+              AI Agents
+            </h1>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider">
+              Main + Optional Sub-Agents
+            </span>
+          </div>
+          <p className="text-xs text-[#78716C] mt-1">
+            Build Main Agents with independent master prompts. Sub-Agents are completely optional for workload specialization.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={fetchAgents}
             disabled={loading}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] transition-all duration-150 active:scale-95 shadow-sm flex items-center gap-2"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E7E0D5] bg-white text-[#292524] hover:bg-[#F7F5F0] text-xs font-semibold transition-all shadow-xs"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : ''}`} />
-            Refresh
+            <span>Refresh</span>
           </button>
           <Link
             href="/dashboard/agents/create"
-            className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2 transition-all duration-150 active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-semibold transition-all shadow-xs shadow-orange-500/20 active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            Create Agent
+            <span>Create Main Agent</span>
           </Link>
         </div>
       </div>
 
-      {/* Filter / Search Bar */}
-      <div className="flex items-center justify-between gap-4">
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <input
           type="text"
-          placeholder="Search agents by name, objective or Bolna ID..."
+          placeholder="Search Main Agents by name, voice, or Bolna ID..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full max-w-md px-4 py-2.5 text-sm rounded-xl bg-white border border-[#E2DDD5] text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+          className="w-full sm:max-w-md px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
         />
-        <div className="text-xs text-stone-500 font-medium">
-          Showing {filteredAgents.length} of {agents.length} agent{agents.length === 1 ? '' : 's'}
+
+        <div className="flex items-center gap-2">
+          {/* Status filter pills */}
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E7E0D5] text-xs font-semibold">
+            {(['ALL', 'SYNCED', 'DRAFT'] as const).map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 rounded-lg transition-all ${
+                  statusFilter === st
+                    ? 'bg-[#FF6A00] text-white shadow-xs'
+                    : 'text-[#78716C] hover:text-[#292524]'
+                }`}
+              >
+                {st === 'ALL' ? 'All' : st === 'SYNCED' ? 'Live / Synced' : 'Draft'}
+              </button>
+            ))}
+          </div>
+
+          {/* View mode toggle */}
+          <div className="flex items-center bg-white p-1 rounded-xl border border-[#E7E0D5]">
+            <button
+              onClick={() => setViewMode('cards')}
+              className={`p-1.5 rounded-lg transition-colors ${
+                viewMode === 'cards' ? 'bg-[#F7F5F0] text-[#FF6A00]' : 'text-[#78716C]'
+              }`}
+              title="Card View"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setViewMode('table')}
+              className={`p-1.5 rounded-lg transition-colors ${
+                viewMode === 'table' ? 'bg-[#F7F5F0] text-[#FF6A00]' : 'text-[#78716C]'
+              }`}
+              title="Table View"
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Error Banner */}
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
+        <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 text-xs flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Agents Grid */}
+      {/* AGENTS LIST */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
+        <div className="p-16 flex flex-col items-center justify-center space-y-3">
           <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-sm text-stone-500">Loading AI agents from database...</p>
+          <p className="text-xs text-[#78716C]">Loading Main Voice Agents...</p>
         </div>
       ) : filteredAgents.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#EBE6DC] rounded-3xl bg-white shadow-sm">
-          <Bot className="w-12 h-12 text-stone-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-stone-800">No voice agents found</h3>
-          <p className="text-xs text-stone-500 max-w-sm mx-auto mt-1 mb-5">
-            Create your first AI voice agent to start automating outbound calling operations.
+        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-3 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF6A00] mx-auto flex items-center justify-center">
+            <Bot className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-bold text-[#292524]">No Main Agents Found</h3>
+          <p className="text-xs text-[#78716C] max-w-sm mx-auto">
+            {searchQuery
+              ? 'No agents matched your search query. Try clearing filters.'
+              : 'Create your first autonomous Indian voice calling agent to start handling customer calls.'}
           </p>
-          <Link
-            href="/dashboard/agents/create"
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow transition-all duration-150 active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            Create Agent
-          </Link>
+          <div className="pt-2">
+            <Link
+              href="/dashboard/agents/create"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-semibold transition-all shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Main Agent</span>
+            </Link>
+          </div>
+        </div>
+      ) : viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredAgents.map((agent) => {
+            const subAgents = subAgentsMap[agent.id] || [];
+            const isExpanded = expandedMainAgents[agent.id];
+
+            return (
+              <div
+                key={agent.id}
+                className="bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs hover:border-[#FF6A00]/40 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#FF6A00] flex items-center justify-center font-bold text-sm shrink-0">
+                        <Bot className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-[#292524] truncate">{agent.name}</h3>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#F7F5F0] text-stone-600 border border-[#E7E0D5] uppercase font-semibold">
+                            Main Agent
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#78716C] truncate mt-0.5">
+                          {agent.objective || 'Autonomous Voice Interaction'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Status Pill */}
+                    <div className="shrink-0">
+                      {agent.sync_status === 'SYNCED' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Live Synced
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <Clock className="w-3 h-3" />
+                          Draft / Unsynced
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Badges / Specs */}
+                  <div className="mt-4 grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[11px]">
+                    <div>
+                      <div className="text-[10px] text-[#78716C]">Language</div>
+                      <div className="font-semibold text-[#292524] truncate mt-0.5">
+                        {agent.primary_language || 'Hindi (hi-IN)'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#78716C]">Voice Engine</div>
+                      <div className="font-semibold text-[#292524] truncate mt-0.5">
+                        {agent.voice_provider || 'Sarvam / ElevenLabs'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#78716C]">Sub-Agents</div>
+                      <div className="font-semibold text-[#292524] mt-0.5 flex items-center gap-1">
+                        <Users className="w-3 h-3 text-[#FF6A00]" />
+                        <span>{subAgents.length} Optional</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bolna Agent ID */}
+                  {agent.bolna_agent_id && (
+                    <div className="mt-3 flex items-center justify-between px-3 py-1.5 rounded-xl bg-white border border-[#E7E0D5] text-[11px] text-[#78716C]">
+                      <span className="font-mono text-[10px] truncate max-w-[200px]">
+                        Bolna ID: {agent.bolna_agent_id}
+                      </span>
+                      <button
+                        onClick={() => copyBolnaId(agent.bolna_agent_id!)}
+                        className="text-stone-400 hover:text-[#292524] transition-colors p-1"
+                        title="Copy Bolna ID"
+                      >
+                        {copiedId === agent.bolna_agent_id ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Expandable Sub-Agents List */}
+                  {subAgents.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-[#E7E0D5]">
+                      <button
+                        onClick={() => toggleExpand(agent.id)}
+                        className="w-full flex items-center justify-between text-xs font-semibold text-[#78716C] hover:text-[#292524]"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-[#FF6A00]" />
+                          <span>Configured Sub-Agents ({subAgents.length})</span>
+                        </span>
+                        {isExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-2 space-y-1.5 pl-2 border-l-2 border-orange-200">
+                          {subAgents.map((sub) => (
+                            <div
+                              key={sub.id}
+                              className="p-2 rounded-lg bg-[#F7F5F0] border border-[#E7E0D5] flex items-center justify-between text-xs"
+                            >
+                              <div>
+                                <div className="font-semibold text-[#292524]">{sub.name}</div>
+                                <div className="text-[10px] text-[#78716C]">
+                                  Role: {sub.agent_role} • {sub.sync_status}
+                                </div>
+                              </div>
+                              <span className="text-[9px] px-2 py-0.5 rounded-full bg-white text-stone-600 border border-[#E7E0D5]">
+                                Child
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Actions */}
+                <div className="mt-5 pt-4 border-t border-[#E7E0D5] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => handleOpenAddSubAgent(agent)}
+                      className="px-2.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 shadow-xs transition-colors"
+                      title="Add optional specialized sub-agent"
+                    >
+                      <Plus className="w-3 h-3 text-[#FF6A00]" />
+                      <span>Add Sub-Agent</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setSelectedAgent(agent);
+                        setTestPhone('');
+                        setTestCallResult(null);
+                        setTestCallError(null);
+                        setTestModalOpen(true);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 shadow-xs transition-colors"
+                    >
+                      <PhoneCall className="w-3 h-3 text-[#FF6A00]" />
+                      <span>Test Call</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={`/dashboard/agents/${agent.id}`}
+                      className="p-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524] transition-colors"
+                      title="Open Bolna-Inspired Agent Studio"
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      onClick={() => handleDeleteAgent(agent.id, agent.name)}
+                      className="p-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors"
+                      title="Delete Agent"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredAgents.map((agent) => (
-            <div
-              key={agent.id}
-              className="rounded-2xl border border-[#EBE6DC] bg-white hover:border-orange-200 hover:shadow-md transition-all duration-200 p-5 flex flex-col justify-between shadow-sm"
-            >
-              <div>
-                {/* Header */}
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div>
-                    <h3 className="font-semibold text-base text-stone-900 tracking-tight flex items-center gap-2">
-                      {agent.name}
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF7F2] text-stone-700 uppercase border border-[#EBE6DC]">
-                        {agent.agent_mode}
-                      </span>
-                    </h3>
-                    <p className="text-xs text-stone-500 line-clamp-2 mt-1">
-                      {agent.objective || agent.description || 'General Purpose Voice Agent'}
-                    </p>
-                  </div>
-
-                  {/* Sync status badge */}
-                  <div>
-                    {agent.sync_status === 'SYNCED' ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00B853] bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                        <CheckCircle2 className="w-3 h-3" />
-                        SYNCED
-                      </span>
-                    ) : agent.sync_status === 'FAILED' ? (
-                      <span
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full"
-                        title={agent.sync_error || 'Sync failed'}
-                      >
-                        <AlertCircle className="w-3 h-3" />
-                        FAILED
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                        <Clock className="w-3 h-3" />
-                        DRAFT
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Technical Specs Pill Grid */}
-                <div className="grid grid-cols-2 gap-2 my-4 text-xs">
-                  <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] flex items-center gap-2 text-stone-700">
-                    <Globe2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                    <span className="truncate">{agent.primary_language}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] flex items-center gap-2 text-stone-700">
-                    <Mic className="w-3.5 h-3.5 text-fuchsia-600 shrink-0" />
-                    <span className="truncate capitalize">{agent.voice_id || agent.voice_provider}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] flex items-center gap-2 text-stone-700 col-span-2">
-                    <Cpu className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span className="truncate">{agent.llm_provider} / {agent.llm_model}</span>
-                  </div>
-                </div>
-
-                {/* Bolna Agent ID */}
-                <div className="text-[11px] text-stone-500 font-mono truncate mb-4">
-                  Bolna ID: {agent.bolna_agent_id || 'Not Synced'}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-[#EBE6DC] flex items-center justify-between gap-2">
-                <button
-                  onClick={() => {
-                    setSelectedAgent(agent);
-                    setTestPhone('');
-                    setTestCallResult(null);
-                    setTestCallError(null);
-                    setTestModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#00B853] border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" />
-                  Test Call
-                </button>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => handleSyncAgent(agent)}
-                    disabled={syncingId === agent.id}
-                    title="Force sync with Bolna Cloud"
-                    className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 transition-colors"
-                  >
-                    <RotateCw className={`w-3.5 h-3.5 ${syncingId === agent.id ? 'animate-spin text-[#FF6A00]' : ''}`} />
-                  </button>
-
-                  <Link
-                    href={`/dashboard/agents/${agent.id}`}
-                    title="Edit Agent Studio"
-                    className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-[#FF6A00] transition-colors"
-                  >
-                    <Edit className="w-3.5 h-3.5" />
-                  </Link>
-
-                  <button
-                    onClick={() => handleDeleteAgent(agent.id, agent.name)}
-                    disabled={deletingId === agent.id}
-                    title="Delete Agent"
-                    className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 hover:text-rose-700 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+        /* TABLE VIEW */
+        <div className="bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px] tracking-wider">
+                <tr>
+                  <th className="py-3 px-4">Agent Name</th>
+                  <th className="py-3 px-4">Type</th>
+                  <th className="py-3 px-4">Voice &amp; Language</th>
+                  <th className="py-3 px-4">Sub-Agents</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E7E0D5]">
+                {filteredAgents.map((agent) => {
+                  const subAgents = subAgentsMap[agent.id] || [];
+                  return (
+                    <tr key={agent.id} className="hover:bg-[#F7F5F0]/50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-[#292524]">{agent.name}</div>
+                        <div className="text-[10px] text-[#78716C] font-mono">
+                          {agent.bolna_agent_id || 'ID Pending Sync'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[10px] font-semibold text-[#292524] uppercase">
+                          Main Agent
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-[#78716C]">
+                        <div>{agent.primary_language || 'Hindi (hi-IN)'}</div>
+                        <div className="text-[10px]">{agent.voice_provider}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-[11px] font-medium text-[#292524]">
+                          {subAgents.length} Sub-Agents
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        {agent.sync_status === 'SYNCED' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Live Synced
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-3 h-3" />
+                            Draft
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleOpenAddSubAgent(agent)}
+                            className="px-2 py-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524] text-[11px] font-semibold"
+                          >
+                            + Sub-Agent
+                          </button>
+                          <Link
+                            href={`/dashboard/agents/${agent.id}`}
+                            className="p-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524]"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </Link>
+                          <button
+                            onClick={() => handleDeleteAgent(agent.id, agent.name)}
+                            className="p-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-rose-50 text-stone-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* Test Call Modal */}
-      {testModalOpen && selectedAgent && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-md w-full p-6 shadow-2xl relative animate-in zoom-in-95 duration-200">
-            <button
-              onClick={() => setTestModalOpen(false)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {/* SECTION: WORKLOAD CALL DISTRIBUTION (MULTI-AGENT SAFETY & WORKLOAD SLICING) */}
+      <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E7E0D5] pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#FF6A00] flex items-center justify-center">
+              <Scale className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#292524]">
+                Multi-Agent Workload Call Distribution Calculator
+              </h3>
+              <p className="text-xs text-[#78716C]">
+                Configure work assignment across Main Agents and eligible Sub-Agents for upcoming campaigns.
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Per-Call Billing Guaranteed
+          </span>
+        </div>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#00B853]">
-                <PhoneCall className="w-5 h-5" />
+        {/* Informative Rule Callout */}
+        <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524] space-y-1.5 leading-relaxed">
+          <div className="flex items-center gap-2 font-bold text-[#FF6A00]">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Pricing &amp; Queue Safety Rule</span>
+          </div>
+          <p className="text-[#78716C]">
+            Billing is strictly based on actual billable call usage. Splitting 10 eligible calls across 2 agents assigns 5 calls to each agent, resulting in <strong>exactly 10 billable calls</strong> (never 20).
+            The queue strictly enforces provider concurrency limits, organization safety limits, and duplicate dispatch protection.
+          </p>
+        </div>
+
+        {/* Interactive Distribution Simulator */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          {/* Slices Input */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-[#292524]">
+              Total Eligible Calls to Distribute
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={distSimTotalCalls}
+              onChange={(e) => setDistSimTotalCalls(Math.max(1, parseInt(e.target.value) || 1))}
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+            />
+            <span className="text-[10px] text-[#78716C]">Example workload slicing</span>
+          </div>
+
+          {/* Agent Selection Multi */}
+          <div className="space-y-2 md:col-span-2">
+            <label className="block text-xs font-semibold text-[#292524]">
+              Select Main / Sub-Agents for Workload ({distSimSelectedAgents.length} Selected)
+            </label>
+            <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto p-2 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5]">
+              {agents.map((ag) => {
+                const isSelected = distSimSelectedAgents.includes(ag.id);
+                return (
+                  <button
+                    key={ag.id}
+                    type="button"
+                    onClick={() => {
+                      if (isSelected) {
+                        setDistSimSelectedAgents((prev) => prev.filter((id) => id !== ag.id));
+                      } else {
+                        setDistSimSelectedAgents((prev) => [...prev, ag.id]);
+                      }
+                    }}
+                    className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all ${
+                      isSelected
+                        ? 'bg-[#FF6A00] text-white shadow-xs font-semibold'
+                        : 'bg-white border border-[#E7E0D5] text-[#292524] hover:border-orange-300'
+                    }`}
+                  >
+                    {ag.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Calculated Split Preview */}
+        {distSimSelectedAgents.length > 0 && (
+          <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2 text-xs text-emerald-950">
+            <div className="font-semibold text-emerald-800">
+              Workload Allocation Breakdown:
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+              {distSimSelectedAgents.map((agId, idx) => {
+                const ag = agents.find((a) => a.id === agId);
+                const share = Math.floor(distSimTotalCalls / distSimSelectedAgents.length);
+                const remainder = distSimTotalCalls % distSimSelectedAgents.length;
+                const assigned = share + (idx < remainder ? 1 : 0);
+
+                return (
+                  <div key={agId} className="p-2.5 rounded-lg bg-white border border-emerald-200 shadow-xs">
+                    <div className="font-bold text-[#292524] truncate">{ag?.name || 'Agent'}</div>
+                    <div className="text-[11px] text-[#FF6A00] font-semibold mt-1">
+                      {assigned} Assigned Calls
+                    </div>
+                    <div className="text-[10px] text-[#78716C]">
+                      {((assigned / distSimTotalCalls) * 100).toFixed(0)}% of workload
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MODAL: ADD OPTIONAL SUB-AGENT */}
+      {subAgentModalOpen && targetMainAgent && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center">
+                  <Users className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#292524]">Add Optional Sub-Agent</h3>
+                  <p className="text-[11px] text-[#78716C]">
+                    Parent: <span className="font-semibold text-[#292524]">{targetMainAgent.name}</span>
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-stone-900">Outbound Test Call</h3>
-                <p className="text-xs text-stone-500">Testing agent: {selectedAgent.name}</p>
-              </div>
+              <button
+                onClick={() => setSubAgentModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <form onSubmit={handleDispatchTestCall} className="space-y-4">
+            <form onSubmit={handleCreateSubAgent} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Indian Phone Number (10 digits)
+                <label className="block font-semibold text-[#292524] mb-1.5">Sub-Agent Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={subAgentForm.name}
+                  onChange={(e) => setSubAgentForm((prev) => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g. Real Estate - Hindi Inbound Specialist"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#292524] mb-1.5">Specialist Role</label>
+                <select
+                  value={subAgentForm.agentRole}
+                  onChange={(e) => setSubAgentForm((prev) => ({ ...prev, agentRole: e.target.value }))}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                >
+                  <option value="SPECIALIST">Domain Specialist</option>
+                  <option value="FOLLOW_UP">Follow-Up / Reschedule</option>
+                  <option value="QUALIFIER">High-Speed Lead Qualifier</option>
+                  <option value="SUPPORT">Tier-1 Support &amp; FAQ</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#292524] mb-1.5">Role Description</label>
+                <input
+                  type="text"
+                  value={subAgentForm.description}
+                  onChange={(e) => setSubAgentForm((prev) => ({ ...prev, description: e.target.value }))}
+                  placeholder="Specific role or handoff duty"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#292524] mb-1.5">
+                  Custom Specialized Prompt Override (Optional)
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-2.5 text-xs text-stone-400 font-mono">+91</span>
-                  <input
-                    type="tel"
-                    placeholder="9876543210"
-                    required
-                    value={testPhone}
-                    onChange={(e) => setTestPhone(e.target.value)}
-                    className="w-full pl-12 pr-3 py-2 text-sm rounded-xl bg-white border border-[#E2DDD5] text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00]"
-                  />
+                <textarea
+                  rows={3}
+                  value={subAgentForm.customPrompt}
+                  onChange={(e) => setSubAgentForm((prev) => ({ ...prev, customPrompt: e.target.value }))}
+                  placeholder="Leave empty to inherit the Parent Agent's Master Prompt..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
+                <span className="text-[10px] text-[#78716C]">
+                  Voice provider, Indic language, and Bolna runner are inherited from the parent.
+                </span>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSubAgentModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 font-semibold text-[#292524]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingSubAgent}
+                  className="px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white font-semibold flex items-center gap-2 shadow-xs disabled:opacity-50"
+                >
+                  {creatingSubAgent ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span>Create Sub-Agent</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: TEST CALL */}
+      {testModalOpen && selectedAgent && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center">
+                  <PhoneCall className="w-4 h-4" />
                 </div>
-                <p className="text-[11px] text-stone-500 mt-1">
-                  Telephony rate: ₹3.50/min. Usage will be added to your next invoice.
-                </p>
+                <div>
+                  <h3 className="text-sm font-bold text-[#292524]">Initiate Test Voice Call</h3>
+                  <p className="text-[11px] text-[#78716C]">{selectedAgent.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setTestModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleTestCall} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-[#292524] mb-1.5">
+                  Recipient Phone Number (E.164 +91 format)
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="+91 98765 43210"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
               </div>
 
               {testCallError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs space-y-2">
-                  <div>{testCallError}</div>
-                  {syncNeeded && (
-                    <button
-                      type="button"
-                      onClick={handleSyncFromModal}
-                      disabled={syncInProgress}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF6A00] text-white font-semibold text-xs hover:bg-[#E55F00] transition-colors shadow-sm"
-                    >
-                      <RotateCw className={`w-3 h-3 ${syncInProgress ? 'animate-spin' : ''}`} />
-                      {syncInProgress ? 'Synchronizing with Bolna...' : 'Synchronize Agent Now'}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {syncNotice && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#00B853] text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{syncNotice}</span>
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{testCallError}</span>
                 </div>
               )}
 
               {testCallResult && (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#00B853] text-xs space-y-1">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Call Queued Successfully!
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>Call Queued Successfully</span>
                   </div>
-                  <div>Execution ID: <span className="font-mono text-stone-900 font-semibold">{testCallResult.executionId}</span></div>
-                  <div>Recipient: <span className="font-mono text-stone-700">{testCallResult.maskedPhone}</span></div>
-                  <div className="text-[10px] text-stone-500">Call is live with Bolna Voice AI. Check the Call History ledger for status updates.</div>
+                  <div className="font-mono text-[10px] text-stone-600">
+                    Execution ID: {testCallResult.callRecordId || testCallResult.executionId || 'Dispatched'}
+                  </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3">
+              <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setTestModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 font-semibold text-[#292524]"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
-                  disabled={testCalling || !testPhone}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#00B853] hover:bg-[#00A148] text-white flex items-center gap-2 shadow-sm transition-all duration-150 active:scale-95"
+                  disabled={testCalling || !testPhone.trim()}
+                  className="px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white font-semibold flex items-center gap-2 shadow-xs disabled:opacity-50"
                 >
-                  {testCalling ? (
-                    <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      Connecting...
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3.5 h-3.5" />
-                      Dispatch Call
-                    </>
-                  )}
+                  {testCalling ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <PhoneCall className="w-3.5 h-3.5" />}
+                  <span>{testCalling ? 'Dialing...' : 'Place Call'}</span>
                 </button>
               </div>
             </form>

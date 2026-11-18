@@ -295,6 +295,35 @@ test('Phase 5 Verification: Client Campaign Management & Batch Calling', async (
     );
   });
 
+  await t.test('9. Statutory TRAI Calling Hours (09:00 - 21:00 IST) Enforcement', async () => {
+    // Test compliance validator with simulated timestamps outside TRAI window
+    const lateNightDate = new Date('2026-11-16T22:30:00+05:30');
+    const earlyMorningDate = new Date('2026-11-16T06:30:00+05:30');
+    const validDayDate = new Date('2026-11-16T14:30:00+05:30');
+
+    const testCampaign = {
+      calling_days: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'],
+      daily_start_time: '09:00',
+      daily_end_time: '21:00',
+    };
+
+    const lateNightCheck = campaignService.validateCampaignSchedule(testCampaign, lateNightDate);
+    assert.equal(lateNightCheck.isPermitted, false, 'Late night (22:30 IST) must be prohibited');
+    assert.ok(lateNightCheck.reason.includes('09:00 - 21:00 IST'));
+
+    const earlyMorningCheck = campaignService.validateCampaignSchedule(testCampaign, earlyMorningDate);
+    assert.equal(earlyMorningCheck.isPermitted, false, 'Early morning (06:30 IST) must be prohibited');
+    assert.ok(earlyMorningCheck.reason.includes('09:00 - 21:00 IST'));
+
+    const validDayCheck = campaignService.validateCampaignSchedule(testCampaign, validDayDate);
+    assert.equal(validDayCheck.isPermitted, true, 'Business hours (14:30 IST) must be permitted');
+
+    // Test Sunday prohibition when not allowed
+    const sundayDate = new Date('2026-11-22T14:30:00+05:30'); // Sunday
+    const sundayCheck = campaignService.validateCampaignSchedule(testCampaign, sundayDate);
+    assert.equal(sundayCheck.isPermitted, false, 'Sunday dispatch must be prohibited if not configured');
+  });
+
   // Cleanup test data
   await client.query(`DELETE FROM public.call_records WHERE campaign_id = $1;`, [createdCampaignId]);
   await client.query(`DELETE FROM public.leads WHERE organization_id IN ($1, $2);`, [org1Id, org2Id]);

@@ -141,14 +141,27 @@ export class TelecomComplianceEngine {
 
   /**
    * Normalizes an Indian telephone number to strict E.164 format (+91XXXXXXXXXX).
+   * Supports standard 10-digit numbers, STD 0-prefixed numbers, and +91/91 prefixed formats.
+   * Validates that the 10-digit mobile number starts with an authorized Indian telecom prefix (6-9).
    */
   normalizeIndiaPhone(phone: string): string {
-    if (!phone) throw new Error("Phone number is required");
-    const cleaned = String(phone).replace(/[^\d+]/g, "");
-    if (cleaned.startsWith("+91") && cleaned.length === 13) return cleaned;
-    if (cleaned.startsWith("91") && cleaned.length === 12) return `+${cleaned}`;
-    if (cleaned.length === 10) return `+91${cleaned}`;
-    throw new Error(`Invalid Indian phone number: ${phone}. Must be a valid 10-digit number or E.164.`);
+    if (!phone || typeof phone !== 'string' || !phone.trim()) {
+      throw new Error("Phone number is required");
+    }
+    let cleaned = phone.replace(/[^\d+]/g, "");
+    let digits = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+
+    if (digits.startsWith("91") && digits.length === 12) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0") && digits.length === 11) {
+      digits = digits.slice(1);
+    }
+
+    if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+      return `+91${digits}`;
+    }
+
+    throw new Error(`Invalid Indian phone number: ${phone}. Must be a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.`);
   }
 
   /**
@@ -166,40 +179,58 @@ export class TelecomComplianceEngine {
   }
 
   /**
-   * Calculates customer telephony charge according to Part 8 rules:
-   * Rate: ₹3.50 per billable minute.
-   * billable_amount = verified_connected_duration_seconds * customer_rate_per_minute / 60
-   * Calls failing before connection or unanswered: ₹0.00.
+   * Calculates customer telephony charge according to India Calling business rules:
+   * Customer billing rate: ₹3.50 per billable minute.
+   * Billing uses CEILING rounding, with a minimum of one billable minute for every eligible attempted call.
+   * Formula:
+   * billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
+   * call_charge = billable_minutes × 3.50
+   *
+   * Integer paise calculation ensures zero floating-point imprecision.
+   * - 8 seconds = ₹3.50
+   * - 35 seconds = ₹3.50
+   * - 60 seconds = ₹3.50
+   * - 61 seconds = ₹7.00
+   * - 120 seconds = ₹7.00
+   * - 180 seconds = ₹10.50
+   * - 240 seconds = ₹14.00
+   * - 300 seconds = ₹17.50
+   * - Ineligible / unattempted / rejected dispatches = ₹0.00
    */
   calculateCustomerCharge(
     durationSeconds: number,
-    isConnected = true,
+    isEligible = true,
     ratePerMinute = 3.50
   ): {
     durationSeconds: number;
     billableSeconds: number;
     billedMinutes: number;
     customerCharge: number;
+    chargePaise: number;
   } {
     const duration = Math.max(0, parseInt(String(durationSeconds), 10) || 0);
-    if (!isConnected || duration === 0) {
+    if (!isEligible) {
       return {
         durationSeconds: duration,
         billableSeconds: 0,
         billedMinutes: 0,
         customerCharge: 0.00,
+        chargePaise: 0,
       };
     }
 
-    // Default policy: Per-started-minute rounding (minimum 1 minute billable)
+    // Commercial per-started-minute rounding (1-minute minimum for eligible attempted calls)
     const billedMinutes = Math.max(1, Math.ceil(duration / 60));
-    const customerCharge = Number((billedMinutes * ratePerMinute).toFixed(4));
+    const ratePaise = Math.round(ratePerMinute * 100);
+    const chargePaise = billedMinutes * ratePaise;
+    const customerCharge = Number((chargePaise / 100).toFixed(2));
 
     return {
       durationSeconds: duration,
       billableSeconds: billedMinutes * 60,
       billedMinutes,
       customerCharge,
+      chargePaise,
     };
   }
 }

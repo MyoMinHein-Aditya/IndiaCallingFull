@@ -2,6 +2,7 @@ import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { bolnaService } from '@/lib/services/bolnaService';
 import { billingService } from '@/lib/billing/billingService';
+import * as XLSX from 'xlsx';
 
 export type QualificationStatus =
   | 'HOT'
@@ -31,10 +32,12 @@ export interface CreateLeadInput {
   consentSource?: string | null;
   source?: string;
   notes?: string | null;
+  customMessage?: string | null;
   dynamicVariables?: Record<string, any>;
   metadata?: Record<string, any>;
   actorUserId?: string | null;
   allowDuplicate?: boolean;
+  reuseExisting?: boolean;
 }
 
 export interface UpdateLeadInput {
@@ -58,6 +61,7 @@ export interface ListLeadsFilter {
   status?: string | null;
   qualificationStatus?: string | null;
   campaignId?: string | null;
+  agentId?: string | null;
   consentStatus?: string | null;
   search?: string | null;
   limit?: number;
@@ -75,6 +79,7 @@ export interface CsvImportOptions {
 export interface CsvImportResult {
   totalRows: number;
   importedCount: number;
+  reusedCount: number;
   duplicateCount: number;
   failedCount: number;
   errors: Array<{
@@ -164,6 +169,69 @@ export class LeadService {
     if (!input.allowDuplicate) {
       const duplicate = await this.checkDuplicate(input.organizationId, normalizedPhone);
       if (duplicate) {
+        if (input.reuseExisting || input.campaignId) {
+          // Re-use existing contact: associate with campaign and update notes/messages
+          let campName = '';
+          if (input.campaignId) {
+            const campRes = await db.query(
+              `SELECT name FROM public.campaigns WHERE id = $1 AND organization_id = $2`,
+              [input.campaignId, input.organizationId]
+            );
+            campName = campRes.rows[0]?.name || input.campaignId;
+          }
+
+          const dynamicVarsJson = JSON.stringify(input.dynamicVariables || {});
+          const reuseRes = await db.query(
+            `UPDATE public.leads 
+             SET campaign_id = COALESCE($1, campaign_id),
+                 status = CASE WHEN $1 IS NOT NULL AND status = 'NEW' THEN 'QUEUED' ELSE status END,
+                 notes = COALESCE($2, notes),
+                 custom_message = COALESCE($3, custom_message),
+                 dynamic_variables = CASE 
+                   WHEN $4::jsonb <> '{}'::jsonb THEN dynamic_variables || $4::jsonb 
+                   ELSE dynamic_variables 
+                 END,
+                 updated_at = NOW() 
+             WHERE id = $5 AND organization_id = $6
+             RETURNING *`,
+            [
+              input.campaignId || null,
+              input.notes ? input.notes.trim() : null,
+              input.customMessage ? input.customMessage.trim() : null,
+              dynamicVarsJson,
+              duplicate.id,
+              input.organizationId,
+            ]
+          );
+
+          if (input.campaignId) {
+            await db.query(
+              `UPDATE public.campaigns 
+               SET total_leads = (SELECT COUNT(*)::int FROM public.leads WHERE campaign_id = $1),
+                   updated_at = NOW() 
+               WHERE id = $1`,
+              [input.campaignId]
+            );
+          }
+
+          await this.logLeadActivity({
+            leadId: duplicate.id,
+            organizationId: input.organizationId,
+            activityType: 'CAMPAIGN_ASSIGNED',
+            description: input.campaignId
+              ? `Existing contact reused and associated with campaign "${campName}"`
+              : `Existing contact reused`,
+            performedBy: input.actorUserId,
+          });
+
+          const reusedLead = reuseRes.rows[0] || duplicate;
+          return {
+            ...reusedLead,
+            reused: true,
+            maskedPhone: telecomCompliance.maskPhone(reusedLead.phone_e164),
+          };
+        }
+
         throw new Error(
           `Duplicate contact: A lead with phone ${telecomCompliance.maskPhone(
             normalizedPhone
@@ -180,8 +248,8 @@ export class LeadService {
       `INSERT INTO public.leads (
          organization_id, campaign_id, full_name, phone_e164, email,
          status, qualification_status, consent_status, consent_recorded_at, consent_source,
-         source, notes, dynamic_variables, metadata
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         source, notes, custom_message, dynamic_variables, metadata
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
       [
         input.organizationId,
@@ -189,19 +257,31 @@ export class LeadService {
         input.fullName.trim(),
         normalizedPhone,
         input.email ? input.email.trim() : null,
-        input.status || 'NEW',
+        input.status || (input.campaignId ? 'QUEUED' : 'NEW'),
         input.qualificationStatus || 'UNQUALIFIED',
         consentStatus,
         consentRecordedAt,
         input.consentSource || (consentStatus === 'CONSENT_GRANTED' ? 'DIRECT_EXPLICIT' : null),
         input.source || 'MANUAL',
         input.notes ? input.notes.trim() : null,
+        input.customMessage ? input.customMessage.trim() : null,
         JSON.stringify(input.dynamicVariables || {}),
         JSON.stringify(input.metadata || {}),
       ]
     );
 
     const lead = res.rows[0];
+
+    // If campaign assigned on creation, update total_leads
+    if (input.campaignId) {
+      await db.query(
+        `UPDATE public.campaigns 
+         SET total_leads = (SELECT COUNT(*)::int FROM public.leads WHERE campaign_id = $1),
+             updated_at = NOW() 
+         WHERE id = $1`,
+        [input.campaignId]
+      );
+    }
 
     // Log creation activity
     await this.logLeadActivity({
@@ -486,6 +566,7 @@ export class LeadService {
       status,
       qualificationStatus,
       campaignId,
+      agentId,
       consentStatus,
       search,
       limit = 50,
@@ -514,6 +595,11 @@ export class LeadService {
       baseQuery += ` AND l.campaign_id = $${params.length}`;
     }
 
+    if (agentId) {
+      params.push(agentId);
+      baseQuery += ` AND (l.campaign_id IN (SELECT id FROM public.campaigns WHERE agent_id = $${params.length}) OR EXISTS (SELECT 1 FROM public.call_records cr WHERE cr.lead_id = l.id AND cr.agent_id = $${params.length}))`;
+    }
+
     if (consentStatus) {
       params.push(consentStatus);
       baseQuery += ` AND l.consent_status = $${params.length}`;
@@ -531,6 +617,7 @@ export class LeadService {
     const selectQuery =
       `SELECT l.id, l.organization_id, l.campaign_id, l.full_name, l.phone_e164,
               l.email, l.status, l.qualification_status, l.consent_status, l.source,
+              l.notes, l.custom_message, l.call_attempts, l.last_dispatched_at,
               l.dynamic_variables, l.metadata, l.created_at, l.updated_at,
               c.name as campaign_name ` +
       baseQuery +
@@ -634,21 +721,64 @@ export class LeadService {
       throw new Error('CSV must contain a header row and at least one lead data row');
     }
 
+    // Helper to parse a CSV row handling quotes and embedded commas
+    const parseCsvRow = (row: string): string[] => {
+      const result: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < row.length; i++) {
+        const char = row[i];
+        if (char === '"' || char === "'") {
+          if (inQuotes && row[i + 1] === char) {
+            current += char;
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    };
+
+    // Verify campaign ownership if campaignId provided
+    let campaignName = '';
+    if (options.campaignId) {
+      const campCheck = await db.query(
+        `SELECT id, name FROM public.campaigns WHERE id = $1 AND organization_id = $2`,
+        [options.campaignId, organizationId]
+      );
+      if (campCheck.rowCount === 0) {
+        throw new Error(`Campaign not found or unauthorized: ${options.campaignId}`);
+      }
+      campaignName = campCheck.rows[0].name;
+    }
+
     // Parse header
-    const rawHeaders = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
+    const rawHeaders = parseCsvRow(lines[0]).map((h) => h.replace(/^["']|["']$/g, '').trim());
     const lowerHeaders = rawHeaders.map((h) => h.toLowerCase());
 
     const nameIdx = lowerHeaders.findIndex((h) =>
-      ['fullname', 'full_name', 'name', 'contact_name', 'customer_name', 'prospect'].includes(h)
+      ['fullname', 'full_name', 'name', 'contact_name', 'customer_name', 'prospect', 'customer'].includes(h)
     );
     const phoneIdx = lowerHeaders.findIndex((h) =>
-      ['phone', 'mobile', 'phone_number', 'contact_number', 'cell', 'tele'].includes(h)
+      ['phone', 'mobile', 'phone_number', 'contact_number', 'cell', 'tele', 'contact'].includes(h)
     );
     const emailIdx = lowerHeaders.findIndex((h) => ['email', 'mail', 'email_address'].includes(h));
     const qualificationIdx = lowerHeaders.findIndex((h) =>
       ['qualification', 'qualification_status', 'priority', 'lead_quality'].includes(h)
     );
-    const notesIdx = lowerHeaders.findIndex((h) => ['notes', 'note', 'comment', 'remarks'].includes(h));
+    const notesIdx = lowerHeaders.findIndex((h) =>
+      ['notes', 'note', 'comment', 'remarks', 'description'].includes(h)
+    );
+    const messageIdx = lowerHeaders.findIndex((h) =>
+      ['message', 'msg', 'custom_message', 'lead_message', 'sms_message', 'text', 'personalized_message', 'prompt', 'instructions'].includes(h)
+    );
 
     if (phoneIdx === -1) {
       throw new Error(
@@ -658,12 +788,11 @@ export class LeadService {
 
     const importedLeads: any[] = [];
     const errors: Array<{ row: number; name?: string; phone?: string; error: string }> = [];
+    let newImportedCount = 0;
+    let reusedCount = 0;
     let duplicateCount = 0;
     const processedPhonesInBatch = new Set<string>();
 
-    // Consent policy: never assume consent from uploaded phone numbers
-    // If user explicitly confirmed consent via checkbox in UI/options, set CONSENT_GRANTED;
-    // Otherwise, set PENDING_CONSENT.
     const consentStatus: ConsentStatus = options.confirmConsent ? 'CONSENT_GRANTED' : 'PENDING_CONSENT';
     const consentSource = options.confirmConsent
       ? options.consentSource || 'CSV_IMPORT_EXPLICIT_CONFIRMATION'
@@ -673,8 +802,7 @@ export class LeadService {
       const rowNum = i + 1; // 1-indexed for user readability
       const rowLine = lines[i];
 
-      // Handle simple CSV splitting with comma
-      const cols = rowLine.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''));
+      const cols = parseCsvRow(rowLine).map((c) => c.replace(/^["']|["']$/g, '').trim());
 
       const rawPhone = cols[phoneIdx];
       const rawName = nameIdx >= 0 && cols[nameIdx] ? cols[nameIdx] : 'Prospect';
@@ -684,6 +812,7 @@ export class LeadService {
           ? (cols[qualificationIdx].toUpperCase().replace(/\s+/g, '_') as QualificationStatus)
           : 'UNQUALIFIED';
       const rawNotes = notesIdx >= 0 && cols[notesIdx] ? cols[notesIdx] : null;
+      const rawMessage = messageIdx >= 0 && cols[messageIdx] ? cols[messageIdx] : null;
 
       if (!rawPhone) {
         errors.push({ row: rowNum, name: rawName, error: 'Phone number is empty' });
@@ -711,24 +840,9 @@ export class LeadService {
           row: rowNum,
           name: rawName,
           phone: telecomCompliance.maskPhone(normalizedPhone),
-          error: 'Duplicate contact in the same CSV file',
+          error: `Duplicate contact in the same CSV file (row ${rowNum})`,
         });
         continue;
-      }
-
-      // 3. Organization duplicate check
-      const existing = await this.checkDuplicate(organizationId, normalizedPhone);
-      if (existing) {
-        duplicateCount++;
-        if (options.skipDuplicates !== false) {
-          errors.push({
-            row: rowNum,
-            name: rawName,
-            phone: telecomCompliance.maskPhone(normalizedPhone),
-            error: `Duplicate: already exists as "${existing.full_name}" (ID: ${existing.id})`,
-          });
-          continue;
-        }
       }
 
       // Dynamic variables: any columns other than standard ones
@@ -740,13 +854,67 @@ export class LeadService {
           idx !== emailIdx &&
           idx !== qualificationIdx &&
           idx !== notesIdx &&
+          idx !== messageIdx &&
           cols[idx]
         ) {
           dynamicVars[header] = cols[idx];
         }
       });
+      if (rawMessage) {
+        dynamicVars['message'] = rawMessage;
+        dynamicVars['custom_message'] = rawMessage;
+      }
 
-      // Insert lead
+      // 3. Organization duplicate check & reuse
+      const existing = await this.checkDuplicate(organizationId, normalizedPhone);
+      if (existing) {
+        reusedCount++;
+        if (options.campaignId) {
+          const dynamicVarsJson = JSON.stringify(dynamicVars);
+          await db.query(
+            `UPDATE public.leads 
+             SET campaign_id = $1,
+                 status = CASE WHEN status = 'NEW' THEN 'QUEUED' ELSE status END,
+                 notes = COALESCE($2, notes),
+                 custom_message = COALESCE($3, custom_message),
+                 dynamic_variables = CASE 
+                   WHEN $4::jsonb <> '{}'::jsonb THEN dynamic_variables || $4::jsonb 
+                   ELSE dynamic_variables 
+                 END,
+                 updated_at = NOW() 
+             WHERE id = $5 AND organization_id = $6`,
+            [
+              options.campaignId,
+              rawNotes,
+              rawMessage,
+              dynamicVarsJson,
+              existing.id,
+              organizationId,
+            ]
+          );
+
+          await this.logLeadActivity({
+            leadId: existing.id,
+            organizationId,
+            activityType: 'CAMPAIGN_ASSIGNED',
+            description: `Existing contact reused and associated with campaign "${campaignName}"`,
+            performedBy: actorUserId,
+          });
+        }
+
+        processedPhonesInBatch.add(normalizedPhone);
+        importedLeads.push({
+          ...existing,
+          reused: true,
+          campaign_id: options.campaignId || existing.campaign_id,
+          custom_message: rawMessage || existing.custom_message,
+          notes: rawNotes || existing.notes,
+          maskedPhone: telecomCompliance.maskPhone(normalizedPhone),
+        });
+        continue;
+      }
+
+      // 4. Create new lead
       try {
         const lead = await this.createLead({
           organizationId,
@@ -754,7 +922,7 @@ export class LeadService {
           phone: normalizedPhone,
           email: rawEmail,
           campaignId: options.campaignId || null,
-          status: 'NEW',
+          status: options.campaignId ? 'QUEUED' : 'NEW',
           qualificationStatus: [
             'HOT',
             'WARM',
@@ -769,13 +937,15 @@ export class LeadService {
           consentSource,
           source: options.source || 'CSV_IMPORT',
           notes: rawNotes,
+          customMessage: rawMessage,
           dynamicVariables: dynamicVars,
           actorUserId,
-          allowDuplicate: true, // We already checked duplicates above
+          allowDuplicate: true, // Pre-checked above
         });
 
         processedPhonesInBatch.add(normalizedPhone);
         importedLeads.push(lead);
+        newImportedCount++;
       } catch (err: any) {
         errors.push({
           row: rowNum,
@@ -786,14 +956,91 @@ export class LeadService {
       }
     }
 
+    // Update campaign total_leads counter if campaignId specified
+    if (options.campaignId) {
+      await db.query(
+        `UPDATE public.campaigns 
+         SET total_leads = (SELECT COUNT(*)::int FROM public.leads WHERE campaign_id = $1),
+             updated_at = NOW() 
+         WHERE id = $1`,
+        [options.campaignId]
+      );
+    }
+
     return {
       totalRows: lines.length - 1,
-      importedCount: importedLeads.length,
+      importedCount: newImportedCount,
+      reusedCount,
       duplicateCount,
       failedCount: errors.length,
       errors,
       leads: importedLeads,
     };
+  }
+
+  /**
+   * Imports leads from Excel (.xlsx, .xls) workbook or raw buffer/base64 string.
+   * Converts the first sheet to standard CSV, extracting all columns and dynamic variables,
+   * verifying consent, and assigning to campaign or creating new contacts.
+   */
+  async importLeadsFromWorkbook(
+    organizationId: string,
+    fileBufferOrBase64: Buffer | string,
+    options: CsvImportOptions = {},
+    actorUserId?: string | null
+  ): Promise<CsvImportResult> {
+    if (!fileBufferOrBase64) {
+      throw new Error('Workbook content cannot be empty');
+    }
+
+    let buffer: Buffer;
+    if (Buffer.isBuffer(fileBufferOrBase64)) {
+      buffer = fileBufferOrBase64;
+    } else if (typeof fileBufferOrBase64 === 'string') {
+      // Strip any data:application/...;base64, prefix if passed from file reader
+      const cleanBase64 = fileBufferOrBase64.replace(/^data:[^;]+;base64,/, '').trim();
+      buffer = Buffer.from(cleanBase64, 'base64');
+    } else {
+      throw new Error('Invalid workbook file format: expected Buffer or Base64 string');
+    }
+
+    if (buffer.length === 0) {
+      throw new Error('Workbook file buffer is empty');
+    }
+
+    let workbook: XLSX.WorkBook;
+    try {
+      workbook = XLSX.read(buffer, { type: 'buffer' });
+    } catch (parseErr: any) {
+      throw new Error(`Failed to parse Excel workbook: ${parseErr.message}`);
+    }
+
+    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+      throw new Error('Excel workbook contains no sheets');
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[firstSheetName];
+    if (!sheet) {
+      throw new Error(`Worksheet "${firstSheetName}" is empty`);
+    }
+
+    // Convert sheet to CSV format
+    const csvContent = XLSX.utils.sheet_to_csv(sheet);
+    if (!csvContent || !csvContent.trim()) {
+      throw new Error(`Worksheet "${firstSheetName}" has no readable rows`);
+    }
+
+    // Run through the robust CSV import engine (handles dynamic variables, consent, duplicates, campaign assignment)
+    return await this.importLeadsFromCsv(
+      organizationId,
+      csvContent,
+      {
+        ...options,
+        source: options.source || 'EXCEL_IMPORT',
+      },
+      actorUserId
+    );
   }
 
   /**
@@ -922,9 +1169,10 @@ export class LeadService {
     // 8. Insert call record
     const callRes = await db.query(
       `INSERT INTO public.call_records (
-         organization_id, agent_id, lead_id, bolna_execution_id,
-         direction, call_type, status, sync_status, recipient_phone, caller_phone, start_time
-       ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW())
+         organization_id, agent_id, lead_id, provider_execution_id, bolna_execution_id,
+         direction, call_type, status, sync_status, recipient_phone, caller_phone, start_time,
+         dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute
+       ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
        RETURNING *`,
       [
         organizationId,

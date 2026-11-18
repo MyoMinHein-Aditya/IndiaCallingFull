@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/session';
+import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 
@@ -45,9 +45,10 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error: any) {
+    const status = getAuthErrorStatus(error) || 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch transactions' },
-      { status: 500 }
+      { status }
     );
   }
 }

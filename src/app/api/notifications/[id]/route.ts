@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/session';
+import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { notificationService } from '@/lib/services/notificationService';
 
 export async function PATCH(
@@ -28,8 +28,9 @@ export async function PATCH(
       notification,
     });
   } catch (err: any) {
-    if (err.message?.includes('Unauthorized') || err.message?.includes('session')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authStatus = getAuthErrorStatus(err);
+    if (authStatus) {
+      return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
     }
     console.error('Mark notification read error:', err);
     return NextResponse.json(
@@ -65,8 +66,9 @@ export async function DELETE(
       message: 'Notification deleted successfully',
     });
   } catch (err: any) {
-    if (err.message?.includes('Unauthorized') || err.message?.includes('session')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authStatus = getAuthErrorStatus(err);
+    if (authStatus) {
+      return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
     }
     console.error('Delete notification error:', err);
     return NextResponse.json(

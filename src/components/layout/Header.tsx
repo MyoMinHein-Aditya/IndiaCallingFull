@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calendar, Wallet, Phone } from 'lucide-react';
+import { Menu, Phone, Wallet } from 'lucide-react';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 interface HeaderProps {
@@ -13,68 +13,58 @@ interface HeaderProps {
     balanceInr?: number;
     telephonyRatePerMin?: number;
   };
-  dateRange: 'today' | '7d' | '30d' | 'all';
-  onDateRangeChange: (range: 'today' | '7d' | '30d' | 'all') => void;
+  dateRange?: string;
+  onDateRangeChange?: (range: any) => void;
+  onOpenMobileMenu?: () => void;
 }
 
-export function Header({
-  organization,
-  dateRange,
-  onDateRangeChange,
-}: HeaderProps) {
+export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
   const balance = organization.balanceInr || 0;
   const rate = organization.telephonyRatePerMin || 3.5;
 
   return (
-    <header className="h-16 border-b border-[#EBE6DC] bg-white/90 backdrop-blur-md px-6 flex items-center justify-between z-10 shrink-0 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
-      {/* Left: Organization Title & Industry */}
+    <header className="h-16 border-b border-[#E7E0D5] bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between z-10 shrink-0">
+      {/* Left: Mobile Toggle & Organization Info */}
       <div className="flex items-center gap-3">
-        <h1 className="text-base font-semibold text-stone-900 tracking-tight">
-          {organization.displayName || organization.name}
-        </h1>
-        <span className="text-[11px] font-semibold text-[#C2410C] bg-[#FFF2E5] px-2.5 py-0.5 rounded-full border border-[#FFD8BF]">
-          {organization.industry}
-        </span>
+        {onOpenMobileMenu && (
+          <button
+            onClick={onOpenMobileMenu}
+            className="md:hidden p-2 rounded-xl text-[#292524] hover:bg-[#F3F0E9] transition-colors"
+            aria-label="Open mobile navigation"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-sm sm:text-base font-bold text-[#292524] tracking-tight">
+            {organization.displayName || organization.name}
+          </h2>
+          <span className="text-[10px] font-semibold text-[#FF6A00] bg-[#FFF1E6] px-2.5 py-0.5 rounded-full border border-[#FFD8BF]">
+            {organization.industry?.toUpperCase() || 'ENTERPRISE'}
+          </span>
+        </div>
       </div>
 
-      {/* Right: Operational controls & Balance */}
-      <div className="flex items-center gap-3">
+      {/* Right: Operational Controls & Balance */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Calling Rate Pill */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700">
-          <Phone className="w-3.5 h-3.5 text-[#00B853]" />
-          <span className="text-stone-500">Rate:</span>
-          <span className="font-semibold text-stone-900">₹{rate.toFixed(2)}/min</span>
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524]">
+          <Phone className="w-3.5 h-3.5 text-[#16A34A]" />
+          <span className="text-[#78716C]">Rate:</span>
+          <span className="font-semibold text-[#292524]">₹{rate.toFixed(2)}/min</span>
         </div>
 
         {/* Credit Balance Pill */}
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-xs text-stone-700">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524]">
           <Wallet className="w-3.5 h-3.5 text-[#FF6A00]" />
-          <span className="text-stone-500">Balance:</span>
-          <span className={`font-semibold ${balance > 0 ? 'text-[#00B853]' : 'text-stone-900'}`}>
+          <span className="text-[#78716C]">Balance:</span>
+          <span className={`font-semibold ${balance > 0 ? 'text-[#16A34A]' : 'text-[#292524]'}`}>
             ₹{balance.toFixed(2)}
           </span>
         </div>
 
-        {/* In-App Notification Bell */}
+        {/* Notification Bell */}
         <NotificationBell />
-
-        {/* Date Filter */}
-        <div className="flex items-center gap-1 bg-[#FAF7F2] border border-[#EBE6DC] rounded-xl p-1 text-xs">
-          <Calendar className="w-3.5 h-3.5 text-stone-400 ml-1.5" />
-          {(['today', '7d', '30d', 'all'] as const).map((r) => (
-            <button
-              key={r}
-              onClick={() => onDateRangeChange(r)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-150 active:scale-95 ${
-                dateRange === r
-                  ? 'bg-white text-stone-900 shadow-sm border border-[#EBE6DC] font-semibold'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-            >
-              {r === 'today' ? 'Today' : r === '7d' ? '7D' : r === '30d' ? '30D' : 'All'}
-            </button>
-          ))}
-        </div>
       </div>
     </header>
   );

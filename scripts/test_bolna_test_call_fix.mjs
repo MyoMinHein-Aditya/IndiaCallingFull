@@ -42,6 +42,9 @@ test('Comprehensive Bolna Agent ID Mapping & Test Call Dispatch Verification', a
       };
 
       const createRes = await bolnaService.createAgentOnBolna(agentData, orgData);
+      if (!createRes.success) {
+        console.error('DEBUG createRes failed:', createRes);
+      }
       assert.equal(createRes.success, true, 'createAgentOnBolna must succeed');
       assert.ok(createRes.bolnaAgentId, 'Must return a valid bolnaAgentId');
       assert.equal(typeof createRes.bolnaAgentId, 'string');

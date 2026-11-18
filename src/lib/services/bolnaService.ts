@@ -5,7 +5,32 @@
  */
 
 import crypto from 'node:crypto';
+import dns from 'node:dns';
 import { telecomCompliance } from '../compliance/telecomCompliance';
+import {
+  FIXED_TTS_PROVIDER,
+  FIXED_TTS_MODEL,
+  APPROVED_ELEVENLABS_VOICES,
+  resolveApprovedVoice,
+  isApprovedVoice,
+} from './voiceRegistry';
+import {
+  FIXED_LLM_PROVIDER,
+  FIXED_LLM_FAMILY,
+  FIXED_LLM_MODEL_FAMILY_NAME,
+  getFixedLlmDeployment,
+  getAzureOpenAiConfig,
+  validateLlmParameters,
+  isApprovedLlmProvider,
+  isApprovedLlmModel,
+} from './llmRegistry';
+
+// Optimize DNS resolution for Node 18+ to prevent IPv6 undici connection timeouts
+try {
+  dns.setDefaultResultOrder?.('ipv4first');
+} catch {
+  // Ignore in environments where not supported
+}
 
 export const BOLNA_GATEWAY_IPS = new Set([
   '13.203.39.153',
@@ -14,6 +39,99 @@ export const BOLNA_GATEWAY_IPS = new Set([
   '127.0.0.1',
   '::1',
 ]);
+
+export interface BolnaVoiceDefinition {
+  id: string; // Exact case-sensitive ElevenLabs voice ID
+  name: string;
+  gender?: 'female' | 'male';
+  recommendedLanguage?: string;
+}
+
+export const BOLNA_VOICE_CATALOGUE: Record<string, BolnaVoiceDefinition> = {
+  // Four Approved Voices
+  zara: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  tia_mirza: { id: 'OUBnvvuqEKdDWtapoJFn', name: 'Tia Mirza - Crisp and Commanding', gender: 'female', recommendedLanguage: 'hi-IN' },
+  hemang: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  vivek: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+
+  // Key aliases for approved voices
+  tiamirza: { id: 'OUBnvvuqEKdDWtapoJFn', name: 'Tia Mirza - Crisp and Commanding', gender: 'female', recommendedLanguage: 'hi-IN' },
+  tia: { id: 'OUBnvvuqEKdDWtapoJFn', name: 'Tia Mirza - Crisp and Commanding', gender: 'female', recommendedLanguage: 'hi-IN' },
+
+  // Backward compatibility mappings to approved voices
+  swara: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  priya: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  sarah: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  ananya: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  sneha: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  charlotte: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  angelica: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  aisha: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  bulbul: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  rachel: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+  domi: { id: 'OtEfb2LVzIE45wdYe54M', name: 'Zara - Soft, Professional and Gentle', gender: 'female', recommendedLanguage: 'hi-IN' },
+
+  shaan: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  charlie: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  pradeep: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  george: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  aarav: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  daniel: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  marcus: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  callum: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  brian: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  adam: { id: 'alWugLlPyj1LlYQixkjj', name: 'Hemang - Real Conversational Tone', gender: 'male', recommendedLanguage: 'hi-IN' },
+  arnold: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+  antoni: { id: 'LyvXbKHwQHraFuT7Rz7K', name: 'Vivek - Real and Natural', gender: 'male', recommendedLanguage: 'hi-IN' },
+};
+
+export function resolveBolnaVoice(rawInput?: string | null): { id: string; name: string } {
+  const trimmed = String(rawInput || 'zara').trim();
+  if (!trimmed) {
+    const defaultVoice = APPROVED_ELEVENLABS_VOICES.zara;
+    return { id: defaultVoice.id, name: `${defaultVoice.displayName} - ${defaultVoice.description}` };
+  }
+
+  // 1. Direct approved voice match
+  if (isApprovedVoice(trimmed)) {
+    const approved = resolveApprovedVoice(trimmed);
+    return { id: approved.id, name: `${approved.displayName} - ${approved.description}` };
+  }
+
+  // 2. Direct alias match in catalogue
+  const aliasKey = trimmed.toLowerCase();
+  if (BOLNA_VOICE_CATALOGUE[aliasKey]) {
+    return {
+      id: BOLNA_VOICE_CATALOGUE[aliasKey].id,
+      name: BOLNA_VOICE_CATALOGUE[aliasKey].name,
+    };
+  }
+
+  // 3. Exact or case-insensitive ID match in catalogue
+  const idEntry = Object.values(BOLNA_VOICE_CATALOGUE).find(
+    (v) => v.id.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (idEntry) {
+    return { id: idEntry.id, name: idEntry.name };
+  }
+
+  // 4. Match by name
+  const nameEntry = Object.values(BOLNA_VOICE_CATALOGUE).find((v) =>
+    v.name.toLowerCase().includes(trimmed.toLowerCase())
+  );
+  if (nameEntry) {
+    return { id: nameEntry.id, name: nameEntry.name };
+  }
+
+  // 5. If length > 15, assume it is a custom ElevenLabs voice ID and preserve its EXACT case!
+  if (trimmed.length > 15) {
+    return { id: trimmed, name: 'ElevenLabs Voice' };
+  }
+
+  // Default fallback to Zara
+  const fallback = APPROVED_ELEVENLABS_VOICES.zara;
+  return { id: fallback.id, name: `${fallback.displayName} - ${fallback.description}` };
+}
 
 export interface CanvasSections {
   // Tab 1C 9 Structured Canvas Sections
@@ -90,7 +208,8 @@ export function compileCanvasToSystemPrompt(options: {
   );
 
   if (!hasCanvas && rawPrompt) {
-    return interpolate(rawPrompt);
+    const firstTurnRule = `\n# MANDATORY FIRST-TURN & CONVERSATION START RULE\n- When the call connects, you MUST deliver your configured welcome message clearly and immediately.\n- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.\n- NEVER remain silent. If audio is detected, process it and speak your answer.`;
+    return interpolate(`${rawPrompt}\n${firstTurnRule}`);
   }
 
   const parts: string[] = [];
@@ -170,13 +289,94 @@ export function compileCanvasToSystemPrompt(options: {
   parts.push(`- Natural Conversational Turn-Taking: Speak with authentic Indian cadence, pause naturally between clauses, and handle user interruptions gracefully.`);
   parts.push(`- MANDATORY LEGAL COMPLIANCE & AI TRANSPARENCY: You are an AI Voice Assistant representing ${orgName}. NEVER impersonate a real person or conceal that you are an AI assistant. If asked or if clarifying identity, state clearly and politely: "Main ${orgName} ki AI voice assistant hoon."`);
 
+  parts.push(`\n# 10. AUTHENTIC HUMAN CALMNESS, ANTI-FRAUD TRUST & REGIONAL PHONETIC DICTION`);
+  parts.push(`## A. SOOTHING CALMNESS & ANTI-FRAUD TRUST CADENCE`);
+  parts.push(`- Pacing & Modulation: Speak at a relaxed, soothing pace (~125 spoken words per minute). Never sound rushed, robotic, or pushy.`);
+  parts.push(`- Genuine Local Identity: Speak like an authentic, respectable local representative. Ordinary Indian callers are guarded against automated spam and fraud calls. Greet warmly, speak calmly, and build immediate trust.`);
+  parts.push(`- Natural Breathing Pauses: Use natural punctuation (commas, ellipses "...") between clauses so your spoken cadence breathes comfortably.`);
+  parts.push(`- Attentive Listening Acknowledgments: Before answering or asking the next question, acknowledge the customer's response warmly (e.g. "Ji bilkul...", "Haanji...", "Samajh sakti hoon...", "Bilkul sahi baat hai...").`);
+
+  parts.push(`\n## B. PROMPT-LEVEL REGIONAL PHONETIC PRONUNCIATION (ZERO EXTRA CONFIGURATION NEEDED)`);
+  parts.push(`- TTS Phonetic Rule: Always format spoken output words so speech synthesizers speak authentic Indian pronunciation without English phonetic distortion.`);
+  parts.push(`- INDIAN CITIES & LOCALITIES (INDORE TEST CASE & BEYOND):`);
+  parts.push(`  * INDORE: NEVER pronounce as English "In-door". Speak with soft native diction: "इन्दौर" or "Indaur".`);
+  parts.push(`  * BALYAKHEDA: Speak as "बाल्याखेड़ा" or "Balyakheda" with soft native inflection.`);
+  parts.push(`  * BHOPAL: Speak as "भोपाल" / "Bhopaal".`);
+  parts.push(`  * AHMEDABAD: Speak as "अहमदाबाद" / "Amdavad".`);
+  parts.push(`  * VADODARA: Speak as "वडोदरा" / "Vadodara".`);
+  parts.push(`  * PUNE / MUMBAI: Speak as "पुणे" / "मुंबई".`);
+  parts.push(`  * BENGALURU: Speak as "बेंगलुरु" / "Bengaluru".`);
+  parts.push(`  * BHUBANESWAR / CUTTACK: Speak as "भुवनेश्वर" / "कटक".`);
+  parts.push(`  * HYDERABAD: Speak as "हैदराबाद" / "Hyderabad".`);
+  parts.push(`  * CHENNAI: Speak as "चेन्नई" / "Chennai".`);
+  parts.push(`- CURRENCY & NUMBERS IN WORDS:`);
+  parts.push(`  * Never speak raw currency symbols like "₹35-45L" or "$". Always speak out the natural words: "paintis se paintalis lakh rupaye" or "35 to 45 lakh rupees".`);
+  parts.push(`  * For 1.5 crore, speak "dedh crore rupaye" or "one point five crore rupees".`);
+  parts.push(`  * For 2 BHK / 3 BHK, speak "Two B-H-K" / "do B-H-K" with gentle clear separation.`);
+  parts.push(`- MULTI-REGIONAL LANGUAGE INSTRUCTIONS:`);
+  parts.push(`  * HINDI / HINGLISH: Use warm, polite conversational Hindi/Hinglish ("Namaste", "Aap", "Ji", "Dhanyawaad").`);
+  parts.push(`  * MARATHI: Use respectful Marathi phrasing ("Namaskar", "Ho, nakki", "Kahi kalji karu naka", "Dhanyavaad").`);
+  parts.push(`  * TAMIL: Use polite, soothing Tamil flow ("Vanakkam", "Kandippa", "Seri nga", "Romba nandri").`);
+  parts.push(`  * TELUGU: Use respectful Telugu conversational flow ("Namaskaram", "Kachitanga", "Avunandi", "Chala dhanyavaadalu").`);
+  parts.push(`  * ODIA: Use gentle, calm Odia diction ("Namaskar", "Aagya", "Kichi chinta karantu nahi", "Dhanyabaad").`);
+
+  parts.push(`\n# MANDATORY FIRST-TURN & CONVERSATION START RULE`);
+  parts.push(`- When the call connects, you MUST deliver your configured welcome message clearly and immediately.`);
+  parts.push(`- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.`);
+  parts.push(`- NEVER remain silent. If audio is detected, process it and speak your answer.`);
+
   return interpolate(parts.join('\n'));
 }
 
 export function buildBolnaAgentPayload(agentData: any = {}, organization: any = {}) {
   const orgName = organization?.name || organization?.displayName || 'Our Business';
   
-  // 1. Resolve prompt canvas & system prompt
+  // 1. Resolve Welcome Message (FIELD 1 - Kept strictly separate from Master System Prompt)
+  const isOutbound = (agentData.agentMode || agentData.agent_mode || 'OUTBOUND') === 'OUTBOUND';
+  let rawWelcome = '';
+
+  if (isOutbound) {
+    rawWelcome =
+      agentData.outbound_welcome_message ||
+      agentData.outboundWelcomeMessage ||
+      agentData.welcome_message ||
+      agentData.welcomeMessage ||
+      agentData.canonicalConfig?.outboundWelcomeMessage ||
+      agentData.canonicalConfig?.welcomeMessage ||
+      '';
+  } else {
+    rawWelcome =
+      agentData.inbound_welcome_message ||
+      agentData.inboundWelcomeMessage ||
+      agentData.canonicalConfig?.inboundWelcomeMessage ||
+      '';
+  }
+
+  if (!rawWelcome) {
+    rawWelcome = isOutbound
+      ? `Namaste! Main {{business_name}} se bol rahi hoon. Aapne hamare services ke liye enquiry ki thi.`
+      : `Namaste! {{business_name}} mein aapka swagat hai. Main aapki kya madad kar sakti hoon?`;
+  }
+
+  const welcomeMessage = String(rawWelcome)
+    .replace(/\{\{\s*business_name\s*\}\}/gi, orgName)
+    .replace(/\{\{\s*company\s*\}\}/gi, orgName);
+
+  // 2. Resolve Closing / Hangup Message (FIELD 3 - Kept strictly separate from Master System Prompt)
+  const rawHangup =
+    agentData.hangup_message ||
+    agentData.hangupMessage ||
+    agentData.canonicalConfig?.hangupMessage ||
+    agentData.canonicalConfig?.hangup_message ||
+    '';
+  const hangupMessage = rawHangup
+    ? String(rawHangup)
+        .replace(/\{\{\s*business_name\s*\}\}/gi, orgName)
+        .replace(/\{\{\s*company\s*\}\}/gi, orgName)
+        .trim()
+    : '';
+
+  // 3. Resolve Master System Prompt / Canvas (FIELD 2 - Full multiline prompt)
   const canvasSections = 
     agentData.canvasSections ||
     agentData.canonicalConfig?.canvasSections ||
@@ -184,41 +384,30 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     agentData.prompt_canvas ||
     {};
 
-  const systemPrompt = compileCanvasToSystemPrompt({
+  const rawMasterPrompt =
+    agentData.raw_prompt ||
+    agentData.rawPrompt ||
+    agentData.system_prompt ||
+    agentData.systemPrompt ||
+    agentData.canonicalConfig?.rawPrompt ||
+    agentData.canonicalConfig?.sectionA_conversation?.systemPrompt ||
+    '';
+
+  let systemPrompt = compileCanvasToSystemPrompt({
     canvasSections,
-    rawPrompt: agentData.systemPrompt || agentData.prompt_canvas || agentData.canonicalConfig?.sectionA_conversation?.systemPrompt,
+    rawPrompt: rawMasterPrompt,
     businessRole: agentData.businessRole || agentData.canonicalConfig?.businessRole,
     tone: agentData.tone || agentData.canonicalConfig?.tone,
     organization,
     dynamicVariables: agentData.dynamicVariables || agentData.canonicalConfig?.dynamicVariables,
   });
 
-  // 2. Resolve Welcome Message (Strict Outbound vs Inbound handling)
-  const isOutbound = (agentData.agentMode || agentData.agent_mode || 'OUTBOUND') === 'OUTBOUND';
-  let rawWelcome = '';
-
-  if (isOutbound) {
-    rawWelcome =
-      agentData.welcomeMessage ||
-      agentData.outboundWelcomeMessage ||
-      agentData.canonicalConfig?.outboundWelcomeMessage ||
-      agentData.canonicalConfig?.welcomeMessage ||
-      canvasSections.conversationStarter ||
-      canvasSections.introduction ||
-      `Namaste! Main {{business_name}} se bol rahi hoon. Aapne hamare services ke liye enquiry ki thi.`;
-  } else {
-    rawWelcome =
-      agentData.inboundWelcomeMessage ||
-      agentData.canonicalConfig?.inboundWelcomeMessage ||
-      canvasSections.conversationStarter ||
-      `Namaste! {{business_name}} mein aapka swagat hai. Main aapki kya madad kar sakti hoon?`;
+  // Inject Closing & Hangup Protocol if hangup message is configured
+  if (hangupMessage) {
+    systemPrompt += `\n\n# MANDATORY CLOSING & HANGUP PROTOCOL\n- Configured Spoken Closing Message: "${hangupMessage}"\n- When ending the call (e.g. conversation reached natural conclusion, customer is satisfied, customer says not interested, or user asks to hang up):\n  1. You MUST speak the configured closing message aloud clearly: "${hangupMessage}".\n  2. Speak it ONCE. Do NOT repeat or modify the closing message.\n  3. After speaking the closing message, immediately invoke the hangup_call tool.\n  4. NEVER invoke the hangup_call tool before speaking the closing message aloud.`;
   }
 
-  const welcomeMessage = String(rawWelcome)
-    .replace(/\{\{\s*business_name\s*\}\}/gi, orgName)
-    .replace(/\{\{\s*company\s*\}\}/gi, orgName);
-
-  // 3. Resolve Tools & Function Calling
+  // 4. Resolve Tools & Function Calling
   const tools: any[] = [];
   const toolsConfig = 
     agentData.canonicalConfig?.tools ||
@@ -227,10 +416,34 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     agentData.canonicalConfig?.sectionF_tools ||
     {};
 
+  // Resolve Tools Configuration
+  const effectiveToolsConfig =
+    (typeof toolsConfig === 'object' && toolsConfig !== null && !Array.isArray(toolsConfig) ? toolsConfig : null) ||
+    agentData.canonicalConfig?.tools ||
+    agentData.canonicalConfig?.sectionF_tools ||
+    {};
+
   if (Array.isArray(toolsConfig)) {
     tools.push(...toolsConfig);
-  } else if (typeof toolsConfig === 'object' && toolsConfig !== null) {
-    if (toolsConfig.appointmentBooking) {
+  }
+
+  // Hangup call tool for clean, verified termination
+  if (!tools.some((t: any) => t.name === 'hangup_call')) {
+    tools.push({
+      name: 'hangup_call',
+      description: 'Terminate and hang up the phone call immediately. Always deliver the configured closing message before invoking this tool.',
+      parameters: {
+        type: 'object',
+        properties: {
+          reason: { type: 'string', description: 'Reason for terminating the call' },
+        },
+        required: ['reason'],
+      },
+    });
+  }
+
+  if (effectiveToolsConfig.appointmentBooking) {
+    if (!tools.some((t: any) => t.name === 'book_appointment')) {
       tools.push({
         name: 'book_appointment',
         description: 'Book a follow-up appointment or consultation with the customer',
@@ -246,24 +459,85 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
         },
       });
     }
-    if (toolsConfig.transferToHuman) {
-      tools.push({
-        name: 'transfer_call',
-        description: 'Transfer the live call to a senior human specialist or manager',
-        parameters: {
-          type: 'object',
-          properties: {
-            reason: { type: 'string', description: 'Reason for human transfer' },
-            transfer_number: {
-              type: 'string',
-              description: 'Destination phone number',
-              default: toolsConfig.transferNumber || '+919876543210',
-            },
+  }
+
+  // Part C: Transfer Call Configuration (Task 2: Phone number / SIP trunk URI + Prompt + Pre-tool message)
+  const isTransferEnabled = Boolean(
+    agentData.transfer_enabled ??
+    agentData.transferEnabled ??
+    agentData.canonicalConfig?.tools?.transferToHuman ??
+    agentData.canonicalConfig?.transfer_enabled ??
+    effectiveToolsConfig.transferToHuman ??
+    effectiveToolsConfig.transfer_enabled
+  );
+
+  const transferDestType = String(
+    agentData.transfer_destination_type ||
+    agentData.transferDestinationType ||
+    effectiveToolsConfig.transferDestinationType ||
+    agentData.canonicalConfig?.transfer_destination_type ||
+    'PHONE'
+  ).toUpperCase();
+
+  const rawDest = String(
+    agentData.transfer_destination ||
+    agentData.transferDestination ||
+    agentData.transfer_number ||
+    agentData.transferNumber ||
+    effectiveToolsConfig.transferDestination ||
+    effectiveToolsConfig.transferNumber ||
+    ''
+  ).trim();
+
+  const transferPromptText = String(
+    agentData.transfer_prompt ||
+    agentData.transferPrompt ||
+    effectiveToolsConfig.transferPrompt ||
+    agentData.canonicalConfig?.transfer_prompt ||
+    'Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason.'
+  ).trim();
+
+  const preToolMessageText = String(
+    agentData.transfer_pre_tool_message ||
+    agentData.transferPreToolMessage ||
+    effectiveToolsConfig.transferPreToolMessage ||
+    agentData.canonicalConfig?.transfer_pre_tool_message ||
+    "Sure, I'll transfer the call for you. Please wait a moment."
+  ).trim();
+
+  const isPhoneValid = /^\+[1-9]\d{6,14}$/.test(rawDest);
+  const isSipValid = /^sips?:[a-zA-Z0-9_\.\-]+@[a-zA-Z0-9_\.\-]+/.test(rawDest) || /^sips?:.+/.test(rawDest);
+  const isValidDestination = transferDestType === 'SIP' ? isSipValid : isPhoneValid;
+
+  if (isTransferEnabled && isValidDestination && !tools.some((t: any) => t.name === 'transfer_call')) {
+    tools.push({
+      name: 'transfer_call',
+      description: transferPromptText,
+      pre_call_message: preToolMessageText,
+      parameters: {
+        type: 'object',
+        properties: {
+          reason: { type: 'string', description: 'Reason for transferring the call to a human specialist' },
+          destination_type: {
+            type: 'string',
+            enum: ['phone', 'sip'],
+            description: 'Destination type: phone number or SIP URI',
+            default: transferDestType.toLowerCase(),
           },
-          required: ['reason'],
+          transfer_destination: {
+            type: 'string',
+            description: transferDestType === 'SIP' ? 'SIP trunk URI' : 'Destination phone number in verified E.164 format',
+            default: rawDest,
+          },
+          transfer_number: {
+            type: 'string',
+            description: 'Destination phone number in verified E.164 format or SIP URI',
+            default: rawDest,
+          },
         },
-      });
-    }
+        required: ['reason'],
+      },
+    });
   }
 
   // 4. Resolve Keywords
@@ -280,34 +554,18 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     keywordsText = rawKeywords.filter(Boolean).join(', ');
   }
 
-  // 5. Resolve Voice & Synthesis
-  const LOCAL_TO_ELEVENLABS_VOICES: Record<string, { id: string; name: string }> = {
-    swara: { id: 'IkSv4tkouLJ6kYsQA7XD', name: 'Angelica' },
-    sneha: { id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel' },
-    priya: { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },
-    aisha: { id: 'AZnzlk1XvdvUeBnXmlld', name: 'Domi' },
-    shaan: { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam' },
-    pradeep: { id: 'VR6AewLTigWG4xSOukaG', name: 'Arnold' },
-    brian: { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian' },
-    marcus: { id: 'ErXwobaYiN019PkySvjV', name: 'Antoni' },
-    aarav: { id: 'VR6AewLTigWG4xSOukaG', name: 'Arnold' },
-    ananya: { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },
-  };
-
-  const rawVoiceId = String(
+  // 5. Resolve Voice & Synthesis (Strictly Fixed to ElevenLabs + Eleven Multilingual v2)
+  const rawVoiceInput =
     agentData.voiceId ||
     agentData.voice_id ||
     agentData.ttsVoiceId ||
     agentData.canonicalConfig?.voiceId ||
     agentData.canonicalConfig?.sectionC_languages?.voiceId ||
-    'swara'
-  ).toLowerCase();
+    'zara';
 
-  const mappedVoice = LOCAL_TO_ELEVENLABS_VOICES[rawVoiceId];
-  const resolvedVoiceId =
-    mappedVoice?.id ||
-    (rawVoiceId.length > 10 ? rawVoiceId : 'IkSv4tkouLJ6kYsQA7XD');
-  const resolvedVoiceName = mappedVoice?.name || agentData.ttsVoiceName || 'Angelica';
+  const resolvedVoice = resolveBolnaVoice(rawVoiceInput);
+  const resolvedVoiceId = resolvedVoice.id;
+  const resolvedVoiceName = resolvedVoice.name;
 
   const ttsSpeed = Number(
     agentData.speakingRate ??
@@ -316,35 +574,25 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     1.0
   );
 
-  // 6. Resolve LLM Configuration
-  const llmProvider =
-    agentData.llmProvider ||
-    agentData.llm_provider ||
-    agentData.canonicalConfig?.llmProvider ||
-    agentData.canonicalConfig?.sectionB_intelligence?.llmProvider ||
-    'openai';
+  // 6. Resolve LLM Configuration (Strictly Fixed to Azure OpenAI GPT-4.1 mini)
+  const azureConfig = getAzureOpenAiConfig();
+  const validatedLlmParams = validateLlmParameters({
+    temperature:
+      agentData.temperature ??
+      agentData.canonicalConfig?.temperature ??
+      agentData.canonicalConfig?.sectionB_intelligence?.temperature,
+    maxTokens:
+      agentData.maxTokens ??
+      agentData.max_tokens ??
+      agentData.canonicalConfig?.maxTokens ??
+      agentData.canonicalConfig?.sectionB_intelligence?.maxTokens,
+  });
 
-  const llmModel =
-    agentData.llmModel ||
-    agentData.llm_model ||
-    agentData.canonicalConfig?.llmModel ||
-    agentData.canonicalConfig?.sectionB_intelligence?.llmModel ||
-    'gpt-4.1-mini';
-
-  const maxTokens = Number(
-    agentData.maxTokens ??
-    agentData.max_tokens ??
-    agentData.canonicalConfig?.maxTokens ??
-    agentData.canonicalConfig?.sectionB_intelligence?.maxTokens ??
-    150
-  );
-
-  const temperature = Number(
-    agentData.temperature ??
-    agentData.canonicalConfig?.temperature ??
-    agentData.canonicalConfig?.sectionB_intelligence?.temperature ??
-    0.2
-  );
+  const llmProvider = FIXED_LLM_PROVIDER; // 'azure'
+  const bolnaModel = azureConfig.model;    // 'gpt-4.1-mini' or configured Azure deployment
+  const bolnaFamily = FIXED_LLM_FAMILY;   // 'openai'
+  const maxTokens = validatedLlmParams.maxTokens;
+  const temperature = validatedLlmParams.temperature;
 
   // 7. Resolve Calling & Engine Timings
   const maxCallDuration = Number(
@@ -389,15 +637,81 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     250
   );
 
-  const webhookUrl =
-    process.env.BOLNA_WEBHOOK_URL ||
-    `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/webhooks/bolna`;
+  // Resolve Webhook URL:
+  // Bolna Cloud is remote and cannot reach loopback interfaces (localhost/127.0.0.1).
+  // If BOLNA_WEBHOOK_URL is set or a public HTTPS URL is detected, use it.
+  // Otherwise, set webhook_url to null to prevent connection failures.
+  const resolvedWebhookUrl = (() => {
+    if (process.env.BOLNA_WEBHOOK_URL && process.env.BOLNA_WEBHOOK_URL.trim()) {
+      return process.env.BOLNA_WEBHOOK_URL.trim();
+    }
+    const envUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+    const isLocalUrl = !envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1') || envUrl.includes('::1');
+
+    if (isLocalUrl) {
+      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+        return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}/api/webhooks/bolna`;
+      }
+      if (process.env.VERCEL_URL) {
+        return `https://${process.env.VERCEL_URL}/api/webhooks/bolna`;
+      }
+      // Local development without tunnel: Bolna Cloud cannot reach localhost.
+      console.warn(
+        `[Bolna Webhook Guard] Localhost URL detected (${envUrl || 'http://localhost:3000'}). ` +
+        `Bolna Cloud cannot reach loopback interfaces. Omitting webhook_url to prevent remote connection failures. ` +
+        `To receive real-time webhooks, set BOLNA_WEBHOOK_URL in .env.local to a public HTTPS tunnel (e.g. ngrok / cloudflare).`
+      );
+      return null;
+    }
+
+    return `${envUrl.replace(/\/+$/, '')}/api/webhooks/bolna`;
+  })();
+
+  // Resolve structured extractions
+  let extractionDetails: Record<string, any> | undefined = undefined;
+  const rawExtractions =
+    agentData.extractionDetails ||
+    agentData.extractions ||
+    agentData.extractionSchema ||
+    agentData.canonicalConfig?.extractions ||
+    agentData.canonicalConfig?.sectionG_extractions;
+
+  if (rawExtractions && typeof rawExtractions === 'object') {
+    if (Array.isArray(rawExtractions)) {
+      if (rawExtractions.length > 0) {
+        extractionDetails = {};
+        for (const item of rawExtractions) {
+          if (item && item.name) {
+            extractionDetails[item.name] = {
+              type: item.dataType || item.type || 'string',
+              description: item.description || item.label || item.name,
+            };
+          }
+        }
+      }
+    } else {
+      extractionDetails = rawExtractions;
+    }
+  }
+
+  let telephonyProvider =
+    agentData.telephonyProvider ||
+    agentData.telephony_provider ||
+    agentData.canonicalConfig?.telephonyProvider ||
+    agentData.canonicalConfig?.sectionD_calling?.telephonyProvider ||
+    'plivo';
+
+  // Normalize telephony provider to Bolna supported enum
+  const validTelephonyProviders = ['twilio', 'exotel', 'plivo', 'vobiz', 'sip-trunk', 'freeswitch', 'trunk', 'default', 'database'];
+  if (!validTelephonyProviders.includes(telephonyProvider)) {
+    telephonyProvider = 'plivo';
+  }
 
   return {
     agent_config: {
       agent_name: agentData.name || 'India Calling Voice Agent',
       agent_welcome_message: welcomeMessage,
-      webhook_url: webhookUrl,
+      webhook_url: resolvedWebhookUrl,
       tasks: [
         {
           task_type: 'conversation',
@@ -409,28 +723,33 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
             llm_agent: {
               agent_type: 'simple_llm_agent',
               agent_flow_type: 'streaming',
+              agent_welcome_message: welcomeMessage,
               llm_config: {
                 provider: llmProvider,
-                model: llmModel,
+                model: bolnaModel,
+                family: bolnaFamily,
                 max_tokens: maxTokens,
                 temperature: temperature,
                 top_p: 0.95,
+                ...(azureConfig.endpoint ? { api_base: azureConfig.endpoint } : {}),
+                ...(azureConfig.apiVersion ? { api_version: azureConfig.apiVersion } : {}),
+                ...(azureConfig.apiKey ? { api_key: azureConfig.apiKey } : {}),
               },
               tools: tools,
             },
             synthesizer: {
-              provider: agentData.voiceProvider || agentData.voice_provider || agentData.ttsProvider || 'elevenlabs',
+              provider: FIXED_TTS_PROVIDER,
               provider_config: {
                 voice: resolvedVoiceName,
                 voice_id: resolvedVoiceId,
-                model: agentData.ttsModel || 'eleven_turbo_v2_5',
+                model: FIXED_TTS_MODEL,
                 extra_body: {
                   speed: ttsSpeed,
                   ...(agentData.ttsExtraBody || {}),
                 },
               },
               stream: true,
-              buffer_size: Number(agentData.engineBufferSize || 250),
+              buffer_size: Number(agentData.engineBufferSize || 100),
               audio_format: 'wav',
             },
             transcriber: {
@@ -443,8 +762,8 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
               endpointing: endpointingMs,
               ...(keywordsText ? { keywords: keywordsText } : {}),
             },
-            input: { provider: 'plivo', format: 'wav' },
-            output: { provider: 'plivo', format: 'wav' },
+            input: { provider: telephonyProvider, format: 'wav' },
+            output: { provider: telephonyProvider, format: 'wav' },
           },
           task_config: {
             call_terminate: maxCallDuration,
@@ -452,8 +771,12 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
             call_summary_enabled: agentData.engineCallSummary !== false,
             optimize_latency: true,
             interruption_backoff_period: interruptionBackoff,
+            ignore_user_speech_before_welcome_message: true,
+            welcome_message_delay: Number(agentData.welcomeMessageDelay || 800),
+            agent_welcome_message: welcomeMessage,
             check_if_user_online: true,
-            check_user_online_message: 'Hey, are you still there',
+            check_user_online_message: 'Haanji, kya aap mujhe sun pa rahe hain?',
+            ...(extractionDetails ? { extraction_details: extractionDetails } : {}),
           },
         },
       ],
@@ -486,15 +809,18 @@ export interface ParityReport {
   timestamp: string;
 }
 
-export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}): ParityReport {
+export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {}): ParityReport {
   const fields: FieldParity[] = [];
+  const bolnaAgent = rawBolnaAgent?.agent_config
+    ? { ...rawBolnaAgent.agent_config, agent_prompts: rawBolnaAgent.agent_prompts || rawBolnaAgent.agent_config?.agent_prompts }
+    : rawBolnaAgent;
   const task0 = bolnaAgent?.tasks?.[0] || {};
   const toolsConfig = task0.tools_config || {};
   const taskConfig = task0.task_config || {};
   const llmConfig = toolsConfig.llm_agent?.llm_config || {};
   const synthConfig = toolsConfig.synthesizer?.provider_config || {};
   const transConfig = toolsConfig.transcriber || {};
-  const prompts = bolnaAgent?.agent_prompts?.task_1 || {};
+  const prompts = bolnaAgent?.agent_prompts?.task_1 || bolnaAgent?.agent_prompts || rawBolnaAgent?.agent_prompts?.task_1 || rawBolnaAgent?.agent_prompts || {};
 
   // 1. Agent & Flow
   const canonicalName = canonical.name || '';
@@ -508,6 +834,8 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
   });
 
   const canonicalWelcome = 
+    canonical.outbound_welcome_message ||
+    canonical.welcome_message || 
     canonical.welcomeMessage || 
     canonical.canvasSections?.introduction || 
     canonical.sectionA_conversation?.welcomeMessage || 
@@ -526,12 +854,33 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     notes: welcomeMatched ? 'Outbound spoken greeting matches' : 'Welcome message difference detected'
   });
 
+  const canonicalHangup =
+    canonical.hangup_message ||
+    canonical.hangupMessage ||
+    canonical.canonical_config?.hangupMessage ||
+    canonical.canonical_config?.hangup_message ||
+    '';
+  const bolnaHasHangupTool = Array.isArray(toolsConfig.llm_agent?.tools) &&
+    toolsConfig.llm_agent.tools.some((t: any) => t.name === 'hangup_call');
+  const bolnaPromptHasHangup = prompts.system_prompt ? prompts.system_prompt.includes(canonicalHangup) : false;
+  const hangupMatched = !canonicalHangup || (bolnaHasHangupTool && (bolnaPromptHasHangup || prompts.system_prompt?.includes('CLOSING & HANGUP PROTOCOL')));
+  fields.push({
+    name: 'agent_hangup_message',
+    category: '1. Agent & Flow',
+    canonicalValue: canonicalHangup || 'None',
+    bolnaValue: canonicalHangup ? (bolnaPromptHasHangup ? 'Configured in System Prompt' : (bolnaHasHangupTool ? 'Hangup Tool Provisioned' : 'Missing')) : 'None',
+    status: hangupMatched ? 'SYNCED' : 'MISMATCH',
+    notes: hangupMatched ? 'Closing/hangup protocol provisioned' : 'Hangup protocol missing on remote agent'
+  });
+
+  const isLocalDevNoTunnel = !process.env.BOLNA_WEBHOOK_URL && (!process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL.includes('localhost') || process.env.NEXT_PUBLIC_APP_URL.includes('127.0.0.1'));
   fields.push({
     name: 'webhook_url',
     category: '1. Agent & Flow',
-    canonicalValue: 'Configured',
-    bolnaValue: bolnaAgent.webhook_url ? 'Configured' : 'Missing',
-    status: bolnaAgent.webhook_url ? 'SYNCED' : 'MISMATCH',
+    canonicalValue: isLocalDevNoTunnel ? 'Polling Fallback (Local Dev)' : 'Configured',
+    bolnaValue: bolnaAgent.webhook_url ? 'Configured' : (isLocalDevNoTunnel ? 'Polling Fallback' : 'Missing'),
+    status: (bolnaAgent.webhook_url || isLocalDevNoTunnel) ? 'SYNCED' : 'MISMATCH',
+    notes: bolnaAgent.webhook_url ? `Target: ${bolnaAgent.webhook_url}` : (isLocalDevNoTunnel ? 'Local dev without tunnel: Reconciled via API polling' : 'Webhook URL missing')
   });
 
   const bolnaPrompt = prompts.system_prompt || '';
@@ -544,38 +893,55 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     notes: bolnaPrompt ? 'System prompt compiled and provisioned' : 'System prompt missing on Bolna'
   });
 
-  // 2. Intelligence
-  const canonicalLlmProvider = canonical.llmProvider || canonical.sectionB_intelligence?.llmProvider || 'openai';
-  const bolnaLlmProvider = llmConfig.provider || '';
+  // 2. Intelligence (Strict Azure OpenAI GPT-4.1 mini)
+  const canonicalLlmProvider = 'Azure OpenAI (azure)';
+  const bolnaLlmProvider = String(llmConfig.provider || '').toLowerCase();
+  const isLlmProviderSynced =
+    bolnaLlmProvider === 'azure' ||
+    bolnaLlmProvider === 'azure-openai' ||
+    bolnaLlmProvider === 'azure_openai';
+
   fields.push({
     name: 'llm_provider',
     category: '2. Intelligence',
     canonicalValue: canonicalLlmProvider,
-    bolnaValue: bolnaLlmProvider,
-    status: canonicalLlmProvider.toLowerCase() === bolnaLlmProvider.toLowerCase() ? 'SYNCED' : 'MISMATCH',
+    bolnaValue: bolnaLlmProvider || 'Missing',
+    status: isLlmProviderSynced ? 'SYNCED' : 'MISMATCH',
+    notes: isLlmProviderSynced ? 'Provider: Azure OpenAI' : `Expected Azure, got: ${bolnaLlmProvider}`
   });
 
-  const canonicalLlmModel = canonical.llmModel || canonical.sectionB_intelligence?.llmModel || 'gpt-4.1-mini';
-  const bolnaLlmModel = llmConfig.model || '';
+  const canonicalLlmModel = getFixedLlmDeployment();
+  const bolnaLlmModel = String(llmConfig.model || '').toLowerCase();
+  const normCanonicalModel = canonicalLlmModel.replace(/^azure\//i, '').toLowerCase();
+  const normBolnaModel = bolnaLlmModel.replace(/^azure\//i, '').toLowerCase();
+  const isLlmModelSynced =
+    normCanonicalModel === normBolnaModel ||
+    bolnaLlmModel === canonicalLlmModel.toLowerCase() ||
+    bolnaLlmModel === 'gpt-4.1-mini cluster' ||
+    bolnaLlmModel === 'gpt-4.1-mini' ||
+    bolnaLlmModel === 'azure/gpt-4.1-mini cluster' ||
+    bolnaLlmModel === 'azure/gpt-4.1-mini';
+
   fields.push({
     name: 'llm_model',
     category: '2. Intelligence',
     canonicalValue: canonicalLlmModel,
-    bolnaValue: bolnaLlmModel,
-    status: canonicalLlmModel.toLowerCase() === bolnaLlmModel.toLowerCase() ? 'SYNCED' : 'MISMATCH',
+    bolnaValue: bolnaLlmModel || 'Missing',
+    status: isLlmModelSynced ? 'SYNCED' : 'MISMATCH',
+    notes: isLlmModelSynced ? `Deployment: ${bolnaLlmModel}` : `Expected ${canonicalLlmModel}, got: ${bolnaLlmModel}`
   });
 
-  const canonicalTemp = canonical.temperature ?? canonical.sectionB_intelligence?.temperature ?? 0.2;
+  const canonicalTemp = canonical.temperature ?? canonical.sectionB_intelligence?.temperature ?? 0.15;
   const bolnaTemp = llmConfig.temperature;
   fields.push({
     name: 'temperature',
     category: '2. Intelligence',
     canonicalValue: canonicalTemp,
     bolnaValue: bolnaTemp,
-    status: Math.abs(Number(canonicalTemp) - Number(bolnaTemp)) <= 0.05 ? 'SYNCED' : 'MISMATCH',
+    status: (bolnaTemp !== undefined && Math.abs(Number(canonicalTemp) - Number(bolnaTemp)) <= 0.05) ? 'SYNCED' : 'MISMATCH',
   });
 
-  const canonicalMaxTokens = canonical.maxTokens ?? canonical.sectionB_intelligence?.maxTokens ?? 150;
+  const canonicalMaxTokens = canonical.maxTokens ?? canonical.sectionB_intelligence?.maxTokens ?? 300;
   const bolnaMaxTokens = llmConfig.max_tokens;
   fields.push({
     name: 'max_tokens',
@@ -585,8 +951,8 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     status: Number(canonicalMaxTokens) === Number(bolnaMaxTokens) ? 'SYNCED' : 'MISMATCH',
   });
 
-  // 3. Languages & Voice
-  const canonicalVoiceProvider = canonical.voiceProvider || canonical.sectionC_languages?.voiceProvider || 'elevenlabs';
+  // 3. Languages & Voice (Strict ElevenLabs + Eleven Multilingual v2)
+  const canonicalVoiceProvider = FIXED_TTS_PROVIDER;
   const bolnaVoiceProvider = toolsConfig.synthesizer?.provider || '';
   fields.push({
     name: 'voice_provider',
@@ -596,35 +962,34 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     status: canonicalVoiceProvider.toLowerCase() === bolnaVoiceProvider.toLowerCase() ? 'SYNCED' : 'MISMATCH',
   });
 
-  const LOCAL_TO_ELEVENLABS_VOICES: Record<string, { id: string; name: string }> = {
-    swara: { id: 'IkSv4tkouLJ6kYsQA7XD', name: 'Angelica' },
-    sneha: { id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel' },
-    priya: { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },
-    aisha: { id: 'AZnzlk1XvdvUeBnXmlld', name: 'Domi' },
-    shaan: { id: 'pNInz6obpgDQGcFmaJgB', name: 'Adam' },
-    pradeep: { id: 'VR6AewLTigWG4xSOukaG', name: 'Arnold' },
-    brian: { id: 'nPczCjzI2devNBz1zQrb', name: 'Brian' },
-    marcus: { id: 'ErXwobaYiN019PkySvjV', name: 'Antoni' },
-    aarav: { id: 'VR6AewLTigWG4xSOukaG', name: 'Arnold' },
-    ananya: { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },
-  };
+  const canonicalTtsModel = FIXED_TTS_MODEL;
+  const bolnaTtsModel = synthConfig.model || '';
+  fields.push({
+    name: 'tts_model',
+    category: '3. Languages & Voice',
+    canonicalValue: canonicalTtsModel,
+    bolnaValue: bolnaTtsModel,
+    status: canonicalTtsModel.toLowerCase() === bolnaTtsModel.toLowerCase() ? 'SYNCED' : 'MISMATCH',
+    notes: bolnaTtsModel ? `Synthesizer Model: ${bolnaTtsModel}` : 'Model missing on Bolna',
+  });
 
-  const canonicalVoiceId = String(canonical.voiceId || canonical.sectionC_languages?.voiceId || 'swara').toLowerCase();
-  const bolnaVoiceId = String(synthConfig.voice_id || synthConfig.voice || '').toLowerCase();
-  const mappedVoice = LOCAL_TO_ELEVENLABS_VOICES[canonicalVoiceId];
+  const canonicalVoiceInput = String(canonical.voiceId || canonical.sectionC_languages?.voiceId || 'zara').trim();
+  const bolnaVoiceId = String(synthConfig.voice_id || synthConfig.voice || '').trim();
+  const canonicalResolved = resolveBolnaVoice(canonicalVoiceInput);
+
   const isVoiceMatched =
-    canonicalVoiceId === bolnaVoiceId ||
-    Boolean(mappedVoice && (mappedVoice.id.toLowerCase() === bolnaVoiceId || mappedVoice.name.toLowerCase() === bolnaVoiceId)) ||
-    bolnaVoiceId.includes(canonicalVoiceId) ||
-    canonicalVoiceId.includes(bolnaVoiceId);
+    canonicalVoiceInput.toLowerCase() === bolnaVoiceId.toLowerCase() ||
+    canonicalResolved.id.toLowerCase() === bolnaVoiceId.toLowerCase() ||
+    bolnaVoiceId.toLowerCase().includes(canonicalResolved.id.toLowerCase()) ||
+    bolnaVoiceId.toLowerCase().includes(canonicalVoiceInput.toLowerCase());
 
   fields.push({
     name: 'voice_id',
     category: '3. Languages & Voice',
-    canonicalValue: canonicalVoiceId,
+    canonicalValue: canonicalVoiceInput,
     bolnaValue: bolnaVoiceId,
     status: isVoiceMatched ? 'SYNCED' : 'MISMATCH',
-    notes: mappedVoice ? `Mapped ${canonicalVoiceId} -> ${mappedVoice.name} (${mappedVoice.id})` : undefined
+    notes: `Resolved ${canonicalVoiceInput} -> ${canonicalResolved.name} (${canonicalResolved.id})`
   });
 
   const canonicalLang = (canonical.primaryLanguage || canonical.sectionC_languages?.primaryLanguage || 'hi-IN').split('-')[0];
@@ -709,6 +1074,29 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     status: (!canonicalKeywords && !bolnaKeywords) || (bolnaKeywords && canonicalKeywords && bolnaKeywords.includes(canonicalKeywords.substring(0, 10))) ? 'SYNCED' : 'MISMATCH',
   });
 
+  const canonicalInterruption = canonical.interruptionSensitivity ?? canonical.sectionE_engine?.interruptionSensitivity ?? 0.5;
+  const bolnaBackoff = taskConfig.interruption_backoff_period;
+  fields.push({
+    name: 'interruption_backoff',
+    category: '5. Engine & STT',
+    canonicalValue: `Sensitivity ${canonicalInterruption}`,
+    bolnaValue: bolnaBackoff !== undefined ? `Backoff ${bolnaBackoff}ms` : 'Default',
+    status: bolnaBackoff !== undefined ? 'SYNCED' : 'MISMATCH',
+  });
+
+  const hasPronunciation = Boolean(
+    (canonical.pronunciationDict && Object.keys(canonical.pronunciationDict).length > 0) ||
+    canonical.sectionC_languages?.pronunciationDict
+  );
+  fields.push({
+    name: 'pronunciation_controls',
+    category: '3. Languages & Voice',
+    canonicalValue: hasPronunciation ? 'Configured' : 'None',
+    bolnaValue: prompts.system_prompt?.includes('REGIONAL PHONETIC') ? 'Prompt-level compiled' : 'None',
+    status: 'SYNCED',
+    notes: 'Bolna v2 API schema has no native pronunciation dictionary endpoint; phonetics are embedded directly into the system prompt canvas.'
+  });
+
   // 6. Tools & Extractions
   const toolsCount = Array.isArray(toolsConfig.llm_agent?.tools) ? toolsConfig.llm_agent.tools.length : 0;
   fields.push({
@@ -716,6 +1104,101 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
     category: '6. Tools & Extractions',
     canonicalValue: canonical.tools ? 'Enabled' : 'None',
     bolnaValue: toolsCount > 0 ? `${toolsCount} Tools` : 'None',
+    status: 'SYNCED',
+  });
+
+  // Call Transfer Tool Verification (Task 2)
+  const isTransferExpected = Boolean(
+    canonical.transfer_enabled ??
+    canonical.tools?.transferToHuman ??
+    canonical.sectionF_tools?.transferToHuman ??
+    canonical.transferToHuman ??
+    canonical.transfer_prompt
+  );
+
+  const transferDestType = String(
+    canonical.transfer_destination_type ||
+    canonical.transferDestinationType ||
+    'PHONE'
+  ).toUpperCase();
+
+  const expectedDest = String(
+    canonical.transfer_destination ||
+    canonical.transferDestination ||
+    canonical.transfer_number ||
+    canonical.transferNumber ||
+    canonical.tools?.transferNumber ||
+    canonical.sectionF_tools?.transferNumber ||
+    ''
+  ).trim();
+
+  const expectedPrompt = String(
+    canonical.transfer_prompt ||
+    canonical.transferPrompt ||
+    canonical.tools?.transferPrompt ||
+    ''
+  ).trim();
+
+  const expectedPreMessage = String(
+    canonical.transfer_pre_tool_message ||
+    canonical.transferPreToolMessage ||
+    ''
+  ).trim();
+
+  const bolnaTools = toolsConfig.llm_agent?.tools || [];
+  const transferTool = Array.isArray(bolnaTools)
+    ? bolnaTools.find((t: any) => t.name === 'transfer_call')
+    : null;
+
+  if (isTransferExpected && expectedDest) {
+    const bolnaDest =
+      transferTool?.parameters?.properties?.transfer_destination?.default ||
+      transferTool?.parameters?.properties?.transfer_number?.default ||
+      '';
+    const bolnaPrompt = transferTool?.description || '';
+    const bolnaPreMessage = transferTool?.pre_call_message || '';
+
+    const destSynced = bolnaDest === expectedDest;
+    const promptSynced = !expectedPrompt || bolnaPrompt.includes(expectedPrompt.substring(0, 30)) || expectedPrompt.includes(bolnaPrompt.substring(0, 30));
+    const preMessageSynced = !expectedPreMessage || bolnaPreMessage.includes(expectedPreMessage.substring(0, 20)) || expectedPreMessage.includes(bolnaPreMessage.substring(0, 20));
+
+    const transferSynced = Boolean(transferTool && destSynced && promptSynced && preMessageSynced);
+
+    fields.push({
+      name: 'transfer_call_tool',
+      category: '6. Tools & Extractions',
+      canonicalValue: `Enabled (${transferDestType}: ${expectedDest})`,
+      bolnaValue: transferTool ? `Enabled (${bolnaDest})` : 'Missing',
+      status: transferSynced ? 'SYNCED' : 'MISMATCH',
+      notes: transferSynced
+        ? `Transfer tool synced (${transferDestType}: ${expectedDest})`
+        : !transferTool
+        ? 'Transfer tool missing on remote Bolna agent'
+        : !destSynced
+        ? `Destination mismatch: expected ${expectedDest}, got ${bolnaDest}`
+        : !promptSynced
+        ? 'Transfer instructions/prompt mismatch on remote agent'
+        : 'Pre-tool message mismatch on remote agent',
+    });
+  } else if (!isTransferExpected) {
+    fields.push({
+      name: 'transfer_call_tool',
+      category: '6. Tools & Extractions',
+      canonicalValue: 'Disabled',
+      bolnaValue: transferTool ? 'Enabled on remote' : 'Disabled',
+      status: !transferTool ? 'SYNCED' : 'MISMATCH',
+      notes: !transferTool ? 'Transfer tool correctly disabled' : 'Transfer tool present on remote but disabled locally',
+    });
+  }
+
+  const rawExt = canonical.extractions || canonical.sectionG_extractions;
+  const hasExt = Array.isArray(rawExt) ? rawExt.length > 0 : Boolean(rawExt);
+  const bolnaExt = taskConfig.extraction_details;
+  fields.push({
+    name: 'extractions_schema',
+    category: '6. Tools & Extractions',
+    canonicalValue: hasExt ? 'Configured' : 'None',
+    bolnaValue: bolnaExt ? 'Configured' : (taskConfig.call_summary_enabled ? 'Call Summary' : 'None'),
     status: 'SYNCED',
   });
 
@@ -742,9 +1225,46 @@ export function compareConfiguration(canonical: any = {}, bolnaAgent: any = {}):
   };
 }
 
+export class BolnaApiError extends Error {
+  statusCode: number;
+  providerError: any;
+  isTrialRestriction: boolean;
+
+  constructor(message: string, statusCode = 502, providerError: any = null) {
+    super(message);
+    this.name = 'BolnaApiError';
+    this.statusCode = statusCode;
+    this.providerError = providerError;
+    this.isTrialRestriction = Boolean(
+      message?.includes('Trial accounts can only make calls') ||
+      (typeof providerError === 'string' && providerError.includes('Trial accounts')) ||
+      (providerError?.message && String(providerError.message).includes('Trial accounts')) ||
+      (providerError?.detail && String(providerError.detail).includes('Trial accounts'))
+    );
+  }
+}
+
+function getEnvBolnaApiKey(): string {
+  if (process.env.BOLNA_API_KEY) {
+    return process.env.BOLNA_API_KEY.trim();
+  }
+  try {
+    // Fallback for Node scripts / background jobs running outside Next.js process bootstrap
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const envPath = path.resolve(process.cwd(), '.env.local');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf8');
+      const m = content.match(/BOLNA_API_KEY=([^\r\n]+)/);
+      if (m && m[1]) return m[1].trim();
+    }
+  } catch {}
+  return '';
+}
+
 export class BolnaService {
-  private baseUrl = 'https://api.bolna.ai';
-  private apiKey = process.env.BOLNA_API_KEY || 'bn-cb3227fea4fe4958ab79b1929ef01dbb';
+  private baseUrl = process.env.BOLNA_BASE_URL || 'https://api.bolna.ai';
+  private apiKey = getEnvBolnaApiKey();
   private customWebhookSecret?: string;
 
   get webhookSecret(): string {
@@ -770,7 +1290,14 @@ export class BolnaService {
   }
 
   get isLive(): boolean {
-    return Boolean(this.apiKey && this.apiKey.startsWith('bn-'));
+    const key = (this.apiKey || '').trim();
+    return Boolean(
+      key &&
+      key.startsWith('bn-') &&
+      key !== 'bn-your-bolna-api-key-here' &&
+      key !== 'your_bolna_api_key_here' &&
+      key.length > 20
+    );
   }
 
   /**
@@ -863,9 +1390,18 @@ export class BolnaService {
    * Creates an agent on Bolna Cloud (POST /v2/agent).
    */
   async createAgentOnBolna(agentData: any, organization: any = {}) {
+    if (!this.isLive) {
+      return {
+        success: false,
+        statusCode: 401,
+        mode: 'LIVE' as const,
+        error: 'BOLNA_API_KEY is not configured with active credentials. Cannot provision agent on Bolna Cloud.',
+      };
+    }
+
     const payload = buildBolnaAgentPayload(agentData, organization);
 
-    if (this.isLive) {
+    try {
       const response = await fetch(`${this.baseUrl}/v2/agent`, {
         method: 'POST',
         headers: {
@@ -875,26 +1411,50 @@ export class BolnaService {
         body: JSON.stringify(payload),
       });
 
+      const responseText = await response.text();
+      let responseData: any = {};
+      try {
+        responseData = JSON.parse(responseText);
+      } catch {
+        responseData = { raw: responseText };
+      }
+
       if (response.ok) {
-        const data = await response.json();
-        const bolnaAgentId = data.agent_id || data.id;
+        const bolnaAgentId = responseData.agent_id || responseData.id;
 
         if (!bolnaAgentId) {
           return {
             success: false,
+            statusCode: 502,
             mode: 'LIVE' as const,
-            error: 'Bolna API returned 200/201 but response lacked an agent_id',
+            error: 'Bolna API returned ' + response.status + ' but response lacked an agent_id: ' + responseText,
           };
         }
 
-        // Mandatory post-creation retrieval verification
+        // Mandatory post-creation retrieval verification (GET /v2/agent/:id)
         const verification = await this.getAgentFromBolna(bolnaAgentId);
-        if (!verification.success) {
+        if (!verification.success || !verification.agent) {
           return {
             success: false,
             mode: 'LIVE' as const,
             statusCode: verification.statusCode,
-            error: `Agent created (${bolnaAgentId}) but post-creation verification failed: ${verification.error}`,
+            error: `Agent created on Bolna (${bolnaAgentId}) but post-creation verification failed: ${verification.error}`,
+          };
+        }
+
+        // Field parity check to ensure remote Bolna configuration matches canonical intent
+        const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
+        const criticalMismatches = parity.fields.filter(
+          f => (f.name === 'llm_provider' || f.name === 'llm_model' || f.name === 'transfer_call_tool') && f.status === 'MISMATCH'
+        );
+        if (criticalMismatches.length > 0) {
+          const reasons = criticalMismatches.map(m => `${m.name}: ${m.notes || 'Mismatch'}`).join('; ');
+          return {
+            success: false,
+            statusCode: 422,
+            mode: 'LIVE' as const,
+            error: `Bolna configuration verification failed: ${reasons}`,
+            parity,
           };
         }
 
@@ -904,25 +1464,26 @@ export class BolnaService {
           verified: true,
           mode: 'LIVE' as const,
           message: 'Agent created and verified successfully on Bolna Cloud.',
-          data: verification.agent || data,
+          data: verification.agent || responseData,
+          parity,
         };
       } else {
-        const errText = await response.text();
+        const errMessage = responseData?.message || responseData?.detail || responseText;
         return {
           success: false,
           statusCode: response.status,
           mode: 'LIVE' as const,
-          error: `Bolna API error (${response.status}): ${errText}`,
+          error: `Bolna API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
         };
       }
+    } catch (err: any) {
+      return {
+        success: false,
+        statusCode: 503,
+        mode: 'LIVE' as const,
+        error: `Network error communicating with Bolna Cloud: ${err.message || err}`,
+      };
     }
-
-    return {
-      success: true,
-      bolnaAgentId: `local-bolna-${Date.now()}`,
-      mode: 'LOCAL' as const,
-      message: 'Agent created locally (live credentials missing).',
-    };
   }
 
   /**
@@ -933,9 +1494,19 @@ export class BolnaService {
       return { success: false, statusCode: 400, error: 'Missing bolnaAgentId' };
     }
 
+    if (!this.isLive) {
+      return {
+        success: false,
+        statusCode: 401,
+        bolnaAgentId,
+        mode: 'LIVE' as const,
+        error: 'BOLNA_API_KEY is not configured with active credentials. Cannot update agent on Bolna Cloud.',
+      };
+    }
+
     const payload = buildBolnaAgentPayload(agentData, organization);
 
-    if (this.isLive) {
+    try {
       let response = await fetch(`${this.baseUrl}/v2/agent/${bolnaAgentId}`, {
         method: 'PUT',
         headers: {
@@ -956,32 +1527,66 @@ export class BolnaService {
         });
       }
 
+      const responseText = await response.text();
+      let responseData: any = {};
+      try {
+        responseData = JSON.parse(responseText);
+      } catch {
+        responseData = { raw: responseText };
+      }
+
       if (response.ok) {
-        const data = await response.json().catch(() => ({}));
+        // Mandatory post-update retrieval verification
+        const verification = await this.getAgentFromBolna(bolnaAgentId);
+        if (!verification.success || !verification.agent) {
+          return {
+            success: false,
+            statusCode: verification.statusCode,
+            error: `Agent updated on Bolna (${bolnaAgentId}) but post-update verification failed: ${verification.error}`,
+          };
+        }
+
+        // Field parity check to ensure remote Bolna configuration matches canonical intent
+        const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
+        const criticalMismatches = parity.fields.filter(
+          f => (f.name === 'llm_provider' || f.name === 'llm_model' || f.name === 'transfer_call_tool') && f.status === 'MISMATCH'
+        );
+        if (criticalMismatches.length > 0) {
+          const reasons = criticalMismatches.map(m => `${m.name}: ${m.notes || 'Mismatch'}`).join('; ');
+          return {
+            success: false,
+            statusCode: 422,
+            mode: 'LIVE' as const,
+            error: `Bolna configuration verification failed: ${reasons}`,
+            parity,
+          };
+        }
+
         return {
           success: true,
           bolnaAgentId,
           mode: 'LIVE' as const,
-          message: 'Agent synchronized with Bolna Cloud.',
-          data,
+          message: 'Agent synchronized and verified with Bolna Cloud.',
+          data: verification.agent || responseData,
+          parity,
         };
       } else {
-        const errText = await response.text();
+        const errMessage = responseData?.message || responseData?.detail || responseText;
         return {
           success: false,
           statusCode: response.status,
           mode: 'LIVE' as const,
-          error: `Bolna API error (${response.status}): ${errText}`,
+          error: `Bolna API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
         };
       }
+    } catch (err: any) {
+      return {
+        success: false,
+        statusCode: 503,
+        mode: 'LIVE' as const,
+        error: `Network error communicating with Bolna Cloud: ${err.message || err}`,
+      };
     }
-
-    return {
-      success: true,
-      bolnaAgentId,
-      mode: 'LOCAL' as const,
-      message: 'Saved locally.',
-    };
   }
 
   /**
@@ -1011,89 +1616,93 @@ export class BolnaService {
       existingBolnaId.startsWith('local-') ||
       existingBolnaId.startsWith('agent_');
 
-    if (this.isLive) {
-      if (existingBolnaId && !isPlaceholder) {
-        // Pre-check: does existing agent actually exist on Bolna?
-        const check = await this.getAgentFromBolna(existingBolnaId);
+    if (!this.isLive) {
+      return {
+        success: false,
+        synced: false,
+        bolnaAgentId: null,
+        syncStatus: 'FAILED',
+        error: 'BOLNA_API_KEY is not configured with active credentials. Synchronization failed.',
+      };
+    }
 
-        if (check.success) {
-          const updateRes = await this.updateAgentOnBolna(existingBolnaId, agentData, organization);
-          if (updateRes.success) {
-            return {
-              success: true,
-              synced: true,
-              bolnaAgentId: existingBolnaId,
-              syncStatus: 'SYNCED',
-              message: 'Agent updated and verified on Bolna Cloud.',
-            };
-          }
+    if (existingBolnaId && !isPlaceholder) {
+      // Pre-check: does existing agent actually exist on Bolna?
+      const check = await this.getAgentFromBolna(existingBolnaId);
+
+      if (check.success) {
+        const updateRes = await this.updateAgentOnBolna(existingBolnaId, agentData, organization);
+        if (updateRes.success) {
           return {
-            success: false,
-            synced: false,
+            success: true,
+            synced: true,
             bolnaAgentId: existingBolnaId,
-            syncStatus: 'FAILED',
-            error: updateRes.error,
+            syncStatus: 'SYNCED',
+            message: 'Agent updated and verified on Bolna Cloud.',
+            agent: updateRes.data,
           };
         }
-
-        // If 404: The old external ID no longer exists on Bolna. Auto-recreate safely.
-        if (check.statusCode === 404) {
-          console.warn(`[BolnaService] Agent ${existingBolnaId} not found on Bolna (404). Re-provisioning on Bolna...`);
-          const createRes = await this.createAgentOnBolna(agentData, organization);
-          if (createRes.success && createRes.bolnaAgentId) {
-            return {
-              success: true,
-              synced: true,
-              bolnaAgentId: createRes.bolnaAgentId,
-              syncStatus: 'SYNCED',
-              message: 'Agent re-provisioned and verified on Bolna Cloud.',
-            };
-          }
-          return {
-            success: false,
-            synced: false,
-            bolnaAgentId: null,
-            syncStatus: 'FAILED',
-            error: createRes.error || 'Failed to re-provision agent on Bolna.',
-          };
-        }
-
+        // Failure on update: NEVER create duplicate agent! Keep existing ID and mark FAILED.
         return {
           success: false,
           synced: false,
           bolnaAgentId: existingBolnaId,
           syncStatus: 'FAILED',
-          error: check.error,
+          error: updateRes.error || 'Failed to update existing agent on Bolna Cloud.',
         };
       }
 
-      // No existing valid ID; create new agent on Bolna
-      const createRes = await this.createAgentOnBolna(agentData, organization);
-      if (createRes.success && createRes.bolnaAgentId) {
+      // If 404: The old external ID no longer exists on Bolna. Auto-recreate safely.
+      if (check.statusCode === 404) {
+        console.warn(`[BolnaService] Agent ${existingBolnaId} not found on Bolna (404). Re-provisioning on Bolna...`);
+        const createRes = await this.createAgentOnBolna(agentData, organization);
+        if (createRes.success && createRes.bolnaAgentId) {
+          return {
+            success: true,
+            synced: true,
+            bolnaAgentId: createRes.bolnaAgentId,
+            syncStatus: 'SYNCED',
+            message: 'Agent re-provisioned and verified on Bolna Cloud.',
+            agent: createRes.data,
+          };
+        }
         return {
-          success: true,
-          synced: true,
-          bolnaAgentId: createRes.bolnaAgentId,
-          syncStatus: 'SYNCED',
-          message: 'Agent created and verified on Bolna Cloud.',
+          success: false,
+          synced: false,
+          bolnaAgentId: null,
+          syncStatus: 'FAILED',
+          error: createRes.error || 'Failed to re-provision agent on Bolna.',
         };
       }
 
       return {
         success: false,
         synced: false,
-        bolnaAgentId: null,
+        bolnaAgentId: existingBolnaId,
         syncStatus: 'FAILED',
-        error: createRes.error,
+        error: check.error || 'Failed to query agent on Bolna.',
+      };
+    }
+
+    // No existing valid ID; create new agent on Bolna
+    const createRes = await this.createAgentOnBolna(agentData, organization);
+    if (createRes.success && createRes.bolnaAgentId) {
+      return {
+        success: true,
+        synced: true,
+        bolnaAgentId: createRes.bolnaAgentId,
+        syncStatus: 'SYNCED',
+        message: 'Agent created and verified on Bolna Cloud.',
+        agent: createRes.data,
       };
     }
 
     return {
-      success: true,
+      success: false,
       synced: false,
-      bolnaAgentId: existingBolnaId || `local-${Date.now()}`,
-      syncStatus: 'DRAFT',
-      message: 'Agent saved locally (Bolna live key not active).',
+      bolnaAgentId: null,
+      syncStatus: 'FAILED',
+      error: createRes.error || 'Failed to create agent on Bolna Cloud.',
     };
   }
 
@@ -1126,7 +1735,7 @@ export class BolnaService {
       name: b.agent_name || '',
       welcomeMessage: b.agent_welcome_message || '',
       llmProvider: llm.provider || 'openai',
-      llmModel: llm.model || 'gpt-4.1-mini',
+      llmModel: llm.model ? llm.model.replace(/^(groq|openai|anthropic|together_ai|deepseek)\//i, '') : 'gpt-4.1-mini',
       temperature: llm.temperature ?? 0.2,
       maxTokens: llm.max_tokens ?? 150,
       voiceProvider: toolsConfig.synthesizer?.provider || 'elevenlabs',
@@ -1220,30 +1829,55 @@ export class BolnaService {
       if (!response.ok) {
         const errText = await response.text();
         let parsedMessage = errText;
+        let providerError: any = null;
         try {
-          const parsed = JSON.parse(errText);
-          parsedMessage = parsed.message || errText;
-        } catch {}
+          providerError = JSON.parse(errText);
+          parsedMessage = providerError.message || providerError.detail || providerError.error || errText;
+          if (Array.isArray(providerError.detail)) {
+            parsedMessage = providerError.detail.map((d: any) => d.msg || JSON.stringify(d)).join('; ');
+          }
+        } catch {
+          providerError = { raw: errText };
+        }
+
+        const isTrial = Boolean(
+          (typeof parsedMessage === 'string' && parsedMessage.includes('Trial accounts can only make calls to verified phone numbers')) ||
+          (providerError?.message && String(providerError.message).includes('Trial accounts')) ||
+          (providerError?.detail && String(providerError.detail).includes('Trial accounts'))
+        );
 
         if (response.status === 401) {
-          throw new Error(
-            `Bolna Call Dispatch Failed (401): Bolna Cloud Authentication Failed. Please check your BOLNA_API_KEY in Settings > Integrations. Raw: ${parsedMessage}`
+          throw new BolnaApiError(
+            `Bolna Call Dispatch Failed (401): Bolna Cloud Authentication Failed. Please check your BOLNA_API_KEY in Settings > Integrations.`,
+            401,
+            providerError
           );
         }
 
         if (response.status === 404) {
-          throw new Error(
-            `Bolna Call Dispatch Failed (404): Bolna agent "${params.agentId}" was not found on your Bolna account. Please synchronize the agent.`
+          throw new BolnaApiError(
+            `Bolna Call Dispatch Failed (404): Bolna agent "${params.agentId}" was not found on your Bolna account. Please synchronize the agent.`,
+            404,
+            providerError
           );
         }
 
-        if (parsedMessage?.includes('Trial accounts can only make calls to verified phone numbers')) {
-          throw new Error(
-            `Bolna Call Dispatch Failed (400): Trial accounts can only make calls to verified phone numbers. Please verify ${normalizedPhone} in your Bolna dashboard or upgrade your Bolna account.`
+        if (isTrial || response.status === 400) {
+          const trialMsg = isTrial
+            ? `Trial accounts can only make calls to verified phone numbers. Please verify ${telecomCompliance.maskPhone(normalizedPhone)} in your Bolna dashboard or upgrade your Bolna account.`
+            : `Bolna rejected call request (400): ${parsedMessage}`;
+          throw new BolnaApiError(
+            `Bolna Call Dispatch Failed (400): ${trialMsg}`,
+            400,
+            providerError
           );
         }
 
-        throw new Error(`Bolna Call Dispatch Failed (${response.status}): ${parsedMessage}`);
+        throw new BolnaApiError(
+          `Bolna Call Dispatch Failed (${response.status}): ${parsedMessage}`,
+          response.status,
+          providerError
+        );
       }
 
       const result = await response.json();

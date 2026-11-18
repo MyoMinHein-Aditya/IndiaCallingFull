@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { campaignService } from '@/lib/services/campaignService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -13,9 +14,20 @@ export async function GET(request: NextRequest) {
       campaigns,
     });
   } catch (error: any) {
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/campaigns',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: 'FETCH_CAMPAIGNS_ERROR',
+        message: error.message || 'Failed to fetch campaigns',
+      },
+      error
+    );
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch campaigns' },
-      { status: 500 }
+      { error: error.message || 'Failed to fetch campaigns', correlationId },
+      { status: statusCode }
     );
   }
 }
@@ -70,10 +82,22 @@ export async function POST(request: NextRequest) {
       error.message?.includes('required') ||
       error.message?.includes('not found') ||
       error.message?.includes('outside');
+    const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500);
+
+    const correlationId = logServerError(
+      {
+        route: request.nextUrl?.pathname || '/api/campaigns',
+        method: request.method,
+        category: 'DATABASE',
+        errorCode: isClientError ? 'CAMPAIGN_VALIDATION_ERROR' : 'CREATE_CAMPAIGN_ERROR',
+        message: error.message || 'Failed to create campaign',
+      },
+      error
+    );
 
     return NextResponse.json(
-      { error: error.message || 'Failed to create campaign' },
-      { status: isClientError ? 400 : 500 }
+      { error: error.message || 'Failed to create campaign', correlationId },
+      { status: statusCode }
     );
   }
 }

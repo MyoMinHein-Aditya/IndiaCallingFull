@@ -30,11 +30,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="scroll-smooth">
-      <head>
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/icon.svg" />
-      </head>
-      <body className="min-h-screen bg-[#FAF7F2] text-stone-900 antialiased selection:bg-orange-100 selection:text-orange-900">
+      <body className="min-h-screen bg-[#F7F5F0] text-[#292524] antialiased selection:bg-orange-100 selection:text-orange-900">
         <ToastProvider>
           <ConfirmDialogProvider>
             {children}

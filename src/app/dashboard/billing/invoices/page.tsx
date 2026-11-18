@@ -336,8 +336,8 @@ export default function InvoicesPage() {
 
       {/* Invoice Detail Modal */}
       {selectedInvoice && !showPayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-zinc-950 border border-[#EBE6DC] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
             <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]/50">
               <div className="flex items-center gap-2.5">
                 <FileText className="w-5 h-5 text-brand" />
@@ -362,7 +362,7 @@ export default function InvoicesPage() {
                 </div>
                 <div className="text-right">
                   <div className="font-semibold text-stone-900">Billed To:</div>
-                  <div className="text-zinc-200 font-medium mt-1">{organization?.name || 'Client Organization'}</div>
+                  <div className="text-stone-800 font-medium mt-1">{organization?.name || 'Client Organization'}</div>
                   <div className="text-stone-500">Industry: {organization?.industry || 'Enterprise'}</div>
                   <div className="text-stone-500">
                     Period: {new Date(selectedInvoice.periodStart).toLocaleDateString('en-IN')} – {new Date(selectedInvoice.periodEnd).toLocaleDateString('en-IN')}
@@ -538,8 +538,8 @@ export default function InvoicesPage() {
 
       {/* Record Payment Modal */}
       {showPayModal && selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-zinc-950 border border-[#EBE6DC] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white border border-[#EBE6DC] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]/50">
               <h3 className="font-bold text-base text-stone-900 flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-emerald-400" />

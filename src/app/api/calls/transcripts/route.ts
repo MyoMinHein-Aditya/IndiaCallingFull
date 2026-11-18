@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/session';
+import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 
@@ -32,9 +32,10 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error: any) {
+    const status = getAuthErrorStatus(error) || 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch transcripts' },
-      { status: 500 }
+      { status }
     );
   }
 }

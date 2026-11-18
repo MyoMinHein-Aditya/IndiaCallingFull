@@ -1,0 +1,512 @@
+/**
+ * India Calling — Enterprise AI Manager Orchestrator Service
+ * 
+ * Strict Architectural Separation:
+ * - AI System A: India Calling AI Manager (Internal application assistant).
+ * - Exclusively powered by Groq API using model 'openai/gpt-oss-20b'.
+ * - Operates internal India Calling features (agents, campaigns, calls, knowledge, billing).
+ * - NEVER powers or replaces Bolna's live conversational voice calling pipeline.
+ * - Anti-IDOR: Organization tenant context is strictly enforced from authenticated session.
+ * - Sensitive operations require explicit confirmation.
+ * - Transparent response metadata: engine ('groq' vs 'local'), model, fallbackUsed, providerError.
+ */
+
+import { query, withTransaction } from '@/lib/db/db';
+import { groqService, ChatMessage, ProviderErrorDetail } from '@/lib/services/groqService';
+import { aiToolsService, AI_TOOL_DEFINITIONS, ToolExecutionResult } from '@/lib/services/aiToolsService';
+import { logAudit } from '@/lib/services/auditService';
+import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
+
+export interface ProcessMessageInput {
+  organizationId: string;
+  userId: string;
+  message: string;
+  conversationId?: string;
+  userRole?: string;
+  disableFallback?: boolean;
+}
+
+export interface ProcessMessageResponse {
+  success: boolean;
+  conversationId: string;
+  reply: string;
+  response: string; // Parity field for Section 7 format
+  engine: 'groq' | 'local';
+  model: string;
+  fallbackUsed: boolean;
+  providerError?: ProviderErrorDetail;
+  toolExecutions?: Array<{
+    name: string;
+    arguments: Record<string, any>;
+    result: any;
+  }>;
+  requiresApproval?: boolean;
+  pendingActionId?: string;
+  previewSummary?: string;
+}
+
+export class AiManagerService {
+  /**
+   * Processes a natural language instruction from the authenticated user.
+   */
+  public async processMessage(input: ProcessMessageInput): Promise<ProcessMessageResponse> {
+    const { organizationId, userId, message, userRole = 'MEMBER', disableFallback = false } = input;
+    const cleanMsg = (message || '').trim();
+
+    if (!cleanMsg) {
+      throw new Error('Message cannot be empty.');
+    }
+
+    // 1. Resolve or create persistent conversation session with tenant scoping
+    let conversationId: string = input.conversationId || '';
+    if (!conversationId) {
+      const convRes = await query(
+        `
+        INSERT INTO public.ai_conversations (
+          organization_id, user_id, title, status, context
+        ) VALUES ($1, $2, $3, 'ACTIVE', '{}'::jsonb)
+        RETURNING id;
+        `,
+        [organizationId, userId, cleanMsg.substring(0, 50)]
+      );
+      conversationId = convRes.rows[0].id;
+    } else {
+      // Anti-IDOR: Verify conversation belongs strictly to caller's organization
+      const checkRes = await query(
+        `SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2;`,
+        [conversationId, organizationId]
+      );
+      if (checkRes.rowCount === 0) {
+        throw new Error('Conversation not found in your organization.');
+      }
+    }
+
+    // 2. Fetch recent conversation message history (last 12 messages)
+    const historyRes = await query(
+      `
+      SELECT role, content, tool_calls, tool_call_id, name
+      FROM public.ai_messages
+      WHERE conversation_id = $1 AND organization_id = $2
+      ORDER BY created_at ASC
+      LIMIT 12;
+      `,
+      [conversationId, organizationId]
+    );
+
+    // 3. Fetch Organization context (agents count, campaigns count, wallet balance)
+    const [orgRes, agentsRes, campaignsRes] = await Promise.all([
+      query(`SELECT name, display_name, industry, balance_inr, telephony_rate_per_min FROM public.organizations WHERE id = $1;`, [organizationId]),
+      query(`SELECT COUNT(*)::int AS count FROM public.agents WHERE organization_id = $1 AND is_active = TRUE;`, [organizationId]),
+      query(`SELECT COUNT(*)::int AS count FROM public.campaigns WHERE organization_id = $1;`, [organizationId]),
+    ]);
+
+    const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: 3.50 };
+    const activeAgentsCount = agentsRes.rows[0]?.count || 0;
+    const totalCampaignsCount = campaignsRes.rows[0]?.count || 0;
+
+    // 4. Build System Instructions Prompt
+    const systemPrompt = `You are the India Calling AI Manager, an expert internal application assistant for Indian businesses.
+Organization: ${org.display_name || org.name}
+Industry: ${org.industry || 'General Business'}
+Active AI Agents: ${activeAgentsCount}
+Total Campaigns: ${totalCampaignsCount}
+Wallet Balance: ₹${Number(org.balance_inr || 0).toFixed(2)}
+Telephony Calling Window: 09:00 - 21:00 IST (TRAI Standard Compliance)
+
+STRICT ARCHITECTURAL SEPARATION:
+You are System A (AI Manager). You operate the India Calling application by calling backend tools.
+You are NOT the voice LLM used on customer telephone calls (System B is Bolna's separate voice engine).
+Do not attempt to conduct live telephone calls yourself.
+
+APPROVED OPERATIONS & TOOLS:
+1. Agent Management:
+   - get_agents, create_agent, update_agent, get_agent_configuration, analyze_agent_configuration, validate_agent, sync_agent_to_bolna, verify_remote_agent, delete_agent, get_available_voices.
+   - PRECISE PROMPT EDITING:
+     * If user asks to change or update the opening greeting / welcome message: invoke update_welcome_message.
+     * If user asks to update the agent's behavior, instructions, canvas, or master prompt: invoke update_master_prompt.
+     * If user asks to change or update the closing / hangup message: invoke update_hangup_message.
+     * NEVER wipe out or overwrite other prompt sections when only one section was requested!
+     * If user asks to adjust temperature / creativity: invoke update_temperature.
+     * If user asks to set up call transfer: invoke update_transfer_configuration.
+     * If user asks to set up extractions: invoke update_extraction_schema.
+2. Campaign Management: get_campaigns, get_campaign_details, create_campaign, upload_leads, validate_leads, preview_campaign, dispatch_campaign, pause_campaign, resume_campaign.
+3. Call Intelligence: get_call_analytics, get_call_results, get_campaign_summary, analyze_campaign, get_call_transcript, get_call_analysis, extract_lead_insights.
+4. Indian Calendar & Appointments: get_calendar_availability, create_appointment, update_appointment.
+5. Knowledge Base: get_knowledge_base_references, upload_knowledge_document, process_knowledge_document, associate_knowledge_with_agent, manage_knowledge_base.
+6. Organization & Billing: get_organization_settings, get_billing_summary, get_billing_details, get_usage_details, generate_invoice_preview, reset_organization_data.
+
+GUIDELINES:
+- When the user asks about voice agents, campaigns, calls, knowledge, or billing, ALWAYS invoke the corresponding backend tool to retrieve factual database records.
+- NEVER fabricate fake agents, fake campaigns, or fake metrics.
+- Sensitive operations (dispatching campaigns, deleting agents, resetting data) require user confirmation before execution.
+- Be concise, professional, and courteous with natural Indian business diction.`;
+
+    // 5. Assemble messages array
+    const chatMessages: ChatMessage[] = [
+      { role: 'system', content: systemPrompt },
+    ];
+
+    for (const row of historyRes.rows) {
+      const msg: ChatMessage = {
+        role: row.role as any,
+        content: row.content || '',
+      };
+      if (row.role === 'assistant' && Array.isArray(row.tool_calls) && row.tool_calls.length > 0) {
+        msg.tool_calls = row.tool_calls;
+      }
+      if (row.role === 'tool') {
+        if (row.name) msg.name = row.name;
+        if (row.tool_call_id) msg.tool_call_id = row.tool_call_id;
+      }
+      chatMessages.push(msg);
+    }
+
+    // Append current user message
+    chatMessages.push({ role: 'user', content: cleanMsg });
+
+    // Persist user message to DB
+    await query(
+      `
+      INSERT INTO public.ai_messages (
+        conversation_id, organization_id, role, content
+      ) VALUES ($1, $2, 'user', $3);
+      `,
+      [conversationId, organizationId, cleanMsg]
+    );
+
+    // 6. Request Groq Completion using dedicated AI Manager config
+    const completion = await groqService.chatCompletion({
+      messages: chatMessages,
+      tools: AI_TOOL_DEFINITIONS,
+      toolChoice: 'auto',
+      disableFallback,
+    });
+
+    const isFallback = completion.isFallback;
+    const engine = completion.engine;
+    const currentModel = completion.model;
+    const providerError = completion.providerError;
+
+    // 7. Handle Tool Calls if generated
+    if (completion.toolCalls && completion.toolCalls.length > 0) {
+      const toolExecutions: Array<{ name: string; arguments: Record<string, any>; result: any }> = [];
+
+      for (const tc of completion.toolCalls) {
+        const result: ToolExecutionResult = await aiToolsService.executeTool(
+          tc.name,
+          tc.arguments || {},
+          {
+            organizationId,
+            userId,
+            userRole,
+            conversationId,
+            approved: false,
+          }
+        );
+
+        toolExecutions.push({
+          name: tc.name,
+          arguments: tc.arguments || {},
+          result: result.data || { error: result.error },
+        });
+
+        // If tool is SENSITIVE and requires approval, halt and return approval request
+        if (result.requiresApproval) {
+          const assistantReply =
+            result.previewSummary ||
+            `I have prepared the operation (${tc.name}). This sensitive action requires your explicit approval before execution.`;
+
+          await query(
+            `
+            INSERT INTO public.ai_messages (
+              conversation_id, organization_id, role, content, metadata
+            ) VALUES ($1, $2, 'assistant', $3, $4);
+            `,
+            [
+              conversationId,
+              organizationId,
+              assistantReply,
+              JSON.stringify({
+                requiresApproval: true,
+                pendingActionId: result.pendingActionId,
+                previewSummary: result.previewSummary,
+              }),
+            ]
+          );
+
+          return {
+            success: true,
+            conversationId,
+            reply: assistantReply,
+            response: assistantReply,
+            engine,
+            model: currentModel,
+            fallbackUsed: isFallback,
+            providerError,
+            requiresApproval: true,
+            pendingActionId: result.pendingActionId,
+            previewSummary: result.previewSummary,
+            toolExecutions,
+          };
+        }
+
+        // Add tool result to conversation history for LLM synthesis
+        chatMessages.push({
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            {
+              id: tc.id,
+              type: 'function',
+              function: {
+                name: tc.name,
+                arguments: JSON.stringify(tc.arguments || {}),
+              },
+            },
+          ],
+        });
+
+        chatMessages.push({
+          role: 'tool',
+          name: tc.name,
+          tool_call_id: tc.id,
+          content: JSON.stringify(result.data || { error: result.error }),
+        });
+
+        // Persist tool result message
+        await query(
+          `
+          INSERT INTO public.ai_messages (
+            conversation_id, organization_id, role, content, name, tool_call_id, metadata
+          ) VALUES ($1, $2, 'tool', $3, $4, $5, $6);
+          `,
+          [
+            conversationId,
+            organizationId,
+            JSON.stringify(result.data || { error: result.error }),
+            tc.name,
+            tc.id,
+            JSON.stringify({ success: result.success }),
+          ]
+        );
+      }
+
+      // Re-invoke Groq to produce final conversational explanation
+      let finalReply = '';
+      let finalEngine = engine;
+      let finalModel = currentModel;
+      let finalFallback = isFallback;
+      let finalError = providerError;
+
+      if (!isFallback) {
+        try {
+          const followUp = await groqService.chatCompletion({
+            messages: chatMessages,
+            disableFallback: false,
+          });
+
+          finalReply = followUp.content || '';
+          finalEngine = followUp.engine;
+          finalModel = followUp.model;
+          finalFallback = followUp.isFallback;
+          if (followUp.providerError) finalError = followUp.providerError;
+        } catch (followUpErr: any) {
+          finalFallback = true;
+          finalEngine = 'local';
+          finalModel = 'local-deterministic-engine';
+        }
+      }
+
+      if (!finalReply) {
+        const lastExecution = toolExecutions[toolExecutions.length - 1];
+        finalReply = `Operation ${lastExecution?.name || ''} completed successfully. Details:\n${JSON.stringify(lastExecution?.result || {}, null, 2)}`;
+      }
+
+      // Persist final assistant reply
+      await query(
+        `
+        INSERT INTO public.ai_messages (
+          conversation_id, organization_id, role, content
+        ) VALUES ($1, $2, 'assistant', $3);
+        `,
+        [conversationId, organizationId, finalReply]
+      );
+
+      return {
+        success: true,
+        conversationId,
+        reply: finalReply,
+        response: finalReply,
+        engine: finalEngine,
+        model: finalModel,
+        fallbackUsed: finalFallback,
+        providerError: finalError,
+        toolExecutions,
+      };
+    }
+
+    // 8. Plain conversational response (no tools invoked)
+    const replyText =
+      completion.content ||
+      'I am your India Calling AI Manager. You can ask me to create an agent, launch a campaign, or analyze your call results.';
+
+    await query(
+      `
+      INSERT INTO public.ai_messages (
+        conversation_id, organization_id, role, content
+      ) VALUES ($1, $2, 'assistant', $3);
+      `,
+      [conversationId, organizationId, replyText]
+    );
+
+    return {
+      success: true,
+      conversationId,
+      reply: replyText,
+      response: replyText,
+      engine,
+      model: currentModel,
+      fallbackUsed: isFallback,
+      providerError,
+    };
+  }
+
+  /**
+   * Approves or rejects a pending sensitive operation.
+   */
+  public async handleApproval(params: {
+    pendingActionId: string;
+    organizationId: string;
+    userId: string;
+    decision: 'APPROVE' | 'REJECT';
+  }): Promise<{ success: boolean; status: string; result?: any; error?: string }> {
+    const { pendingActionId, organizationId, userId, decision } = params;
+
+    const actionRes = await query(
+      `
+      SELECT * FROM public.ai_pending_actions
+      WHERE id = $1 AND organization_id = $2;
+      `,
+      [pendingActionId, organizationId]
+    );
+
+    if (actionRes.rowCount === 0) {
+      return { success: false, status: 'NOT_FOUND', error: 'Pending action not found in organization.' };
+    }
+
+    const action = actionRes.rows[0];
+
+    if (action.status !== 'PENDING_APPROVAL') {
+      return {
+        success: false,
+        status: action.status,
+        error: `Action has already been evaluated (Current status: ${action.status}).`,
+      };
+    }
+
+    if (decision === 'REJECT') {
+      await query(
+        `UPDATE public.ai_pending_actions SET status = 'REJECTED', updated_at = timezone('utc', now()) WHERE id = $1;`,
+        [pendingActionId]
+      );
+
+      await logAudit({
+        organizationId,
+        userId,
+        action: 'AI_MANAGER_ACTION_REJECTED',
+        resourceType: 'AI_PENDING_ACTION',
+        resourceId: pendingActionId,
+        details: { toolName: action.tool_name },
+      });
+
+      return { success: true, status: 'REJECTED' };
+    }
+
+    // Approved: Execute tool with approved flag
+    const rawParams = action.tool_params || {};
+    const parsedParams = typeof rawParams === 'string' ? JSON.parse(rawParams) : rawParams;
+
+    const result = await aiToolsService.executeTool(
+      action.tool_name,
+      parsedParams,
+      {
+        organizationId,
+        userId,
+        conversationId: action.conversation_id,
+        approved: true,
+        pendingActionId,
+      }
+    );
+
+    if (result.success) {
+      await query(
+        `
+        UPDATE public.ai_pending_actions
+        SET status = 'EXECUTED', execution_result = $1, executed_at = timezone('utc', now()), updated_at = timezone('utc', now())
+        WHERE id = $2;
+        `,
+        [JSON.stringify(result.data || {}), pendingActionId]
+      );
+
+      // Record confirmation message in conversation
+      await query(
+        `
+        INSERT INTO public.ai_messages (
+          conversation_id, organization_id, role, content
+        ) VALUES ($1, $2, 'assistant', $3);
+        `,
+        [
+          action.conversation_id,
+          organizationId,
+          `Action "${action.tool_name}" was approved and executed successfully. Details: ${JSON.stringify(result.data || {})}`,
+        ]
+      );
+
+      return { success: true, status: 'EXECUTED', result: result.data };
+    } else {
+      await query(
+        `
+        UPDATE public.ai_pending_actions
+        SET status = 'FAILED', error_message = $1, updated_at = timezone('utc', now())
+        WHERE id = $2;
+        `,
+        [result.error || 'Execution failed', pendingActionId]
+      );
+
+      return { success: false, status: 'FAILED', error: result.error };
+    }
+  }
+
+  /**
+   * Retrieves conversation history.
+   */
+  public async getHistory(organizationId: string, conversationId?: string) {
+    if (conversationId) {
+      const messagesRes = await query(
+        `
+        SELECT id, role, content, tool_calls, metadata, created_at
+        FROM public.ai_messages
+        WHERE conversation_id = $1 AND organization_id = $2
+        ORDER BY created_at ASC;
+        `,
+        [conversationId, organizationId]
+      );
+      return { messages: messagesRes.rows };
+    }
+
+    const convsRes = await query(
+      `
+      SELECT id, title, status, updated_at, created_at
+      FROM public.ai_conversations
+      WHERE organization_id = $1
+      ORDER BY updated_at DESC
+      LIMIT 10;
+      `,
+      [organizationId]
+    );
+
+    return { conversations: convsRes.rows };
+  }
+}
+
+export const aiManagerService = new AiManagerService();

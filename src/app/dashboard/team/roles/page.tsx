@@ -151,7 +151,7 @@ export default function RolesPage() {
             </div>
 
             <table className="w-full text-xs text-left">
-              <thead className="bg-zinc-950/60 text-stone-500 border-b border-[#EBE6DC] text-[10px] uppercase font-semibold">
+              <thead className="bg-[#FAF7F2] text-stone-600 border-b border-[#EBE6DC] text-[10px] uppercase font-semibold">
                 <tr>
                   <th className="py-2.5 px-4 w-1/3">Permission</th>
                   {roles.map((r) => (

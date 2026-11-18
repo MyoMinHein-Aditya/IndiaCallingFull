@@ -2,10 +2,12 @@ import jwt from 'jsonwebtoken';
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '../db/db';
 import { UserRole, Permission, hasPermission } from './rbac';
+import { logServerError } from '../utils/structuredLogger';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
 const SESSION_SECRET =
   process.env.SESSION_SECRET ||
+  process.env.JWT_SECRET ||
   'e7bf6329d47913cf58bb033501a34316fa9c84e1b8b21c43d7890b3aef192b45';
 
 export interface SessionTokenPayload {
@@ -54,14 +56,16 @@ export function signSessionToken(payload: SessionTokenPayload): string {
 export function verifySessionToken(token: string): SessionTokenPayload | null {
   try {
     return jwt.verify(token, SESSION_SECRET) as SessionTokenPayload;
-  } catch (err) {
+  } catch {
     return null;
   }
 }
 
-export async function getAuthContext(
-  req: NextRequest
-): Promise<AuthContext | null> {
+export type AuthLookupResult =
+  | { success: true; auth: AuthContext }
+  | { success: false; reason: 'NO_TOKEN' | 'INVALID_TOKEN' | 'NOT_FOUND' | 'INACTIVE' | 'DB_ERROR'; error?: string };
+
+export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupResult> {
   // Check cookie first, then Bearer token
   let token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) {
@@ -72,13 +76,13 @@ export async function getAuthContext(
   }
 
   if (!token) {
-    return null;
+    return { success: false, reason: 'NO_TOKEN' };
   }
 
   const decoded = verifySessionToken(token);
 
   if (!decoded || !decoded.userId || !decoded.organizationId) {
-    return null;
+    return { success: false, reason: 'INVALID_TOKEN' };
   }
 
   // Validate directly against persistent database to guarantee fresh tenant context
@@ -119,51 +123,144 @@ export async function getAuthContext(
     );
 
     if (res.rowCount === 0) {
-      return null;
+      return { success: false, reason: 'NOT_FOUND' };
     }
 
     const row = res.rows[0];
 
     if (!row.user_active || !row.org_active || !row.member_active) {
-      return null;
+      return { success: false, reason: 'INACTIVE' };
     }
 
     return {
-      user: {
-        id: row.user_id,
-        email: row.email,
-        fullName: row.full_name,
-        phone: row.phone,
-        createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
-        isActive: Boolean(row.user_active),
-      },
-      organization: {
-        id: row.org_id,
-        name: row.org_name,
-        legalName: row.org_legal_name || row.org_name,
-        slug: row.org_slug,
-        industry: row.org_industry,
-        displayName: row.org_display_name,
-        logoUrl: row.org_logo_url || undefined,
-        telephonyRatePerMin: parseFloat(row.telephony_rate_per_min),
-        balanceInr: parseFloat(row.balance_inr),
-        reservedBalanceInr: parseFloat(row.reserved_balance_inr),
-        businessProfile: row.business_profile || {},
-        createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
-        isActive: Boolean(row.org_active),
-      },
-      membership: {
-        role: row.member_role as UserRole,
-        permissions: Array.isArray(row.member_permissions)
-          ? row.member_permissions
-          : [],
-        joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
+      success: true,
+      auth: {
+        user: {
+          id: row.user_id,
+          email: row.email,
+          fullName: row.full_name,
+          phone: row.phone,
+          createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
+          isActive: Boolean(row.user_active),
+        },
+        organization: {
+          id: row.org_id,
+          name: row.org_name,
+          legalName: row.org_legal_name || row.org_name,
+          slug: row.org_slug,
+          industry: row.org_industry,
+          displayName: row.org_display_name,
+          logoUrl: row.org_logo_url || undefined,
+          telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '3.50'),
+          balanceInr: parseFloat(row.balance_inr || '0'),
+          reservedBalanceInr: parseFloat(row.reserved_balance_inr || '0'),
+          businessProfile: row.business_profile || {},
+          createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
+          isActive: Boolean(row.org_active),
+        },
+        membership: {
+          role: row.member_role as UserRole,
+          permissions: Array.isArray(row.member_permissions)
+            ? row.member_permissions
+            : [],
+          joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
+        },
       },
     };
-  } catch (dbErr) {
-    console.error('getAuthContext query error:', dbErr);
-    return null;
+  } catch (dbErr: any) {
+    // If the extended query failed (e.g. missing optional column on cloud PostgreSQL), attempt core guaranteed fallback
+    console.warn('[auth] Extended context query failed, attempting core fallback:', dbErr?.message || dbErr);
+    try {
+      const fallbackRes = await query(
+        `
+        SELECT 
+          u.id AS user_id,
+          u.email,
+          u.full_name,
+          u.phone,
+          u.is_active AS user_active,
+          u.created_at AS user_created_at,
+          o.id AS org_id,
+          o.name AS org_name,
+          o.slug AS org_slug,
+          o.industry AS org_industry,
+          o.is_active AS org_active,
+          o.created_at AS org_created_at,
+          om.role AS member_role,
+          om.is_active AS member_active,
+          om.created_at AS member_joined_at
+        FROM public.users u
+        JOIN public.organization_members om ON om.user_id = u.id AND om.organization_id = $2
+        JOIN public.organizations o ON o.id = om.organization_id
+        WHERE u.id = $1
+        LIMIT 1;
+        `,
+        [decoded.userId, decoded.organizationId]
+      );
+
+      if (fallbackRes.rowCount === 0) {
+        return { success: false, reason: 'NOT_FOUND' };
+      }
+
+      const row = fallbackRes.rows[0];
+
+      if (!row.user_active || !row.org_active || !row.member_active) {
+        return { success: false, reason: 'INACTIVE' };
+      }
+
+      return {
+        success: true,
+        auth: {
+          user: {
+            id: row.user_id,
+            email: row.email,
+            fullName: row.full_name,
+            phone: row.phone,
+            createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
+            isActive: Boolean(row.user_active),
+          },
+          organization: {
+            id: row.org_id,
+            name: row.org_name,
+            legalName: row.org_name,
+            slug: row.org_slug,
+            industry: row.org_industry || 'Commercial Services',
+            displayName: row.org_name,
+            logoUrl: undefined,
+            telephonyRatePerMin: 3.50,
+            balanceInr: 0,
+            reservedBalanceInr: 0,
+            businessProfile: {},
+            createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
+            isActive: Boolean(row.org_active),
+          },
+          membership: {
+            role: row.member_role as UserRole,
+            permissions: [],
+            joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
+          },
+        },
+      };
+    } catch (fallbackErr: any) {
+      logServerError(
+        {
+          route: req.nextUrl?.pathname || '/api',
+          method: req.method,
+          category: 'DATABASE',
+          errorCode: 'AUTH_DB_UNAVAILABLE',
+          message: fallbackErr?.message || 'Database connection error during auth verification',
+          details: { userId: decoded.userId, orgId: decoded.organizationId },
+        },
+        fallbackErr
+      );
+      return { success: false, reason: 'DB_ERROR', error: fallbackErr?.message || 'Database connection error' };
+    }
   }
+}
+
+export async function getAuthContext(req: NextRequest): Promise<AuthContext | null> {
+  const result = await resolveAuthContext(req);
+  return result.success ? result.auth : null;
 }
 
 export async function requireAuth(
@@ -173,21 +270,36 @@ export async function requireAuth(
   | { auth: AuthContext; error?: never }
   | { auth?: never; error: NextResponse }
 > {
-  const auth = await getAuthContext(req);
+  const result = await resolveAuthContext(req);
 
-  if (!auth) {
+  if (!result.success) {
+    if (result.reason === 'DB_ERROR') {
+      // Do NOT purge the user session cookie on transient database errors or serverless pool reconnection
+      return {
+        error: NextResponse.json(
+          { error: 'Database Unavailable', message: 'Unable to reach PostgreSQL database. Please retry in a few moments.' },
+          { status: 503 }
+        ),
+      };
+    }
+
     const errorRes = NextResponse.json(
-      { error: 'Unauthorized', message: 'Authentication required' },
-      { status: 401 }
+      {
+        error: result.reason === 'INACTIVE' ? 'Account Inactive' : 'Unauthorized',
+        message: result.reason === 'INACTIVE' ? 'User or organization account is deactivated' : 'Authentication required',
+      },
+      { status: result.reason === 'INACTIVE' ? 403 : 401 }
     );
-    // Explicitly purge invalid or expired session cookie to terminate client ping-pong loops
-    if (req.cookies.has(SESSION_COOKIE_NAME)) {
+
+    // Only purge session cookie if the token itself is invalid/tampered or user explicitly deactivated
+    if (req.cookies.has(SESSION_COOKIE_NAME) && (result.reason === 'INVALID_TOKEN' || result.reason === 'INACTIVE')) {
       errorRes.cookies.delete(SESSION_COOKIE_NAME);
     }
-    return {
-      error: errorRes,
-    };
+
+    return { error: errorRes };
   }
+
+  const { auth } = result;
 
   if (
     requiredPermission &&
@@ -220,6 +332,26 @@ export class AuthenticationError extends Error {
   }
 }
 
+export function getAuthErrorStatus(err: any): number | null {
+  if (err?.statusCode && [400, 401, 403, 404, 503].includes(err.statusCode)) {
+    return err.statusCode;
+  }
+  if (err?.name === 'AuthenticationError') {
+    return err.statusCode || 401;
+  }
+  const msg = (err?.message || '').toLowerCase();
+  if (msg.includes('authentication required') || msg.includes('unauthorized') || msg.includes('session')) {
+    return 401;
+  }
+  if (msg.includes('forbidden') || msg.includes('insufficient permission')) {
+    return 403;
+  }
+  if (msg.includes('database unavailable')) {
+    return 503;
+  }
+  return null;
+}
+
 export async function requireSession(
   req: NextRequest,
   requiredPermission?: Permission
@@ -227,7 +359,7 @@ export async function requireSession(
   const result = await requireAuth(req, requiredPermission);
   if (result.error) {
     const status = result.error.status;
-    const msg = status === 403 ? 'Forbidden' : 'Authentication required';
+    const msg = status === 403 ? 'Forbidden' : status === 503 ? 'Database Unavailable' : 'Authentication required';
     throw new AuthenticationError(msg, status);
   }
   const { auth } = result;

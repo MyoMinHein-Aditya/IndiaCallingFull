@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { campaignService } from '@/lib/services/campaignService';
+import { leadService } from '@/lib/services/leadService';
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
@@ -12,18 +13,31 @@ export async function GET(
   try {
     const session = await requireSession(request);
     const { id: campaignId } = await params;
+    const { searchParams } = new URL(request.url);
+
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
+    const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
+
+    const countRes = await db.query(
+      `SELECT COUNT(*)::int as total FROM public.leads WHERE campaign_id = $1 AND organization_id = $2`,
+      [campaignId, session.organizationId]
+    );
+    const total = countRes.rows[0]?.total || 0;
 
     const res = await db.query(
-      `SELECT id, full_name, phone_e164, email, status, qualification_status,
-              consent_status, call_attempts, last_dispatched_at, source, created_at
+      `SELECT id, organization_id, campaign_id, full_name, phone_e164, email, status, qualification_status,
+              consent_status, call_attempts, last_dispatched_at, source,
+              notes, custom_message, dynamic_variables, metadata, created_at, updated_at
        FROM public.leads
        WHERE campaign_id = $1 AND organization_id = $2
-       ORDER BY created_at DESC`,
-      [campaignId, session.organizationId]
+       ORDER BY created_at DESC
+       LIMIT $3 OFFSET $4`,
+      [campaignId, session.organizationId, limit, offset]
     );
 
     return NextResponse.json({
       success: true,
+      total,
       leads: res.rows.map((lead) => ({
         ...lead,
         maskedPhone: telecomCompliance.maskPhone(lead.phone_e164),
@@ -50,10 +64,54 @@ export async function POST(
     }
 
     const body = await request.json().catch(() => ({}));
+
+    // Support Excel (.xlsx / .xls) bulk import directly in campaign leads route
+    const excelData = body.base64File || body.fileContent || body.excelContent || body.workbook;
+    if (excelData) {
+      const excelResult = await leadService.importLeadsFromWorkbook(
+        session.organizationId,
+        excelData,
+        {
+          campaignId,
+          confirmConsent: Boolean(body.confirmConsent ?? true),
+          consentSource: body.consentSource || 'CAMPAIGN_EXCEL_IMPORT',
+          skipDuplicates: body.skipDuplicates !== false,
+          source: body.source || 'CAMPAIGN_EXCEL_IMPORT',
+        },
+        session.userId
+      );
+
+      return NextResponse.json({
+        success: true,
+        ...excelResult,
+      });
+    }
+
+    // Support CSV bulk import directly in campaign leads route
+    if (body.csvContent) {
+      const csvResult = await leadService.importLeadsFromCsv(
+        session.organizationId,
+        body.csvContent,
+        {
+          campaignId,
+          confirmConsent: Boolean(body.confirmConsent ?? true),
+          consentSource: body.consentSource || 'CAMPAIGN_CSV_IMPORT',
+          skipDuplicates: body.skipDuplicates !== false,
+          source: body.source || 'CAMPAIGN_CSV_IMPORT',
+        },
+        session.userId
+      );
+
+      return NextResponse.json({
+        success: true,
+        ...csvResult,
+      });
+    }
+
     const { leadIds = [] } = body;
 
     if (!Array.isArray(leadIds) || leadIds.length === 0) {
-      return NextResponse.json({ error: 'leadIds array is required' }, { status: 400 });
+      return NextResponse.json({ error: 'leadIds array or csvContent is required' }, { status: 400 });
     }
 
     const result = await campaignService.assignLeads(
