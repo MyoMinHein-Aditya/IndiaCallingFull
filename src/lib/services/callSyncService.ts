@@ -575,6 +575,17 @@ export class CallSyncService {
       }
     }
 
+    // 16. Downstream AI Lead Generation (Module 2) - Non-blocking
+    if (transcriptText) {
+      import('./aiLeadAnalysisService')
+        .then(({ aiLeadAnalysisService }) => {
+          aiLeadAnalysisService.analyzeCallTranscript(call.id).catch((err) => {
+            console.warn('[CallSyncService] Downstream AI Lead Analysis notice:', err.message);
+          });
+        })
+        .catch(() => {});
+    }
+
     return {
       success: true,
       callId: call.id,

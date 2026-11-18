@@ -165,7 +165,7 @@ export async function GET(
 
   <div class="header">
     <div>
-      <div class="logo">INDIA CALLING</div>
+      <div class="logo"><span style="color: #FF6A00;">IndiaCalling</span><span style="color: #00C853;">.ai</span></div>
       <div style="color: #6b7280; font-size: 11px;">Enterprise Voice AI Platform</div>
       <div style="margin-top: 4px; font-size: 11px; font-weight: 600; color: #b91c1c;">GSTIN: DEMO-NOT-REGISTERED</div>
       <div style="font-size: 11px; color: #6b7280;">Tax Mode: Demonstration Only</div>
@@ -191,7 +191,7 @@ export async function GET(
       <div class="title">Demo Invoice Details</div>
       <div><strong>Issue Date:</strong> ${issueDate}</div>
       <div><strong>Billing Period:</strong> ${periodStart} – ${periodEnd}</div>
-      <div><strong>Pricing Rate:</strong> ₹3.50 per billable minute</div>
+      <div><strong>Pricing Rate:</strong> Starting at ₹5/min</div>
       <div><strong>Rounding Rule:</strong> MAX(1, CEIL(duration / 60))</div>
     </div>
   </div>
@@ -212,9 +212,9 @@ export async function GET(
               .map(
                 (item: any) => `
         <tr>
-          <td><strong>${item.description}</strong></td>
+          <td><strong>${item.description || 'Call Duration Charges'}</strong></td>
           <td class="text-right">${item.units || '-'}</td>
-          <td class="text-right">₹3.50/min</td>
+          <td class="text-right">₹5.00/min</td>
           <td class="text-right">₹${parseFloat(item.amountInr || '0').toFixed(2)}</td>
         </tr>`
               )
@@ -222,11 +222,11 @@ export async function GET(
           : `
         <tr>
           <td>
-            <strong>Demonstration Voice AI Telephony Execution</strong>
+            <strong>Call Duration Charges</strong>
             <div style="color: #6b7280; font-size: 10px;">${inv.total_calls} calls processed (${inv.billable_minutes} billable minutes)</div>
           </td>
           <td class="text-right">${inv.billable_minutes} mins</td>
-          <td class="text-right">₹3.50/min</td>
+          <td class="text-right">₹5.00/min</td>
           <td class="text-right">₹${subtotal.toFixed(2)}</td>
         </tr>`
       }

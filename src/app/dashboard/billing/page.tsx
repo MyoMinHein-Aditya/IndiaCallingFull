@@ -367,7 +367,7 @@ export default function BillingPage() {
               <div>
                 <span className="font-bold text-[#292524]">Strict Usage-Based Pricing Transparency: </span>
                 <span className="text-[#78716C]">
-                  Customer billing rate: <strong>₹3.50 per billable minute</strong> with CEIL rounding (<code>MAX(1, CEIL(sec / 60))</code>). Slicing or distributing calls across multiple Main Agents and Sub-Agents carries <strong>zero additional multiplier</strong>.
+                  Customer billing rate: <strong>Starting at ₹5/min</strong> (₹5.00 per billable minute) with CEIL rounding (<code>MAX(1, CEIL(sec / 60))</code>). Slicing or distributing calls across multiple Main Agents and Sub-Agents carries <strong>zero additional multiplier</strong>.
                 </span>
               </div>
             </div>
@@ -825,7 +825,7 @@ export default function BillingPage() {
                       <FileText className="w-4 h-4 text-[#FF6A00]" />
                       Demo Invoice Generator
                     </h3>
-                    <p className="text-[11px] text-[#78716C] mt-0.5">Calculated using verified ₹3.50/min ceiling rule</p>
+                    <p className="text-[11px] text-[#78716C] mt-0.5">Calculated using verified ₹5.00/min ceiling rule</p>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
                     Formula Verified
@@ -850,7 +850,7 @@ export default function BillingPage() {
                 <div className="mt-4 p-3 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] text-[11px] text-[#78716C] space-y-1">
                   <div className="font-bold text-[#292524]">Mandatory Billing Formula Applied:</div>
                   <div className="font-mono text-[10px] text-[#FF6A00]">billable_minutes = MAX(1, CEIL(sec / 60))</div>
-                  <div className="font-mono text-[10px] text-[#FF6A00]">call_amount = billable_minutes × ₹3.50</div>
+                  <div className="font-mono text-[10px] text-[#FF6A00]">call_amount = billable_minutes × ₹5.00</div>
                   <div className="text-[10px] text-stone-500 pt-1">
                     Based on {demoData?.totalEligibleCalls || 0} eligible call attempts ({demoData?.totalBillableMinutes || 0} billable minutes).
                   </div>

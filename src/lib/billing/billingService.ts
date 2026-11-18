@@ -36,7 +36,10 @@ export interface TaxBreakdownItem {
   amountInr: number;
 }
 
-export const DEFAULT_CUSTOMER_RATE_PER_MIN = 3.50;
+export const BASE_CUSTOMER_RATE_PER_MINUTE = 5.00;
+export const DEFAULT_CUSTOMER_RATE_PER_MIN = 5.00;
+export const HISTORICAL_RATE_PER_MIN = 3.50;
+export const RATE_5_EFFECTIVE_DATE = new Date('2026-11-18T18:00:00+05:30');
 
 export interface FinalizeBillingResult {
   settled: boolean;
@@ -447,7 +450,7 @@ export class BillingService {
 
     if (typeof arg1 === 'number') {
       durationSeconds = arg1;
-      ratePerMin = legacyRate !== undefined ? legacyRate : 3.5;
+      ratePerMin = legacyRate !== undefined ? legacyRate : BASE_CUSTOMER_RATE_PER_MINUTE;
     } else {
       durationSeconds = arg1.durationSeconds;
       actualProviderCost = arg1.actualProviderCost || 0;
@@ -475,9 +478,9 @@ export class BillingService {
     }
 
     // Commercial per-started-minute rounding (1-minute ceiling)
-    // 8s -> 1 min (₹3.50), 35s -> 1 min (₹3.50), 60s -> 1 min (₹3.50), 61s -> 2 min (₹7.00), 120s -> 2 min (₹7.00), 180s -> 3 min (₹10.50)
+    // 8s -> 1 min (₹5.00), 35s -> 1 min (₹5.00), 60s -> 1 min (₹5.00), 61s -> 2 min (₹10.00), 120s -> 2 min (₹10.00), 180s -> 3 min (₹15.00)
     const billableMinutes = Math.max(1, Math.ceil(duration / 60));
-    const effectiveRate = ratePerMin !== undefined ? ratePerMin : DEFAULT_CUSTOMER_RATE_PER_MIN;
+    const effectiveRate = ratePerMin !== undefined ? ratePerMin : BASE_CUSTOMER_RATE_PER_MINUTE;
     const ratePaise = Math.round(effectiveRate * 100);
     const chargePaise = billableMinutes * ratePaise;
     const preTaxSubtotalInr = Number((chargePaise / 100).toFixed(2));
@@ -636,9 +639,19 @@ export class BillingService {
       0
     );
 
-    // Rate: ₹3.50 per billable minute
-    const ratePerMin = 3.5000;
-    const subtotalInr = Number((billableMinutes * ratePerMin).toFixed(2));
+    // Calculate subtotal from call charges respecting historical ₹3.50 vs new ₹5.00 effective rate
+    let calculatedSubtotalPaise = 0;
+    for (const c of calls) {
+      if (c.call_charge_paise && c.call_charge_paise > 0) {
+        calculatedSubtotalPaise += parseInt(c.call_charge_paise, 10);
+      } else {
+        const mins = c.billable_minutes || (c.duration_seconds > 0 ? Math.max(1, Math.ceil(c.duration_seconds / 60)) : 1);
+        const rate = c.rate_per_minute ? parseFloat(c.rate_per_minute) : (new Date(c.start_time || c.created_at) < RATE_5_EFFECTIVE_DATE ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE);
+        calculatedSubtotalPaise += mins * Math.round(rate * 100);
+      }
+    }
+
+    const subtotalInr = Number((calculatedSubtotalPaise / 100).toFixed(2));
     const taxRatePercent = pricing.taxRatePercent;
     const taxInr = taxRatePercent > 0 ? Number((subtotalInr * (taxRatePercent / 100)).toFixed(2)) : 0;
     const totalAmountInr = Number((subtotalInr + taxInr).toFixed(2));
@@ -675,9 +688,9 @@ export class BillingService {
 
     const itemizedCharges = [
       {
-        description: 'India Calling Voice Telephony Usage (₹3.50/min, 1-min ceiling)',
+        description: 'Call Duration Charges',
         units: `${billableMinutes} billable mins (${totalCalls} accepted calls, ${noAnswerCalls} no-answer attempts)`,
-        rateInr: ratePerMin,
+        rateInr: Number((subtotalInr / Math.max(1, billableMinutes)).toFixed(2)),
         amountInr: subtotalInr,
       },
       ...calls.map((c) => ({
@@ -687,8 +700,8 @@ export class BillingService {
         status: c.status,
         durationSeconds: c.billing_duration_seconds || c.duration_seconds || 0,
         billableMinutes: c.billable_minutes || 1,
-        rateInr: ratePerMin,
-        amountInr: parseFloat(c.billable_amount_inr || '3.50'),
+        rateInr: c.rate_per_minute ? parseFloat(c.rate_per_minute) : BASE_CUSTOMER_RATE_PER_MINUTE,
+        amountInr: parseFloat(c.billable_amount_inr || String(c.call_charge_paise ? c.call_charge_paise / 100 : BASE_CUSTOMER_RATE_PER_MINUTE)),
       })),
     ];
 
@@ -699,7 +712,7 @@ export class BillingService {
       billingCycle: cycle,
       paymentTermsDays: pricing.paymentTermsDays,
       gracePeriodDays: pricing.gracePeriodDays,
-      ratePerMinute: ratePerMin,
+      ratePerMinute: Number((subtotalInr / Math.max(1, billableMinutes)).toFixed(2)),
       acceptedCallCount: totalCalls,
       noAnswerCallCount: noAnswerCalls,
       connectedCallCount: connectedCalls,
@@ -1428,13 +1441,20 @@ export class BillingService {
       billableDurationSeconds = bolnaDurationSeconds;
     }
 
-    // 6. Apply Exact Pricing Rule:
-    // Rate: ₹3.50 per billable minute.
+    // 6. Apply Exact Central Pricing Rule (Module 6):
+    // Customer billing rate: ₹5.00 per billable minute ("Starting at ₹5/min").
     // billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
-    // call_charge_paise = billable_minutes * 350
+    // call_charge_paise = billable_minutes * 500
+    // Historical backward compatibility: calls created prior to effective date retain historical ₹3.50 rate
     const billableMinutes = Math.max(1, Math.ceil(billableDurationSeconds / 60));
-    const ratePerMin = 3.5000;
-    const ratePaise = 350;
+    const isHistorical = Boolean(
+      call.created_at &&
+      new Date(call.created_at) < RATE_5_EFFECTIVE_DATE &&
+      call.rate_per_minute &&
+      parseFloat(call.rate_per_minute) === 3.5
+    );
+    const ratePerMin = isHistorical ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE;
+    const ratePaise = Math.round(ratePerMin * 100);
     const callChargePaise = billableMinutes * ratePaise;
     const subtotalPaise = callChargePaise;
 

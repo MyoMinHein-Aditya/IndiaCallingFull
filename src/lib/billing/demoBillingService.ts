@@ -49,15 +49,15 @@ export interface DemoPayment {
 
 export class DemoBillingService {
   /**
-   * Calculates billable minutes and charge per call using exact ₹3.50 / minute ceiling rule.
+   * Calculates billable minutes and charge per call using exact ₹5.00 / minute ceiling rule ("Starting at ₹5/min").
    * Formula:
    * billable_minutes = MAX(1, CEIL(duration_seconds / 60))
-   * call_charge = billable_minutes * 3.50
+   * call_charge = billable_minutes * 5.00
    */
   public calculateCallCharge(durationSeconds: number): { billableMinutes: number; amountInr: number } {
     const sec = Math.max(0, Math.floor(Number(durationSeconds) || 0));
     const billableMinutes = Math.max(1, Math.ceil(sec / 60));
-    const amountInr = Number(((billableMinutes * 350) / 100).toFixed(2));
+    const amountInr = Number(((billableMinutes * 500) / 100).toFixed(2));
     return { billableMinutes, amountInr };
   }
 
@@ -95,7 +95,7 @@ export class DemoBillingService {
       // Illustrative sample figures if organization has zero calls
       totalCalls = 12;
       totalBillableMinutes = 24;
-      totalSubtotalInr = Number(((24 * 350) / 100).toFixed(2)); // ₹84.00
+      totalSubtotalInr = Number(((24 * 500) / 100).toFixed(2)); // ₹120.00
     }
 
     totalSubtotalInr = Number(totalSubtotalInr.toFixed(2));
@@ -260,7 +260,7 @@ export class DemoBillingService {
       // Realistic illustrative sample call volume
       totalCalls = 10;
       totalBillableMinutes = 20;
-      subtotalInr = Number(((20 * 350) / 100).toFixed(2)); // ₹70.00
+      subtotalInr = Number(((20 * 500) / 100).toFixed(2)); // ₹100.00
     }
 
     subtotalInr = Number(subtotalInr.toFixed(2));
@@ -276,7 +276,7 @@ export class DemoBillingService {
 
     const itemized = [
       {
-        description: `Voice AI Platform Telephony Execution (${totalBillableMinutes} billable minutes @ ₹3.50/min)`,
+        description: `Call Duration Charges (${totalBillableMinutes} billable minutes @ ₹5.00/min)`,
         units: `${totalBillableMinutes} mins`,
         amountInr: subtotalInr,
       },
