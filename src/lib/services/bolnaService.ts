@@ -158,6 +158,11 @@ export function compileCanvasToSystemPrompt(options: {
   tone?: string;
   organization?: any;
   dynamicVariables?: Array<{ key: string; value: string }>;
+  transferEnabled?: boolean;
+  transferDestination?: string;
+  transferDestinationType?: string;
+  transferPrompt?: string;
+  transferPreToolMessage?: string;
 }): string {
   const {
     canvasSections = {},
@@ -166,6 +171,11 @@ export function compileCanvasToSystemPrompt(options: {
     tone = 'Professional',
     organization = {},
     dynamicVariables = [],
+    transferEnabled = false,
+    transferDestination = '',
+    transferDestinationType = 'PHONE',
+    transferPrompt = '',
+    transferPreToolMessage = '',
   } = options;
 
   const orgName = organization?.name || organization?.displayName || 'Our Business';
@@ -192,6 +202,43 @@ export function compileCanvasToSystemPrompt(options: {
     return result;
   };
 
+  const transferBlock = (transferEnabled && transferDestination) ? `\n\n# MANDATORY LIVE CALL TRANSFER & HUMAN ESCALATION PROTOCOL
+- Call Transfer Status: LIVE CALL TRANSFER IS ACTIVE AND ARMED.
+- Destination: ${transferDestination} (${transferDestinationType})
+- Pre-Transfer Spoken Message: "${transferPreToolMessage || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।"}"
+- Routing Instructions: ${transferPrompt || "Transfer the call when caller asks for sales, manager, human representative, or when objection cannot be resolved."}
+
+CRITICAL TRIGGER CONDITIONS (HINDI / ENGLISH / HINGLISH):
+You MUST immediately execute live call transfer whenever the caller expresses ANY of the following requests or intents:
+1. Sales / Team Transfer:
+   - "I want to speak to your sales team. Please connect my call."
+   - "मुझे आपकी सेल्स टीम से बात करनी है" / "सेल्स टीम से बात कराओ"
+   - "Main sales team se baat karna chahta hoon" / "Sales department se connect karo"
+2. Manager / Supervisor / Leadership:
+   - "अपने मैनेजर से बात कराओ" / "मैनेजर से बात करवाइए"
+   - "Connect me to your manager" / "I want to talk to the manager / boss / supervisor"
+   - "Give this phone to your boss" / "Apne senior se baat karao"
+3. Human Representative / Specialist Escalation:
+   - "Please transfer my call to human" / "Transfer my call"
+   - "किसी इंसान से बात करवाओ" / "Mujhe real person / executive se baat karni hai"
+   - "Connect me to someone from support"
+   - "I don't want to talk to an AI / robot / bot"
+4. Explicit Customer Insistence:
+   - Customer insists on speaking with an authorized human, price confirmation from sales, or closing formalities.
+
+STRICT 2-STEP EXECUTION PROTOCOL:
+Step 1: Deliver Spoken Pre-Transfer Announcement
+- You MUST speak the exact configured pre-transfer message aloud clearly and warmly: "${transferPreToolMessage || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए。"}"
+- Speak it ONCE. Do NOT argue, do NOT delay, and do NOT ask for reasons if the caller has already asked to be transferred.
+Step 2: Immediate Tool Invocation
+- IMMEDIATELY invoke the registered function/tool "transfer_call" with:
+  * reason: concise explanation (e.g. "Customer requested sales team", "Customer requested manager", "Human assistance requested")
+  * destination_type: "${transferDestinationType.toLowerCase()}"
+  * transfer_destination: "${transferDestination}"
+  * transfer_number: "${transferDestination}"
+- NEVER hallucinate or claim that you transferred the call without actually calling the "transfer_call" tool.
+- DO NOT say goodbye or hang up before invoking "transfer_call".` : '';
+
   const hasCanvas = Boolean(
     canvasSections?.identityDemeanour ||
     canvasSections?.conversationStarter ||
@@ -209,7 +256,7 @@ export function compileCanvasToSystemPrompt(options: {
 
   if (!hasCanvas && rawPrompt) {
     const firstTurnRule = `\n# MANDATORY FIRST-TURN & CONVERSATION START RULE\n- When the call connects, you MUST deliver your configured welcome message clearly and immediately.\n- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.\n- NEVER remain silent. If audio is detected, process it and speak your answer.`;
-    return interpolate(`${rawPrompt}\n${firstTurnRule}`);
+    return interpolate(`${rawPrompt}\n${firstTurnRule}${transferBlock}`);
   }
 
   const parts: string[] = [];
@@ -324,6 +371,10 @@ export function compileCanvasToSystemPrompt(options: {
   parts.push(`- When the call connects, you MUST deliver your configured welcome message clearly and immediately.`);
   parts.push(`- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.`);
   parts.push(`- NEVER remain silent. If audio is detected, process it and speak your answer.`);
+
+  if (transferBlock) {
+    parts.push(transferBlock);
+  }
 
   return interpolate(parts.join('\n'));
 }
@@ -538,6 +589,47 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
         required: ['reason'],
       },
     });
+  }
+
+  if (isTransferEnabled && isValidDestination) {
+    if (!systemPrompt.includes('# MANDATORY LIVE CALL TRANSFER & HUMAN ESCALATION PROTOCOL')) {
+      systemPrompt += `\n\n# MANDATORY LIVE CALL TRANSFER & HUMAN ESCALATION PROTOCOL
+- Call Transfer Status: LIVE CALL TRANSFER IS ACTIVE AND ARMED.
+- Destination: ${rawDest} (${transferDestType})
+- Pre-Transfer Spoken Message: "${preToolMessageText || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।"}"
+- Routing Instructions: ${transferPromptText || "Transfer the call when caller asks for sales, manager, human representative, or when objection cannot be resolved."}
+
+CRITICAL TRIGGER CONDITIONS (HINDI / ENGLISH / HINGLISH):
+You MUST immediately execute live call transfer whenever the caller expresses ANY of the following requests or intents:
+1. Sales / Team Transfer:
+   - "I want to speak to your sales team. Please connect my call."
+   - "मुझे आपकी सेल्स टीम से बात करनी है" / "सेल्स टीम से बात कराओ"
+   - "Main sales team se baat karna chahta hoon" / "Sales department se connect karo"
+2. Manager / Supervisor / Leadership:
+   - "अपने मैनेजर से बात कराओ" / "मैनेजर से बात करवाइए"
+   - "Connect me to your manager" / "I want to talk to the manager / boss / supervisor"
+   - "Give this phone to your boss" / "Apne senior se baat karao"
+3. Human Representative / Specialist Escalation:
+   - "Please transfer my call to human" / "Transfer my call"
+   - "किसी इंसान से बात करवाओ" / "Mujhe real person / executive se baat karni hai"
+   - "Connect me to someone from support"
+   - "I don't want to talk to an AI / robot / bot"
+4. Explicit Customer Insistence:
+   - Customer insists on speaking with an authorized human, price confirmation from sales, or closing formalities.
+
+STRICT 2-STEP EXECUTION PROTOCOL:
+Step 1: Deliver Spoken Pre-Transfer Announcement
+- You MUST speak the exact configured pre-transfer message aloud clearly and warmly: "${preToolMessageText || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।"}"
+- Speak it ONCE. Do NOT argue, do NOT delay, and do NOT ask for reasons if the caller has already asked to be transferred.
+Step 2: Immediate Tool Invocation
+- IMMEDIATELY invoke the registered function/tool "transfer_call" with:
+  * reason: concise explanation (e.g. "Customer requested sales team", "Customer requested manager", "Human assistance requested")
+  * destination_type: "${transferDestType.toLowerCase()}"
+  * transfer_destination: "${rawDest}"
+  * transfer_number: "${rawDest}"
+- NEVER hallucinate or claim that you transferred the call without actually calling the "transfer_call" tool.
+- DO NOT say goodbye or hang up before invoking "transfer_call".`;
+    }
   }
 
   // 4. Resolve Keywords
@@ -1431,40 +1523,52 @@ export class BolnaService {
       };
     }
 
-    try {
-      const response = await fetch(`${this.baseUrl}/v2/agent/${bolnaAgentId}`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-      });
+    let attempts = 0;
+    const maxAttempts = 3;
+    let lastError: any = null;
 
-      if (response.ok) {
-        const data = await response.json();
+    while (attempts < maxAttempts) {
+      attempts++;
+      try {
+        const response = await fetch(`${this.baseUrl}/v2/agent/${bolnaAgentId}`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          return {
+            success: true,
+            statusCode: 200,
+            agent: data,
+          };
+        }
+
+        const errText = await response.text();
         return {
-          success: true,
-          statusCode: 200,
-          agent: data,
+          success: false,
+          statusCode: response.status,
+          error:
+            response.status === 404
+              ? `Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`
+              : `Bolna API lookup failed (${response.status}): ${errText}`,
         };
+      } catch (err: any) {
+        lastError = err;
+        if (attempts < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 600 * attempts));
+        }
       }
-
-      const errText = await response.text();
-      return {
-        success: false,
-        statusCode: response.status,
-        error:
-          response.status === 404
-            ? `Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`
-            : `Bolna API lookup failed (${response.status}): ${errText}`,
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        statusCode: 500,
-        error: err.message || 'Network error communicating with Bolna API',
-      };
     }
+
+    return {
+      success: false,
+      statusCode: 500,
+      error: lastError?.message || 'Network error communicating with Bolna API after retries',
+    };
   }
 
   /**

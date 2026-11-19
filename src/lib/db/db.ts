@@ -156,7 +156,47 @@ async function ensureSchemaOnce(): Promise<void> {
 
   globalForDb.__dbSchemaPromise = (async () => {
     try {
-      // 1. Fast check: If agent_versions exists, schema is already initialized
+      // 1. Core Guaranteed Self-Healing DDL (Always executed idempotently on startup)
+      const coreGuaranteedDdl = [
+        `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN DEFAULT FALSE;`,
+        `CREATE TABLE IF NOT EXISTS public.platform_admins (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+          role VARCHAR(50) DEFAULT 'SUPER_ADMIN',
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.super_admin_audit_logs (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          actor_user_id VARCHAR(100) NOT NULL,
+          action VARCHAR(100) NOT NULL,
+          target_organization_id VARCHAR(100),
+          reason TEXT,
+          metadata JSONB DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS suspended_by VARCHAR(100);`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS resumed_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS resumed_by VARCHAR(100);`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deactivated_by VARCHAR(100);`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deactivation_reason TEXT;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(100);`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deletion_reason TEXT;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS calling_suspended BOOLEAN DEFAULT FALSE;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS suspension_reason TEXT;`,
+      ];
+
+      for (const stmt of coreGuaranteedDdl) {
+        try {
+          await pool.query(stmt);
+        } catch {
+          // safe skip
+        }
+      }
+
+      // Fast check: If agent_versions exists, remaining extended schema is already initialized
       const checkRes = await pool.query(
         "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions' LIMIT 1;"
       );
@@ -196,24 +236,51 @@ async function ensureSchemaOnce(): Promise<void> {
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           invoice_number VARCHAR(100) NOT NULL UNIQUE,
           organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          period_start TIMESTAMPTZ NOT NULL,
-          period_end TIMESTAMPTZ NOT NULL,
-          taxable_amount_inr NUMERIC(12, 2) NOT NULL,
+          billing_period_start TIMESTAMPTZ,
+          billing_period_end TIMESTAMPTZ,
+          period_start TIMESTAMPTZ,
+          period_end TIMESTAMPTZ,
+          total_calls INT DEFAULT 0,
+          call_count INT DEFAULT 0,
+          billable_minutes INT NOT NULL DEFAULT 0,
+          subtotal_inr NUMERIC(12, 2) DEFAULT 0.00,
+          taxable_amount_inr NUMERIC(12, 2) DEFAULT 0.00,
           tax_rate_percent NUMERIC(5, 2) NOT NULL DEFAULT 18.00,
-          tax_amount_inr NUMERIC(12, 2) NOT NULL,
-          cgst_amount_inr NUMERIC(12, 2) NOT NULL,
-          sgst_amount_inr NUMERIC(12, 2) NOT NULL,
+          tax_inr NUMERIC(12, 2) DEFAULT 0.00,
+          tax_amount_inr NUMERIC(12, 2) DEFAULT 0.00,
+          cgst_amount_inr NUMERIC(12, 2) DEFAULT 0.00,
+          cgst_inr NUMERIC(12, 2) DEFAULT 0.00,
+          sgst_amount_inr NUMERIC(12, 2) DEFAULT 0.00,
+          sgst_inr NUMERIC(12, 2) DEFAULT 0.00,
           igst_amount_inr NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+          igst_inr NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
           total_amount_inr NUMERIC(12, 2) NOT NULL,
-          billable_minutes INT NOT NULL,
-          call_count INT NOT NULL,
-          status VARCHAR(50) NOT NULL DEFAULT 'UNPAID',
+          amount_paid_inr NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+          status VARCHAR(50) NOT NULL DEFAULT 'DEMO_ISSUED',
+          itemized_charges JSONB DEFAULT '[]'::jsonb,
           itemized_breakdown JSONB DEFAULT '[]'::jsonb,
           gstin_displayed VARCHAR(50) DEFAULT 'DEMO-NOT-REGISTERED',
           notes TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
         );`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS billing_period_start TIMESTAMPTZ;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS billing_period_end TIMESTAMPTZ;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS period_start TIMESTAMPTZ;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS period_end TIMESTAMPTZ;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS total_calls INT DEFAULT 0;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS call_count INT DEFAULT 0;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS subtotal_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS taxable_amount_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS tax_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS tax_amount_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS cgst_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS sgst_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS igst_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS amount_paid_inr NUMERIC(12, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS itemized_charges JSONB DEFAULT '[]'::jsonb;`,
+        `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS itemized_breakdown JSONB DEFAULT '[]'::jsonb;`,
+
         `CREATE TABLE IF NOT EXISTS public.demo_payments (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           demo_invoice_id VARCHAR(100) REFERENCES public.demo_invoices(id) ON DELETE CASCADE,

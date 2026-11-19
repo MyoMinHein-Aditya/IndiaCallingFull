@@ -18,6 +18,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 
 interface PaymentHistoryItem {
   id: string;
@@ -50,7 +51,18 @@ interface Invoice {
   gracePeriodEnd?: string;
   paidAt?: string;
   paymentReference?: string;
-  itemizedCharges: Array<{ description: string; units: string; amountInr: number }>;
+  itemizedCharges: Array<{
+    description?: string;
+    units?: string;
+    amountInr: number;
+    recipientPhone?: string;
+    callId?: string;
+    durationSeconds?: number;
+    billableMinutes?: number;
+    status?: string;
+    rateInr?: number;
+    executionId?: string;
+  }>;
   payments?: PaymentHistoryItem[];
 }
 
@@ -304,7 +316,7 @@ export default function InvoicesPage() {
                     <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
                       <button
                         onClick={() => openInvoiceDetails(inv)}
-                        className="px-2.5 py-1 rounded bg-stone-100 hover:bg-zinc-700 text-zinc-200 hover:text-stone-900 text-[11px] font-medium transition-colors"
+                        className="px-3 py-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#FAF7F2] text-stone-700 hover:text-stone-900 text-xs font-semibold shadow-2xs transition-all"
                       >
                         View
                       </button>
@@ -312,15 +324,15 @@ export default function InvoicesPage() {
                         href={`/api/billing/invoices/${inv.id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 hover:bg-zinc-700 text-zinc-200 hover:text-stone-900 text-[11px] font-medium transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#FAF7F2] text-stone-700 hover:text-stone-900 text-xs font-semibold shadow-2xs transition-all"
                       >
-                        <Download className="w-3 h-3" />
+                        <Download className="w-3.5 h-3.5 text-[#FF6A00]" />
                         PDF
                       </a>
                       {inv.outstandingBalanceInr > 0 && (
                         <button
                           onClick={() => openPaymentModal(inv)}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-stone-900 text-[11px] font-semibold transition-colors"
+                          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-all"
                         >
                           Settle
                         </button>
@@ -352,55 +364,58 @@ export default function InvoicesPage() {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-6 text-xs text-stone-700">
-              {/* Header Details */}
-              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#EBE6DC]">
+              {/* Header Details with Official IndiaCalling Logo */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-[#EBE6DC]">
                 <div>
-                  <div className="font-bold text-stone-900 text-sm">INDIA CALLING AI SAAS</div>
-                  <div className="text-stone-500 mt-1">Enterprise Voice AI Platform</div>
-                  <div className="text-stone-500">Bengaluru, Karnataka, India</div>
-                  <div className="text-stone-500">GSTIN: 29AABCU9603R1ZM</div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <IndiaCallingLogo size="sm" showBadge={false} />
+                  </div>
+                  <div className="font-bold text-stone-900 text-sm">India Calling Technologies Pvt Ltd</div>
+                  <div className="text-stone-600 text-xs mt-0.5">Enterprise Autonomous Voice AI Platform</div>
+                  <div className="text-stone-500 text-xs">Bengaluru, Karnataka, India • PIN 560001</div>
+                  <div className="text-stone-500 text-xs font-mono mt-0.5">GSTIN: 29AABCU9603R1ZM • SAC: 998413</div>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                   <div className="font-semibold text-stone-900">Billed To:</div>
-                  <div className="text-stone-800 font-medium mt-1">{organization?.name || 'Client Organization'}</div>
-                  <div className="text-stone-500">Industry: {organization?.industry || 'Enterprise'}</div>
-                  <div className="text-stone-500">
-                    Period: {new Date(selectedInvoice.periodStart).toLocaleDateString('en-IN')} – {new Date(selectedInvoice.periodEnd).toLocaleDateString('en-IN')}
+                  <div className="text-stone-900 font-bold text-sm mt-0.5">{organization?.displayName || organization?.name || 'Client Organization'}</div>
+                  <div className="text-stone-600 text-xs">Industry: {organization?.industry || 'Enterprise'}</div>
+                  <div className="text-stone-500 text-xs mt-1">
+                    Billing Period: {new Date(selectedInvoice.periodStart).toLocaleDateString('en-IN')} – {new Date(selectedInvoice.periodEnd).toLocaleDateString('en-IN')}
                   </div>
                 </div>
               </div>
 
               {/* Status and Due Date */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC]">
                 <div>
-                  <span className="text-stone-500 block text-[10px]">Status</span>
-                  <span className={`font-semibold ${
+                  <span className="text-stone-500 block text-[10px] uppercase tracking-wider font-semibold">Status</span>
+                  <span className={`font-bold text-xs inline-flex items-center gap-1 mt-0.5 ${
                     selectedInvoice.status === 'PAID'
-                      ? 'text-emerald-400'
+                      ? 'text-emerald-700'
                       : selectedInvoice.status === 'PARTIALLY_PAID'
-                      ? 'text-amber-400'
+                      ? 'text-amber-700'
                       : selectedInvoice.status === 'OVERDUE'
-                      ? 'text-rose-400'
-                      : 'text-blue-400'
+                      ? 'text-rose-700'
+                      : 'text-blue-700'
                   }`}>
                     {selectedInvoice.status}
                   </span>
                 </div>
                 <div>
-                  <span className="text-stone-500 block text-[10px]">Payment Due</span>
-                  <span className="font-semibold text-stone-900">
+                  <span className="text-stone-500 block text-[10px] uppercase tracking-wider font-semibold">Payment Due</span>
+                  <span className="font-semibold text-stone-900 text-xs mt-0.5 block">
                     {new Date(selectedInvoice.dueDate).toLocaleDateString('en-IN')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-stone-500 block text-[10px]">Amount Settled</span>
-                  <span className="font-semibold text-emerald-400">
+                  <span className="text-stone-500 block text-[10px] uppercase tracking-wider font-semibold">Amount Settled</span>
+                  <span className="font-bold text-emerald-700 text-xs mt-0.5 block">
                     ₹{selectedInvoice.amountPaidInr.toFixed(2)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-stone-500 block text-[10px]">Outstanding</span>
-                  <span className={`font-bold ${selectedInvoice.outstandingBalanceInr > 0 ? 'text-amber-400' : 'text-stone-500'}`}>
+                  <span className="text-stone-500 block text-[10px] uppercase tracking-wider font-semibold">Outstanding</span>
+                  <span className={`font-bold text-xs mt-0.5 block ${selectedInvoice.outstandingBalanceInr > 0 ? 'text-amber-700' : 'text-stone-500'}`}>
                     ₹{selectedInvoice.outstandingBalanceInr.toFixed(2)}
                   </span>
                 </div>
@@ -409,26 +424,45 @@ export default function InvoicesPage() {
               {/* Line Items */}
               <div>
                 <table className="w-full text-left">
-                  <thead className="border-b border-[#EBE6DC] text-stone-500 pb-2">
+                  <thead className="border-b border-[#EBE6DC] text-stone-600 text-xs pb-2 font-semibold">
                     <tr>
-                      <th className="py-2">Description</th>
-                      <th className="py-2 text-right">Units</th>
-                      <th className="py-2 text-right">Amount (INR)</th>
+                      <th className="py-2.5">Description</th>
+                      <th className="py-2.5 text-right">Units</th>
+                      <th className="py-2.5 text-right">Amount (INR)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/40">
+                  <tbody className="divide-y divide-[#EBE6DC]">
                     {selectedInvoice.itemizedCharges.length > 0 ? (
-                      selectedInvoice.itemizedCharges.map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="py-3">
-                            <div className="font-medium text-stone-900">{item.description}</div>
-                          </td>
-                          <td className="py-3 text-right text-stone-500">{item.units || '-'}</td>
-                          <td className="py-3 text-right font-medium text-stone-900">
-                            ₹{parseFloat(String(item.amountInr)).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
+                      selectedInvoice.itemizedCharges.map((item, idx) => {
+                        const description =
+                          item.description ||
+                          (item.recipientPhone
+                            ? `Voice Call to ${item.recipientPhone} (${item.durationSeconds || 0}s duration, ${item.billableMinutes || 1} min billed)`
+                            : item.callId
+                            ? `Voice Call Session (${item.durationSeconds || 0}s, ${item.billableMinutes || 1} min billed)`
+                            : `Voice Telephony Execution Charge`);
+
+                        const units =
+                          item.units ||
+                          (item.billableMinutes ? `${item.billableMinutes} min` : '1 call');
+
+                        return (
+                          <tr key={idx} className="hover:bg-[#FAF7F2]/50 transition-colors">
+                            <td className="py-3">
+                              <div className="font-medium text-stone-900">{description}</div>
+                              {item.recipientPhone && (
+                                <div className="text-[10px] text-stone-500 font-mono mt-0.5">
+                                  Recipient: {item.recipientPhone} • {item.status || 'COMPLETED'}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 text-right text-stone-600 font-medium">{units}</td>
+                            <td className="py-3 text-right font-semibold text-stone-900">
+                              ₹{parseFloat(String(item.amountInr)).toFixed(2)}
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td className="py-3">
@@ -437,8 +471,8 @@ export default function InvoicesPage() {
                             {selectedInvoice.connectedCalls} connected calls across dispatches
                           </div>
                         </td>
-                        <td className="py-3 text-right text-stone-500">{selectedInvoice.billableMinutes} mins</td>
-                        <td className="py-3 text-right font-medium text-stone-900">
+                        <td className="py-3 text-right text-stone-600 font-medium">{selectedInvoice.billableMinutes} mins</td>
+                        <td className="py-3 text-right font-semibold text-stone-900">
                           ₹{selectedInvoice.subtotalInr.toFixed(2)}
                         </td>
                       </tr>
@@ -448,33 +482,33 @@ export default function InvoicesPage() {
               </div>
 
               {/* Tax & Totals */}
-              <div className="border-t border-[#EBE6DC] pt-4 space-y-1.5 max-w-xs ml-auto text-right">
-                <div className="flex justify-between text-stone-500">
+              <div className="border-t border-[#EBE6DC] pt-4 space-y-2 max-w-xs ml-auto text-right text-xs">
+                <div className="flex justify-between text-stone-600">
                   <span>Subtotal:</span>
-                  <span>₹{selectedInvoice.subtotalInr.toFixed(2)}</span>
+                  <span className="font-medium text-stone-900">₹{selectedInvoice.subtotalInr.toFixed(2)}</span>
                 </div>
                 {selectedInvoice.taxBreakdown && selectedInvoice.taxBreakdown.length > 0 ? (
                   selectedInvoice.taxBreakdown.map((tb, idx) => (
-                    <div key={idx} className="flex justify-between text-stone-500">
+                    <div key={idx} className="flex justify-between text-stone-600">
                       <span>{tb.taxType}:</span>
-                      <span>₹{tb.amountInr.toFixed(2)}</span>
+                      <span className="font-medium text-stone-900">₹{tb.amountInr.toFixed(2)}</span>
                     </div>
                   ))
                 ) : (
-                  <div className="flex justify-between text-stone-500">
+                  <div className="flex justify-between text-stone-600">
                     <span>GST (18%):</span>
-                    <span>₹{selectedInvoice.taxInr.toFixed(2)}</span>
+                    <span className="font-medium text-stone-900">₹{selectedInvoice.taxInr.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold text-stone-900 pt-2 border-t border-[#EBE6DC]">
                   <span>Total Amount Due:</span>
                   <span>₹{selectedInvoice.totalAmountInr.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-xs text-emerald-400">
+                <div className="flex justify-between text-xs text-emerald-700 font-semibold">
                   <span>Amount Paid:</span>
                   <span>₹{selectedInvoice.amountPaidInr.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-xs font-bold text-amber-400">
+                <div className="flex justify-between text-xs font-bold text-amber-700">
                   <span>Remaining Outstanding:</span>
                   <span>₹{selectedInvoice.outstandingBalanceInr.toFixed(2)}</span>
                 </div>
@@ -483,24 +517,24 @@ export default function InvoicesPage() {
               {/* Payment Receipts History */}
               {selectedInvoice.payments && selectedInvoice.payments.length > 0 && (
                 <div className="border-t border-[#EBE6DC] pt-4">
-                  <h4 className="text-xs font-semibold text-zinc-200 mb-2">Recorded Payment Receipts</h4>
-                  <div className="rounded-lg border border-[#EBE6DC] overflow-hidden">
+                  <h4 className="text-xs font-bold text-stone-900 mb-2">Recorded Payment Receipts</h4>
+                  <div className="rounded-xl border border-[#EBE6DC] overflow-hidden bg-white shadow-2xs">
                     <table className="w-full text-[11px] text-left">
-                      <thead className="bg-[#FAF7F2] text-stone-500">
+                      <thead className="bg-[#FAF7F2] text-stone-600 font-semibold border-b border-[#EBE6DC]">
                         <tr>
-                          <th className="p-2">Date</th>
-                          <th className="p-2">Method</th>
-                          <th className="p-2">Reference</th>
-                          <th className="p-2 text-right">Amount</th>
+                          <th className="p-2.5">Date</th>
+                          <th className="p-2.5">Method</th>
+                          <th className="p-2.5">Reference</th>
+                          <th className="p-2.5 text-right">Amount</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-zinc-800">
+                      <tbody className="divide-y divide-[#EBE6DC]">
                         {selectedInvoice.payments.map((p) => (
-                          <tr key={p.id}>
-                            <td className="p-2 text-stone-500">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
-                            <td className="p-2">{p.paymentMethod}</td>
-                            <td className="p-2 font-mono text-stone-500">{p.paymentReference}</td>
-                            <td className="p-2 text-right font-medium text-emerald-400">₹{p.amountInr.toFixed(2)}</td>
+                          <tr key={p.id} className="hover:bg-[#FAF7F2]/40">
+                            <td className="p-2.5 text-stone-600">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
+                            <td className="p-2.5 font-medium text-stone-800">{p.paymentMethod}</td>
+                            <td className="p-2.5 font-mono text-stone-600">{p.paymentReference}</td>
+                            <td className="p-2.5 text-right font-bold text-emerald-700">₹{p.amountInr.toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -511,21 +545,21 @@ export default function InvoicesPage() {
             </div>
 
             {/* Footer */}
-            <div className="p-4 border-t border-[#EBE6DC] bg-[#FAF7F2]/60 flex items-center justify-between">
+            <div className="p-4 border-t border-[#EBE6DC] bg-[#FAF7F2]/80 flex items-center justify-between">
               <a
                 href={`/api/billing/invoices/${selectedInvoice.id}/pdf`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-1.5 rounded-lg border border-zinc-700 bg-stone-100 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#FAF7F2] text-xs font-semibold text-stone-800 shadow-2xs transition-all flex items-center gap-2"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5 text-[#FF6A00]" />
                 Download PDF
               </a>
 
               {selectedInvoice.outstandingBalanceInr > 0 && (
                 <button
                   onClick={() => openPaymentModal(selectedInvoice)}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-stone-900 transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-2xs transition-all flex items-center gap-1.5"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
                   Settle Invoice (₹{selectedInvoice.outstandingBalanceInr.toFixed(2)})

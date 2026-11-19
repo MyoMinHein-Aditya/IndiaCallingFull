@@ -5,7 +5,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { FloatingAIAssistant } from './FloatingAIAssistant';
-import { RotateCw } from 'lucide-react';
+import { RotateCw, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { UserRole } from '@/lib/auth/rbac';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -84,6 +84,38 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           organization={organization}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
+
+        {/* Platform Service Suspension / Pause Notice Banner */}
+        {organization.callingSuspended && (
+          <div className="bg-amber-500/10 border-b border-amber-500/25 px-6 py-2.5 flex items-center justify-between text-amber-900">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+              <p className="text-xs font-medium">
+                <span className="font-bold">Telephony & Campaign Dispatch Suspended:</span>{' '}
+                {organization.suspensionReason || 'Outbound calling is paused by platform administration. Existing contacts and analytics remain accessible.'}
+              </p>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 px-2 py-0.5 rounded text-amber-800 border border-amber-500/30">
+              Calling Paused
+            </span>
+          </div>
+        )}
+
+        {organization.isActive === false && (
+          <div className="bg-rose-500/10 border-b border-rose-500/25 px-6 py-2.5 flex items-center justify-between text-rose-900">
+            <div className="flex items-center gap-2.5">
+              <ShieldAlert className="h-4 w-4 text-rose-600 flex-shrink-0" />
+              <p className="text-xs font-medium">
+                <span className="font-bold">Organization Deactivated:</span>{' '}
+                This organization has been deactivated by platform administration. Telephony operations are offline.
+              </p>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-rose-500/20 px-2 py-0.5 rounded text-rose-800 border border-rose-500/30">
+              Offline
+            </span>
+          </div>
+        )}
+
         <main className="flex-1 overflow-y-auto bg-[#F7F5F0]">
           {children}
         </main>

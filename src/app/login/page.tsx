@@ -34,8 +34,8 @@ export default function LoginPage() {
       toast.success(`Welcome back, ${data.user.fullName}!`);
       setTimeout(() => {
         const dest = data.targetUrl || (data.role === 'SUPER_ADMIN' ? '/super-admin' : '/dashboard');
-        router.push(dest);
-      }, 500);
+        window.location.href = dest;
+      }, 300);
     } catch (err: any) {
       toast.error(err.message || 'Login error');
       setLoading(false);

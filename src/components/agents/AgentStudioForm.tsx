@@ -1704,6 +1704,44 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
               {enableTransferTool && (
                 <div className="space-y-4 pt-2 border-t border-[#E7E0D5]">
+                  {/* Quick Preset Buttons */}
+                  <div className="flex flex-wrap items-center gap-2 pb-1">
+                    <span className="text-[11px] font-semibold text-[#292524]">Quick Presets:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTransferPrompt("Transfer the call to our sales team when the customer asks to speak with sales, asks for pricing/plot confirmation, or says 'मुझे सेल्स टीम से बात करनी है' / 'Main sales team se baat karna chahta hoon'.");
+                        setTransferPreToolMessage("बिल्कुल जी! मैं आपकी कॉल सेल्स टीम से कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।");
+                        toast.success("Loaded Sales Team (Hindi) transfer preset");
+                      }}
+                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6A00] border border-orange-200 transition-colors"
+                    >
+                      🚀 Sales Team (Hindi)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTransferPrompt("Transfer the call to our senior manager when customer insists on speaking with manager, human supervisor, or says 'अपने मैनेजर से बात कराओ' / 'Connect me to manager'.");
+                        setTransferPreToolMessage("जी ज़रूर! मैं आपकी कॉल हमारे मैनेजर से कनेक्ट कर रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।");
+                        toast.success("Loaded Manager Escalation (Hindi) preset");
+                      }}
+                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-stone-100 hover:bg-stone-200 text-[#292524] border border-[#E7E0D5] transition-colors"
+                    >
+                      👔 Manager Escalation
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTransferPrompt("Transfer the call to human representative when customer requests human support, specialist assistance, or explicit transfer.");
+                        setTransferPreToolMessage("Sure, I'll transfer the call for you right away. Please wait a moment while I connect you.");
+                        toast.success("Loaded Human Specialist (English) preset");
+                      }}
+                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-stone-100 hover:bg-stone-200 text-[#292524] border border-[#E7E0D5] transition-colors"
+                    >
+                      🌐 Human Agent (English)
+                    </button>
+                  </div>
+
                   {/* B. Description (Prompt) */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">

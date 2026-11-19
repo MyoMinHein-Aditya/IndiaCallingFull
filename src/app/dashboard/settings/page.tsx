@@ -149,9 +149,16 @@ export default function SettingsPage() {
         }),
       });
 
-      const data = await res.json();
+      const resText = await res.text();
+      let data: any = {};
+      try {
+        data = resText ? JSON.parse(resText) : {};
+      } catch {
+        data = { error: resText || 'Server returned an empty response' };
+      }
+
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to update organization profile');
+        throw new Error(data.message || data.error || 'Failed to update organization profile');
       }
 
       toast.success('Workspace profile updated successfully');
@@ -176,9 +183,16 @@ export default function SettingsPage() {
         }),
       });
 
-      const data = await res.json();
+      const resText = await res.text();
+      let data: any = {};
+      try {
+        data = resText ? JSON.parse(resText) : {};
+      } catch {
+        data = { error: resText || 'Server returned an empty response' };
+      }
+
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to update profile');
+        throw new Error(data.message || data.error || 'Failed to update profile');
       }
 
       toast.success('Personal profile updated successfully');

@@ -11,6 +11,8 @@ export interface AuthUser {
   phone?: string;
   createdAt?: string;
   isActive?: boolean;
+  callingSuspended?: boolean;
+  suspensionReason?: string;
 }
 
 export interface AuthOrganization {
@@ -27,6 +29,8 @@ export interface AuthOrganization {
   businessProfile: Record<string, any>;
   createdAt?: string;
   isActive?: boolean;
+  callingSuspended?: boolean;
+  suspensionReason?: string;
 }
 
 export interface AuthMembership {
@@ -86,6 +90,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const data = await inFlightAuthPromise;
+      if (data.user?.isSuperAdmin || data.membership?.role === 'SUPER_ADMIN') {
+        router.replace('/super-admin');
+        return;
+      }
       setUser(data.user);
       setOrganization(data.organization);
       setMembership(data.membership);
@@ -121,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setMembership(null);
       hasFetchedRef.current = false;
       document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-      router.replace('/login');
+      window.location.href = '/login';
     }
   }, [router]);
 

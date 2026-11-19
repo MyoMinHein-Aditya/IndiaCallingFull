@@ -104,24 +104,36 @@ export async function POST(req: NextRequest) {
       userId: result.user.id,
       organizationId: result.organization.id,
       role: 'ORGANIZATION_OWNER',
+      isSuperAdmin: false,
     });
 
-    await logAudit({
-      organizationId: result.organization.id,
-      userId: result.user.id,
-      action: 'USER_REGISTERED',
-      resourceType: 'USER',
-      resourceId: result.user.id,
-      details: {
-        email: result.user.email,
-        orgName: result.organization.name,
-        industry: result.organization.industry,
-      },
-    });
+    try {
+      await logAudit({
+        organizationId: result.organization.id,
+        userId: result.user.id,
+        action: 'USER_REGISTERED',
+        resourceType: 'USER',
+        resourceId: result.user.id,
+        details: {
+          email: result.user.email,
+          orgName: result.organization.name,
+          industry: result.organization.industry,
+        },
+      });
+    } catch {
+      // non-fatal audit log
+    }
 
     const response = NextResponse.json({
       success: true,
-      user: result.user,
+      targetUrl: '/dashboard',
+      role: 'ORGANIZATION_OWNER',
+      user: {
+        id: result.user.id,
+        email: result.user.email,
+        fullName: result.user.full_name,
+        isSuperAdmin: false,
+      },
       organization: {
         id: result.organization.id,
         name: result.organization.name,

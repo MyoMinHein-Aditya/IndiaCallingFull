@@ -25,17 +25,26 @@ export async function POST(req: NextRequest) {
 
     const { email, password } = parsed.data;
 
-    // Look up user
-    const userRes = await query(
-      `
-      SELECT id, email, password_hash, full_name, is_active, is_super_admin,
-             (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin
-      FROM public.users
-      WHERE email = $1
-      LIMIT 1;
-      `,
-      [email.toLowerCase().trim()]
-    );
+    // Look up user with backward-compatible resilient query
+    let userRes;
+    try {
+      userRes = await query(
+        `
+        SELECT id, email, password_hash, full_name, is_active,
+               COALESCE(is_super_admin, FALSE) AS is_super_admin,
+               (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin
+        FROM public.users
+        WHERE email = $1
+        LIMIT 1;
+        `,
+        [email.toLowerCase().trim()]
+      );
+    } catch {
+      userRes = await query(
+        `SELECT id, email, password_hash, full_name, is_active FROM public.users WHERE email = $1 LIMIT 1;`,
+        [email.toLowerCase().trim()]
+      );
+    }
 
     if (userRes.rowCount === 0) {
       return NextResponse.json(
@@ -61,7 +70,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const isSuperAdmin = Boolean(user.is_super_admin) || (user.is_platform_admin > 0);
+    let isSuperAdmin = Boolean(user.is_super_admin) || (Number(user.is_platform_admin) > 0);
+    if (!('is_super_admin' in user) && !('is_platform_admin' in user)) {
+      try {
+        const paRes = await query(
+          `SELECT COUNT(*)::int as count FROM public.platform_admins WHERE user_id = $1;`,
+          [user.id]
+        );
+        isSuperAdmin = paRes.rows[0]?.count > 0;
+      } catch {
+        isSuperAdmin = false;
+      }
+    }
 
     // =========================================================================
     // BRANCH A: SUPER_ADMIN IDENTITY

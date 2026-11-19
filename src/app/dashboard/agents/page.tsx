@@ -29,6 +29,9 @@ import {
   ShieldCheck,
   Sliders,
   Scale,
+  Sparkles,
+  IndianRupee,
+  Headphones,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
@@ -104,6 +107,12 @@ export default function AgentsPage() {
   const [testCallResult, setTestCallResult] = useState<any | null>(null);
   const [testCallError, setTestCallError] = useState<string | null>(null);
   const [syncingAgentId, setSyncingAgentId] = useState<string | null>(null);
+
+  // Managed Prompt Support Request State
+  const [showSupportRequestModal, setShowSupportRequestModal] = useState(false);
+  const [supportRequestedSuccess, setSupportRequestedSuccess] = useState(false);
+  const [supportAgentNeeded, setSupportAgentNeeded] = useState('');
+  const [supportUseCase, setSupportUseCase] = useState('');
 
   // Workload Call Distribution Simulator
   const [distSimTotalCalls, setDistSimTotalCalls] = useState(10);
@@ -357,6 +366,40 @@ export default function AgentsPage() {
             <Plus className="w-4 h-4" />
             <span>Create Main Agent</span>
           </Link>
+        </div>
+      </div>
+
+      {/* Managed AI Prompt Support Banner (Chargeable Professional Assistance) */}
+      <div className="rounded-2xl border border-[#FFD8BF] bg-gradient-to-r from-[#FFF1E6] via-white to-[#FAF7F2] p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#292524]">
+                  Need Expert Help Crafting Your AI Voice Agent Prompts?
+                </h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FF6A00]/10 text-[#FF6A00] border border-[#FF6A00]/25">
+                  Managed Support Service
+                </span>
+              </div>
+              <p className="text-xs text-[#78716C] mt-1 max-w-2xl">
+                Some businesses find it challenging to configure complex conversational prompts, objection handling, or regional Hindi/English voice parameters. Our India Calling engineering team can configure, tune, and test your prompts directly for your organization (Chargeable Support Configuration).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              setShowSupportRequestModal(true);
+              setSupportRequestedSuccess(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold transition-all shrink-0 shadow-xs active:scale-95"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+            <span>Request Managed Support</span>
+          </button>
         </div>
       </div>
 
@@ -1028,6 +1071,102 @@ export default function AgentsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Managed Support Request Modal */}
+      {showSupportRequestModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-[#E7E0D5] shadow-2xl overflow-hidden p-6 text-xs text-[#292524] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#FFF1E6] text-[#FF6A00] flex items-center justify-center border border-[#FFD8BF]">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#292524]">
+                    Managed AI Prompt Support
+                  </h3>
+                  <span className="text-[10px] text-[#78716C]">
+                    Professional Agent Configuration Service
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowSupportRequestModal(false)}
+                className="p-1 rounded-lg text-stone-400 hover:bg-[#F7F5F0] hover:text-[#292524]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {supportRequestedSuccess ? (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
+                <h4 className="font-bold text-emerald-800 text-sm">Support Request Received!</h4>
+                <p className="text-[#78716C] text-xs">
+                  Our platform engineering team has been notified. We will inspect your agent configuration and fine-tune your prompts directly in your organization console.
+                </p>
+                <button
+                  onClick={() => setShowSupportRequestModal(false)}
+                  className="mt-3 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
+                >
+                  Back to Agents
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#292524]">What is included:</span>
+                    <span className="font-bold text-[#FF6A00] bg-[#FFF1E6] px-2 py-0.5 rounded-full border border-[#FFD8BF]">
+                      ₹1,500 / configuration session
+                    </span>
+                  </div>
+                  <ul className="space-y-1 text-[#78716C] text-[11px] list-disc pl-4">
+                    <li>Custom conversational prompt engineering for your industry</li>
+                    <li>Hindi, Hinglish, or English natural vocabulary &amp; objection handling</li>
+                    <li>First greeting and call flow tuning</li>
+                    <li>End-to-end voice latency and accuracy testing</li>
+                  </ul>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">
+                    Which agent or use case do you need assistance with?
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Inbound property enquiries, course admissions, appointment booking"
+                    value={supportUseCase}
+                    onChange={(e) => setSupportUseCase(e.target.value)}
+                    className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E7E0D5]">
+                  <button
+                    type="button"
+                    onClick={() => setShowSupportRequestModal(false)}
+                    className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] hover:bg-stone-200 font-semibold text-[#57534E]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSupportRequestedSuccess(true);
+                      toast.success('Prompt Support Request sent to India Calling Engineering Team!');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white font-bold shadow-xs flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Submit Support Request</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

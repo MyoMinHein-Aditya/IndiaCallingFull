@@ -79,7 +79,7 @@ export default function RegisterPage() {
 
       toast.success('Organization & Workspace registered successfully!');
       setTimeout(() => {
-        router.push('/dashboard');
+        window.location.href = data.targetUrl || '/dashboard';
       }, 500);
     } catch (err: any) {
       toast.error(err.message || 'Registration error');

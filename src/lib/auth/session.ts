@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '../db/db';
 import { UserRole, Permission, hasPermission } from './rbac';
 import { logServerError } from '../utils/structuredLogger';
+import { isSuperAdminEnabled } from '../config/features';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
 const SESSION_SECRET =
@@ -13,7 +14,7 @@ const SESSION_SECRET =
 export interface SessionTokenPayload {
   userId: string;
   organizationId?: string;
-  role: UserRole;
+  role: UserRole | 'SUPER_ADMIN';
   isSuperAdmin?: boolean;
   iat?: number;
   exp?: number;
@@ -27,6 +28,7 @@ export interface AuthContext {
     phone?: string;
     createdAt?: string;
     isActive?: boolean;
+    isSuperAdmin?: boolean;
   };
   organization: {
     id: string;
@@ -42,6 +44,8 @@ export interface AuthContext {
     businessProfile: Record<string, any>;
     createdAt?: string;
     isActive?: boolean;
+    callingSuspended?: boolean;
+    suspensionReason?: string;
   };
   membership: {
     role: UserRole;
@@ -82,7 +86,77 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
 
   const decoded = verifySessionToken(token);
 
-  if (!decoded || !decoded.userId || !decoded.organizationId) {
+  if (!decoded || !decoded.userId) {
+    return { success: false, reason: 'INVALID_TOKEN' };
+  }
+
+  // Handle platform Super Admin identity (platform-level owner, not bound to a single tenant organization)
+  if ((decoded.role as string) === 'SUPER_ADMIN' || decoded.isSuperAdmin) {
+    try {
+      let res;
+      try {
+        res = await query(
+          `SELECT id, email, full_name, phone, is_active, 
+                  COALESCE(is_super_admin, FALSE) as is_super_admin,
+                  (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin,
+                  created_at
+           FROM public.users WHERE id = $1 LIMIT 1;`,
+          [decoded.userId]
+        );
+      } catch {
+        res = await query(
+          `SELECT id, email, full_name, phone, is_active, created_at FROM public.users WHERE id = $1 LIMIT 1;`,
+          [decoded.userId]
+        );
+      }
+
+      if (res.rowCount === 0) {
+        return { success: false, reason: 'NOT_FOUND' };
+      }
+
+      const row = res.rows[0];
+      const isSuper = Boolean(row.is_super_admin) || (Number(row.is_platform_admin) > 0);
+      if (!row.is_active || (!isSuper && ('is_super_admin' in row || 'is_platform_admin' in row))) {
+        return { success: false, reason: 'INACTIVE' };
+      }
+
+      return {
+        success: true,
+        auth: {
+          user: {
+            id: row.id,
+            email: row.email,
+            fullName: row.full_name,
+            phone: row.phone,
+            createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+            isActive: Boolean(row.is_active),
+            isSuperAdmin: true,
+          },
+          organization: {
+            id: 'platform',
+            name: 'India Calling Platform',
+            legalName: 'India Calling AI Technologies Pvt Ltd',
+            slug: 'platform',
+            industry: 'Platform Administration',
+            displayName: 'Platform Control',
+            telephonyRatePerMin: 0,
+            balanceInr: 0,
+            reservedBalanceInr: 0,
+            businessProfile: {},
+            isActive: true,
+          },
+          membership: {
+            role: 'SUPER_ADMIN' as any,
+            permissions: ['*'],
+          },
+        },
+      };
+    } catch (err: any) {
+      return { success: false, reason: 'DB_ERROR', error: err.message };
+    }
+  }
+
+  if (!decoded.organizationId) {
     return { success: false, reason: 'INVALID_TOKEN' };
   }
 
@@ -96,6 +170,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
         u.full_name,
         u.phone,
         u.is_active AS user_active,
+        COALESCE(u.is_super_admin, FALSE) AS is_super_admin,
         u.created_at AS user_created_at,
         o.id AS org_id,
         o.name AS org_name,
@@ -109,6 +184,8 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
         o.reserved_balance_inr,
         o.business_profile,
         o.is_active AS org_active,
+        COALESCE(o.calling_suspended, FALSE) AS org_calling_suspended,
+        o.suspension_reason AS org_suspension_reason,
         o.created_at AS org_created_at,
         om.role AS member_role,
         om.permissions AS member_permissions,
@@ -143,6 +220,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           phone: row.phone,
           createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
           isActive: Boolean(row.user_active),
+          isSuperAdmin: false,
         },
         organization: {
           id: row.org_id,
@@ -158,6 +236,8 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           businessProfile: row.business_profile || {},
           createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
           isActive: Boolean(row.org_active),
+          callingSuspended: Boolean(row.org_calling_suspended),
+          suspensionReason: row.org_suspension_reason || undefined,
         },
         membership: {
           role: row.member_role as UserRole,
@@ -374,6 +454,42 @@ export async function requireSession(
     organization: auth.organization,
     user: auth.user,
     membership: auth.membership,
+  };
+}
+
+/**
+ * Super Admin server-side session guard.
+ * Validates that:
+ * 1. Super Admin feature flag is enabled on the server.
+ * 2. Active session token is present.
+ * 3. User is explicitly marked as is_super_admin or holds the SUPER_ADMIN role.
+ */
+export async function requireSuperAdminSession(req: NextRequest) {
+  if (!isSuperAdminEnabled()) {
+    throw new AuthenticationError('Super Admin feature is disabled on this environment', 403);
+  }
+
+  const result = await resolveAuthContext(req);
+  if (!result.success) {
+    const status = result.reason === 'NO_TOKEN' ? 401 : result.reason === 'DB_ERROR' ? 503 : 401;
+    throw new AuthenticationError(result.error || 'Authentication required', status);
+  }
+
+  const { auth } = result;
+  const isSuper = Boolean(auth.user.isSuperAdmin) || (auth.membership.role as string) === 'SUPER_ADMIN';
+
+  if (!isSuper) {
+    throw new AuthenticationError('Forbidden: Super Admin privileges required', 403);
+  }
+
+  return {
+    userId: auth.user.id,
+    email: auth.user.email,
+    fullName: auth.user.fullName,
+    isSuperAdmin: true,
+    role: auth.membership.role,
+    organizationId: auth.organization.id,
+    auth,
   };
 }
 
