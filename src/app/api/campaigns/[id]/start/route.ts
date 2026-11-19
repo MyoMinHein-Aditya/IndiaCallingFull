@@ -23,6 +23,8 @@ export async function POST(
       campaignId,
       organizationId: session.organizationId,
       bypassCallingHours: Boolean(body.bypassCallingHours),
+      dispatchAllEligible: Boolean(body.dispatchAll || body.dispatchAllEligible),
+      maxBatchSize: body.maxBatchSize ? Number(body.maxBatchSize) : undefined,
       actorUserId: session.userId,
     });
 

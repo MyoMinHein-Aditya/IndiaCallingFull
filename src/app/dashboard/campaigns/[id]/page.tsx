@@ -12,7 +12,6 @@ import {
   Pause,
   PhoneCall,
   Users2,
-  Volume2,
   TrendingUp,
   Clock,
   ShieldCheck,
@@ -20,9 +19,8 @@ import {
 } from 'lucide-react';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
 import { ContextualLeadsView } from '@/components/contextual/ContextualLeadsView';
-import { ContextualRecordingsView } from '@/components/contextual/ContextualRecordingsView';
 
-type CampaignTab = 'overview' | 'leads' | 'calls' | 'recordings';
+type CampaignTab = 'overview' | 'leads' | 'calls';
 
 export default function CampaignDetailPage() {
   const params = useParams();
@@ -59,7 +57,16 @@ export default function CampaignDetailPage() {
 
   useEffect(() => {
     fetchCampaign();
-  }, [fetchCampaign]);
+    let interval: NodeJS.Timeout | null = null;
+    if (campaign?.status === 'RUNNING') {
+      interval = setInterval(() => {
+        fetchCampaign();
+      }, 5000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [fetchCampaign, campaign?.status]);
 
   const handleStartResume = async () => {
     try {
@@ -259,18 +266,6 @@ export default function CampaignDetailPage() {
           <PhoneCall className={`w-3.5 h-3.5 ${activeTab === 'calls' ? 'text-[#FF6A00]' : ''}`} />
           <span>Call Logs &amp; Dispatches</span>
         </button>
-
-        <button
-          onClick={() => setActiveTab('recordings')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'recordings'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
-          }`}
-        >
-          <Volume2 className={`w-3.5 h-3.5 ${activeTab === 'recordings' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Audio Recordings &amp; Transcripts</span>
-        </button>
       </div>
 
       {/* Render Active Sub-View */}
@@ -330,10 +325,6 @@ export default function CampaignDetailPage() {
 
       {activeTab === 'calls' && (
         <ContextualCallLogs campaignId={campaignId} />
-      )}
-
-      {activeTab === 'recordings' && (
-        <ContextualRecordingsView campaignId={campaignId} />
       )}
     </div>
   );

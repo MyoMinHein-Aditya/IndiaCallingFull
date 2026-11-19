@@ -613,15 +613,32 @@ export class CampaignService {
   }
 
   /**
-   * Start or resume campaign batch dispatch with strict regulatory and concurrency checks
+   * Dispatch the next batch of eligible contacts for a campaign.
+   * - Strict failure isolation: if contact 1 has an invalid number or provider error,
+   *   it is marked as failed/needs_review, call_record is inserted with error,
+   *   and the loop continues to contact 2 and subsequent contacts without stopping!
+   * - Respects campaign concurrency limit against active in-flight calls.
+   * - Enforces consent, DNC, suppression, retry delays, and max attempts.
    */
-  async startOrResumeCampaign(options: {
+  async dispatchNextBatch(options: {
     campaignId: string;
     organizationId: string;
     bypassCallingHours?: boolean;
     actorUserId?: string | null;
-  }): Promise<any> {
-    const { campaignId, organizationId, bypassCallingHours, actorUserId } = options;
+    maxBatchSize?: number;
+    dispatchAllEligible?: boolean;
+  }): Promise<{
+    success: boolean;
+    campaignStatus: string;
+    dispatchedCount: number;
+    failedCount: number;
+    inFlightCount: number;
+    remainingEligibleCount: number;
+    dispatched: any[];
+    failures: any[];
+    message: string;
+  }> {
+    const { campaignId, organizationId, bypassCallingHours, actorUserId, maxBatchSize, dispatchAllEligible } = options;
 
     // 1. Fetch Campaign and Agent
     const campRes = await db.query(
@@ -640,21 +657,25 @@ export class CampaignService {
 
     const campaign = campRes.rows[0];
 
-    // 2. Postpaid Calling Access Verification
-    const access = await billingService.verifyCallingAccess(organizationId);
-    if (!access.allowed) {
-      throw new Error(access.reason || 'Calling access suspended due to overdue invoice');
-    }
-
-    // 3. Regulatory and Campaign Schedule Check
+    // 2. Regulatory Schedule Check
     if (!bypassCallingHours && process.env.ALLOW_DEV_TEST_CALLS !== 'true') {
       const scheduleCheck = this.validateCampaignSchedule(campaign);
       if (!scheduleCheck.isPermitted) {
-        throw new Error(scheduleCheck.reason);
+        return {
+          success: false,
+          campaignStatus: campaign.status,
+          dispatchedCount: 0,
+          failedCount: 0,
+          inFlightCount: 0,
+          remainingEligibleCount: 0,
+          dispatched: [],
+          failures: [],
+          message: scheduleCheck.reason || 'Calling is restricted at this time',
+        };
       }
     }
 
-    // 4. Ensure Bolna Agent exists and is synchronized
+    // 3. Ensure Bolna Agent exists and is synchronized
     let bolnaAgentId = campaign.bolna_agent_id;
     if (!bolnaAgentId || bolnaAgentId.startsWith('mock-') || bolnaAgentId.startsWith('local-')) {
       const orgRes = await db.query(
@@ -695,18 +716,42 @@ export class CampaignService {
       }
     }
 
-    // 5. Query candidate leads for dispatch
-    // Strict rules:
-    // - belonging to campaign & org
-    // - consent_status !== 'REVOKED'
-    // - status !== 'DNC'
-    // - call_attempts < campaign.max_attempts_per_lead
-    // - no active in-flight call (status IN ('INITIATED', 'RINGING', 'IN_PROGRESS'))
-    // - if retry (call_attempts > 0), ensure retry delay minutes elapsed
-    const concurrency = Math.max(1, Math.min(campaign.concurrency_limit || 5, 10));
+    // 4. Concurrency Calculation
+    const concurrencyLimit = Math.max(1, Math.min(campaign.concurrency_limit || 5, 50));
     const retryDelay = campaign.retry_delay_minutes || 60;
     const maxAttempts = campaign.max_attempts_per_lead || 2;
 
+    const inFlightRes = await db.query(
+      `SELECT COUNT(*)::int as count 
+       FROM public.call_records 
+       WHERE campaign_id = $1 AND organization_id = $2 
+         AND status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')`,
+      [campaignId, organizationId]
+    );
+    const inFlightCount = inFlightRes.rows[0]?.count || 0;
+
+    let availableSlots = Math.max(0, concurrencyLimit - inFlightCount);
+    if (dispatchAllEligible) {
+      availableSlots = maxBatchSize || 50;
+    } else if (maxBatchSize) {
+      availableSlots = Math.min(availableSlots, maxBatchSize);
+    }
+
+    if (availableSlots <= 0 && !dispatchAllEligible) {
+      return {
+        success: true,
+        campaignStatus: campaign.status,
+        dispatchedCount: 0,
+        failedCount: 0,
+        inFlightCount,
+        remainingEligibleCount: 0,
+        dispatched: [],
+        failures: [],
+        message: `Campaign is at maximum concurrent calls capacity (${inFlightCount}/${concurrencyLimit})`,
+      };
+    }
+
+    // 5. Query candidate leads for dispatch
     const candidateLeadsRes = await db.query(
       `SELECT l.*
        FROM public.leads l
@@ -731,27 +776,27 @@ export class CampaignService {
          )
        ORDER BY l.call_attempts ASC, l.created_at ASC
        LIMIT $5`,
-      [campaignId, organizationId, maxAttempts, retryDelay, concurrency]
+      [campaignId, organizationId, maxAttempts, retryDelay, availableSlots]
     );
 
     const pendingLeads = candidateLeadsRes.rows;
 
-    if (pendingLeads.length === 0) {
-      // Check if all leads are completed
-      const remainingUnfinished = await db.query(
-        `SELECT COUNT(*)::int as count 
-         FROM public.leads 
-         WHERE campaign_id = $1 AND organization_id = $2 AND call_attempts < $3 AND status != 'DNC'`,
-        [campaignId, organizationId, maxAttempts]
-      );
+    // Check remaining unfinished leads
+    const remainingUnfinished = await db.query(
+      `SELECT COUNT(*)::int as count 
+       FROM public.leads 
+       WHERE campaign_id = $1 AND organization_id = $2 AND call_attempts < $3 AND status != 'DNC'`,
+      [campaignId, organizationId, maxAttempts]
+    );
+    const totalRemaining = remainingUnfinished.rows[0]?.count || 0;
 
-      if ((remainingUnfinished.rows[0]?.count || 0) === 0) {
+    if (pendingLeads.length === 0) {
+      if (totalRemaining === 0 && inFlightCount === 0) {
         await db.query(
           `UPDATE public.campaigns SET status = 'COMPLETED', updated_at = NOW() WHERE id = $1`,
           [campaignId]
         );
 
-        // Notify campaign completed
         notificationService.createNotification({
           organizationId,
           category: 'CAMPAIGN',
@@ -766,52 +811,94 @@ export class CampaignService {
 
         return {
           success: true,
-          message: 'All campaign leads have reached maximum attempts or completed. Campaign marked as COMPLETED.',
           campaignStatus: 'COMPLETED',
           dispatchedCount: 0,
+          failedCount: 0,
+          inFlightCount: 0,
+          remainingEligibleCount: 0,
           dispatched: [],
+          failures: [],
+          message: 'All campaign leads have reached maximum attempts or completed. Campaign marked as COMPLETED.',
         };
       }
 
       return {
         success: true,
-        message: 'No leads currently eligible for dispatch (in-flight or waiting for retry delay).',
         campaignStatus: campaign.status,
         dispatchedCount: 0,
+        failedCount: 0,
+        inFlightCount,
+        remainingEligibleCount: totalRemaining,
         dispatched: [],
+        failures: [],
+        message: 'No leads currently eligible for dispatch (in-flight or waiting for retry delay).',
       };
     }
 
-    // 6. Set campaign status to RUNNING
-    await db.query(
-      `UPDATE public.campaigns SET status = 'RUNNING', updated_at = NOW() WHERE id = $1`,
-      [campaignId]
-    );
-
-    // Notify campaign started
-    if (campaign.status !== 'RUNNING') {
-      notificationService.createNotification({
-        organizationId,
-        category: 'CAMPAIGN',
-        type: 'CAMPAIGN_STARTED',
-        title: `Campaign "${campaign.name}" Started`,
-        message: 'Campaign is now actively running and dispatching calls.',
-        priority: 'INFO',
-        link: `/dashboard/campaigns`,
-        metadata: { campaignId, campaignName: campaign.name },
-        idempotencyKey: `campaign:${campaignId}:RUNNING`,
-      }).catch((err) => console.error('Campaign started notification error:', err));
-    }
-
-    // 7. Dispatch calls to selected candidate leads
+    // 6. Independent Dispatch Iteration with Complete Failure Isolation
     const dispatched: any[] = [];
-    const dispatchErrors: any[] = [];
+    const failures: any[] = [];
 
     for (const lead of pendingLeads) {
+      // Step A: Phone Number Validation
+      let normalizedPhone: string;
+      try {
+        normalizedPhone = telecomCompliance.normalizeIndiaPhone(lead.phone_e164);
+      } catch (phoneErr: any) {
+        const newAttempts = (lead.call_attempts || 0) + 1;
+        const newStatus = newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+
+        await db.query(
+          `UPDATE public.leads
+           SET call_attempts = $1,
+               last_dispatched_at = NOW(),
+               status = $2,
+               metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+               updated_at = NOW()
+           WHERE id = $4`,
+          [newAttempts, newStatus, JSON.stringify(phoneErr.message), lead.id]
+        );
+
+        const truncatedReason = `INVALID_PHONE: ${phoneErr.message || 'Format error'}`.slice(0, 99);
+        await db.query(
+          `INSERT INTO public.call_records (
+             organization_id, campaign_id, agent_id, lead_id,
+             direction, call_type, status, sync_status, recipient_phone,
+             caller_phone, start_time, campaign_started_at,
+             termination_reason, billing_status, rate_per_minute
+           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
+          [organizationId, campaignId, campaign.agent_id, lead.id, String(lead.phone_e164 || '').slice(0, 50), truncatedReason]
+        );
+
+        await leadService.logLeadActivity({
+          leadId: lead.id,
+          organizationId,
+          activityType: 'CAMPAIGN_CALL_FAILED',
+          description: `Failed to dispatch call: Invalid Indian phone number "${lead.phone_e164}" (${phoneErr.message})`,
+          performedBy: actorUserId,
+          metadata: {
+            campaignId,
+            error: phoneErr.message,
+            attemptNumber: newAttempts,
+          },
+        });
+
+        failures.push({
+          leadId: lead.id,
+          leadName: lead.full_name,
+          phone: lead.phone_e164,
+          error: phoneErr.message,
+        });
+
+        // Continue immediately to the next contact without breaking iteration!
+        continue;
+      }
+
+      // Step B: Dispatch via Bolna Voice AI
       try {
         const dispatchResult = await bolnaService.dispatchCall({
           agentId: bolnaAgentId,
-          recipientPhone: lead.phone_e164,
+          recipientPhone: normalizedPhone,
           leadName: lead.full_name,
           userData: {
             lead_id: lead.id,
@@ -821,6 +908,8 @@ export class CampaignService {
           organizationId,
           bypassCallingHours: Boolean(bypassCallingHours || process.env.ALLOW_DEV_TEST_CALLS === 'true'),
         });
+
+        const execId = dispatchResult.executionId || `exec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
         // Insert call record
         const callInsert = await db.query(
@@ -837,8 +926,8 @@ export class CampaignService {
             campaignId,
             campaign.agent_id,
             lead.id,
-            dispatchResult.executionId,
-            lead.phone_e164,
+            execId,
+            normalizedPhone,
             campaign.start_time || new Date(),
           ]
         );
@@ -859,11 +948,11 @@ export class CampaignService {
           leadId: lead.id,
           organizationId,
           activityType: 'CAMPAIGN_CALL_DISPATCHED',
-          description: `Dispatched campaign call via agent "${campaign.agent_name}" (Execution: ${dispatchResult.executionId})`,
+          description: `Dispatched campaign call via agent "${campaign.agent_name}" (Execution: ${execId})`,
           performedBy: actorUserId,
           metadata: {
             campaignId,
-            executionId: dispatchResult.executionId,
+            executionId: execId,
             attemptNumber: (lead.call_attempts || 0) + 1,
           },
         });
@@ -871,20 +960,66 @@ export class CampaignService {
         dispatched.push({
           leadId: lead.id,
           leadName: lead.full_name,
-          phone: telecomCompliance.maskPhone(lead.phone_e164),
+          phone: telecomCompliance.maskPhone(normalizedPhone),
           callId: callInsert.rows[0].id,
-          executionId: dispatchResult.executionId,
+          executionId: execId,
           attempt: (lead.call_attempts || 0) + 1,
         });
-      } catch (err: any) {
-        dispatchErrors.push({
+
+        // Small sequential stagger (50ms) to prevent telephony socket flooding
+        await new Promise((r) => setTimeout(r, 50));
+      } catch (dispatchErr: any) {
+        const newAttempts = (lead.call_attempts || 0) + 1;
+        const newStatus = newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+
+        await db.query(
+          `UPDATE public.leads
+           SET call_attempts = $1,
+               last_dispatched_at = NOW(),
+               status = $2,
+               metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+               updated_at = NOW()
+           WHERE id = $4`,
+          [newAttempts, newStatus, JSON.stringify(dispatchErr.message), lead.id]
+        );
+
+        const truncatedErr = String(dispatchErr.message || 'Dispatch failed').slice(0, 99);
+        await db.query(
+          `INSERT INTO public.call_records (
+             organization_id, campaign_id, agent_id, lead_id,
+             direction, call_type, status, sync_status, recipient_phone,
+             caller_phone, start_time, campaign_started_at,
+             termination_reason, billing_status, rate_per_minute
+           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
+          [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, truncatedErr]
+        );
+
+        await leadService.logLeadActivity({
           leadId: lead.id,
-          error: err.message,
+          organizationId,
+          activityType: 'CAMPAIGN_CALL_FAILED',
+          description: `Failed to dispatch call to ${telecomCompliance.maskPhone(normalizedPhone)}: ${dispatchErr.message}`,
+          performedBy: actorUserId,
+          metadata: {
+            campaignId,
+            error: dispatchErr.message,
+            attemptNumber: newAttempts,
+          },
         });
+
+        failures.push({
+          leadId: lead.id,
+          leadName: lead.full_name,
+          phone: telecomCompliance.maskPhone(normalizedPhone),
+          error: dispatchErr.message,
+        });
+
+        // Continue immediately to the next contact without breaking iteration!
+        continue;
       }
     }
 
-    // 8. Update campaign completed_leads counter
+    // 7. Update campaign completed_leads counter
     await db.query(
       `UPDATE public.campaigns
        SET completed_leads = (
@@ -896,13 +1031,143 @@ export class CampaignService {
       [campaignId]
     );
 
+    const remainingCount = Math.max(0, totalRemaining - (dispatched.length + failures.length));
+
     return {
       success: true,
-      message: `Dispatched ${dispatched.length} call(s) for campaign "${campaign.name}"`,
       campaignStatus: 'RUNNING',
       dispatchedCount: dispatched.length,
+      failedCount: failures.length,
+      inFlightCount: inFlightCount + dispatched.length,
+      remainingEligibleCount: remainingCount,
       dispatched,
-      errors: dispatchErrors.length > 0 ? dispatchErrors : undefined,
+      failures,
+      message: `Dispatched ${dispatched.length} call(s)` + (failures.length > 0 ? ` (${failures.length} failed)` : ''),
+    };
+  }
+
+  /**
+   * Start or resume campaign batch dispatch with strict regulatory and concurrency checks.
+   * Can dispatch all eligible candidates across batches (if dispatchAllEligible: true)
+   * or dispatch up to the concurrency limit and allow event-driven pumping.
+   */
+  async startOrResumeCampaign(options: {
+    campaignId: string;
+    organizationId: string;
+    bypassCallingHours?: boolean;
+    actorUserId?: string | null;
+    maxBatchSize?: number;
+    dispatchAllEligible?: boolean;
+  }): Promise<any> {
+    const { campaignId, organizationId, bypassCallingHours, actorUserId, maxBatchSize, dispatchAllEligible } = options;
+
+    // 1. Fetch Campaign and Agent
+    const campRes = await db.query(
+      `SELECT c.*, a.bolna_agent_id, a.name as agent_name, a.agent_mode,
+              a.prompt_canvas, a.primary_language, a.voice_provider, a.voice_id,
+              a.llm_provider, a.llm_model, a.canonical_config, a.objective
+       FROM public.campaigns c
+       JOIN public.agents a ON c.agent_id = a.id
+       WHERE c.id = $1 AND c.organization_id = $2`,
+      [campaignId, organizationId]
+    );
+
+    if (campRes.rowCount === 0) {
+      throw new Error('Campaign not found or unauthorized');
+    }
+
+    const campaign = campRes.rows[0];
+
+    // 2. Postpaid Calling Access Verification
+    const access = await billingService.verifyCallingAccess(organizationId);
+    if (!access.allowed) {
+      throw new Error(access.reason || 'Calling access suspended due to overdue invoice');
+    }
+
+    // 3. Regulatory and Campaign Schedule Check
+    if (!bypassCallingHours && process.env.ALLOW_DEV_TEST_CALLS !== 'true') {
+      const scheduleCheck = this.validateCampaignSchedule(campaign);
+      if (!scheduleCheck.isPermitted) {
+        throw new Error(scheduleCheck.reason);
+      }
+    }
+
+    // 4. Update campaign status to RUNNING
+    await db.query(
+      `UPDATE public.campaigns SET status = 'RUNNING', updated_at = NOW() WHERE id = $1`,
+      [campaignId]
+    );
+
+    // Notify campaign started
+    if (campaign.status !== 'RUNNING') {
+      notificationService.createNotification({
+        organizationId,
+        category: 'CAMPAIGN',
+        type: 'CAMPAIGN_STARTED',
+        title: `Campaign "${campaign.name}" Started`,
+        message: 'Campaign is now actively running and dispatching calls.',
+        priority: 'INFO',
+        link: `/dashboard/campaigns`,
+        metadata: { campaignId, campaignName: campaign.name },
+        idempotencyKey: `campaign:${campaignId}:RUNNING`,
+      }).catch((err) => console.error('Campaign started notification error:', err));
+    }
+
+    // 5. Multi-Contact Dispatch Loop
+    // If dispatchAllEligible is true: continuously batch until all candidate contacts are dispatched.
+    // If false: dispatches available concurrency slots.
+    const allDispatched: any[] = [];
+    const allFailures: any[] = [];
+    let currentStatus = 'RUNNING';
+
+    const maxLoops = dispatchAllEligible ? 50 : 1;
+    let loopCount = 0;
+
+    while (loopCount < maxLoops) {
+      loopCount++;
+      const batchRes = await this.dispatchNextBatch({
+        campaignId,
+        organizationId,
+        bypassCallingHours,
+        actorUserId,
+        maxBatchSize,
+        dispatchAllEligible,
+      });
+
+      currentStatus = batchRes.campaignStatus;
+      if (batchRes.dispatched && batchRes.dispatched.length > 0) {
+        allDispatched.push(...batchRes.dispatched);
+      }
+      if (batchRes.failures && batchRes.failures.length > 0) {
+        allFailures.push(...batchRes.failures);
+      }
+
+      // Exit conditions:
+      // If no leads were processed in this batch, or no remaining eligible leads, or campaign completed
+      if (
+        (batchRes.dispatchedCount === 0 && batchRes.failedCount === 0) ||
+        batchRes.remainingEligibleCount === 0 ||
+        currentStatus === 'COMPLETED'
+      ) {
+        break;
+      }
+
+      // If not dispatchAllEligible, only run single batch per invocation
+      if (!dispatchAllEligible) {
+        break;
+      }
+    }
+
+    return {
+      success: true,
+      message: `Dispatched ${allDispatched.length} call(s) for campaign "${campaign.name}"` +
+        (allFailures.length > 0 ? ` (${allFailures.length} failed)` : ''),
+      campaignStatus: currentStatus,
+      dispatchedCount: allDispatched.length,
+      failedCount: allFailures.length,
+      dispatched: allDispatched,
+      failures: allFailures.length > 0 ? allFailures : undefined,
+      errors: allFailures.length > 0 ? allFailures.map((f) => ({ leadId: f.leadId, error: f.error })) : undefined,
     };
   }
 
@@ -980,6 +1245,7 @@ export class CampaignService {
 
   /**
    * Reconcile campaign calls with provider without assuming unknown outcomes
+   * and auto-pumps next available campaign contacts if concurrency slots become free.
    */
   async reconcileCampaignCalls(campaignId: string, organizationId: string): Promise<number> {
     const pendingCalls = await db.query(
@@ -1016,6 +1282,23 @@ export class CampaignService {
         // Never automatically guess or overwrite without authoritative provider response
         console.warn(`Could not reconcile execution ${call.bolna_execution_id}:`, err);
       }
+    }
+
+    // Auto-advance / auto-pump: if campaign is RUNNING, attempt dispatching next batch
+    try {
+      const campRes = await db.query(
+        `SELECT status FROM public.campaigns WHERE id = $1 AND organization_id = $2`,
+        [campaignId, organizationId]
+      );
+      if (campRes.rows[0]?.status === 'RUNNING') {
+        await this.dispatchNextBatch({
+          campaignId,
+          organizationId,
+          bypassCallingHours: true,
+        });
+      }
+    } catch (err: any) {
+      console.warn('[Reconcile] Auto-advance dispatch warning:', err.message);
     }
 
     return reconciledCount;

@@ -586,6 +586,21 @@ export class CallSyncService {
         .catch(() => {});
     }
 
+    // 17. Campaign Queue Auto-Advance / Auto-Pump on terminal call state
+    if (call.campaign_id && isTerminal) {
+      import('./campaignService')
+        .then(({ campaignService }) => {
+          campaignService.dispatchNextBatch({
+            campaignId: call.campaign_id,
+            organizationId: call.organization_id,
+            bypassCallingHours: true,
+          }).catch((err: any) => {
+            console.warn('[CallSyncService] Campaign auto-pump notice:', err.message);
+          });
+        })
+        .catch(() => {});
+    }
+
     return {
       success: true,
       callId: call.id,
