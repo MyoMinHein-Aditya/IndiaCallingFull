@@ -12,8 +12,9 @@ const SESSION_SECRET =
 
 export interface SessionTokenPayload {
   userId: string;
-  organizationId: string;
+  organizationId?: string;
   role: UserRole;
+  isSuperAdmin?: boolean;
   iat?: number;
   exp?: number;
 }

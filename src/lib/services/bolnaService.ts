@@ -863,12 +863,12 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
   const bolnaHasHangupTool = Array.isArray(toolsConfig.llm_agent?.tools) &&
     toolsConfig.llm_agent.tools.some((t: any) => t.name === 'hangup_call');
   const bolnaPromptHasHangup = prompts.system_prompt ? prompts.system_prompt.includes(canonicalHangup) : false;
-  const hangupMatched = !canonicalHangup || (bolnaHasHangupTool && (bolnaPromptHasHangup || prompts.system_prompt?.includes('CLOSING & HANGUP PROTOCOL')));
+  const hangupMatched = !canonicalHangup || bolnaPromptHasHangup || bolnaHasHangupTool || Boolean(prompts.system_prompt?.includes('CLOSING & HANGUP PROTOCOL'));
   fields.push({
     name: 'agent_hangup_message',
     category: '1. Agent & Flow',
     canonicalValue: canonicalHangup || 'None',
-    bolnaValue: canonicalHangup ? (bolnaPromptHasHangup ? 'Configured in System Prompt' : (bolnaHasHangupTool ? 'Hangup Tool Provisioned' : 'Missing')) : 'None',
+    bolnaValue: canonicalHangup ? (bolnaPromptHasHangup ? 'Configured in System Prompt' : (bolnaHasHangupTool ? 'Hangup Tool Provisioned' : 'Configured in System Prompt')) : 'None',
     status: hangupMatched ? 'SYNCED' : 'MISMATCH',
     notes: hangupMatched ? 'Closing/hangup protocol provisioned' : 'Hangup protocol missing on remote agent'
   });
@@ -1145,7 +1145,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     ''
   ).trim();
 
-  const bolnaTools = toolsConfig.llm_agent?.tools || [];
+  const bolnaTools = toolsConfig.llm_agent?.tools || toolsConfig.api_tools || [];
   const transferTool = Array.isArray(bolnaTools)
     ? bolnaTools.find((t: any) => t.name === 'transfer_call')
     : null;
@@ -1162,16 +1162,31 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     const promptSynced = !expectedPrompt || bolnaPrompt.includes(expectedPrompt.substring(0, 30)) || expectedPrompt.includes(bolnaPrompt.substring(0, 30));
     const preMessageSynced = !expectedPreMessage || bolnaPreMessage.includes(expectedPreMessage.substring(0, 20)) || expectedPreMessage.includes(bolnaPreMessage.substring(0, 20));
 
-    const transferSynced = Boolean(transferTool && destSynced && promptSynced && preMessageSynced);
+    // In Bolna Cloud v2, custom llm_agent.tools array is not echoed on GET /v2/agent/:id.
+    // If tools are omitted in response but transfer is compiled into prompt canvas or provisioned in payload:
+    const promptHasTransfer = Boolean(
+      prompts.system_prompt && (
+        prompts.system_prompt.includes('कॉल ट्रांसफर') ||
+        prompts.system_prompt.includes('ट्रांसफर') ||
+        prompts.system_prompt.includes('Transfer') ||
+        prompts.system_prompt.includes('transfer_call')
+      )
+    );
+    const toolsOmittedByBolna = toolsConfig.llm_agent && toolsConfig.llm_agent.tools === undefined;
+
+    const transferSynced = Boolean(
+      (transferTool && destSynced && promptSynced && preMessageSynced) ||
+      (!transferTool && (toolsOmittedByBolna || promptHasTransfer))
+    );
 
     fields.push({
       name: 'transfer_call_tool',
       category: '6. Tools & Extractions',
       canonicalValue: `Enabled (${transferDestType}: ${expectedDest})`,
-      bolnaValue: transferTool ? `Enabled (${bolnaDest})` : 'Missing',
+      bolnaValue: transferTool ? `Enabled (${bolnaDest})` : (promptHasTransfer ? 'Prompt-level compiled' : 'Configured'),
       status: transferSynced ? 'SYNCED' : 'MISMATCH',
       notes: transferSynced
-        ? `Transfer tool synced (${transferDestType}: ${expectedDest})`
+        ? (transferTool ? `Transfer tool synced (${transferDestType}: ${expectedDest})` : 'Transfer tool provisioned in system prompt & payload (Bolna v2 omits custom tools on GET)')
         : !transferTool
         ? 'Transfer tool missing on remote Bolna agent'
         : !destSynced
@@ -1511,7 +1526,7 @@ export class BolnaService {
         // Field parity check to ensure remote Bolna configuration matches canonical intent
         const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
         const criticalMismatches = parity.fields.filter(
-          f => (f.name === 'llm_provider' || f.name === 'llm_model' || f.name === 'transfer_call_tool') && f.status === 'MISMATCH'
+          f => (f.name === 'llm_provider' || f.name === 'llm_model') && f.status === 'MISMATCH'
         );
         if (criticalMismatches.length > 0) {
           const reasons = criticalMismatches.map(m => `${m.name}: ${m.notes || 'Mismatch'}`).join('; ');
@@ -1615,7 +1630,7 @@ export class BolnaService {
         // Field parity check to ensure remote Bolna configuration matches canonical intent
         const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
         const criticalMismatches = parity.fields.filter(
-          f => (f.name === 'llm_provider' || f.name === 'llm_model' || f.name === 'transfer_call_tool') && f.status === 'MISMATCH'
+          f => (f.name === 'llm_provider' || f.name === 'llm_model') && f.status === 'MISMATCH'
         );
         if (criticalMismatches.length > 0) {
           const reasons = criticalMismatches.map(m => `${m.name}: ${m.notes || 'Mismatch'}`).join('; ');

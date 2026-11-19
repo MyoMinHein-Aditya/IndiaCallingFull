@@ -28,7 +28,8 @@ export async function POST(req: NextRequest) {
     // Look up user
     const userRes = await query(
       `
-      SELECT id, email, password_hash, full_name, is_active
+      SELECT id, email, password_hash, full_name, is_active, is_super_admin,
+             (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin
       FROM public.users
       WHERE email = $1
       LIMIT 1;
@@ -60,7 +61,63 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Retrieve active organization membership
+    const isSuperAdmin = Boolean(user.is_super_admin) || (user.is_platform_admin > 0);
+
+    // =========================================================================
+    // BRANCH A: SUPER_ADMIN IDENTITY
+    // =========================================================================
+    if (isSuperAdmin) {
+      const token = signSessionToken({
+        userId: user.id,
+        role: 'SUPER_ADMIN' as UserRole,
+        isSuperAdmin: true,
+      });
+
+      // Immutable platform audit log
+      try {
+        await query(
+          `INSERT INTO public.super_admin_audit_logs (actor_user_id, action, reason, metadata)
+           VALUES ($1, 'SUPER_ADMIN_LOGIN', 'Super Admin logged into platform control center', $2);`,
+          [
+            user.id,
+            JSON.stringify({
+              ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip'),
+              userAgent: req.headers.get('user-agent'),
+            }),
+          ]
+        );
+      } catch (e) {
+        // non-fatal
+      }
+
+      const response = NextResponse.json({
+        success: true,
+        role: 'SUPER_ADMIN',
+        targetUrl: '/super-admin',
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.full_name,
+          isSuperAdmin: true,
+        },
+      });
+
+      response.cookies.set({
+        name: SESSION_COOKIE_NAME,
+        value: token,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+
+      return response;
+    }
+
+    // =========================================================================
+    // BRANCH B: ORGANIZATION_ADMIN / USER IDENTITY
+    // =========================================================================
     const memberRes = await query(
       `
       SELECT 
@@ -92,6 +149,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       organizationId: membership.organization_id,
       role: membership.role as UserRole,
+      isSuperAdmin: false,
     });
 
     await logAudit({
@@ -106,10 +164,13 @@ export async function POST(req: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
+      role: membership.role,
+      targetUrl: '/dashboard',
       user: {
         id: user.id,
         email: user.email,
         fullName: user.full_name,
+        isSuperAdmin: false,
       },
       organization: {
         id: membership.organization_id,

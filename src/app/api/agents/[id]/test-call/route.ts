@@ -144,78 +144,122 @@ export async function POST(
     }
 
     // 4. Retrieve & Verify Bolna External Agent ID
-    const bolnaAgentId = agent.bolna_agent_id;
+    let bolnaAgentId = agent.bolna_agent_id;
 
-    // Strict validation: Reject missing, placeholder, or internal IDs
+    // If agent is missing Bolna ID or not yet synced, auto-sync on the fly with Bolna Cloud
     if (
       !bolnaAgentId ||
       bolnaAgentId.startsWith('agent_') ||
       bolnaAgentId.startsWith('local-') ||
-      bolnaAgentId.startsWith('mock-')
+      bolnaAgentId.startsWith('mock-') ||
+      agent.sync_status !== 'SYNCED'
     ) {
-      logServerError({
-        correlationId,
-        route: `/api/agents/${agentId}/test-call`,
-        method: 'POST',
-        category: 'VALIDATION',
-        errorCode: 'AGENT_NOT_SYNCHRONIZED',
-        message: `Agent ${agentId} is not synchronized with Bolna Voice AI (bolna_agent_id: ${bolnaAgentId || 'null'}).`,
-        organizationId: session.organizationId,
-        userId: session.userId,
-        details: {
-          agentId,
-          bolnaAgentId: bolnaAgentId || null,
-          syncStatus: agent.sync_status || 'DRAFT',
-        },
-      });
-
-      return NextResponse.json(
-        {
-          error: 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.',
-          canSync: true,
-          internalAgentId: agentId,
-          bolnaAgentId: null,
-          syncStatus: agent.sync_status || 'DRAFT',
-          correlationId,
-        },
-        { status: 400 }
+      const orgRes = await db.query(
+        `SELECT name, display_name, industry FROM public.organizations WHERE id = $1`,
+        [session.organizationId]
       );
+      const org = orgRes.rows[0] || {};
+      const autoSyncRes = await bolnaService.syncAgent(agent, org);
+
+      if (autoSyncRes.success && autoSyncRes.bolnaAgentId && !autoSyncRes.bolnaAgentId.startsWith('local-')) {
+        bolnaAgentId = autoSyncRes.bolnaAgentId;
+        await db.query(
+          `UPDATE public.agents
+           SET bolna_agent_id = $1,
+               sync_status = 'SYNCED',
+               sync_error = NULL,
+               last_synced_at = NOW(),
+               updated_at = NOW()
+           WHERE id = $2 AND organization_id = $3`,
+          [bolnaAgentId, agentId, session.organizationId]
+        );
+      } else {
+        const syncMsg = autoSyncRes.error || 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.';
+        logServerError({
+          correlationId,
+          route: `/api/agents/${agentId}/test-call`,
+          method: 'POST',
+          category: 'VALIDATION',
+          errorCode: 'AGENT_NOT_SYNCHRONIZED',
+          message: `Agent ${agentId} synchronization failed: ${syncMsg}`,
+          organizationId: session.organizationId,
+          userId: session.userId,
+          details: {
+            agentId,
+            bolnaAgentId: bolnaAgentId || null,
+            syncStatus: agent.sync_status || 'DRAFT',
+          },
+        });
+
+        return NextResponse.json(
+          {
+            error: syncMsg,
+            canSync: true,
+            internalAgentId: agentId,
+            bolnaAgentId: null,
+            syncStatus: agent.sync_status || 'DRAFT',
+            correlationId,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Verify external agent actually exists on Bolna Cloud before dialing
     const verifyRes = await bolnaService.getAgentFromBolna(bolnaAgentId);
     if (!verifyRes.success) {
       if (verifyRes.statusCode === 404) {
-        // Record out-of-sync status in database
-        await db.query(
-          `UPDATE public.agents SET sync_status = 'OUT_OF_SYNC', sync_error = $1, updated_at = NOW() WHERE id = $2`,
-          [`Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`, agentId]
+        // Attempt automatic re-sync if agent was deleted remotely
+        const orgRes = await db.query(
+          `SELECT name, display_name, industry FROM public.organizations WHERE id = $1`,
+          [session.organizationId]
         );
+        const org = orgRes.rows[0] || {};
+        const reSync = await bolnaService.syncAgent({ ...agent, bolna_agent_id: null }, org);
+        if (reSync.success && reSync.bolnaAgentId && !reSync.bolnaAgentId.startsWith('local-')) {
+          bolnaAgentId = reSync.bolnaAgentId;
+          await db.query(
+            `UPDATE public.agents
+             SET bolna_agent_id = $1,
+                 sync_status = 'SYNCED',
+                 sync_error = NULL,
+                 last_synced_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $2 AND organization_id = $3`,
+            [bolnaAgentId, agentId, session.organizationId]
+          );
+        } else {
+          // Record out-of-sync status in database
+          await db.query(
+            `UPDATE public.agents SET sync_status = 'OUT_OF_SYNC', sync_error = $1, updated_at = NOW() WHERE id = $2`,
+            [`Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`, agentId]
+          );
 
-        logServerError({
-          correlationId,
-          route: `/api/agents/${agentId}/test-call`,
-          method: 'POST',
-          category: 'BOLNA_API',
-          errorCode: 'BOLNA_AGENT_NOT_FOUND',
-          message: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account.`,
-          organizationId: session.organizationId,
-          userId: session.userId,
-          details: { agentId, bolnaAgentId },
-        });
-
-        return NextResponse.json(
-          {
-            error: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account. The agent may have been removed or created under a different account. Please synchronize the agent to provision it.`,
-            canSync: true,
-            internalAgentId: agentId,
-            bolnaAgentId,
-            syncStatus: 'OUT_OF_SYNC',
+          logServerError({
             correlationId,
-          },
-          { status: 404 }
-        );
-      }
+            route: `/api/agents/${agentId}/test-call`,
+            method: 'POST',
+            category: 'BOLNA_API',
+            errorCode: 'BOLNA_AGENT_NOT_FOUND',
+            message: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account.`,
+            organizationId: session.organizationId,
+            userId: session.userId,
+            details: { agentId, bolnaAgentId },
+          });
+
+          return NextResponse.json(
+            {
+              error: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account. Please synchronize the agent to provision it.`,
+              canSync: true,
+              internalAgentId: agentId,
+              bolnaAgentId,
+              syncStatus: 'OUT_OF_SYNC',
+              correlationId,
+            },
+            { status: 404 }
+          );
+        }
+      } else {
 
       logServerError({
         correlationId,
@@ -240,6 +284,7 @@ export async function POST(
         },
         { status: verifyRes.statusCode || 502 }
       );
+      }
     }
 
     // 5. Dispatch Call via Bolna with verified external ID

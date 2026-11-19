@@ -1,7 +1,15 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-function parseJwtPayload(token: string): { exp?: number; userId?: string; organizationId?: string } | null {
+interface TokenPayload {
+  userId?: string;
+  organizationId?: string;
+  role?: string;
+  isSuperAdmin?: boolean;
+  exp?: number;
+}
+
+function parseJwtPayload(token: string): TokenPayload | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -24,35 +32,73 @@ export function middleware(request: NextRequest) {
   const sessionCookie = request.cookies.get('ic_session')?.value;
 
   let isValidSession = false;
+  let isSuperAdmin = false;
+  let isOrgUser = false;
+
   if (sessionCookie) {
     const payload = parseJwtPayload(sessionCookie);
-    if (payload && payload.userId && payload.organizationId) {
-      if (payload.exp && payload.exp * 1000 > Date.now()) {
-        isValidSession = true;
+    if (payload && payload.userId && payload.exp && payload.exp * 1000 > Date.now()) {
+      isValidSession = true;
+      if (payload.isSuperAdmin === true || payload.role === 'SUPER_ADMIN') {
+        isSuperAdmin = true;
+      } else if (payload.organizationId) {
+        isOrgUser = true;
       }
     }
   }
 
-  // 1. Guard /dashboard routes
+  // =========================================================================
+  // 1. Guard /super-admin routes (Platform Super Admin Only)
+  // =========================================================================
+  if (pathname.startsWith('/super-admin')) {
+    if (!isValidSession) {
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      const res = NextResponse.redirect(loginUrl);
+      if (sessionCookie) res.cookies.delete('ic_session');
+      return res;
+    }
+
+    // Organization users cannot enter Super Admin
+    if (!isSuperAdmin) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+
+    return NextResponse.next();
+  }
+
+  // =========================================================================
+  // 2. Guard /dashboard routes (Organization Users Only)
+  // =========================================================================
   if (pathname.startsWith('/dashboard')) {
     if (!isValidSession) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
       const res = NextResponse.redirect(loginUrl);
-      if (sessionCookie) {
-        // Stale or corrupt token: eliminate cookie immediately to break redirect loops
-        res.cookies.delete('ic_session');
-      }
+      if (sessionCookie) res.cookies.delete('ic_session');
       return res;
     }
+
+    // Super Admin accounts cannot enter customer portal as an organization user
+    if (isSuperAdmin) {
+      return NextResponse.redirect(new URL('/super-admin', request.url));
+    }
+
+    return NextResponse.next();
   }
 
-  // 2. Guard /login and /register routes (prevent authenticated loop)
+  // =========================================================================
+  // 3. Guard /login and /register routes (Prevent authenticated loops)
+  // =========================================================================
   if (pathname === '/login' || pathname === '/register') {
     if (isValidSession) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+      if (isSuperAdmin) {
+        return NextResponse.redirect(new URL('/super-admin', request.url));
+      } else if (isOrgUser) {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
     } else if (sessionCookie) {
-      // Invalid token present on login screen: clear it to prevent stale state
+      // Clear invalid/expired cookie
       const res = NextResponse.next();
       res.cookies.delete('ic_session');
       return res;
@@ -63,5 +109,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/login', '/register'],
+  matcher: ['/super-admin/:path*', '/dashboard/:path*', '/login', '/register'],
 };

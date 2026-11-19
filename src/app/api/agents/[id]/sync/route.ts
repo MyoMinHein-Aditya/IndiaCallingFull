@@ -174,6 +174,7 @@ export async function POST(
 
     const syncResult = await bolnaService.syncAgent(
       {
+        ...agent,
         bolnaAgentId: agent.bolna_agent_id,
         name: agent.name,
         agentMode: agent.agent_mode,
@@ -182,6 +183,15 @@ export async function POST(
         welcomeMessage: agent.agent_mode === 'INBOUND' ? agent.inbound_welcome_message : agent.outbound_welcome_message,
         inboundWelcomeMessage: agent.inbound_welcome_message,
         outboundWelcomeMessage: agent.outbound_welcome_message,
+        hangupMessage: agent.hangup_message,
+        hangup_message: agent.hangup_message,
+        raw_prompt: agent.raw_prompt,
+        transfer_enabled: agent.transfer_enabled,
+        transfer_destination_type: agent.transfer_destination_type,
+        transfer_destination: agent.transfer_destination || agent.transfer_number,
+        transfer_prompt: agent.transfer_prompt,
+        transfer_number: agent.transfer_destination || agent.transfer_number,
+        transfer_pre_tool_message: agent.transfer_pre_tool_message,
         primaryLanguage: agent.primary_language,
         voiceProvider: agent.voice_provider,
         voiceId: agent.voice_id,

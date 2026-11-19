@@ -103,6 +103,7 @@ export default function AgentsPage() {
   const [testCalling, setTestCalling] = useState(false);
   const [testCallResult, setTestCallResult] = useState<any | null>(null);
   const [testCallError, setTestCallError] = useState<string | null>(null);
+  const [syncingAgentId, setSyncingAgentId] = useState<string | null>(null);
 
   // Workload Call Distribution Simulator
   const [distSimTotalCalls, setDistSimTotalCalls] = useState(10);
@@ -233,6 +234,37 @@ export default function AgentsPage() {
       setAgents((prev) => prev.filter((a) => a.id !== agentId));
     } catch (err: any) {
       toast.error(err.message || 'Error deleting agent');
+    }
+  };
+
+  const handleSyncAgent = async (agent: Agent) => {
+    try {
+      setSyncingAgentId(agent.id);
+      const res = await fetch(`/api/agents/${agent.id}/sync`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to sync agent with Bolna');
+      }
+      toast.success(data.message || 'Agent synchronized successfully with Bolna Voice AI!');
+      setAgents((prev) =>
+        prev.map((a) =>
+          a.id === agent.id
+            ? { ...a, sync_status: 'SYNCED', bolna_agent_id: data.bolnaAgentId || a.bolna_agent_id }
+            : a
+        )
+      );
+      if (selectedAgent && selectedAgent.id === agent.id) {
+        setSelectedAgent((prev) =>
+          prev
+            ? { ...prev, sync_status: 'SYNCED', bolna_agent_id: data.bolnaAgentId || prev.bolna_agent_id }
+            : null
+        );
+      }
+      setTestCallError(null);
+    } catch (err: any) {
+      toast.error(err.message || 'Error syncing agent');
+    } finally {
+      setSyncingAgentId(null);
     }
   };
 
@@ -549,6 +581,18 @@ export default function AgentsPage() {
                 {/* Card Actions */}
                 <div className="mt-5 pt-4 border-t border-[#E7E0D5] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
+                    {agent.sync_status !== 'SYNCED' && (
+                      <button
+                        onClick={() => handleSyncAgent(agent)}
+                        disabled={syncingAgentId === agent.id}
+                        className="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800 flex items-center gap-1 shadow-xs transition-colors"
+                        title="Sync agent to Bolna Voice AI Cloud"
+                      >
+                        <RotateCw className={`w-3 h-3 text-amber-600 ${syncingAgentId === agent.id ? 'animate-spin' : ''}`} />
+                        <span>{syncingAgentId === agent.id ? 'Syncing...' : 'Sync to Bolna'}</span>
+                      </button>
+                    )}
+
                     <button
                       onClick={() => handleOpenAddSubAgent(agent)}
                       className="px-2.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 shadow-xs transition-colors"
@@ -915,6 +959,24 @@ export default function AgentsPage() {
             </div>
 
             <form onSubmit={handleTestCall} className="p-5 space-y-4 text-xs">
+              {selectedAgent.sync_status !== 'SYNCED' && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Agent is in Draft mode. Placing a call will auto-sync to Bolna Cloud.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSyncAgent(selectedAgent)}
+                    disabled={syncingAgentId === selectedAgent.id}
+                    className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 font-semibold text-[11px] text-amber-900 shrink-0 transition-colors flex items-center gap-1"
+                  >
+                    <RotateCw className={`w-3 h-3 ${syncingAgentId === selectedAgent.id ? 'animate-spin' : ''}`} />
+                    <span>{syncingAgentId === selectedAgent.id ? 'Syncing...' : 'Sync Now'}</span>
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label className="block font-semibold text-[#292524] mb-1.5">
                   Recipient Phone Number (E.164 +91 format)
