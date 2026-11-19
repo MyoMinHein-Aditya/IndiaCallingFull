@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Menu, Phone, Wallet } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { IndianClockAndCalendar } from './IndianClockAndCalendar';
 
 interface HeaderProps {
   organization: {
@@ -19,9 +20,6 @@ interface HeaderProps {
 }
 
 export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
-  const balance = organization.balanceInr || 0;
-  const rate = organization.telephonyRatePerMin || 3.5;
-
   return (
     <header className="h-16 border-b border-[#E7E0D5] bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between z-10 shrink-0">
       {/* Left: Mobile Toggle & Organization Info */}
@@ -45,23 +43,10 @@ export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
         </div>
       </div>
 
-      {/* Right: Operational Controls & Balance */}
+      {/* Right: Indian Live Clock & Calendar + Notifications */}
       <div className="flex items-center gap-2.5 sm:gap-3">
-        {/* Calling Rate Pill */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524]">
-          <Phone className="w-3.5 h-3.5 text-[#16A34A]" />
-          <span className="text-[#78716C]">Rate:</span>
-          <span className="font-semibold text-[#292524]">₹{rate.toFixed(2)}/min</span>
-        </div>
-
-        {/* Credit Balance Pill */}
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524]">
-          <Wallet className="w-3.5 h-3.5 text-[#FF6A00]" />
-          <span className="text-[#78716C]">Balance:</span>
-          <span className={`font-semibold ${balance > 0 ? 'text-[#16A34A]' : 'text-[#292524]'}`}>
-            ₹{balance.toFixed(2)}
-          </span>
-        </div>
+        {/* Widget 1 & 2: Indian Live Clock and Indian Date & Calendar Popover */}
+        <IndianClockAndCalendar />
 
         {/* Notification Bell */}
         <NotificationBell />

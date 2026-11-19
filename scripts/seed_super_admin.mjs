@@ -9,8 +9,8 @@ const pool = new Pool({
 
 async function seedSuperAdmin() {
   console.log('Seeding super admin account...');
-  const email = 'superadmin@indiacalling.ai';
-  const plainPassword = 'SuperAdmin@123';
+  const email = process.env.SUPER_ADMIN_EMAIL || 'indiacalling.ai@gmail.com';
+  const plainPassword = process.env.SUPER_ADMIN_PASSWORD || 'IndiaCalling@Admin2026';
   const passwordHash = await bcrypt.hash(plainPassword, 10);
 
   // 1. Check or create platform organization

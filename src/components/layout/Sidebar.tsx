@@ -196,15 +196,6 @@ export function Sidebar({
 
       {/* User Footer */}
       <div className="p-3 border-t border-[#E7E0D5] bg-[#F7F5F0]/60">
-        {Boolean(user.isSuperAdmin || role === 'SUPER_ADMIN') && (
-          <Link
-            href="/super-admin"
-            className="flex items-center justify-between mb-2.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition text-[11px] font-semibold"
-          >
-            <span>Super Admin Console</span>
-            <span className="text-[9px] bg-indigo-200 text-indigo-800 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">LOCAL</span>
-          </Link>
-        )}
         <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-[#E7E0D5] shadow-xs">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="w-8 h-8 rounded-full bg-[#292524] text-white flex items-center justify-center text-xs font-semibold shrink-0">
