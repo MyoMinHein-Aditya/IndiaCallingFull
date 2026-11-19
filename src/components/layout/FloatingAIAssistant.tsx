@@ -16,7 +16,7 @@ interface ChatMessage {
 
 const SUGGESTIONS = [
   { label: 'Create Real Estate Agent', prompt: 'Create a Hindi female real estate outbound calling agent for Project A.' },
-  { label: 'Create Outbound Campaign', prompt: 'Create an outbound campaign using Project A and its existing agent.' },
+  { label: 'Create Outbound Campaign', prompt: 'Create an outbound campaign using an existing agent.' },
   { label: 'Analyze Last Campaign', prompt: 'Analyze my previous campaign.' },
   { label: 'Check Billing Ledger', prompt: 'Show me my current billing and usage summary.' },
 ];

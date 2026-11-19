@@ -13,9 +13,7 @@ import {
   XCircle,
   PhoneMissed,
   RotateCw,
-  Eye,
   FileText,
-  Volume2,
   Calendar,
   X,
   ExternalLink,
@@ -47,22 +45,6 @@ interface DashboardMetrics {
   }>;
 }
 
-interface CallDetail {
-  id: string;
-  call_sid: string;
-  status: string;
-  duration_seconds: number;
-  created_at: string;
-  agent_name?: string;
-  agent_language?: string;
-  project_name?: string;
-  lead_name?: string;
-  campaign_name?: string;
-  recording_url?: string | null;
-  extracted_data?: Record<string, any> | null;
-  transcriptTurns?: Array<{ role: string; content: string; time?: string }>;
-}
-
 export default function DashboardPage() {
   const { user, organization } = useAuth();
   const { toast } = useToast();
@@ -71,11 +53,6 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  // Call detail modal state
-  const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
-  const [callDetail, setCallDetail] = useState<CallDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const fetchMetrics = async (refresh = false) => {
     try {
@@ -101,22 +78,6 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchMetrics();
   }, [dateRange]);
-
-  const openCallDetail = async (callId: string) => {
-    try {
-      setSelectedCallId(callId);
-      setLoadingDetail(true);
-      setCallDetail(null);
-      const res = await fetch(`/api/calls/${callId}`);
-      if (!res.ok) throw new Error('Could not load call details');
-      const data = await res.json();
-      setCallDetail(data);
-    } catch (err: any) {
-      toast.error(err.message || 'Error loading call details');
-    } finally {
-      setLoadingDetail(false);
-    }
-  };
 
   const formatDuration = (seconds: number) => {
     if (!seconds || seconds <= 0) return '0s';
@@ -416,7 +377,6 @@ export default function DashboardPage() {
                   <th className="py-2.5 px-4">Call Status</th>
                   <th className="py-2.5 px-4">Duration</th>
                   <th className="py-2.5 px-4">Timestamp</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E0D5]">
@@ -445,15 +405,6 @@ export default function DashboardPage() {
                         minute: '2-digit',
                       })}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => openCallDetail(call.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524] text-[11px] font-medium transition-colors shadow-xs"
-                      >
-                        <Eye className="w-3 h-3 text-[#FF6A00]" />
-                        <span>Details</span>
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -461,149 +412,6 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
-
-      {/* CALL DETAIL INSPECTOR MODAL */}
-      {selectedCallId && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center">
-                  <PhoneCall className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#292524]">Call Record Inspector</h3>
-                  <p className="text-[11px] text-[#78716C] font-mono">ID: {selectedCallId}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedCallId(null)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500 transition-colors"
-                title="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {loadingDetail ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2">
-                  <RotateCw className="w-6 h-6 animate-spin text-[#FF6A00]" />
-                  <span className="text-xs text-[#78716C]">Loading call details...</span>
-                </div>
-              ) : callDetail ? (
-                <>
-                  {/* Summary Bar */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs">
-                    <div>
-                      <div className="text-[10px] text-[#78716C]">Status</div>
-                      <div className="mt-0.5">{getStatusBadge(callDetail.status)}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[#78716C]">Duration</div>
-                      <div className="font-semibold text-[#292524] mt-0.5">
-                        {formatDuration(callDetail.duration_seconds)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[#78716C]">Agent</div>
-                      <div className="font-semibold text-[#292524] mt-0.5 truncate">
-                        {callDetail.agent_name || 'Voice Agent'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[#78716C]">Language</div>
-                      <div className="font-semibold text-[#292524] mt-0.5">
-                        {callDetail.agent_language || 'Indic'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Audio Recording */}
-                  {callDetail.recording_url ? (
-                    <div className="p-3.5 rounded-xl border border-[#E7E0D5] bg-white space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#292524]">
-                        <Volume2 className="w-4 h-4 text-[#FF6A00]" />
-                        <span>Call Audio Recording</span>
-                      </div>
-                      <audio controls className="w-full h-9" src={callDetail.recording_url}>
-                        Your browser does not support audio playback.
-                      </audio>
-                    </div>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#78716C] flex items-center gap-2">
-                      <Volume2 className="w-4 h-4 text-stone-400" />
-                      <span>Audio recording is either processing or unavailable for this short/unconnected call.</span>
-                    </div>
-                  )}
-
-                  {/* Extracted Structured Data */}
-                  {callDetail.extracted_data && Object.keys(callDetail.extracted_data).length > 0 && (
-                    <div className="p-3.5 rounded-xl border border-[#E7E0D5] bg-white space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#292524]">
-                        <FileText className="w-4 h-4 text-emerald-600" />
-                        <span>AI Lead Extractions &amp; Variables</span>
-                      </div>
-                      <pre className="p-2.5 rounded-lg bg-[#F7F5F0] text-[11px] font-mono text-[#292524] overflow-x-auto border border-[#E7E0D5]">
-                        {JSON.stringify(callDetail.extracted_data, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-
-                  {/* Transcript */}
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#292524]">
-                      <FileText className="w-4 h-4 text-[#FF6A00]" />
-                      <span>Conversation Transcript</span>
-                    </div>
-
-                    {callDetail.transcriptTurns && callDetail.transcriptTurns.length > 0 ? (
-                      <div className="space-y-2 max-h-60 overflow-y-auto p-3 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0]">
-                        {callDetail.transcriptTurns.map((turn, i) => (
-                          <div
-                            key={i}
-                            className={`p-2.5 rounded-lg text-xs leading-relaxed ${
-                              turn.role === 'assistant' || turn.role === 'agent'
-                                ? 'bg-white border border-[#E7E0D5] text-[#292524]'
-                                : 'bg-[#FFF1E6] border border-[#FFD8BF] text-[#292524]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px] font-bold text-[#78716C] mb-1 uppercase">
-                              <span>{turn.role}</span>
-                              {turn.time && <span>{turn.time}</span>}
-                            </div>
-                            <div>{turn.content}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-xl border border-dashed border-[#E7E0D5] bg-[#F7F5F0] text-center text-xs text-[#78716C]">
-                        No dialog turns logged for this call.
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="p-6 text-center text-xs text-rose-600">
-                  Failed to load details for this call.
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3 bg-[#F7F5F0] border-t border-[#E7E0D5] flex justify-end">
-              <button
-                onClick={() => setSelectedCallId(null)}
-                className="px-4 py-1.5 rounded-xl bg-white border border-[#E7E0D5] hover:bg-stone-50 text-xs font-semibold text-[#292524] transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -197,9 +197,6 @@ export default function CampaignDetailPage() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-bold text-[#292524] tracking-tight">{campaign.name}</h2>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[#78716C]">
-                {campaign.project_name || 'General Project'}
-              </span>
             </div>
             <p className="text-xs text-[#78716C] mt-0.5">
               Assigned AI Agent: <strong className="text-[#292524]">{campaign.agent_name || 'Default Agent'}</strong>

@@ -67,7 +67,7 @@ export function Sidebar({
       href: '/dashboard/campaigns',
       icon: Megaphone,
       activePattern: /^\/dashboard\/campaigns/,
-      description: 'Campaigns + Projects + call queue',
+      description: 'Outbound campaigns & call queue',
     },
     {
       name: 'Knowledge Base',

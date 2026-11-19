@@ -20,15 +20,13 @@ import {
   FileSpreadsheet,
   Upload,
   TrendingUp,
-  FolderKanban,
   ListFilter,
   Check,
-  Building2,
-  Edit,
   ExternalLink,
   ShieldCheck,
   Activity,
   Layers,
+  Bot,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -36,8 +34,6 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
 interface Campaign {
   id: string;
   name: string;
-  project_id?: string | null;
-  project_name?: string | null;
   agent_id: string;
   agent_name: string;
   primary_language?: string;
@@ -62,21 +58,6 @@ interface Campaign {
   verified_successful_calls: number;
   completion_percentage: number;
   created_at: string;
-}
-
-interface Project {
-  id: string;
-  organization_id: string;
-  name: string;
-  description: string | null;
-  assigned_agent_id: string | null;
-  assigned_agent_name?: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  total_campaigns?: number;
-  total_calls?: number;
-  connected_calls?: number;
 }
 
 interface AgentOption {
@@ -104,13 +85,10 @@ export default function CampaignsPage() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
 
-  // Primary contextual tabs: Campaign Overview, Projects, Campaign List, Queue & Execution, Campaign Results
-  const [activeTab, setActiveTab] = useState<
-    'overview' | 'projects' | 'list' | 'queue' | 'results'
-  >('overview');
+  // Primary contextual tabs: Campaign Overview, Campaign List, Queue & Execution, Campaign Results
+  const [activeTab, setActiveTab] = useState<'overview' | 'list' | 'queue' | 'results'>('overview');
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<AgentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +99,6 @@ export default function CampaignsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createName, setCreateName] = useState('');
-  const [createProjectId, setCreateProjectId] = useState<string>('');
   const [createAgentId, setCreateAgentId] = useState('');
   const [createScheduleType, setCreateScheduleType] = useState<'IMMEDIATE' | 'SCHEDULED'>('IMMEDIATE');
   const [createDailyStart, setCreateDailyStart] = useState('09:00');
@@ -132,14 +109,6 @@ export default function CampaignsPage() {
   const [createRetryUnanswered, setCreateRetryUnanswered] = useState(true);
   const [createRetryBusy, setCreateRetryBusy] = useState(true);
   const [createError, setCreateError] = useState<string | null>(null);
-
-  // Modal: Create/Edit Project
-  const [projectModalOpen, setProjectModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [projectName, setProjectName] = useState('');
-  const [projectDesc, setProjectDesc] = useState('');
-  const [projectAgentId, setProjectAgentId] = useState('');
-  const [savingProject, setSavingProject] = useState(false);
 
   // Drawer / Detail View
   const [detailCampaignId, setDetailCampaignId] = useState<string | null>(null);
@@ -166,18 +135,6 @@ export default function CampaignsPage() {
     }
   };
 
-  const fetchProjects = async () => {
-    try {
-      const res = await fetch('/api/projects');
-      if (res.ok) {
-        const data = await res.json();
-        setProjects(data.projects || []);
-      }
-    } catch (err) {
-      console.error('Failed to load projects', err);
-    }
-  };
-
   const fetchAgents = async () => {
     try {
       const res = await fetch('/api/agents');
@@ -196,7 +153,7 @@ export default function CampaignsPage() {
 
   const reloadAll = async () => {
     setLoading(true);
-    await Promise.all([fetchCampaigns(), fetchProjects(), fetchAgents()]);
+    await Promise.all([fetchCampaigns(), fetchAgents()]);
     setLoading(false);
   };
 
@@ -234,7 +191,6 @@ export default function CampaignsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: createName.trim(),
-          projectId: createProjectId || null,
           agentId: createAgentId,
           scheduleType: createScheduleType,
           callingDays: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'],
@@ -263,74 +219,6 @@ export default function CampaignsPage() {
       toast.error(err.message || 'Failed to create campaign');
     } finally {
       setCreating(false);
-    }
-  };
-
-  const handleSaveProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!projectName.trim()) return;
-
-    try {
-      setSavingProject(true);
-      if (editingProject) {
-        // Edit existing project
-        const res = await fetch(`/api/projects/${editingProject.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: projectName.trim(),
-            description: projectDesc.trim(),
-            assignedAgentId: projectAgentId || null,
-          }),
-        });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.error || 'Failed to update project');
-        toast.success('Project updated successfully');
-      } else {
-        // Create new project
-        const res = await fetch('/api/projects', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: projectName.trim(),
-            description: projectDesc.trim(),
-            assignedAgentId: projectAgentId || null,
-          }),
-        });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.error || 'Failed to create project');
-        toast.success('Project created successfully');
-      }
-
-      setProjectModalOpen(false);
-      setEditingProject(null);
-      setProjectName('');
-      setProjectDesc('');
-      setProjectAgentId('');
-      await fetchProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Error saving project');
-    } finally {
-      setSavingProject(false);
-    }
-  };
-
-  const handleDeleteProject = async (projectId: string, pName: string) => {
-    const ok = await confirm({
-      title: 'Delete Project',
-      message: `Are you sure you want to delete project "${pName}"? Associated campaigns will have their project link unassigned.`,
-      confirmText: 'Delete Project',
-      variant: 'danger',
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete project');
-      toast.success('Project deleted');
-      await fetchProjects();
-    } catch (err: any) {
-      toast.error(err.message || 'Error deleting project');
     }
   };
 
@@ -441,14 +329,14 @@ export default function CampaignsPage() {
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-[#292524] flex items-center gap-2.5">
               <Megaphone className="w-6 h-6 text-[#FF6A00]" />
-              Campaigns &amp; Projects
+              Campaigns
             </h1>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wider">
               Outbound Dispatch
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1">
-            Organize campaigns under projects, link Main Agents, import verified lead lists, and manage queue execution.
+            Create outbound campaigns, assign AI Agents, import verified lead lists, and manage sequential queue execution.
           </p>
         </div>
 
@@ -471,11 +359,10 @@ export default function CampaignsPage() {
         </div>
       </div>
 
-      {/* CONTEXTUAL TABS (EXACTLY 5 TABS: Overview, Projects, Campaign List, Queue & Execution, Campaign Results) */}
+      {/* CONTEXTUAL TABS (EXACTLY 4 TABS: Overview, Campaign List, Queue & Execution, Campaign Results) */}
       <div className="flex items-center gap-1.5 border-b border-[#E7E0D5] overflow-x-auto scrollbar-none pb-px">
         {[
           { key: 'overview', label: 'Campaign Overview', icon: TrendingUp },
-          { key: 'projects', label: `Projects (${projects.length})`, icon: FolderKanban },
           { key: 'list', label: `Campaign List (${campaigns.length})`, icon: ListFilter },
           { key: 'queue', label: 'Queue & Execution', icon: Activity },
           { key: 'results', label: 'Campaign Results', icon: CheckCircle2 },
@@ -506,7 +393,7 @@ export default function CampaignsPage() {
             <div className="bg-white rounded-2xl border border-[#E7E0D5] p-4 shadow-xs">
               <span className="text-xs font-medium text-[#78716C]">Total Campaigns</span>
               <div className="mt-1 text-2xl font-bold text-[#292524]">{totalCampaigns}</div>
-              <div className="text-[10px] text-[#78716C] mt-1">Across all projects</div>
+              <div className="text-[10px] text-[#78716C] mt-1">Across all campaigns</div>
             </div>
             <div className="bg-white rounded-2xl border border-[#E7E0D5] p-4 shadow-xs">
               <span className="text-xs font-medium text-[#78716C]">Active Running</span>
@@ -529,141 +416,24 @@ export default function CampaignsPage() {
           <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-sm font-bold text-[#292524]">
-                <FolderKanban className="w-4 h-4 text-[#FF6A00]" />
-                <span>Project-Based Voice Operations</span>
+                <Bot className="w-4 h-4 text-[#FF6A00]" />
+                <span>AI Agent Voice Campaigns</span>
               </div>
               <p className="text-xs text-[#78716C] max-w-xl">
-                Group related outbound calling campaigns under Projects (e.g. &ldquo;Q3 Real Estate Inquiries&rdquo; or &ldquo;Clinical Follow-ups&rdquo;). Link a dedicated Main Agent from the dropdown and distribute leads seamlessly.
+                Create and run automated calling campaigns directly with your selected AI Agent. Import verified contact lists, configure TRAI-compliant dialing schedules, and monitor live sequential execution.
               </p>
             </div>
             <button
-              onClick={() => {
-                setEditingProject(null);
-                setProjectName('');
-                setProjectDesc('');
-                setProjectAgentId(agents[0]?.id || '');
-                setProjectModalOpen(true);
-              }}
+              onClick={() => setCreateModalOpen(true)}
               className="px-4 py-2 rounded-xl bg-[#F7F5F0] hover:bg-[#FFF1E6] border border-[#E7E0D5] text-xs font-semibold text-[#FF6A00] whitespace-nowrap transition-colors"
             >
-              + Create New Project
+              + Create Campaign
             </button>
           </div>
         </div>
       )}
 
-      {/* TAB 2: PROJECTS SUBSECTION */}
-      {activeTab === 'projects' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-[#292524]">Projects Management</h3>
-              <p className="text-xs text-[#78716C]">
-                Configure projects, associate Main Agents via dropdown, and view project campaign history.
-              </p>
-            </div>
-            <button
-              onClick={() => {
-                setEditingProject(null);
-                setProjectName('');
-                setProjectDesc('');
-                setProjectAgentId(agents[0]?.id || '');
-                setProjectModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-semibold shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Project</span>
-            </button>
-          </div>
-
-          {projects.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-[#E7E0D5] p-10 text-center space-y-2">
-              <FolderKanban className="w-8 h-8 text-stone-300 mx-auto" />
-              <div className="text-xs font-semibold text-[#292524]">No Projects Created Yet</div>
-              <div className="text-[11px] text-[#78716C]">
-                Create a project to bundle voice campaigns and assign a default Main Agent.
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {projects.map((proj) => (
-                <div
-                  key={proj.id}
-                  className="bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs hover:border-[#FF6A00]/40 transition-all flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-[#292524]">{proj.name}</h4>
-                        <p className="text-xs text-[#78716C] mt-0.5">
-                          {proj.description || 'No description provided.'}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Active
-                      </span>
-                    </div>
-
-                    {/* Associated Main Agent Dropdown summary */}
-                    <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs space-y-1">
-                      <div className="text-[10px] text-[#78716C] uppercase font-semibold">
-                        Associated Main Agent
-                      </div>
-                      <div className="font-semibold text-[#292524] flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-[#FF6A00]" />
-                        <span>{proj.assigned_agent_name || 'No Agent Linked'}</span>
-                      </div>
-                    </div>
-
-                    {/* Performance metrics */}
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
-                      <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">
-                        <div className="text-[10px] text-[#78716C]">Campaigns</div>
-                        <div className="font-bold text-[#292524]">{proj.total_campaigns || 0}</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">
-                        <div className="text-[10px] text-[#78716C]">Total Calls</div>
-                        <div className="font-bold text-[#292524]">{proj.total_calls || 0}</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">
-                        <div className="text-[10px] text-[#78716C]">Connected</div>
-                        <div className="font-bold text-emerald-700">{proj.connected_calls || 0}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-[#E7E0D5] flex items-center justify-between">
-                    <button
-                      onClick={() => {
-                        setEditingProject(proj);
-                        setProjectName(proj.name);
-                        setProjectDesc(proj.description || '');
-                        setProjectAgentId(proj.assigned_agent_id || '');
-                        setProjectModalOpen(true);
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 transition-colors"
-                    >
-                      <Edit className="w-3 h-3 text-[#FF6A00]" />
-                      <span>Edit &amp; Reassign</span>
-                    </button>
-
-                    <button
-                      onClick={() => handleDeleteProject(proj.id, proj.name)}
-                      className="p-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors"
-                      title="Delete Project"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: CAMPAIGN LIST */}
+      {/* TAB 2: CAMPAIGN LIST */}
       {activeTab === 'list' && (
         <div className="space-y-4">
           {/* Search & Filter Toolbar */}
@@ -708,7 +478,6 @@ export default function CampaignsPage() {
                   <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px] tracking-wider">
                     <tr>
                       <th className="py-3 px-4">Campaign Name</th>
-                      <th className="py-3 px-4">Project</th>
                       <th className="py-3 px-4">Assigned Agent</th>
                       <th className="py-3 px-4">Progress / Leads</th>
                       <th className="py-3 px-4">Status</th>
@@ -726,11 +495,6 @@ export default function CampaignsPage() {
                             <span>{camp.name}</span>
                             <ExternalLink className="w-3 h-3 text-stone-400" />
                           </Link>
-                        </td>
-                        <td className="py-3 px-4 text-[#78716C]">
-                          <span className="px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[11px]">
-                            {camp.project_name || 'General Outbound'}
-                          </span>
                         </td>
                         <td className="py-3 px-4 text-[#292524]">{camp.agent_name}</td>
                         <td className="py-3 px-4">
@@ -857,99 +621,15 @@ export default function CampaignsPage() {
               </div>
             </div>
             <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5]">
-              <div className="text-[10px] text-[#78716C]">Active Projects</div>
-              <div className="text-lg font-bold text-[#292524] mt-0.5">{projects.length}</div>
+              <div className="text-[10px] text-[#78716C]">Completed Campaigns</div>
+              <div className="text-lg font-bold text-[#292524] mt-0.5">
+                {campaigns.filter((c) => c.status === 'COMPLETED').length}
+              </div>
             </div>
             <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5]">
               <div className="text-[10px] text-[#78716C]">Billing Integrity</div>
               <div className="text-lg font-bold text-[#FF6A00] mt-0.5">1:1 Per Call</div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: CREATE / EDIT PROJECT */}
-      {projectModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FolderKanban className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">
-                  {editingProject ? 'Edit Project' : 'Create New Project'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setProjectModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProject} className="p-5 space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">Project Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="e.g. Q4 Real Estate Buyer Outreach"
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">Description (Optional)</label>
-                <textarea
-                  rows={2}
-                  value={projectDesc}
-                  onChange={(e) => setProjectDesc(e.target.value)}
-                  placeholder="Goals or context for this project..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">
-                  Select Associated Main Agent
-                </label>
-                <select
-                  value={projectAgentId}
-                  onChange={(e) => setProjectAgentId(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                >
-                  <option value="">-- No Main Agent Assigned --</option>
-                  {agents.map((ag) => (
-                    <option key={ag.id} value={ag.id}>
-                      {ag.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-[10px] text-[#78716C] mt-1 block">
-                  Select an existing Main Agent from the dropdown. Can be changed when authorized.
-                </span>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setProjectModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 font-semibold text-[#292524]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProject}
-                  className="px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white font-semibold flex items-center gap-2 shadow-xs disabled:opacity-50"
-                >
-                  {savingProject ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                  <span>Save Project</span>
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
@@ -984,37 +664,22 @@ export default function CampaignsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#292524] mb-1.5">Project</label>
-                  <select
-                    value={createProjectId}
-                    onChange={(e) => setCreateProjectId(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                  >
-                    <option value="">General (No Project)</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#292524] mb-1.5">Assigned Agent *</label>
-                  <select
-                    value={createAgentId}
-                    onChange={(e) => setCreateAgentId(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                  >
-                    {agents.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block font-semibold text-[#292524] mb-1.5">Assigned AI Agent *</label>
+                <select
+                  value={createAgentId}
+                  onChange={(e) => setCreateAgentId(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                >
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px] text-[#78716C] mt-1 block">
+                  Select the AI Agent responsible for conducting calls in this campaign.
+                </span>
               </div>
 
               <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-2">
