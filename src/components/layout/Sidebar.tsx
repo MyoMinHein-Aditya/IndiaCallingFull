@@ -25,7 +25,6 @@ interface SidebarProps {
     email: string;
     fullName: string;
     phone?: string;
-    isSuperAdmin?: boolean;
   };
   organization: {
     id: string;

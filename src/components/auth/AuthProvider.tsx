@@ -11,7 +11,6 @@ export interface AuthUser {
   phone?: string;
   createdAt?: string;
   isActive?: boolean;
-  isSuperAdmin?: boolean;
 }
 
 export interface AuthOrganization {

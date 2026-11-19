@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '../db/db';
 import { UserRole, Permission, hasPermission } from './rbac';
 import { logServerError } from '../utils/structuredLogger';
-import { isSuperAdminEnabled } from '../config/features';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
 const SESSION_SECRET =
@@ -27,7 +26,6 @@ export interface AuthContext {
     phone?: string;
     createdAt?: string;
     isActive?: boolean;
-    isSuperAdmin?: boolean;
   };
   organization: {
     id: string;
@@ -97,7 +95,6 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
         u.full_name,
         u.phone,
         u.is_active AS user_active,
-        COALESCE(u.is_super_admin, FALSE) AS is_super_admin,
         u.created_at AS user_created_at,
         o.id AS org_id,
         o.name AS org_name,
@@ -145,7 +142,6 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           phone: row.phone,
           createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
           isActive: Boolean(row.user_active),
-          isSuperAdmin: Boolean(row.is_super_admin),
         },
         organization: {
           id: row.org_id,
@@ -380,38 +376,4 @@ export async function requireSession(
   };
 }
 
-/**
- * Super Admin server-side session guard.
- * Validates that:
- * 1. Super Admin feature flag is enabled on the server.
- * 2. Active session token is present.
- * 3. User is explicitly marked as is_super_admin or holds the SUPER_ADMIN role.
- */
-export async function requireSuperAdminSession(req: NextRequest) {
-  if (!isSuperAdminEnabled()) {
-    throw new AuthenticationError('Super Admin feature is disabled on this environment', 403);
-  }
 
-  const result = await resolveAuthContext(req);
-  if (!result.success) {
-    const status = result.reason === 'NO_TOKEN' ? 401 : result.reason === 'DB_ERROR' ? 503 : 401;
-    throw new AuthenticationError(result.error || 'Authentication required', status);
-  }
-
-  const { auth } = result;
-  const isSuper = Boolean(auth.user.isSuperAdmin) || auth.membership.role === 'SUPER_ADMIN';
-
-  if (!isSuper) {
-    throw new AuthenticationError('Forbidden: Super Admin privileges required', 403);
-  }
-
-  return {
-    userId: auth.user.id,
-    email: auth.user.email,
-    fullName: auth.user.fullName,
-    isSuperAdmin: true,
-    role: auth.membership.role,
-    organizationId: auth.organization.id,
-    auth,
-  };
-}

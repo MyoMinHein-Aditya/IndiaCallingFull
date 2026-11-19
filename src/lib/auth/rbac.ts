@@ -1,5 +1,4 @@
 export type UserRole =
-  | 'SUPER_ADMIN'
   | 'ORGANIZATION_OWNER'
   | 'ORGANIZATION_ADMIN'
   | 'MANAGER'
@@ -7,7 +6,6 @@ export type UserRole =
   | 'VIEWER';
 
 export const ROLES: Record<UserRole, UserRole> = {
-  SUPER_ADMIN: 'SUPER_ADMIN',
   ORGANIZATION_OWNER: 'ORGANIZATION_OWNER',
   ORGANIZATION_ADMIN: 'ORGANIZATION_ADMIN',
   MANAGER: 'MANAGER',
@@ -59,21 +57,11 @@ export const PERMISSIONS = {
 
   // Audit Logs
   AUDIT_VIEW: 'audit:view',
-
-  // Super Admin Platform Controls
-  SUPER_ADMIN_ACCESS: 'super_admin:access',
-  PLATFORM_MONITOR_VIEW: 'platform:monitor_view',
-  ORG_SUSPEND: 'org:suspend',
-  ORG_RESUME: 'org:resume',
-  ORG_DEACTIVATE: 'org:deactivate',
-  ORG_CREATE: 'org:create',
-  ORG_EDIT: 'org:edit',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  SUPER_ADMIN: Object.values(PERMISSIONS),
   ORGANIZATION_OWNER: [
     PERMISSIONS.ORG_MANAGE_PROFILE,
     PERMISSIONS.ORG_MANAGE_LEGAL,
