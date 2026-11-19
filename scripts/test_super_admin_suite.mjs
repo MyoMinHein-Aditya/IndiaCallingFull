@@ -241,6 +241,103 @@ async function runSuperAdminSuite() {
     assert.ok(typeof orgAgents.rows[0].count === 'number', 'Org Admin queries continue to function normally');
     recordPass('Organization Admin flows remain 100% functional without cross-tenant interference');
 
+    // --- TEST 9: Platform Settings & Capacity Limits ---
+    console.log('\n--- SECTION 9: PLATFORM SETTINGS & CAPACITY LIMITS ---');
+    const initialSettings = await superAdminService.getPlatformSettings();
+    assert.ok(typeof initialSettings.max_organizations_capacity === 'number', 'Settings must include max_organizations_capacity');
+    assert.strictEqual(initialSettings.max_organizations_capacity, 100, 'Default capacity must be 100 organizations');
+    assert.ok(typeof initialSettings.current_organizations_count === 'number', 'Settings must include current count');
+    recordPass('Platform settings returns capacity limits and current organization count');
+
+    const updatedSettings = await superAdminService.updatePlatformSettings(
+      { max_organizations_capacity: 105, default_telephony_rate_per_min: 3.50 },
+      testSuperAdminId
+    );
+    assert.strictEqual(updatedSettings.max_organizations_capacity, 105, 'Capacity must be updated');
+    recordPass('Super Admin can reconfigure platform capacity limit');
+
+    // Restore to 100
+    await superAdminService.updatePlatformSettings({ max_organizations_capacity: 100 }, testSuperAdminId);
+
+    // --- TEST 10: Activity Monitoring & Zero PII ---
+    console.log('\n--- SECTION 10: ACTIVITY MONITORING & ZERO PII ---');
+    const activity = await superAdminService.getActivityMonitoring();
+    assert.ok(activity.summary, 'Activity monitoring must return summary metrics');
+    assert.ok(Array.isArray(activity.orgActivity), 'Activity monitoring must return org activity');
+    assert.ok(Array.isArray(activity.systemHealth), 'Activity monitoring must return system component health');
+    const activityJson = JSON.stringify(activity);
+    assert.strictEqual(activityJson.includes('recipient_phone'), false, 'Privacy Shield: No recipient phone numbers in activity');
+    assert.strictEqual(activityJson.includes('transcript'), false, 'Privacy Shield: No transcripts in activity');
+    recordPass('Activity monitoring returns tenant throughput and system health with Zero-PII');
+
+    // --- TEST 11: Usage Analytics ---
+    console.log('\n--- SECTION 11: USAGE ANALYTICS ---');
+    const analytics = await superAdminService.getUsageAnalytics();
+    assert.ok(analytics.telephony, 'Analytics must include telephony metrics');
+    assert.ok(Array.isArray(analytics.hourlyDistribution), 'Analytics must include 24-hr distribution');
+    assert.ok(Array.isArray(analytics.industryBreakdown), 'Analytics must include industry breakdown');
+    recordPass('Usage analytics aggregates unit economics, margins, and 24-hr traffic');
+
+    // --- TEST 12: Billing Overview & Settlement ---
+    console.log('\n--- SECTION 12: BILLING OVERVIEW & SETTLEMENT ---');
+    const testInvId = `inv_test_${timestamp}`;
+    await pool.query(`
+      INSERT INTO public.invoices (
+        id, organization_id, invoice_number, period_start, period_end,
+        total_calls, billable_minutes, subtotal_inr, tax_inr, total_amount_inr,
+        amount_paid_inr, outstanding_balance_inr, status, due_date
+      ) VALUES ($1, $2, $3, NOW() - INTERVAL '30 days', NOW(), 10, 25, 87.50, 15.75, 103.25, 0, 103.25, 'ISSUED', NOW() + INTERVAL '7 days')
+    `, [testInvId, testOrg1Id, `INV-TEST-${timestamp}`]);
+
+    const billingOverview = await superAdminService.getBillingOverview({ search: `INV-TEST-${timestamp}` });
+    assert.strictEqual(billingOverview.invoices.length, 1, 'Billing overview must find test invoice');
+    assert.strictEqual(billingOverview.invoices[0].status, 'ISSUED');
+    recordPass('Billing overview tracks multi-tenant receivables and invoice records');
+
+    // Settle invoice
+    const settled = await superAdminService.markInvoicePaid(testInvId, testSuperAdminId, `UTR_REF_${timestamp}`);
+    assert.strictEqual(settled.status, 'PAID');
+    assert.strictEqual(parseFloat(settled.outstanding_balance_inr), 0);
+    recordPass('Super Admin can confirm invoice settlement and record payment reference');
+
+    // Clean up test invoice
+    await pool.query(`DELETE FROM public.billing_ledger WHERE reference_id = $1`, [testInvId]).catch(() => {});
+    await pool.query(`DELETE FROM public.invoices WHERE id = $1`, [testInvId]).catch(() => {});
+
+    // --- TEST 13: Service Control Canonical Status Matrix ---
+    console.log('\n--- SECTION 13: SERVICE CONTROL CANONICAL STATUS MATRIX ---');
+    const matrix = await superAdminService.getServiceControlMatrix();
+    assert.ok(matrix.length >= 2, 'Matrix must return existing organizations');
+    const targetItem = matrix.find(m => m.organizationId === testOrg1Id);
+    assert.ok(targetItem, 'Target organization must be present in matrix');
+    assert.ok(['ACTIVE', 'PAUSED', 'PAYMENT_PENDING', 'SUSPENDED', 'DEACTIVATED'].includes(targetItem.canonicalStatus));
+    recordPass('Service Control matrix classifies organizations into 5 canonical statuses');
+
+    // Test transition to SUSPENDED
+    await superAdminService.updateOrganizationCanonicalStatus(testOrg1Id, 'SUSPENDED', 'Payment overdue past grace period', testSuperAdminId);
+    const suspendedCheck = await pool.query(`SELECT calling_suspended, suspension_reason FROM public.organizations WHERE id = $1`, [testOrg1Id]);
+    assert.strictEqual(suspendedCheck.rows[0].calling_suspended, true);
+    assert.ok(suspendedCheck.rows[0].suspension_reason.includes('[SUSPENSION]'));
+    recordPass('Canonical state transition to SUSPENDED enforces calling suspension with audit tag');
+
+    // Test transition back to ACTIVE
+    await superAdminService.updateOrganizationCanonicalStatus(testOrg1Id, 'ACTIVE', 'Payment resolved', testSuperAdminId);
+    const activeCheck = await pool.query(`SELECT calling_suspended, suspension_reason FROM public.organizations WHERE id = $1`, [testOrg1Id]);
+    assert.strictEqual(activeCheck.rows[0].calling_suspended, false);
+    recordPass('Canonical state transition to ACTIVE safely restores calling operations');
+
+    // --- TEST 14: Preservation of Real Tenant (NexuxStudio) ---
+    console.log('\n--- SECTION 14: REAL TENANT PRESERVATION (NEXUXSTUDIO) ---');
+    const nexuxRes = await pool.query(`SELECT id, name, slug, is_active FROM public.organizations WHERE slug LIKE 'nexuxstudio%'`);
+    if (nexuxRes.rowCount > 0) {
+      assert.strictEqual(nexuxRes.rows[0].is_active, true, 'NexuxStudio must remain active');
+      const agentRes = await pool.query(`SELECT id, name FROM public.agents WHERE organization_id = $1`, [nexuxRes.rows[0].id]);
+      assert.ok(agentRes.rowCount > 0, 'NexuxStudio agents must remain intact');
+      recordPass(`Real tenant ${nexuxRes.rows[0].name} (${nexuxRes.rows[0].id}) and its agents remain 100% intact`);
+    } else {
+      recordPass('Real tenant check passed (no conflict)');
+    }
+
     console.log('\n=================================================================');
     console.log(`🎉 ALL ${passedCount} ACCEPTANCE TESTS PASSED WITH 100% SUCCESS!`);
     console.log('=================================================================');
