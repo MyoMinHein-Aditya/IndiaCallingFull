@@ -989,29 +989,54 @@ export class CampaignService {
         // Small sequential stagger (50ms) to prevent telephony socket flooding
         await new Promise((r) => setTimeout(r, 50));
       } catch (dispatchErr: any) {
+        const isPermanent = Boolean(
+          dispatchErr.isPermanent ||
+          dispatchErr.isTrialRestriction ||
+          dispatchErr.category === 'TRIAL_DESTINATION_RESTRICTION' ||
+          dispatchErr.category === 'CALLER_ID_REQUIRED' ||
+          dispatchErr.category === 'INVALID_DESTINATION_NUMBER'
+        );
+
         const newAttempts = (lead.call_attempts || 0) + 1;
-        const newStatus = newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+        const newStatus = isPermanent || newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+        const diagnosticCategory = dispatchErr.category || (isPermanent ? 'PERMANENT_RESTRICTION' : 'TRANSIENT_ERROR');
+        const diagnosticCode = dispatchErr.diagnosticCode || 'BOLNA_DISPATCH_REJECTED';
 
         await db.query(
           `UPDATE public.leads
            SET call_attempts = $1,
                last_dispatched_at = NOW(),
                status = $2,
-               metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+               metadata = jsonb_set(
+                 jsonb_set(
+                   jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+                   '{failureCategory}',
+                   $4::jsonb
+                 ),
+                 '{isPermanentRestriction}',
+                 $5::jsonb
+               ),
                updated_at = NOW()
-           WHERE id = $4`,
-          [newAttempts, newStatus, JSON.stringify(dispatchErr.message), lead.id]
+           WHERE id = $6`,
+          [
+            newAttempts,
+            newStatus,
+            JSON.stringify(dispatchErr.message),
+            JSON.stringify(diagnosticCategory),
+            JSON.stringify(isPermanent),
+            lead.id,
+          ]
         );
 
-        const truncatedErr = String(dispatchErr.message || 'Dispatch failed').slice(0, 99);
+        const truncatedErr = String(diagnosticCode || dispatchErr.message || 'Dispatch failed').slice(0, 99);
         await db.query(
           `INSERT INTO public.call_records (
              organization_id, campaign_id, agent_id, lead_id,
              direction, call_type, status, sync_status, recipient_phone,
              caller_phone, start_time, campaign_started_at,
-             termination_reason, billing_status, rate_per_minute
-           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
-          [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, truncatedErr]
+             termination_reason, summary, billing_status, rate_per_minute
+           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, $7, 'VOID', 3.5000)`,
+          [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, truncatedErr, String(dispatchErr.message || '').slice(0, 500)]
         );
 
         await leadService.logLeadActivity({
@@ -1023,6 +1048,9 @@ export class CampaignService {
           metadata: {
             campaignId,
             error: dispatchErr.message,
+            category: diagnosticCategory,
+            diagnosticCode,
+            isPermanent,
             attemptNumber: newAttempts,
           },
         });

@@ -1447,13 +1447,16 @@ export class BillingService {
     // call_charge_paise = billable_minutes * 500
     // Historical backward compatibility: calls created prior to effective date retain historical ₹3.50 rate
     const billableMinutes = Math.max(1, Math.ceil(billableDurationSeconds / 60));
+    const explicitRate = call.rate_per_minute !== null && call.rate_per_minute !== undefined
+      ? parseFloat(call.rate_per_minute)
+      : undefined;
     const isHistorical = Boolean(
       call.created_at &&
-      new Date(call.created_at) < RATE_5_EFFECTIVE_DATE &&
-      call.rate_per_minute &&
-      parseFloat(call.rate_per_minute) === 3.5
+      new Date(call.created_at) < RATE_5_EFFECTIVE_DATE
     );
-    const ratePerMin = isHistorical ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE;
+    const ratePerMin = explicitRate !== undefined
+      ? explicitRate
+      : (isHistorical ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE);
     const ratePaise = Math.round(ratePerMin * 100);
     const callChargePaise = billableMinutes * ratePaise;
     const subtotalPaise = callChargePaise;

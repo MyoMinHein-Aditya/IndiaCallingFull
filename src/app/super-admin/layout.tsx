@@ -11,7 +11,11 @@ import {
   Shield,
   Activity,
   LogOut,
-  AlertTriangle
+  AlertTriangle,
+  TrendingUp,
+  IndianRupee,
+  Sliders,
+  Settings
 } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 
@@ -57,9 +61,9 @@ export default function SuperAdminLayout({
 
   const navItems = [
     {
-      name: 'Platform Monitoring',
+      name: 'Platform Overview',
       href: '/super-admin',
-      icon: Activity,
+      icon: LayoutDashboard,
       exact: true,
     },
     {
@@ -69,9 +73,39 @@ export default function SuperAdminLayout({
       exact: false,
     },
     {
+      name: 'Activity Monitoring',
+      href: '/super-admin/activity',
+      icon: Activity,
+      exact: false,
+    },
+    {
+      name: 'Usage Analytics',
+      href: '/super-admin/analytics',
+      icon: TrendingUp,
+      exact: false,
+    },
+    {
+      name: 'Billing & Invoices',
+      href: '/super-admin/billing',
+      icon: IndianRupee,
+      exact: false,
+    },
+    {
+      name: 'Service Control',
+      href: '/super-admin/service-control',
+      icon: Sliders,
+      exact: false,
+    },
+    {
       name: 'Audit Logs',
       href: '/super-admin/audit',
       icon: ShieldAlert,
+      exact: false,
+    },
+    {
+      name: 'Platform Settings',
+      href: '/super-admin/settings',
+      icon: Settings,
       exact: false,
     },
   ];

@@ -1225,21 +1225,87 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
   };
 }
 
+export type BolnaErrorCategory =
+  | 'TRIAL_DESTINATION_RESTRICTION'
+  | 'CALLER_ID_REQUIRED'
+  | 'PRODUCTION_ACTIVATION_REQUIRED'
+  | 'INVALID_DESTINATION_NUMBER'
+  | 'PROVIDER_PERMISSION_DENIED'
+  | 'AUTHENTICATION_FAILED'
+  | 'AGENT_NOT_FOUND'
+  | 'CONSENT_COMPLIANCE_BLOCKED'
+  | 'GENERAL_DISPATCH_ERROR';
+
 export class BolnaApiError extends Error {
   statusCode: number;
   providerError: any;
   isTrialRestriction: boolean;
+  category: BolnaErrorCategory;
+  diagnosticCode: string;
+  isPermanent: boolean;
+  suggestedAction: string;
 
-  constructor(message: string, statusCode = 502, providerError: any = null) {
+  constructor(
+    message: string,
+    statusCode = 502,
+    providerError: any = null,
+    options?: {
+      category?: BolnaErrorCategory;
+      diagnosticCode?: string;
+      isPermanent?: boolean;
+      suggestedAction?: string;
+    }
+  ) {
     super(message);
     this.name = 'BolnaApiError';
     this.statusCode = statusCode;
     this.providerError = providerError;
+
+    const msgStr = String(message || '');
+    const provStr = typeof providerError === 'string'
+      ? providerError
+      : JSON.stringify(providerError || {});
+
     this.isTrialRestriction = Boolean(
-      message?.includes('Trial accounts can only make calls') ||
-      (typeof providerError === 'string' && providerError.includes('Trial accounts')) ||
-      (providerError?.message && String(providerError.message).includes('Trial accounts')) ||
-      (providerError?.detail && String(providerError.detail).includes('Trial accounts'))
+      msgStr.includes('Trial accounts can only make calls') ||
+      msgStr.includes('number is not verified') ||
+      provStr.includes('Trial accounts can only make calls') ||
+      provStr.includes('number is not verified') ||
+      provStr.includes('unverified')
+    );
+
+    if (options?.category) {
+      this.category = options.category;
+    } else if (this.isTrialRestriction) {
+      this.category = 'TRIAL_DESTINATION_RESTRICTION';
+    } else if (provStr.includes("doesn't exist for") || provStr.includes('Calling from_number')) {
+      this.category = 'CALLER_ID_REQUIRED';
+    } else if (statusCode === 401) {
+      this.category = 'AUTHENTICATION_FAILED';
+    } else if (statusCode === 404) {
+      this.category = 'AGENT_NOT_FOUND';
+    } else {
+      this.category = 'GENERAL_DISPATCH_ERROR';
+    }
+
+    this.diagnosticCode = options?.diagnosticCode || `BOLNA_${this.category}`;
+
+    this.isPermanent = options?.isPermanent !== undefined
+      ? options.isPermanent
+      : (
+          this.category === 'TRIAL_DESTINATION_RESTRICTION' ||
+          this.category === 'CALLER_ID_REQUIRED' ||
+          this.category === 'INVALID_DESTINATION_NUMBER' ||
+          this.category === 'AUTHENTICATION_FAILED' ||
+          this.category === 'AGENT_NOT_FOUND'
+        );
+
+    this.suggestedAction = options?.suggestedAction || (
+      this.category === 'TRIAL_DESTINATION_RESTRICTION'
+        ? 'Complete Bolna Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel) to call external Indian mobile numbers.'
+        : this.category === 'CALLER_ID_REQUIRED'
+        ? 'Assign an authorized and verified originating caller ID registered in your telephony provider inventory.'
+        : 'Review Bolna provider configuration.'
     );
   }
 }
@@ -1809,21 +1875,32 @@ export class BolnaService {
         };
       }
 
+      // Resolve originating caller ID: explicitly passed or configured in environment
+      const originatingCallerId = params.fromPhone?.trim() ||
+        process.env.BOLNA_CALLER_ID?.trim() ||
+        process.env.BOLNA_FROM_PHONE_NUMBER?.trim() ||
+        undefined;
+
+      const requestPayload: Record<string, any> = {
+        agent_id: params.agentId,
+        recipient_phone_number: normalizedPhone,
+        user_data: {
+          ...(params.userData || {}),
+          lead_name: params.leadName || 'Prospect',
+        },
+      };
+
+      if (originatingCallerId) {
+        requestPayload.from_phone_number = originatingCallerId;
+      }
+
       const response = await fetch(`${this.baseUrl}/call`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          agent_id: params.agentId,
-          recipient_phone_number: normalizedPhone,
-          from_phone_number: params.fromPhone,
-          user_data: {
-            ...(params.userData || {}),
-            lead_name: params.leadName || 'Prospect',
-          },
-        }),
+        body: JSON.stringify(requestPayload),
       });
 
       if (!response.ok) {
@@ -1840,17 +1917,37 @@ export class BolnaService {
           providerError = { raw: errText };
         }
 
+        const msgString = typeof parsedMessage === 'string' ? parsedMessage : JSON.stringify(parsedMessage);
+        const provString = typeof providerError === 'string' ? providerError : JSON.stringify(providerError || {});
+
         const isTrial = Boolean(
-          (typeof parsedMessage === 'string' && parsedMessage.includes('Trial accounts can only make calls to verified phone numbers')) ||
-          (providerError?.message && String(providerError.message).includes('Trial accounts')) ||
-          (providerError?.detail && String(providerError.detail).includes('Trial accounts'))
+          msgString.includes('Trial accounts can only make calls') ||
+          msgString.includes('number is not verified') ||
+          provString.includes('Trial accounts can only make calls') ||
+          provString.includes('number is not verified') ||
+          provString.includes('unverified')
+        );
+
+        const isCallerIdError = Boolean(
+          msgString.includes("doesn't exist for") ||
+          msgString.includes('Calling from_number') ||
+          provString.includes("doesn't exist for") ||
+          provString.includes('Calling from_number')
+        );
+
+        const isKycPending = Boolean(
+          msgString.toLowerCase().includes('kyc') ||
+          msgString.toLowerCase().includes('compliance') ||
+          provString.toLowerCase().includes('kyc') ||
+          provString.toLowerCase().includes('compliance')
         );
 
         if (response.status === 401) {
           throw new BolnaApiError(
             `Bolna Call Dispatch Failed (401): Bolna Cloud Authentication Failed. Please check your BOLNA_API_KEY in Settings > Integrations.`,
             401,
-            providerError
+            providerError,
+            { category: 'AUTHENTICATION_FAILED', isPermanent: true }
           );
         }
 
@@ -1858,18 +1955,62 @@ export class BolnaService {
           throw new BolnaApiError(
             `Bolna Call Dispatch Failed (404): Bolna agent "${params.agentId}" was not found on your Bolna account. Please synchronize the agent.`,
             404,
-            providerError
+            providerError,
+            { category: 'AGENT_NOT_FOUND', isPermanent: true }
           );
         }
 
-        if (isTrial || response.status === 400) {
-          const trialMsg = isTrial
-            ? `Trial accounts can only make calls to verified phone numbers. Please verify ${telecomCompliance.maskPhone(normalizedPhone)} in your Bolna dashboard or upgrade your Bolna account.`
-            : `Bolna rejected call request (400): ${parsedMessage}`;
+        if (isTrial) {
+          const trialMsg = `Trial account destination restriction: Bolna trial tier only permits outbound calls to pre-verified numbers. Recipient ${telecomCompliance.maskPhone(normalizedPhone)} is not verified on this Bolna account. To call arbitrary customer numbers, complete Bolna Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel).`;
           throw new BolnaApiError(
             `Bolna Call Dispatch Failed (400): ${trialMsg}`,
             400,
-            providerError
+            providerError,
+            {
+              category: 'TRIAL_DESTINATION_RESTRICTION',
+              diagnosticCode: 'BOLNA_TRIAL_DESTINATION_RESTRICTION',
+              isPermanent: true,
+              suggestedAction: 'Complete Bolna Production Activation & KYC or connect an authorized BYOT provider (Plivo/Exotel) to enable calls to unverified Indian mobile numbers.'
+            }
+          );
+        }
+
+        if (isCallerIdError) {
+          const callerIdMsg = `Caller ID verification required: Originating number "${originatingCallerId}" is not registered or owned by your telephony provider. Details: ${parsedMessage}`;
+          throw new BolnaApiError(
+            `Bolna Call Dispatch Failed (400): ${callerIdMsg}`,
+            400,
+            providerError,
+            {
+              category: 'CALLER_ID_REQUIRED',
+              diagnosticCode: 'BOLNA_CALLER_ID_REQUIRED',
+              isPermanent: true,
+              suggestedAction: 'Assign an authorized and verified originating caller ID registered in your telephony provider inventory.'
+            }
+          );
+        }
+
+        if (isKycPending) {
+          const kycMsg = `Production account activation required: Telephony compliance / KYC verification is pending on provider. Details: ${parsedMessage}`;
+          throw new BolnaApiError(
+            `Bolna Call Dispatch Failed (400): ${kycMsg}`,
+            400,
+            providerError,
+            {
+              category: 'PRODUCTION_ACTIVATION_REQUIRED',
+              diagnosticCode: 'BOLNA_PRODUCTION_ACTIVATION_REQUIRED',
+              isPermanent: true,
+              suggestedAction: 'Submit and verify business KYC documents (CIN, GSTIN, Signatory ID) in Bolna Compliance Application.'
+            }
+          );
+        }
+
+        if (response.status === 400) {
+          throw new BolnaApiError(
+            `Bolna rejected call request (400): ${parsedMessage}`,
+            400,
+            providerError,
+            { category: 'GENERAL_DISPATCH_ERROR', isPermanent: false }
           );
         }
 

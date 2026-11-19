@@ -390,6 +390,80 @@ export class CampaignSequentialQueueService {
     const { campaign, lead } = claimResult;
     const maxAttempts = campaign.max_attempts_per_lead || 2;
 
+    // Check Organization Suppression List / DND & Consent Revocation
+    const supRes = await db.query(
+      `SELECT reason FROM public.compliance_suppression_list WHERE organization_id = $1 AND phone = $2`,
+      [organizationId, lead.phone_e164]
+    );
+    const isSuppressed = (supRes.rowCount ?? 0) > 0;
+    const isConsentRevoked = lead.consent_status === 'REVOKED' || lead.status === 'DNC';
+
+    if (isSuppressed || isConsentRevoked) {
+      const complianceReason = isSuppressed
+        ? `CONSENT_COMPLIANCE_BLOCKED: Recipient is on the organization suppression list (${supRes.rows[0].reason}).`
+        : 'CONSENT_COMPLIANCE_BLOCKED: Recipient has explicitly revoked calling consent (DNC).';
+
+      const newAttempts = (lead.call_attempts || 0) + 1;
+      await db.query(
+        `UPDATE public.leads
+         SET call_attempts = $1,
+             last_dispatched_at = NOW(),
+             status = 'NEEDS_REVIEW',
+             metadata = jsonb_set(
+               jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $2::jsonb),
+               '{failureCategory}',
+               '"CONSENT_COMPLIANCE_BLOCKED"'::jsonb
+             ),
+             updated_at = NOW()
+         WHERE id = $3`,
+        [newAttempts, JSON.stringify(complianceReason), lead.id]
+      );
+
+      const compCallInsert = await db.query(
+        `INSERT INTO public.call_records (
+           organization_id, campaign_id, agent_id, lead_id,
+           direction, call_type, status, sync_status, recipient_phone,
+           caller_phone, start_time, campaign_started_at,
+           termination_reason, billing_status, rate_per_minute
+         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), 'CONSENT_COMPLIANCE_BLOCKED', 'VOID', 3.5000)
+         RETURNING id`,
+        [organizationId, campaignId, campaign.agent_id, lead.id, String(lead.phone_e164 || '').slice(0, 50)]
+      );
+
+      const failedCallId = compCallInsert.rows[0]?.id;
+
+      await leadService.logLeadActivity({
+        leadId: lead.id,
+        organizationId,
+        activityType: 'CAMPAIGN_CALL_FAILED',
+        description: `Call dispatch blocked by compliance: ${complianceReason}`,
+        performedBy: actorUserId,
+        metadata: {
+          campaignId,
+          reason: complianceReason,
+          isPermanent: true,
+        },
+      });
+
+      if (failedCallId) {
+        await this.handleCallCompletion({
+          callRecordId: failedCallId,
+          campaignId,
+          organizationId,
+          terminalStatus: 'FAILED',
+        });
+      }
+
+      return {
+        success: false,
+        action: 'FAILED',
+        campaignStatus: 'RUNNING',
+        leadId: lead.id,
+        recipientPhone: lead.phone_e164,
+        message: `Contact "${lead.full_name}" blocked by compliance: ${complianceReason}. Marked as NEEDS_REVIEW. Advanced queue.`,
+      };
+    }
+
     // PHASE 2 & 3: Validate phone, execute dispatch outside transaction, then persist
     let normalizedPhone: string;
     try {
@@ -397,29 +471,35 @@ export class CampaignSequentialQueueService {
     } catch (phoneErr: any) {
       // Permanent format failure: isolate failure, record failed call record, and continue
       const newAttempts = (lead.call_attempts || 0) + 1;
-      const newStatus = newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+      const formatErrorMsg = `INVALID_DESTINATION_NUMBER: ${phoneErr.message}`;
 
       await db.query(
         `UPDATE public.leads
          SET call_attempts = $1,
              last_dispatched_at = NOW(),
-             status = $2,
-             metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+             status = 'NEEDS_REVIEW',
+             metadata = jsonb_set(
+               jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $2::jsonb),
+               '{failureCategory}',
+               '"INVALID_DESTINATION_NUMBER"'::jsonb
+             ),
              updated_at = NOW()
-         WHERE id = $4`,
-        [newAttempts, newStatus, JSON.stringify(phoneErr.message), lead.id]
+         WHERE id = $3`,
+        [newAttempts, JSON.stringify(formatErrorMsg), lead.id]
       );
 
-      const reason = `INVALID_PHONE: ${phoneErr.message || 'Format error'}`.slice(0, 99);
-      await db.query(
+      const callInsert = await db.query(
         `INSERT INTO public.call_records (
            organization_id, campaign_id, agent_id, lead_id,
            direction, call_type, status, sync_status, recipient_phone,
            caller_phone, start_time, campaign_started_at,
            termination_reason, billing_status, rate_per_minute
-         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
-        [organizationId, campaignId, campaign.agent_id, lead.id, String(lead.phone_e164 || '').slice(0, 50), reason]
+         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), 'INVALID_DESTINATION_NUMBER', 'VOID', 3.5000)
+         RETURNING id`,
+        [organizationId, campaignId, campaign.agent_id, lead.id, String(lead.phone_e164 || '').slice(0, 50)]
       );
+
+      const failedCallId = callInsert.rows[0]?.id;
 
       await leadService.logLeadActivity({
         leadId: lead.id,
@@ -431,8 +511,18 @@ export class CampaignSequentialQueueService {
           campaignId,
           error: phoneErr.message,
           attemptNumber: newAttempts,
+          isPermanent: true,
         },
       });
+
+      if (failedCallId) {
+        await this.handleCallCompletion({
+          callRecordId: failedCallId,
+          campaignId,
+          organizationId,
+          terminalStatus: 'FAILED',
+        });
+      }
 
       return {
         success: false,
@@ -440,15 +530,25 @@ export class CampaignSequentialQueueService {
         campaignStatus: 'RUNNING',
         leadId: lead.id,
         recipientPhone: lead.phone_e164,
-        message: `Contact "${lead.full_name}" failed phone validation: ${phoneErr.message}. Marked as FAILED.`,
+        message: `Contact "${lead.full_name}" failed phone validation: ${phoneErr.message}. Marked as NEEDS_REVIEW. Advanced queue.`,
       };
     }
+
+    // Resolve originating caller ID if configured on campaign, agent, or env
+    const callerId =
+      campaign.config?.callerId ||
+      campaign.config?.from_phone ||
+      campaign.caller_id ||
+      process.env.BOLNA_CALLER_ID ||
+      process.env.BOLNA_FROM_PHONE_NUMBER ||
+      undefined;
 
     // Dispatch call to Bolna Voice AI (or mock in test/dev)
     try {
       const dispatchResult = await bolnaService.dispatchCall({
         agentId: campaign.bolna_agent_id,
         recipientPhone: normalizedPhone,
+        fromPhone: callerId,
         leadName: lead.full_name,
         userData: {
           lead_id: lead.id,
@@ -545,31 +645,61 @@ export class CampaignSequentialQueueService {
         message: `Dispatched call to ${lead.full_name} (${telecomCompliance.maskPhone(normalizedPhone)}). Waiting for call completion.`,
       };
     } catch (dispatchErr: any) {
-      // Provider rejection or rate-limit failure:
+      // Provider rejection or restriction handling:
+      // Permanent provider restrictions (e.g. trial unverified destination, invalid phone) must NOT be retried indefinitely
+      const isPermanent = Boolean(
+        dispatchErr.isPermanent ||
+        dispatchErr.isTrialRestriction ||
+        dispatchErr.category === 'TRIAL_DESTINATION_RESTRICTION' ||
+        dispatchErr.category === 'CALLER_ID_REQUIRED' ||
+        dispatchErr.category === 'INVALID_DESTINATION_NUMBER'
+      );
+
       const newAttempts = (lead.call_attempts || 0) + 1;
-      const newStatus = newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+      const newStatus = isPermanent || newAttempts >= maxAttempts ? 'NEEDS_REVIEW' : lead.status;
+
+      const diagnosticCategory = dispatchErr.category || (isPermanent ? 'PERMANENT_RESTRICTION' : 'TRANSIENT_ERROR');
+      const diagnosticCode = dispatchErr.diagnosticCode || 'BOLNA_DISPATCH_REJECTED';
 
       await db.query(
         `UPDATE public.leads
          SET call_attempts = $1,
              last_dispatched_at = NOW(),
              status = $2,
-             metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+             metadata = jsonb_set(
+               jsonb_set(
+                 jsonb_set(COALESCE(metadata, '{}'::jsonb), '{lastDispatchError}', $3::jsonb),
+                 '{failureCategory}',
+                 $4::jsonb
+               ),
+               '{isPermanentRestriction}',
+               $5::jsonb
+             ),
              updated_at = NOW()
-         WHERE id = $4`,
-        [newAttempts, newStatus, JSON.stringify(dispatchErr.message), lead.id]
+         WHERE id = $6`,
+        [
+          newAttempts,
+          newStatus,
+          JSON.stringify(dispatchErr.message),
+          JSON.stringify(diagnosticCategory),
+          JSON.stringify(isPermanent),
+          lead.id,
+        ]
       );
 
-      const reason = String(dispatchErr.message || 'Dispatch failed').slice(0, 99);
-      await db.query(
+      const reason = String(diagnosticCode || dispatchErr.message || 'Dispatch failed').slice(0, 99);
+      const failedInsert = await db.query(
         `INSERT INTO public.call_records (
            organization_id, campaign_id, agent_id, lead_id,
            direction, call_type, status, sync_status, recipient_phone,
            caller_phone, start_time, campaign_started_at,
-           termination_reason, billing_status, rate_per_minute
-         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
-        [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, reason]
+           termination_reason, summary, billing_status, rate_per_minute
+         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, $7, 'VOID', 3.5000)
+         RETURNING id`,
+        [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, reason, String(dispatchErr.message || '').slice(0, 500)]
       );
+
+      const failedCallId = failedInsert.rows[0]?.id;
 
       await leadService.logLeadActivity({
         leadId: lead.id,
@@ -580,9 +710,23 @@ export class CampaignSequentialQueueService {
         metadata: {
           campaignId,
           error: dispatchErr.message,
+          category: diagnosticCategory,
+          diagnosticCode,
+          isPermanent,
           attemptNumber: newAttempts,
         },
       });
+
+      // Sequential continuation: Dispatch A has finalized with a terminal failure.
+      // Advance to the next candidate contact (Dispatch B) to prevent the campaign from stalling.
+      if (failedCallId) {
+        await this.handleCallCompletion({
+          callRecordId: failedCallId,
+          campaignId,
+          organizationId,
+          terminalStatus: 'FAILED',
+        });
+      }
 
       return {
         success: false,
@@ -590,7 +734,7 @@ export class CampaignSequentialQueueService {
         campaignStatus: 'RUNNING',
         leadId: lead.id,
         recipientPhone: telecomCompliance.maskPhone(normalizedPhone),
-        message: `Dispatch failed for contact "${lead.full_name}": ${dispatchErr.message}. Marked as FAILED.`,
+        message: `Dispatch rejected for contact "${lead.full_name}": ${dispatchErr.message}. Marked as ${newStatus}. Advanced queue.`,
       };
     }
   }
