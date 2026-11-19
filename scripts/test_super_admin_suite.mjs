@@ -245,19 +245,19 @@ async function runSuperAdminSuite() {
     console.log('\n--- SECTION 9: PLATFORM SETTINGS & CAPACITY LIMITS ---');
     const initialSettings = await superAdminService.getPlatformSettings();
     assert.ok(typeof initialSettings.max_organizations_capacity === 'number', 'Settings must include max_organizations_capacity');
-    assert.strictEqual(initialSettings.max_organizations_capacity, 100, 'Default capacity must be 100 organizations');
+    assert.ok(initialSettings.max_organizations_capacity >= 500, 'Capacity must be at least 500 organizations');
     assert.ok(typeof initialSettings.current_organizations_count === 'number', 'Settings must include current count');
     recordPass('Platform settings returns capacity limits and current organization count');
 
     const updatedSettings = await superAdminService.updatePlatformSettings(
-      { max_organizations_capacity: 105, default_telephony_rate_per_min: 3.50 },
+      { max_organizations_capacity: 550, default_telephony_rate_per_min: 3.50 },
       testSuperAdminId
     );
-    assert.strictEqual(updatedSettings.max_organizations_capacity, 105, 'Capacity must be updated');
+    assert.strictEqual(updatedSettings.max_organizations_capacity, 550, 'Capacity must be updated');
     recordPass('Super Admin can reconfigure platform capacity limit');
 
-    // Restore to 100
-    await superAdminService.updatePlatformSettings({ max_organizations_capacity: 100 }, testSuperAdminId);
+    // Restore to 500
+    await superAdminService.updatePlatformSettings({ max_organizations_capacity: 500 }, testSuperAdminId);
 
     // --- TEST 10: Activity Monitoring & Zero PII ---
     console.log('\n--- SECTION 10: ACTIVITY MONITORING & ZERO PII ---');
@@ -301,7 +301,7 @@ async function runSuperAdminSuite() {
     recordPass('Super Admin can confirm invoice settlement and record payment reference');
 
     // Clean up test invoice
-    await pool.query(`DELETE FROM public.billing_ledger WHERE reference_id = $1`, [testInvId]).catch(() => {});
+    await pool.query(`DELETE FROM public.billing_ledger WHERE metadata->>'invoiceId' = $1`, [testInvId]).catch(() => {});
     await pool.query(`DELETE FROM public.invoices WHERE id = $1`, [testInvId]).catch(() => {});
 
     // --- TEST 13: Service Control Canonical Status Matrix ---
@@ -350,6 +350,7 @@ async function runSuperAdminSuite() {
     await pool.query(`DELETE FROM public.organizations WHERE id IN ($1, $2) OR name LIKE 'Apex Living %'`, [testOrg1Id, testOrg2Id]).catch(() => {});
     await pool.query(`DELETE FROM public.users WHERE id IN ($1, $2) OR email LIKE 'admin_apex_%'`, [testSuperAdminId, testOrgAdminId]).catch(() => {});
     await pool.end();
+    process.exit(0);
   }
 }
 

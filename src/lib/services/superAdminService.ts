@@ -807,7 +807,7 @@ export class SuperAdminService {
         COUNT(*)::int AS total_calls,
         COALESCE(SUM(duration_seconds), 0)::int AS total_duration_seconds,
         COALESCE(SUM(billable_amount_inr), 0)::numeric(12, 2) AS total_billed_inr,
-        COALESCE(SUM(provider_cost_inr), 0)::numeric(12, 2) AS total_cost_inr
+        COALESCE(SUM(provider_cost), 0)::numeric(12, 2) AS total_cost_inr
       FROM public.call_records
     `);
     const st = statsRes.rows[0] || {};
@@ -1033,14 +1033,15 @@ export class SuperAdminService {
     // Record in ledger
     await db.query(`
       INSERT INTO public.billing_ledger (
-        id, organization_id, transaction_type, amount_inr, currency, reference_id, description
-      ) VALUES ($1, $2, 'PAYMENT', $3, 'INR', $4, $5)
+        id, organization_id, transaction_type, amount_inr, currency, description, metadata
+      ) VALUES ($1, $2, 'PAYMENT', $3, 'INR', $4, jsonb_build_object('invoiceId', $5::text, 'paymentReference', $6::text))
     `, [
       crypto.randomUUID(),
       inv.organization_id,
       total,
+      `Manual payment confirmation by Super Admin (Ref: ${ref})`,
       invoiceId,
-      `Manual payment confirmation by Super Admin (Ref: ${ref})`
+      ref
     ]);
 
     await this.logAudit({
