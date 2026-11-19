@@ -378,6 +378,23 @@ export class CampaignImportService {
     }
 
     const campaign = campRes.rows[0];
+
+    // Strict Campaign Limit: Maximum 100 contacts per campaign
+    const currentLeadsRes = await db.query(
+      `SELECT COUNT(*)::int as count FROM public.leads WHERE campaign_id = $1 AND organization_id = $2`,
+      [campaignId, organizationId]
+    );
+    const currentCount = currentLeadsRes.rows[0]?.count || 0;
+    const candidatesToAdd = previewRows.filter(
+      (r) => r.status === 'NEW_CONTACT' || r.status === 'EXISTING_CONTACT'
+    ).length;
+
+    if (currentCount + candidatesToAdd > 100) {
+      throw new Error(
+        `CAMPAIGN_LIMIT_EXCEEDED: Cannot add ${candidatesToAdd} contact(s). Campaign currently has ${currentCount} contacts. A single campaign strictly supports a maximum of 100 eligible contacts.`
+      );
+    }
+
     let importedCount = 0;
     let reusedCount = 0;
     let skippedCount = 0;

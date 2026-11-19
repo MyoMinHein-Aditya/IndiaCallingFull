@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { campaignService } from '@/lib/services/campaignService';
+import { campaignSequentialQueueService } from '@/lib/services/campaignSequentialQueueService';
 
 export async function POST(
   request: NextRequest,
@@ -10,15 +10,14 @@ export async function POST(
     const session = await requireSession(request);
     const { id: campaignId } = await params;
 
-    const reconciledCount = await campaignService.reconcileCampaignCalls(
+    const result = await campaignSequentialQueueService.reconcileAndAdvance(
       campaignId,
       session.organizationId
     );
 
     return NextResponse.json({
       success: true,
-      reconciledCount,
-      message: `Reconciled ${reconciledCount} call(s) with provider`,
+      ...result,
     });
   } catch (error: any) {
     return NextResponse.json(

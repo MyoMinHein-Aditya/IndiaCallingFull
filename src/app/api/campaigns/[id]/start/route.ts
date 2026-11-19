@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { campaignService } from '@/lib/services/campaignService';
+import { campaignSequentialQueueService } from '@/lib/services/campaignSequentialQueueService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 
 export async function POST(
@@ -19,12 +19,10 @@ export async function POST(
       );
     }
 
-    const result = await campaignService.startOrResumeCampaign({
+    const result = await campaignSequentialQueueService.startOrResumeCampaign({
       campaignId,
       organizationId: session.organizationId,
       bypassCallingHours: Boolean(body.bypassCallingHours),
-      dispatchAllEligible: Boolean(body.dispatchAll || body.dispatchAllEligible),
-      maxBatchSize: body.maxBatchSize ? Number(body.maxBatchSize) : undefined,
       actorUserId: session.userId,
     });
 

@@ -187,7 +187,8 @@ export class CallSyncService {
     // Protect against out-of-order events:
     // If call is already in a terminal state and incoming event is non-terminal, retain terminal status
     const TERMINAL_CALL_STATUSES = new Set(['COMPLETED', 'FAILED', 'BUSY', 'NO_ANSWER', 'CANCELLED', 'REJECTED']);
-    if (TERMINAL_CALL_STATUSES.has(call.status) && !isTerminal) {
+    const isAlreadyTerminal = TERMINAL_CALL_STATUSES.has(call.status);
+    if (isAlreadyTerminal && !isTerminal) {
       normalizedStatus = call.status;
       isTerminal = true;
     }
@@ -586,19 +587,21 @@ export class CallSyncService {
         .catch(() => {});
     }
 
-    // 17. Campaign Queue Auto-Advance / Auto-Pump on terminal call state
-    if (call.campaign_id && isTerminal) {
-      import('./campaignService')
-        .then(({ campaignService }) => {
-          campaignService.dispatchNextBatch({
-            campaignId: call.campaign_id,
-            organizationId: call.organization_id,
-            bypassCallingHours: true,
-          }).catch((err: any) => {
-            console.warn('[CallSyncService] Campaign auto-pump notice:', err.message);
-          });
-        })
-        .catch(() => {});
+    // 17. Strict Sequential Campaign Queue Continuation (One Call at a Time)
+    // Only triggered when this call has reached a terminal state and its final result is saved in PostgreSQL.
+    // Must NOT run if the call was already in a terminal state before this sync execution (duplicate webhook protection)!
+    if (call.campaign_id && isTerminal && !isAlreadyTerminal) {
+      try {
+        const { campaignSequentialQueueService } = await import('./campaignSequentialQueueService');
+        await campaignSequentialQueueService.handleCallCompletion({
+          callRecordId: call.id,
+          campaignId: call.campaign_id,
+          organizationId: call.organization_id,
+          terminalStatus: normalizedStatus,
+        });
+      } catch (err: any) {
+        console.warn('[CallSyncService] Sequential queue continuation notice:', err.message);
+      }
     }
 
     return {
@@ -613,7 +616,7 @@ export class CallSyncService {
       transcriptText,
       summary,
       extractionData,
-      isDuplicate: isDuplicateBilling,
+      isDuplicate: isAlreadyTerminal || isDuplicateBilling,
       message: 'Call execution synchronized successfully',
     };
   }

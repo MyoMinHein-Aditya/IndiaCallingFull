@@ -330,7 +330,7 @@ async function runTest() {
 
     // Temporarily mock dispatchCall on leadP2's number to simulate provider rejection
     const origDispatchCall = bolnaService.dispatchCall.bind(bolnaService);
-    let mockIntercepted = false;
+    let mockIntercepted: any = false;
     bolnaService.dispatchCall = async (params: any) => {
       if (params.recipientPhone.includes('9944444442')) {
         mockIntercepted = true;

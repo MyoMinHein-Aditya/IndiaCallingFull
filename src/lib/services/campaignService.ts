@@ -473,6 +473,14 @@ export class CampaignService {
         totalDurationSeconds: callStats.total_duration_seconds,
         totalBillableInr: parseFloat(callStats.total_billable_inr || '0'),
       },
+      sequentialQueue: await (async () => {
+        try {
+          const { campaignSequentialQueueService } = await import('./campaignSequentialQueueService');
+          return await campaignSequentialQueueService.getSequentialQueueProgress(campaignId, organizationId);
+        } catch {
+          return null;
+        }
+      })(),
       scheduleStatus: {
         isPermittedNow: scheduleValidation.isPermitted,
         reason: scheduleValidation.reason,
@@ -533,6 +541,18 @@ export class CampaignService {
     }
 
     const campaign = campRes.rows[0];
+
+    // Strict Campaign Limit: Maximum 100 contacts per campaign
+    const currentLeadsRes = await db.query(
+      `SELECT COUNT(*)::int as count FROM public.leads WHERE campaign_id = $1 AND organization_id = $2`,
+      [campaignId, organizationId]
+    );
+    const currentCount = currentLeadsRes.rows[0]?.count || 0;
+    if (currentCount + leadIds.length > 100) {
+      throw new Error(
+        `CAMPAIGN_LIMIT_EXCEEDED: Cannot assign ${leadIds.length} lead(s). Campaign currently has ${currentCount} contacts. A single campaign strictly supports a maximum of 100 eligible contacts.`
+      );
+    }
 
     // Assign leads: only update leads belonging to this organization
     const updateRes = await db.query(

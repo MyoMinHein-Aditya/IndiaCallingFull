@@ -29,15 +29,16 @@ export default function CampaignDetailPage() {
   const [campaign, setCampaign] = useState<any | null>(null);
   const [metrics, setMetrics] = useState<any | null>(null);
   const [scheduleStatus, setScheduleStatus] = useState<any | null>(null);
+  const [seqQueue, setSeqQueue] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CampaignTab>('overview');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchCampaign = useCallback(async () => {
+  const fetchCampaign = useCallback(async (isInitial = false) => {
     if (!campaignId) return;
     try {
-      setLoading(true);
+      if (isInitial) setLoading(true);
       setError(null);
       const res = await fetch(`/api/campaigns/${campaignId}`);
       if (!res.ok) {
@@ -48,20 +49,25 @@ export default function CampaignDetailPage() {
       setCampaign(data.campaign || data);
       setMetrics(data.stats || data.metrics || null);
       setScheduleStatus(data.scheduleStatus || null);
+      setSeqQueue(data.sequentialQueue || null);
     } catch (err: any) {
-      setError(err.message || 'Error loading campaign');
+      if (isInitial) setError(err.message || 'Error loading campaign');
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   }, [campaignId]);
 
   useEffect(() => {
-    fetchCampaign();
+    fetchCampaign(true);
+  }, [fetchCampaign]);
+
+  // Non-intrusive background polling for running campaigns: updates stats silently without reloading DOM or triggering page reloads
+  useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
     if (campaign?.status === 'RUNNING') {
       interval = setInterval(() => {
-        fetchCampaign();
-      }, 5000);
+        fetchCampaign(false);
+      }, 3500);
     }
     return () => {
       if (interval) clearInterval(interval);
@@ -125,7 +131,7 @@ export default function CampaignDetailPage() {
             <span>{error || 'Campaign not found'}</span>
           </div>
           <button
-            onClick={fetchCampaign}
+            onClick={() => fetchCampaign(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white"
           >
             <RotateCw className="w-3.5 h-3.5" />
@@ -271,34 +277,122 @@ export default function CampaignDetailPage() {
       {/* Render Active Sub-View */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
+          {/* Strict Sequential Queue Engine Live Status Banner */}
+          <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F5F2EB] pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-bold text-[#292524] uppercase tracking-wider">
+                  Sequential Engine Tracker
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  Strictly 1 Active Call at a Time
+                </span>
+              </div>
+              <span className="text-[11px] text-[#78716C]">
+                Max Campaign Limit: <strong>100 Contacts</strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              {/* Active Call Status */}
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
+                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Currently Processing</div>
+                {seqQueue?.activeCall ? (
+                  <div>
+                    <div className="font-bold text-[#292524] flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-600 animate-ping" />
+                      <span>{seqQueue.activeCall.leadName}</span>
+                      <span className="text-[10px] font-normal text-[#78716C]">({seqQueue.activeCall.phone})</span>
+                    </div>
+                    <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                      Status: {seqQueue.activeCall.status}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-stone-500 italic">No call currently active (idle)</div>
+                )}
+              </div>
+
+              {/* Last Completed Call */}
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
+                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Last Completed Outcome</div>
+                {seqQueue?.lastCompletedCall ? (
+                  <div>
+                    <div className="font-bold text-[#292524]">
+                      {seqQueue.lastCompletedCall.leadName}{' '}
+                      <span className="text-[10px] font-normal text-[#78716C]">({seqQueue.lastCompletedCall.phone})</span>
+                    </div>
+                    <div className="text-[11px] text-[#78716C] mt-0.5">
+                      Outcome:{' '}
+                      <strong className={`font-semibold ${
+                        seqQueue.lastCompletedCall.status === 'COMPLETED' ? 'text-emerald-700' : 'text-amber-700'
+                      }`}>
+                        {seqQueue.lastCompletedCall.status}
+                      </strong>{' '}
+                      ({seqQueue.lastCompletedCall.durationSeconds}s)
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-stone-500 italic">No prior completed calls yet</div>
+                )}
+              </div>
+
+              {/* Next in Line */}
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
+                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Next Eligible Contact</div>
+                {seqQueue?.nextEligibleLead ? (
+                  <div>
+                    <div className="font-bold text-[#292524]">
+                      {seqQueue.nextEligibleLead.leadName}
+                    </div>
+                    <div className="text-[11px] text-[#78716C] mt-0.5">
+                      {seqQueue.nextEligibleLead.phone} (Attempt {seqQueue.nextEligibleLead.attempt})
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-emerald-700 font-medium italic">Queue completed (no pending leads)</div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Actual Database-Backed Progress Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Total Leads</div>
-              <div className="text-xl font-bold text-[#292524]">{metrics?.totalLeads ?? campaign.total_leads ?? 0}</div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Pending / Queued</div>
-              <div className="text-xl font-bold text-amber-600">{metrics?.pendingLeads ?? 0}</div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Completed Calls</div>
-              <div className="text-xl font-bold text-emerald-700">{metrics?.completedLeads ?? campaign.completed_leads ?? 0}</div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Qualified Leads</div>
-              <div className="text-xl font-bold text-[#FF6A00]">
-                {metrics ? `${metrics.qualifiedLeads} (${metrics.hotLeads} Hot)` : '0'}
+              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Total Contacts</div>
+              <div className="text-xl font-bold text-[#292524]">
+                {seqQueue?.totalContacts ?? metrics?.totalLeads ?? campaign.total_leads ?? 0}
+                <span className="text-[10px] text-stone-400 font-normal ml-1">/ 100 max</span>
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Compliance Check</div>
-              <div className="text-xl font-bold text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>TRAI 100%</span>
+              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Completed</div>
+              <div className="text-xl font-bold text-emerald-700">
+                {seqQueue?.completedContacts ?? metrics?.completedLeads ?? campaign.completed_leads ?? 0}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Currently Calling</div>
+              <div className="text-xl font-bold text-[#FF6A00] flex items-center gap-1.5">
+                <span>{seqQueue?.inFlightContacts ?? (metrics?.inFlightCalls ? 1 : 0)}</span>
+                <span className="text-[10px] text-[#78716C] font-normal">(Max 1 Active)</span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Pending Queue</div>
+              <div className="text-xl font-bold text-amber-600">
+                {seqQueue?.pendingContacts ?? metrics?.pendingLeads ?? 0}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Failed / Review</div>
+              <div className="text-xl font-bold text-rose-600">
+                {seqQueue?.failedContacts ?? metrics?.failedCalls ?? 0}
               </div>
             </div>
           </div>
@@ -306,12 +400,12 @@ export default function CampaignDetailPage() {
           {/* Quick Contextual Call Log Preview */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-[#292524]">
-              <span>Recent Dispatches</span>
+              <span>Sequential Call Dispatches (Chronological)</span>
               <button
                 onClick={() => setActiveTab('calls')}
                 className="text-[#FF6A00] hover:underline font-semibold"
               >
-                View all call logs &rarr;
+                View full logs &rarr;
               </button>
             </div>
             <ContextualCallLogs campaignId={campaignId} />
