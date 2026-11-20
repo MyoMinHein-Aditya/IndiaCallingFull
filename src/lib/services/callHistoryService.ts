@@ -18,6 +18,7 @@ export interface CallHistoryFilter {
   projectId?: string;
   status?: string;
   syncStatus?: string;
+  transferStatus?: string;
   hasTranscript?: boolean;
   hasRecording?: boolean;
   startDate?: string;
@@ -58,6 +59,8 @@ export interface CallListItem {
   hasRecording: boolean;
   summary?: string;
   terminationReason?: string;
+  transferStatus?: string | null;
+  transferDestination?: string | null;
 }
 
 export interface StructuredTurn {
@@ -86,6 +89,9 @@ export interface CallDetailView {
   billableSeconds: number;
   billableAmountInr: number;
   terminationReason?: string;
+  transferStatus?: string | null;
+  transferDestination?: string | null;
+  transferData?: any;
   hasRecording: boolean;
   recordingUrl?: string | null;
   hasTranscript: boolean;
@@ -99,6 +105,17 @@ export interface CallDetailView {
   qualificationStatus: string;
   extractionData: Record<string, any>;
   missingFields: string[];
+  aiAnalysis?: {
+    comprehensiveParagraph: string;
+    classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION';
+    classificationReasoning: string;
+    sentiment: string;
+    sentimentReasoning: string;
+    detectedIntent: string;
+    recommendedNextAction: string;
+    analyzedAt?: string;
+    status: string;
+  } | null;
   safeProviderMetadata: {
     provider: string;
     carrier?: string | null;
@@ -190,6 +207,12 @@ export class CallHistoryService {
       whereParts.push(`cr.sync_status = $${params.length}`);
     }
 
+    // Filter by Transfer Status
+    if (filters.transferStatus && filters.transferStatus.trim() && filters.transferStatus !== 'ALL') {
+      params.push(filters.transferStatus.trim().toUpperCase());
+      whereParts.push(`cr.transfer_status = $${params.length}`);
+    }
+
     // Date Range Filters
     if (filters.startDate) {
       params.push(new Date(filters.startDate).toISOString());
@@ -271,6 +294,8 @@ export class CallHistoryService {
         cr.transcript_json,
         cr.summary,
         cr.termination_reason,
+        cr.transfer_status,
+        cr.transfer_destination,
         cr.agent_id,
         COALESCE(a.name, 'Default Voice Agent') AS agent_name,
         COALESCE(a.is_subagent, FALSE) AS is_subagent,
@@ -339,6 +364,8 @@ export class CallHistoryService {
         hasRecording,
         summary: row.summary || undefined,
         terminationReason: row.termination_reason || undefined,
+        transferStatus: row.transfer_status || null,
+        transferDestination: row.transfer_destination || null,
       };
     });
 
@@ -452,6 +479,69 @@ export class CallHistoryService {
       transcriptStatus = 'PENDING';
     }
 
+    // Fetch latest transcript lead analysis if present
+    const analysisRes = await db.query(
+      `SELECT * FROM public.transcript_lead_analyses WHERE call_id = $1 ORDER BY updated_at DESC LIMIT 1`,
+      [callId]
+    );
+
+    let aiAnalysis: CallDetailView['aiAnalysis'] = null;
+    if (analysisRes.rowCount && analysisRes.rowCount > 0) {
+      const anRow = analysisRes.rows[0];
+      const structured = anRow.structured_output || {};
+      const conv = anRow.conversation_analysis || {};
+      const sales = anRow.sales || {};
+
+      aiAnalysis = {
+        comprehensiveParagraph:
+          structured.comprehensive_paragraph ||
+          conv.comprehensive_paragraph ||
+          conv.summary ||
+          row.summary ||
+          'Analysis pending for this call session.',
+        classification:
+          (structured.classification ||
+          anRow.lead_temperature ||
+          row.qualification_status ||
+          'INSUFFICIENT INFORMATION').toUpperCase() as any,
+        classificationReasoning:
+          structured.classification_reasoning ||
+          conv.classification_reasoning ||
+          'Classification determined from conversation evaluation.',
+        sentiment:
+          structured.customer_sentiment ||
+          conv.customer_sentiment ||
+          row.sentiment ||
+          'NEUTRAL',
+        sentimentReasoning:
+          structured.sentiment_reasoning ||
+          conv.sentiment_reasoning ||
+          'Sentiment determined from customer responses.',
+        detectedIntent:
+          structured.detected_intent ||
+          row.intent ||
+          'General Inquiry',
+        recommendedNextAction:
+          structured.sales?.recommended_next_action ||
+          sales.recommended_next_action ||
+          'Review call transcript and follow up with lead.',
+        analyzedAt: anRow.analyzed_at ? new Date(anRow.analyzed_at).toISOString() : undefined,
+        status: anRow.status || 'COMPLETED',
+      };
+    } else if (row.summary || (row.extraction_data && row.extraction_data.comprehensive_paragraph)) {
+      const ext = row.extraction_data || {};
+      aiAnalysis = {
+        comprehensiveParagraph: ext.comprehensive_paragraph || row.summary || '',
+        classification: (ext.classification || row.qualification_status || 'INSUFFICIENT INFORMATION').toUpperCase() as any,
+        classificationReasoning: ext.classification_reasoning || 'Evaluated from recorded call summary.',
+        sentiment: ext.customer_sentiment || row.sentiment || 'NEUTRAL',
+        sentimentReasoning: ext.sentiment_reasoning || 'Derived from call signals.',
+        detectedIntent: ext.detected_intent || row.intent || 'General Inquiry',
+        recommendedNextAction: ext.recommended_next_action || 'Follow up with customer.',
+        status: 'COMPLETED',
+      };
+    }
+
     // Extract structured AI extraction & missing fields
     const extractionData = row.extraction_data || {};
     const expectedKeys = [
@@ -494,6 +584,9 @@ export class CallHistoryService {
       billableSeconds: Number(row.billable_seconds || 0),
       billableAmountInr: parseFloat(row.billable_amount_inr || '0'),
       terminationReason: row.termination_reason || undefined,
+      transferStatus: row.transfer_status || null,
+      transferDestination: row.transfer_destination || null,
+      transferData: rawMeta.transfer_call_data || null,
       hasRecording: Boolean(row.recording_url && row.recording_url.trim().length > 0),
       recordingUrl: row.recording_url || null,
       hasTranscript: transcriptStatus === 'AVAILABLE',
@@ -507,6 +600,7 @@ export class CallHistoryService {
       qualificationStatus: row.qualification_status || 'UNKNOWN',
       extractionData,
       missingFields,
+      aiAnalysis,
       safeProviderMetadata,
       agent: row.agent_name
         ? {

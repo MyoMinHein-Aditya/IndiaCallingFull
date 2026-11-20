@@ -226,18 +226,18 @@ You MUST immediately execute live call transfer whenever the caller expresses AN
 4. Explicit Customer Insistence:
    - Customer insists on speaking with an authorized human, price confirmation from sales, or closing formalities.
 
-STRICT 2-STEP EXECUTION PROTOCOL:
+STRICT 3-STEP EXECUTION & FALLBACK PROTOCOL:
 Step 1: Deliver Spoken Pre-Transfer Announcement
-- You MUST speak the exact configured pre-transfer message aloud clearly and warmly: "${transferPreToolMessage || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए。"}"
+- You MUST speak the configured pre-transfer message aloud clearly and warmly: "${transferPreToolMessage || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।"}"
 - Speak it ONCE. Do NOT argue, do NOT delay, and do NOT ask for reasons if the caller has already asked to be transferred.
 Step 2: Immediate Tool Invocation
 - IMMEDIATELY invoke the registered function/tool "transfer_call" with:
   * reason: concise explanation (e.g. "Customer requested sales team", "Customer requested manager", "Human assistance requested")
-  * destination_type: "${transferDestinationType.toLowerCase()}"
-  * transfer_destination: "${transferDestination}"
-  * transfer_number: "${transferDestination}"
 - NEVER hallucinate or claim that you transferred the call without actually calling the "transfer_call" tool.
-- DO NOT say goodbye or hang up before invoking "transfer_call".` : '';
+- DO NOT say goodbye or hang up before invoking "transfer_call".
+Step 3: Transfer Failure Fallback
+- If the transfer cannot be completed (e.g. destination busy, unanswered, or rejected), inform the caller politely: "माफ़ी चाहती हूँ, इस समय हमारे विशेषज्ञ उपलब्ध नहीं हैं। मैं आपकी जानकारी नोट कर लेती हूँ ताकि वे जल्द से जल्द आपको कॉल बैक कर सकें।"
+- Note down their enquiry or callback preference before ending gracefully.` : '';
 
   const hasCanvas = Boolean(
     canvasSections?.identityDemeanour ||
@@ -453,10 +453,33 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     dynamicVariables: agentData.dynamicVariables || agentData.canonicalConfig?.dynamicVariables,
   });
 
+  // Inject Knowledge & FAQs if provided
+  if (agentData.injectedKnowledge && !systemPrompt.includes('# 5. KNOWLEDGE AND INFORMATION')) {
+    systemPrompt += `\n\n# 5. KNOWLEDGE AND INFORMATION\n${agentData.injectedKnowledge}`;
+  }
+
   // Inject Closing & Hangup Protocol if hangup message is configured
   if (hangupMessage) {
     systemPrompt += `\n\n# MANDATORY CLOSING & HANGUP PROTOCOL\n- Configured Spoken Closing Message: "${hangupMessage}"\n- When ending the call (e.g. conversation reached natural conclusion, customer is satisfied, customer says not interested, or user asks to hang up):\n  1. You MUST speak the configured closing message aloud clearly: "${hangupMessage}".\n  2. Speak it ONCE. Do NOT repeat or modify the closing message.\n  3. After speaking the closing message, immediately invoke the hangup_call tool.\n  4. NEVER invoke the hangup_call tool before speaking the closing message aloud.`;
   }
+
+  // Inject Silence & Inactivity Protocol
+  const rawSilenceVal = Number(
+    agentData.silenceTimeout ??
+    agentData.engineHangupAfterSilence ??
+    agentData.canonicalConfig?.silenceTimeout ??
+    agentData.canonicalConfig?.sectionD_calling?.hangupSilence ??
+    10
+  );
+  const silenceSecs = Math.max(5, Math.min(60, rawSilenceVal > 100 ? Math.round(rawSilenceVal / 1000) : rawSilenceVal));
+  const repromptSecs = Math.max(4, Math.min(silenceSecs - 2, 10));
+  const repromptText = String(
+    agentData.checkUserOnlineMessage ||
+    agentData.canonicalConfig?.checkUserOnlineMessage ||
+    'Haanji, kya aap mujhe sun pa rahe hain?'
+  );
+
+  systemPrompt += `\n\n# MANDATORY SILENCE & INACTIVITY PROTOCOL\n- If the customer remains silent or does not respond for ${repromptSecs} seconds, reprompt politely once: "${repromptText}".\n- If the customer still does not respond after ${silenceSecs} seconds of total silence, speak a brief polite exit: "Lagta hai humari baat cut gayi hai. Shukriya, alvida." and gracefully end the call.`;
 
   // 4. Resolve Tools & Function Calling
   const tools: any[] = [];
@@ -617,18 +640,18 @@ You MUST immediately execute live call transfer whenever the caller expresses AN
 4. Explicit Customer Insistence:
    - Customer insists on speaking with an authorized human, price confirmation from sales, or closing formalities.
 
-STRICT 2-STEP EXECUTION PROTOCOL:
+STRICT 3-STEP EXECUTION & FALLBACK PROTOCOL:
 Step 1: Deliver Spoken Pre-Transfer Announcement
 - You MUST speak the exact configured pre-transfer message aloud clearly and warmly: "${preToolMessageText || "बिल्कुल जी! मैं आपकी कॉल कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।"}"
 - Speak it ONCE. Do NOT argue, do NOT delay, and do NOT ask for reasons if the caller has already asked to be transferred.
 Step 2: Immediate Tool Invocation
 - IMMEDIATELY invoke the registered function/tool "transfer_call" with:
   * reason: concise explanation (e.g. "Customer requested sales team", "Customer requested manager", "Human assistance requested")
-  * destination_type: "${transferDestType.toLowerCase()}"
-  * transfer_destination: "${rawDest}"
-  * transfer_number: "${rawDest}"
 - NEVER hallucinate or claim that you transferred the call without actually calling the "transfer_call" tool.
-- DO NOT say goodbye or hang up before invoking "transfer_call".`;
+- DO NOT say goodbye or hang up before invoking "transfer_call".
+Step 3: Transfer Failure Fallback
+- If the transfer cannot be completed (e.g. destination is busy, unanswered, or rejected), explain politely: "माफ़ी चाहती हूँ, इस समय हमारे विशेषज्ञ उपलब्ध नहीं हैं। मैं आपकी जानकारी नोट कर लेती हूँ ताकि वे जल्द से जल्द आपको कॉल बैक कर सकें।"
+- Note down their enquiry or callback preference before ending gracefully.`;
     }
   }
 
@@ -696,13 +719,15 @@ Step 2: Immediate Tool Invocation
     600
   );
 
-  const silenceTimeout = Number(
+  const rawSilence = Number(
     agentData.silenceTimeout ??
     agentData.engineHangupAfterSilence ??
     agentData.canonicalConfig?.silenceTimeout ??
     agentData.canonicalConfig?.sectionD_calling?.hangupSilence ??
     10
   );
+  // Convert ms to seconds if specified in milliseconds (>100), clamp between 5 and 60 seconds
+  const silenceTimeout = Math.max(5, Math.min(60, rawSilence > 100 ? Math.round(rawSilence / 1000) : rawSilence));
 
   const interruptionSensitivity = Number(
     agentData.interruptionSensitivity ??
@@ -799,6 +824,73 @@ Step 2: Immediate Tool Invocation
     telephonyProvider = 'plivo';
   }
 
+  // 7b. Resolve API Tools & Live Call Transfer Tool
+  const transferApiTool = (isTransferEnabled && isValidDestination)
+    ? {
+        key: 'transfer_call',
+        name: 'transfer_call',
+        parameters: {
+          type: 'object',
+          required: ['call_sid'],
+          properties: {
+            call_sid: {
+              type: 'string',
+              description: 'unique call id',
+            },
+            reason: {
+              type: 'string',
+              description: 'Reason for transferring the call to a human specialist',
+            },
+          },
+        },
+        description: transferPromptText,
+        pre_call_message: {
+          hi: preToolMessageText,
+          en: preToolMessageText,
+        },
+      }
+    : null;
+
+  const transferApiToolsParams = (isTransferEnabled && isValidDestination)
+    ? {
+        transfer_call: {
+          url: null,
+          nodes: null,
+          param: {
+            call_sid: '%(call_sid)s',
+            call_transfer_number: rawDest,
+          },
+          scope: null,
+          method: 'POST',
+          headers: {},
+          api_token: null,
+          pre_call_message: null,
+          pre_call_webhook_url: null,
+          pre_call_webhook_param: null,
+        },
+      }
+    : {};
+
+  let effectiveApiTools: { tools: any[]; tools_params: Record<string, any> } | null = null;
+
+  if (transferApiTool) {
+    const rawExistingTools = agentData.api_tools?.tools || agentData.toolsConfig?.api_tools?.tools || [];
+    const otherTools = Array.isArray(rawExistingTools)
+      ? rawExistingTools.filter((t: any) => t.key !== 'transfer_call' && t.name !== 'transfer_call')
+      : [];
+    const existingParams = agentData.api_tools?.tools_params || agentData.toolsConfig?.api_tools?.tools_params || {};
+
+    effectiveApiTools = {
+      tools: [transferApiTool, ...otherTools],
+      tools_params: {
+        ...existingParams,
+        ...transferApiToolsParams,
+      },
+    };
+  } else if (agentData.api_tools && typeof agentData.api_tools === 'object') {
+    effectiveApiTools = agentData.api_tools;
+  }
+
   return {
     agent_config: {
       agent_name: agentData.name || 'India Calling Voice Agent',
@@ -812,6 +904,7 @@ Step 2: Immediate Tool Invocation
             pipelines: [['transcriber', 'llm', 'synthesizer']],
           },
           tools_config: {
+            api_tools: effectiveApiTools,
             llm_agent: {
               agent_type: 'simple_llm_agent',
               agent_flow_type: 'streaming',
@@ -867,7 +960,12 @@ Step 2: Immediate Tool Invocation
             welcome_message_delay: Number(agentData.welcomeMessageDelay || 800),
             agent_welcome_message: welcomeMessage,
             check_if_user_online: true,
-            check_user_online_message: 'Haanji, kya aap mujhe sun pa rahe hain?',
+            trigger_user_online_message_after: Math.max(4, Math.min(silenceTimeout - 2, 10)),
+            check_user_online_message: String(
+              agentData.checkUserOnlineMessage ||
+              agentData.canonicalConfig?.checkUserOnlineMessage ||
+              (sttLanguage.startsWith('hi') ? 'Haanji, kya aap mujhe sun pa rahe hain?' : 'Hello, are you still there?')
+            ),
             ...(extractionDetails ? { extraction_details: extractionDetails } : {}),
           },
         },
@@ -1237,18 +1335,28 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     ''
   ).trim();
 
-  const bolnaTools = toolsConfig.llm_agent?.tools || toolsConfig.api_tools || [];
-  const transferTool = Array.isArray(bolnaTools)
-    ? bolnaTools.find((t: any) => t.name === 'transfer_call')
-    : null;
+  const rawApiTools = toolsConfig.api_tools?.tools || (Array.isArray(toolsConfig.api_tools) ? toolsConfig.api_tools : []);
+  const bolnaTools = Array.isArray(toolsConfig.llm_agent?.tools)
+    ? toolsConfig.llm_agent.tools
+    : (Array.isArray(rawApiTools) ? rawApiTools : []);
+  const transferTool = bolnaTools.find(
+    (t: any) => t.name === 'transfer_call' || t.name?.startsWith('transfer_call') || t.key === 'transfer_call'
+  ) || null;
 
   if (isTransferExpected && expectedDest) {
+    const paramDest =
+      toolsConfig.api_tools?.tools_params?.[transferTool?.name]?.param?.call_transfer_number ||
+      toolsConfig.api_tools?.tools_params?.transfer_call?.param?.call_transfer_number ||
+      '';
     const bolnaDest =
+      paramDest ||
       transferTool?.parameters?.properties?.transfer_destination?.default ||
       transferTool?.parameters?.properties?.transfer_number?.default ||
       '';
     const bolnaPrompt = transferTool?.description || '';
-    const bolnaPreMessage = transferTool?.pre_call_message || '';
+    const bolnaPreMessage = typeof transferTool?.pre_call_message === 'string'
+      ? transferTool.pre_call_message
+      : (transferTool?.pre_call_message?.hi || transferTool?.pre_call_message?.en || '');
 
     const destSynced = bolnaDest === expectedDest;
     const promptSynced = !expectedPrompt || bolnaPrompt.includes(expectedPrompt.substring(0, 30)) || expectedPrompt.includes(bolnaPrompt.substring(0, 30));
@@ -1791,6 +1899,57 @@ export class BolnaService {
   }
 
   /**
+   * Registers a knowledge base document with Bolna API.
+   * If Bolna cloud endpoint /knowledgebase is supported, registers and returns rag_id.
+   */
+  async createKnowledgeBaseOnBolna(name: string, content: string, sourceUrl?: string) {
+    if (!this.isLive) {
+      return { success: false, error: 'Bolna API key not configured' };
+    }
+    try {
+      const res = await fetch(`${this.baseUrl}/knowledgebase`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          content,
+          source_url: sourceUrl || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return { success: true, ragId: data.rag_id || data.id, data };
+      }
+      return { success: false, statusCode: res.status, error: await res.text() };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
+   * Deletes a knowledge base source from Bolna API.
+   */
+  async deleteKnowledgeBaseOnBolna(ragId: string) {
+    if (!this.isLive || !ragId) {
+      return { success: false, error: 'Invalid ragId or Bolna API key missing' };
+    }
+    try {
+      const res = await fetch(`${this.baseUrl}/knowledgebase/${ragId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+        },
+      });
+      return { success: res.ok, statusCode: res.status };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  /**
    * Sync Agent with automatic reconciliation, existence pre-check, and 404 auto-recreation.
    */
   async syncAgent(agentData: any = {}, organization: any = {}) {
@@ -1800,6 +1959,45 @@ export class BolnaService {
       existingBolnaId.startsWith('mock-') ||
       existingBolnaId.startsWith('local-') ||
       existingBolnaId.startsWith('agent_');
+
+    // Automatically inject active knowledge documents if available
+    const orgId = organization?.id || agentData.organization_id || agentData.organizationId;
+    if (orgId && !agentData.injectedKnowledge) {
+      try {
+        const docIds = agentData.canonicalConfig?.knowledgeDocIds || agentData.knowledgeDocIds || [];
+        const { db } = await import('@/lib/db/db');
+        const queryParams: any[] = [orgId];
+        let queryStr = `SELECT title, content_text, metadata FROM public.knowledge_documents WHERE organization_id = $1 AND status = 'INDEXED'`;
+        if (Array.isArray(docIds) && docIds.length > 0) {
+          queryParams.push(docIds);
+          queryStr += ` AND id = ANY($2)`;
+        }
+        queryStr += ` ORDER BY updated_at DESC LIMIT 5`;
+
+        const kRes = await db.query(queryStr, queryParams);
+        if (kRes.rows && kRes.rows.length > 0) {
+          const kParts: string[] = ['Use the following verified organizational knowledge and FAQs to answer customer questions accurately:'];
+          for (const doc of kRes.rows) {
+            if (doc.content_text) {
+              const snippet = doc.content_text.length > 1200
+                ? doc.content_text.substring(0, 1200) + '...'
+                : doc.content_text;
+              kParts.push(`\n[APPROVED REFERENCE: ${doc.title}]\n${snippet}`);
+            }
+            const faqs = doc.metadata?.faqs;
+            if (Array.isArray(faqs) && faqs.length > 0) {
+              kParts.push(`\n[FAQS: ${doc.title}]`);
+              for (const f of faqs) {
+                if (f.question && f.answer) kParts.push(`Q: ${f.question}\nA: ${f.answer}`);
+              }
+            }
+          }
+          agentData.injectedKnowledge = kParts.join('\n');
+        }
+      } catch (kErr: any) {
+        console.warn('[BolnaService] Knowledge base injection note:', kErr.message);
+      }
+    }
 
     if (!this.isLive) {
       return {

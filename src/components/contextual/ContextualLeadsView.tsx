@@ -27,6 +27,7 @@ import {
   Edit2,
   Shield,
   Layers,
+  Sparkles,
 } from 'lucide-react';
 
 export type LeadTemperature = 'HOT' | 'WARM' | 'COLD' | 'UNCLASSIFIED';
@@ -49,6 +50,9 @@ interface Lead {
   ai_analysis?: any;
   last_analyzed_call_id?: string | null;
   ai_analysis_status?: string | null;
+  call_summary?: string | null;
+  latest_call_status?: string | null;
+  latest_call_id?: string | null;
   consent_status: string;
   source: string;
   notes: string | null;
@@ -278,25 +282,25 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
       </span>
     );
 
-    if (t === 'HOT') {
+    if (t === 'HOT' || t === 'HOT LEAD') {
       badge = (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
           <Flame className="w-2.5 h-2.5 text-rose-500 fill-rose-500" />
-          HOT
+          HOT LEAD
         </span>
       );
-    } else if (t === 'WARM') {
+    } else if (t === 'WARM' || t === 'WARM LEAD') {
       badge = (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
           <Sun className="w-2.5 h-2.5 text-amber-500" />
-          WARM
+          WARM LEAD
         </span>
       );
-    } else if (t === 'COLD') {
+    } else if (t === 'COLD' || t === 'COLD LEAD') {
       badge = (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
           <Snowflake className="w-2.5 h-2.5 text-blue-400" />
-          COLD
+          COLD LEAD
         </span>
       );
     }
@@ -705,13 +709,27 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                 </div>
               </div>
 
-              {/* AI Conversation Summary */}
-              {selectedLead.ai_analysis?.conversation_analysis?.summary && (
-                <div>
-                  <div className="font-semibold text-[#292524] mb-1">Conversation Summary:</div>
-                  <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] leading-relaxed">
-                    {selectedLead.ai_analysis.conversation_analysis.summary}
+              {/* AI Conversation Summary & Call History Analysis */}
+              {(selectedLead.call_summary || selectedLead.ai_analysis?.conversation_analysis?.summary || selectedLead.ai_analysis?.summary) ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#292524] text-xs flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+                      Call History AI Analysis &amp; Narrative Summary
+                    </span>
+                    {selectedLead.latest_call_status && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 text-stone-700 font-mono">
+                        Call: {selectedLead.latest_call_status}
+                      </span>
+                    )}
                   </div>
+                  <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E7E0D5] text-[#292524] leading-relaxed text-[11px] font-sans">
+                    {selectedLead.call_summary || selectedLead.ai_analysis?.conversation_analysis?.summary || selectedLead.ai_analysis?.summary}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[11px] text-[#78716C] italic">
+                  No call transcript analysis available yet for this prospect. Dispatches will generate natural-language qualification summaries.
                 </div>
               )}
 

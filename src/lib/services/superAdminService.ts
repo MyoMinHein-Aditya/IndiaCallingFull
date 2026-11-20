@@ -1,4 +1,5 @@
 import { db } from '@/lib/db/db';
+import { billingService } from '@/lib/billing/billingService';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 
@@ -1067,6 +1068,9 @@ export class SuperAdminService {
   async getBillingOverview(options: {
     search?: string;
     status?: string;
+    organizationId?: string;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
     page?: number;
     limit?: number;
   }): Promise<{
@@ -1083,9 +1087,13 @@ export class SuperAdminService {
       organizationId: string;
       organizationName: string;
       organizationSlug: string;
+      billingCycle: string;
+      periodStart: string;
+      periodEnd: string;
       totalCalls: number;
       billableMinutes: number;
       subtotalInr: number;
+      taxRatePercent: number;
       taxInr: number;
       totalAmountInr: number;
       amountPaidInr: number;
@@ -1094,6 +1102,8 @@ export class SuperAdminService {
       issueDate: string;
       dueDate: string;
       paidAt?: string;
+      paymentReference?: string;
+      itemizedCharges: any[];
     }>;
     total: number;
     page: number;
@@ -1103,21 +1113,32 @@ export class SuperAdminService {
     const limit = Math.min(100, Math.max(1, options.limit || 20));
     const offset = (page - 1) * limit;
 
-    // Summary calculation
-    const sumRes = await db.query(`
+    // Summary calculation (scoped by organization if specified)
+    const orgFilter = options.organizationId && options.organizationId !== 'ALL' ? options.organizationId : null;
+    let sumQuery = `
       SELECT 
         COALESCE(SUM(total_amount_inr), 0)::numeric(12, 2) AS total_invoiced,
         COALESCE(SUM(amount_paid_inr), 0)::numeric(12, 2) AS total_collected,
         COALESCE(SUM(outstanding_balance_inr), 0)::numeric(12, 2) AS total_outstanding,
         COUNT(*)::int AS count
       FROM public.invoices
-    `);
-    const sum = sumRes.rows[0] || {};
-
-    const unbilledRes = await db.query(`
+    `;
+    let unbilledQuery = `
       SELECT COALESCE(SUM(unbilled_usage_inr), 0)::numeric(12, 2) AS net_unbilled
       FROM public.organizations
-    `);
+    `;
+    const sumParams: any[] = [];
+    if (orgFilter) {
+      sumQuery += ` WHERE organization_id = $1`;
+      unbilledQuery += ` WHERE id = $1`;
+      sumParams.push(orgFilter);
+    }
+
+    const [sumRes, unbilledRes] = await Promise.all([
+      db.query(sumQuery, sumParams),
+      db.query(unbilledQuery, sumParams),
+    ]);
+    const sum = sumRes.rows[0] || {};
 
     // Invoices list with filters
     const conditions: string[] = ['1=1'];
@@ -1136,6 +1157,12 @@ export class SuperAdminService {
       pIdx++;
     }
 
+    if (orgFilter) {
+      conditions.push(`inv.organization_id = $${pIdx}`);
+      params.push(orgFilter);
+      pIdx++;
+    }
+
     const whereClause = conditions.join(' AND ');
 
     const countRes = await db.query(`
@@ -1146,18 +1173,34 @@ export class SuperAdminService {
     `, params);
     const total = countRes.rows[0]?.count || 0;
 
+    const allowedSortFields: Record<string, string> = {
+      issue_date: 'inv.issue_date',
+      due_date: 'inv.due_date',
+      total_amount_inr: 'inv.total_amount_inr',
+      invoice_number: 'inv.invoice_number',
+      billable_minutes: 'inv.billable_minutes',
+    };
+    const sortCol = allowedSortFields[options.sortBy || 'issue_date'] || 'inv.issue_date';
+    const sortDir = (options.sortOrder || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
     const listQuery = `
       SELECT 
         inv.id, inv.invoice_number, inv.organization_id,
         o.name AS organization_name, o.slug AS organization_slug,
-        inv.total_calls, inv.billable_minutes,
-        inv.subtotal_inr, inv.tax_inr, inv.total_amount_inr,
+        COALESCE(inv.billing_cycle, 'MONTHLY') AS billing_cycle,
+        inv.period_start, inv.period_end,
+        COALESCE(inv.total_calls, 0) AS total_calls,
+        COALESCE(inv.billable_minutes, 0) AS billable_minutes,
+        inv.subtotal_inr, 
+        COALESCE(inv.tax_rate_percent, 18) AS tax_rate_percent,
+        inv.tax_inr, inv.total_amount_inr,
         inv.amount_paid_inr, inv.outstanding_balance_inr,
-        inv.status, inv.issue_date, inv.due_date, inv.paid_at
+        inv.status, inv.issue_date, inv.due_date, inv.paid_at,
+        inv.payment_reference, inv.itemized_charges
       FROM public.invoices inv
       JOIN public.organizations o ON o.id = inv.organization_id
       WHERE ${whereClause}
-      ORDER BY inv.issue_date DESC
+      ORDER BY ${sortCol} ${sortDir}, inv.created_at DESC
       LIMIT $${pIdx} OFFSET $${pIdx + 1}
     `;
 
@@ -1177,9 +1220,13 @@ export class SuperAdminService {
         organizationId: r.organization_id,
         organizationName: r.organization_name,
         organizationSlug: r.organization_slug,
+        billingCycle: r.billing_cycle,
+        periodStart: r.period_start ? new Date(r.period_start).toISOString() : new Date(r.issue_date).toISOString(),
+        periodEnd: r.period_end ? new Date(r.period_end).toISOString() : new Date(r.issue_date).toISOString(),
         totalCalls: r.total_calls || 0,
         billableMinutes: r.billable_minutes || 0,
         subtotalInr: parseFloat(r.subtotal_inr || '0'),
+        taxRatePercent: parseFloat(r.tax_rate_percent || '18'),
         taxInr: parseFloat(r.tax_inr || '0'),
         totalAmountInr: parseFloat(r.total_amount_inr || '0'),
         amountPaidInr: parseFloat(r.amount_paid_inr || '0'),
@@ -1188,11 +1235,148 @@ export class SuperAdminService {
         issueDate: new Date(r.issue_date).toISOString(),
         dueDate: new Date(r.due_date).toISOString(),
         paidAt: r.paid_at ? new Date(r.paid_at).toISOString() : undefined,
+        paymentReference: r.payment_reference || undefined,
+        itemizedCharges: Array.isArray(r.itemized_charges) ? r.itemized_charges : [],
       })),
       total,
       page,
       limit,
     };
+  }
+
+  /**
+   * Fetches real unbilled calls and usage metrics for a target organization.
+   */
+  async getOrganizationUnbilledUsage(organizationId: string): Promise<{
+    organization: {
+      id: string;
+      name: string;
+      slug: string;
+      ratePerMin: number;
+      unbilledUsageInr: number;
+      creditLimitInr: number;
+      billingCycle: string;
+    };
+    unbilledCallsCount: number;
+    billableMinutes: number;
+    durationSeconds: number;
+    subtotalInr: number;
+    taxRatePercent: number;
+    estimatedTaxInr: number;
+    estimatedTotalInr: number;
+    periodStart: string;
+    periodEnd: string;
+  }> {
+    const orgRes = await db.query(
+      `SELECT id, name, slug, telephony_rate_per_min, unbilled_usage_inr, credit_limit_inr, billing_cycle
+       FROM public.organizations WHERE id = $1`,
+      [organizationId]
+    );
+    if (orgRes.rowCount === 0) throw new Error('Target organization not found');
+    const org = orgRes.rows[0];
+
+    const callsRes = await db.query(
+      `SELECT 
+         COUNT(*)::int AS unbilled_calls_count,
+         COALESCE(SUM(billable_minutes), 0)::int AS billable_minutes,
+         COALESCE(SUM(duration_seconds), 0)::int AS duration_seconds,
+         COALESCE(SUM(
+           CASE 
+             WHEN call_charge_paise > 0 THEN call_charge_paise / 100.0
+             ELSE COALESCE(billable_amount_inr::numeric, 0)
+           END
+         ), 0)::numeric(12, 2) AS calculated_unbilled_inr,
+         MIN(start_time) AS earliest_call,
+         MAX(start_time) AS latest_call
+       FROM public.call_records
+       WHERE organization_id = $1 
+         AND billing_status = 'UNBILLED'
+         AND (status = 'COMPLETED' OR duration_seconds > 0)`,
+      [organizationId]
+    );
+    const row = callsRes.rows[0] || {};
+    const callsCount = parseInt(row.unbilled_calls_count || '0', 10);
+    const billableMins = parseInt(row.billable_minutes || '0', 10);
+    const durationSec = parseInt(row.duration_seconds || '0', 10);
+    const calculatedAmount = parseFloat(row.calculated_unbilled_inr || '0');
+    const orgUnbilled = parseFloat(org.unbilled_usage_inr || '0');
+
+    // Subtotal: use calculated from actual unbilled calls if calls exist, otherwise org unbilled balance
+    const subtotalInr = callsCount > 0 ? calculatedAmount : orgUnbilled;
+    const taxRatePercent = 18;
+    const estimatedTaxInr = parseFloat(((subtotalInr * taxRatePercent) / 100).toFixed(2));
+    const estimatedTotalInr = parseFloat((subtotalInr + estimatedTaxInr).toFixed(2));
+
+    const now = new Date();
+    const periodStart = row.earliest_call ? new Date(row.earliest_call).toISOString() : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const periodEnd = row.latest_call ? new Date(row.latest_call).toISOString() : now.toISOString();
+
+    return {
+      organization: {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        ratePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
+        unbilledUsageInr: orgUnbilled,
+        creditLimitInr: parseFloat(org.credit_limit_inr || '25000'),
+        billingCycle: org.billing_cycle || 'MONTHLY',
+      },
+      unbilledCallsCount: callsCount,
+      billableMinutes: billableMins,
+      durationSeconds: durationSec,
+      subtotalInr,
+      taxRatePercent,
+      estimatedTaxInr,
+      estimatedTotalInr,
+      periodStart,
+      periodEnd,
+    };
+  }
+
+  /**
+   * Generates a platform invoice directly from real unbilled call records.
+   */
+  async generateInvoiceFromUnbilledUsage(input: {
+    organizationId: string;
+    actorUserId: string;
+    dueDate?: string;
+    billingCycle?: 'WEEKLY' | 'MONTHLY';
+  }): Promise<any> {
+    const { organizationId, actorUserId, dueDate, billingCycle } = input;
+    await billingService.ensureSchema();
+
+    const res = await billingService.generateInvoice({
+      organizationId,
+      billingCycle: billingCycle || 'MONTHLY',
+    });
+
+    if (!res.generated || !res.invoice) {
+      throw new Error(res.message || 'No unbilled call records available to invoice.');
+    }
+
+    if (dueDate) {
+      await db.query(`UPDATE public.invoices SET due_date = $1, updated_at = NOW() WHERE id = $2`, [
+        new Date(dueDate),
+        res.invoice.id,
+      ]);
+      res.invoice.due_date = new Date(dueDate).toISOString();
+    }
+
+    await this.logAudit({
+      actorUserId,
+      action: 'INVOICE_GENERATED_FROM_USAGE',
+      targetOrganizationId: organizationId,
+      reason: `Platform invoice ${res.invoice.invoice_number} (₹${res.invoice.total_amount_inr}) generated from actual unbilled call records`,
+      metadata: {
+        invoiceId: res.invoice.id,
+        invoiceNumber: res.invoice.invoice_number,
+        totalAmountInr: res.invoice.total_amount_inr,
+        billableMinutes: res.invoice.billable_minutes,
+        totalCalls: res.invoice.total_calls,
+      },
+    });
+
+    return res.invoice;
   }
 
   async markInvoicePaid(
@@ -1204,56 +1388,65 @@ export class SuperAdminService {
     if (invRes.rowCount === 0) throw new Error('Invoice not found');
     const inv = invRes.rows[0];
 
-    const ref = paymentReference || `MANUAL_VERIF_${Date.now()}`;
+    if (inv.status === 'PAID') {
+      throw new Error(`Invoice ${inv.invoice_number} is already fully settled and marked as PAID.`);
+    }
+
+    const ref = paymentReference?.trim() || `MANUAL_VERIF_${Date.now()}`;
     const total = parseFloat(inv.total_amount_inr);
 
-    const updated = await db.query(`
-      UPDATE public.invoices
-      SET status = 'PAID',
-          amount_paid_inr = total_amount_inr,
-          outstanding_balance_inr = 0,
-          paid_at = NOW(),
-          payment_reference = $1
-      WHERE id = $2
-      RETURNING *
-    `, [ref, invoiceId]);
+    let updatedInvoice: any;
+    await db.transaction(async (client) => {
+      const updated = await client.query(`
+        UPDATE public.invoices
+        SET status = 'PAID',
+            amount_paid_inr = total_amount_inr,
+            outstanding_balance_inr = 0,
+            paid_at = NOW(),
+            payment_reference = $1,
+            updated_at = NOW()
+        WHERE id = $2
+        RETURNING *
+      `, [ref, invoiceId]);
+      updatedInvoice = updated.rows[0];
 
-    // Record in ledger
-    await db.query(`
-      INSERT INTO public.billing_ledger (
-        id, organization_id, transaction_type, amount_inr, currency, description, metadata
-      ) VALUES ($1, $2, 'PAYMENT', $3, 'INR', $4, jsonb_build_object('invoiceId', $5::text, 'paymentReference', $6::text))
-    `, [
-      crypto.randomUUID(),
-      inv.organization_id,
-      total,
-      `Manual payment confirmation by Super Admin (Ref: ${ref})`,
-      invoiceId,
-      ref
-    ]);
+      // Record in ledger
+      await client.query(`
+        INSERT INTO public.billing_ledger (
+          id, organization_id, transaction_type, amount_inr, currency, description, metadata
+        ) VALUES ($1, $2, 'PAYMENT', $3, 'INR', $4, jsonb_build_object('invoiceId', $5::text, 'paymentReference', $6::text))
+      `, [
+        crypto.randomUUID(),
+        inv.organization_id,
+        total,
+        `Payment verification by Super Admin (Ref: ${ref})`,
+        invoiceId,
+        ref
+      ]);
 
-    // Record verified payment in invoice_payments table for tenant visibility
-    await db.query(`
-      INSERT INTO public.invoice_payments (
-        id, organization_id, invoice_id, amount_inr, payment_method, payment_reference, notes, created_at
-      ) VALUES ($1, $2, $3, $4, 'VERIFIED_TRANSFER', $5, 'Payment verified and marked PAID by platform Super Admin', NOW());
-    `, [
-      crypto.randomUUID(),
-      inv.organization_id,
-      invoiceId,
-      total,
-      ref
-    ]);
+      // Record verified payment in invoice_payments table for tenant visibility
+      await client.query(`
+        INSERT INTO public.invoice_payments (
+          id, organization_id, invoice_id, amount_inr, payment_method, payment_reference, notes, created_at
+        ) VALUES ($1, $2, $3, $4, 'VERIFIED_TRANSFER', $5, 'Payment verified and marked PAID by platform Super Admin', NOW());
+      `, [
+        crypto.randomUUID(),
+        inv.organization_id,
+        invoiceId,
+        total,
+        ref
+      ]);
+    });
 
     await this.logAudit({
       actorUserId,
       action: 'INVOICE_MARKED_PAID',
       targetOrganizationId: inv.organization_id,
-      reason: `Invoice ${inv.invoice_number} marked paid by Super Admin`,
+      reason: `Invoice ${inv.invoice_number} marked paid by Super Admin (Ref: ${ref})`,
       metadata: { invoiceId, invoiceNumber: inv.invoice_number, amountInr: total, paymentReference: ref },
     });
 
-    return updated.rows[0];
+    return updatedInvoice;
   }
 
   /**
@@ -1273,8 +1466,6 @@ export class SuperAdminService {
   }): Promise<any> {
     const {
       organizationId,
-      subtotalInr,
-      taxRatePercent = 18,
       periodStart,
       periodEnd,
       dueDate,
@@ -1284,40 +1475,65 @@ export class SuperAdminService {
     } = input;
 
     // Verify organization exists
-    const orgRes = await db.query(`SELECT id, name FROM public.organizations WHERE id = $1`, [organizationId]);
+    const orgRes = await db.query(`SELECT id, name, slug FROM public.organizations WHERE id = $1`, [organizationId]);
     if (orgRes.rowCount === 0) throw new Error('Target organization not found');
     const org = orgRes.rows[0];
 
-    const subtotal = Math.max(0, parseFloat(subtotalInr.toString()));
-    const taxRate = parseFloat(taxRatePercent.toString());
+    const rawSubtotal = (input as any).subtotalInr ?? (input as any).subtotal ?? 0;
+    const rawTaxRate = (input as any).taxRatePercent ?? (input as any).taxRate ?? 18;
+    const subtotal = Math.max(0, parseFloat(rawSubtotal.toString()));
+    const taxRate = parseFloat(rawTaxRate.toString());
     const taxInr = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
     const totalAmount = parseFloat((subtotal + taxInr).toFixed(2));
 
     const invoiceId = `inv_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const invoiceNumber = input.invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    // Prevent duplicate invoice number
+    const dupCheck = await db.query(`SELECT id FROM public.invoices WHERE invoice_number = $1`, [invoiceNumber]);
+    if ((dupCheck.rowCount ?? 0) > 0) {
+      throw new Error(`Invoice number ${invoiceNumber} already exists. Please choose or generate a unique invoice number.`);
+    }
+
     const charges = itemizedCharges.length > 0 ? itemizedCharges : [
       { description: 'Voice AI Telephony Usage', amount: subtotal, rate: 3.50, quantity: Math.round(subtotal / 3.50) }
     ];
 
-    const insertRes = await db.query(`
-      INSERT INTO public.invoices (
-        id, organization_id, invoice_number, billing_cycle,
-        period_start, period_end, subtotal_inr, tax_rate_percent,
-        tax_inr, total_amount_inr, amount_paid_inr, outstanding_balance_inr,
-        status, issue_date, due_date, itemized_charges, created_at, updated_at
-      ) VALUES (
-        $1, $2, $3, $4,
-        $5, $6, $7, $8,
-        $9, $10, 0, $10,
-        'ISSUED', NOW(), $11, $12::jsonb, NOW(), NOW()
-      )
-      RETURNING *;
-    `, [
-      invoiceId, organizationId, invoiceNumber, billingCycle,
-      new Date(periodStart), new Date(periodEnd), subtotal, taxRate,
-      taxInr, totalAmount, new Date(dueDate), JSON.stringify(charges)
-    ]);
+    const taxBreakdown = [
+      { taxType: 'CGST (9%)', ratePercent: 9.0, amountInr: Math.round((taxInr / 2) * 100) / 100 },
+      { taxType: 'SGST (9%)', ratePercent: 9.0, amountInr: Math.round((taxInr / 2) * 100) / 100 },
+    ];
+
+    let createdInvoice: any;
+    await db.transaction(async (client) => {
+      const insertRes = await client.query(`
+        INSERT INTO public.invoices (
+          id, organization_id, invoice_number, billing_cycle,
+          period_start, period_end, subtotal_inr, tax_rate_percent,
+          tax_inr, tax_breakdown, total_amount_inr, amount_paid_inr, outstanding_balance_inr,
+          status, issue_date, due_date, itemized_charges, created_at, updated_at
+        ) VALUES (
+          $1, $2, $3, $4,
+          $5, $6, $7, $8,
+          $9, $10::jsonb, $11, 0.0000, $11,
+          'ISSUED', NOW(), $12, $13::jsonb, NOW(), NOW()
+        )
+        RETURNING *;
+      `, [
+        invoiceId, organizationId, invoiceNumber, billingCycle,
+        new Date(periodStart), new Date(periodEnd), subtotal, taxRate,
+        taxInr, JSON.stringify(taxBreakdown), totalAmount, new Date(dueDate), JSON.stringify(charges)
+      ]);
+      createdInvoice = insertRes.rows[0];
+
+      // Update organization unbilled usage if applicable
+      await client.query(`
+        UPDATE public.organizations
+        SET unbilled_usage_inr = GREATEST(0, COALESCE(unbilled_usage_inr, 0) - $1),
+            updated_at = NOW()
+        WHERE id = $2
+      `, [subtotal, organizationId]);
+    });
 
     await this.logAudit({
       actorUserId,
@@ -1327,7 +1543,7 @@ export class SuperAdminService {
       metadata: { invoiceId, invoiceNumber, subtotal, taxInr, totalAmount, organizationName: org.name },
     });
 
-    return insertRes.rows[0];
+    return createdInvoice;
   }
 
   /**

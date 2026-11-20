@@ -84,21 +84,29 @@ export default function SettingsPage() {
       try {
         const orgRes = await fetch('/api/organization');
         if (orgRes.ok) {
-          const orgData = await orgRes.json();
+          const orgText = await orgRes.text();
+          let orgData: any = {};
+          try {
+            orgData = orgText ? JSON.parse(orgText) : {};
+          } catch {
+            orgData = {};
+          }
           const org = orgData.organization;
-          setOrgForm({
-            name: org.name || '',
-            legalName: org.legal_name || org.name || '',
-            industry: org.industry || '',
-            displayName: org.display_name || '',
-            logoUrl: org.logo_url || '',
-            description: org.business_profile?.description || '',
-            contactEmail: org.business_profile?.contactEmail || '',
-            contactPhone: org.business_profile?.contactPhone || '',
-            website: org.business_profile?.website || '',
-            address: org.business_profile?.address || '',
-            createdAt: org.created_at || '',
-          });
+          if (org) {
+            setOrgForm({
+              name: org.name || '',
+              legalName: org.legal_name || org.name || '',
+              industry: org.industry || '',
+              displayName: org.display_name || '',
+              logoUrl: org.logo_url || '',
+              description: org.business_profile?.description || '',
+              contactEmail: org.business_profile?.contactEmail || '',
+              contactPhone: org.business_profile?.contactPhone || '',
+              website: org.business_profile?.website || '',
+              address: org.business_profile?.address || '',
+              createdAt: org.created_at || '',
+            });
+          }
         }
 
         setUserProfileForm({
@@ -196,7 +204,11 @@ export default function SettingsPage() {
       }
 
       toast.success('Personal profile updated successfully');
-      await refreshAuth();
+      try {
+        await refreshAuth();
+      } catch (authErr) {
+        console.warn('Post-save refreshAuth warning:', authErr);
+      }
     } catch (err: any) {
       toast.error(err.message || 'Error updating profile');
     } finally {

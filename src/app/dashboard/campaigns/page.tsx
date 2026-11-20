@@ -76,6 +76,7 @@ interface LeadInCampaign {
   email: string | null;
   status: string;
   qualification_status: string;
+  lead_temperature?: string;
   call_attempts: number;
   last_dispatched_at: string | null;
   created_at: string;
@@ -207,13 +208,10 @@ export default function CampaignsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create campaign');
 
-      toast.success('Campaign created successfully');
+      toast.success('Campaign created successfully.');
       setCreateModalOpen(false);
       setCreateName('');
       await fetchCampaigns();
-      if (data.campaign) {
-        openCampaignDetails(data.campaign);
-      }
     } catch (err: any) {
       setCreateError(err.message || 'Failed to create campaign');
       toast.error(err.message || 'Failed to create campaign');
@@ -777,23 +775,46 @@ export default function CampaignsPage() {
                       <tr>
                         <th className="py-2.5 px-3">Lead Name</th>
                         <th className="py-2.5 px-3">Phone</th>
+                        <th className="py-2.5 px-3">AI Temperature</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3">Attempts</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E7E0D5]">
-                      {campaignLeads.map((lead) => (
-                        <tr key={lead.id} className="hover:bg-[#F7F5F0]/50">
-                          <td className="py-2.5 px-3 font-semibold text-[#292524]">{lead.full_name}</td>
-                          <td className="py-2.5 px-3 font-mono text-[11px]">{lead.maskedPhone || lead.phone_e164}</td>
-                          <td className="py-2.5 px-3">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] bg-stone-100 text-stone-700">
-                              {lead.status}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3">{lead.call_attempts}</td>
-                        </tr>
-                      ))}
+                      {campaignLeads.map((lead) => {
+                        const temp = (lead.lead_temperature || lead.qualification_status || '').toUpperCase();
+                        return (
+                          <tr key={lead.id} className="hover:bg-[#F7F5F0]/50">
+                            <td className="py-2.5 px-3 font-semibold text-[#292524]">{lead.full_name}</td>
+                            <td className="py-2.5 px-3 font-mono text-[11px]">{lead.maskedPhone || lead.phone_e164}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                temp === 'HOT' || temp === 'HOT LEAD'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : temp === 'WARM' || temp === 'WARM LEAD'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : temp === 'COLD' || temp === 'COLD LEAD'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : 'bg-stone-100 text-stone-600 border-stone-200'
+                              }`}>
+                                {temp === 'HOT' || temp === 'HOT LEAD'
+                                  ? 'HOT LEAD'
+                                  : temp === 'WARM' || temp === 'WARM LEAD'
+                                  ? 'WARM LEAD'
+                                  : temp === 'COLD' || temp === 'COLD LEAD'
+                                  ? 'COLD LEAD'
+                                  : 'UNCLASSIFIED'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] bg-stone-100 text-stone-700">
+                                {lead.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3">{lead.call_attempts}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

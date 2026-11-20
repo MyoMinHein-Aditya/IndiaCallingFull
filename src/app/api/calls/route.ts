@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
     const projectId = searchParams.get('projectId') || undefined;
     const status = searchParams.get('status') || undefined;
     const syncStatus = searchParams.get('syncStatus') || undefined;
+    const transferStatus = searchParams.get('transferStatus') || undefined;
     const search = searchParams.get('search') || undefined;
     const startDate = searchParams.get('startDate') || undefined;
     const endDate = searchParams.get('endDate') || undefined;
@@ -46,6 +47,7 @@ export async function GET(request: NextRequest) {
       projectId,
       status,
       syncStatus,
+      transferStatus,
       hasTranscript,
       hasRecording,
       startDate,

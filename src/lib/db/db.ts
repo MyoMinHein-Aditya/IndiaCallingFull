@@ -232,6 +232,11 @@ async function ensureSchemaOnce(): Promise<void> {
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS dispatch_accepted_at TIMESTAMPTZ;`,
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_received_at TIMESTAMPTZ;`,
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_status VARCHAR(50);`,
+        `DO $$ BEGIN
+          ALTER TABLE public.call_records DROP CONSTRAINT IF EXISTS call_records_sync_status_check;
+          ALTER TABLE public.call_records ADD CONSTRAINT call_records_sync_status_check CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'SYNCED'));
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END $$;`,
         `CREATE TABLE IF NOT EXISTS public.demo_invoices (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           invoice_number VARCHAR(100) NOT NULL UNIQUE,

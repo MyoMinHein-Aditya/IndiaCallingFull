@@ -6,12 +6,35 @@ export async function GET(request: NextRequest) {
   try {
     await requireSuperAdminSession(request);
     const url = new URL(request.url);
+    const action = url.searchParams.get('action');
+
+    // Action to inspect real unbilled calls and usage for an organization
+    if (action === 'GET_UNBILLED_USAGE') {
+      const organizationId = url.searchParams.get('organizationId');
+      if (!organizationId) {
+        return NextResponse.json({ error: 'organizationId query parameter is required' }, { status: 400 });
+      }
+      const usage = await superAdminService.getOrganizationUnbilledUsage(organizationId);
+      return NextResponse.json(usage);
+    }
+
     const search = url.searchParams.get('search') || undefined;
     const status = url.searchParams.get('status') || undefined;
+    const organizationId = url.searchParams.get('organizationId') || undefined;
+    const sortBy = url.searchParams.get('sortBy') || undefined;
+    const sortOrder = (url.searchParams.get('sortOrder') as 'ASC' | 'DESC') || undefined;
     const page = parseInt(url.searchParams.get('page') || '1', 10);
     const limit = parseInt(url.searchParams.get('limit') || '20', 10);
 
-    const data = await superAdminService.getBillingOverview({ search, status, page, limit });
+    const data = await superAdminService.getBillingOverview({
+      search,
+      status,
+      organizationId,
+      sortBy,
+      sortOrder,
+      page,
+      limit,
+    });
     return NextResponse.json(data);
   } catch (error: any) {
     const status = getAuthErrorStatus(error) || 500;
@@ -32,6 +55,20 @@ export async function POST(request: NextRequest) {
       if (!invoiceId) throw new Error('Invoice ID is required');
       const updated = await superAdminService.markInvoicePaid(invoiceId, session.userId, paymentReference);
       return NextResponse.json({ success: true, invoice: updated });
+    }
+
+    if (action === 'GENERATE_FROM_USAGE') {
+      const { organizationId, dueDate, billingCycle } = body;
+      if (!organizationId) throw new Error('organizationId is required');
+
+      const invoice = await superAdminService.generateInvoiceFromUnbilledUsage({
+        organizationId,
+        actorUserId: session.userId,
+        dueDate,
+        billingCycle,
+      });
+
+      return NextResponse.json({ success: true, invoice }, { status: 201 });
     }
 
     if (action === 'CREATE_INVOICE') {

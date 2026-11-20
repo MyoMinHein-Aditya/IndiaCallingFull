@@ -154,54 +154,83 @@ export async function POST(
       bolnaAgentId.startsWith('mock-') ||
       agent.sync_status !== 'SYNCED'
     ) {
-      const orgRes = await db.query(
-        `SELECT name, display_name, industry FROM public.organizations WHERE id = $1`,
-        [session.organizationId]
-      );
-      const org = orgRes.rows[0] || {};
-      const autoSyncRes = await bolnaService.syncAgent(agent, org);
+      // If agent has a real Bolna UUID, verify if it's already live on Bolna Cloud
+      let verifiedExisting = false;
+      if (
+        bolnaAgentId &&
+        !bolnaAgentId.startsWith('agent_') &&
+        !bolnaAgentId.startsWith('local-') &&
+        !bolnaAgentId.startsWith('mock-')
+      ) {
+        try {
+          const directCheck = await bolnaService.getAgentFromBolna(bolnaAgentId);
+          if (directCheck.success) {
+            verifiedExisting = true;
+            await db.query(
+              `UPDATE public.agents
+               SET sync_status = 'SYNCED',
+                   sync_error = NULL,
+                   last_synced_at = NOW(),
+                   updated_at = NOW()
+               WHERE id = $1 AND organization_id = $2`,
+              [agentId, session.organizationId]
+            );
+          }
+        } catch {
+          verifiedExisting = false;
+        }
+      }
 
-      if (autoSyncRes.success && autoSyncRes.bolnaAgentId && !autoSyncRes.bolnaAgentId.startsWith('local-')) {
-        bolnaAgentId = autoSyncRes.bolnaAgentId;
-        await db.query(
-          `UPDATE public.agents
-           SET bolna_agent_id = $1,
-               sync_status = 'SYNCED',
-               sync_error = NULL,
-               last_synced_at = NOW(),
-               updated_at = NOW()
-           WHERE id = $2 AND organization_id = $3`,
-          [bolnaAgentId, agentId, session.organizationId]
+      if (!verifiedExisting) {
+        const orgRes = await db.query(
+          `SELECT name, display_name, industry FROM public.organizations WHERE id = $1`,
+          [session.organizationId]
         );
-      } else {
-        const syncMsg = autoSyncRes.error || 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.';
-        logServerError({
-          correlationId,
-          route: `/api/agents/${agentId}/test-call`,
-          method: 'POST',
-          category: 'VALIDATION',
-          errorCode: 'AGENT_NOT_SYNCHRONIZED',
-          message: `Agent ${agentId} synchronization failed: ${syncMsg}`,
-          organizationId: session.organizationId,
-          userId: session.userId,
-          details: {
-            agentId,
-            bolnaAgentId: bolnaAgentId || null,
-            syncStatus: agent.sync_status || 'DRAFT',
-          },
-        });
+        const org = orgRes.rows[0] || {};
+        const autoSyncRes = await bolnaService.syncAgent(agent, org);
 
-        return NextResponse.json(
-          {
-            error: syncMsg,
-            canSync: true,
-            internalAgentId: agentId,
-            bolnaAgentId: null,
-            syncStatus: agent.sync_status || 'DRAFT',
+        if (autoSyncRes.success && autoSyncRes.bolnaAgentId && !autoSyncRes.bolnaAgentId.startsWith('local-')) {
+          bolnaAgentId = autoSyncRes.bolnaAgentId;
+          await db.query(
+            `UPDATE public.agents
+             SET bolna_agent_id = $1,
+                 sync_status = 'SYNCED',
+                 sync_error = NULL,
+                 last_synced_at = NOW(),
+                 updated_at = NOW()
+             WHERE id = $2 AND organization_id = $3`,
+            [bolnaAgentId, agentId, session.organizationId]
+          );
+        } else {
+          const syncMsg = autoSyncRes.error || 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.';
+          logServerError({
             correlationId,
-          },
-          { status: 400 }
-        );
+            route: `/api/agents/${agentId}/test-call`,
+            method: 'POST',
+            category: 'VALIDATION',
+            errorCode: 'AGENT_NOT_SYNCHRONIZED',
+            message: `Agent ${agentId} synchronization failed: ${syncMsg}`,
+            organizationId: session.organizationId,
+            userId: session.userId,
+            details: {
+              agentId,
+              bolnaAgentId: bolnaAgentId || null,
+              syncStatus: agent.sync_status || 'DRAFT',
+            },
+          });
+
+          return NextResponse.json(
+            {
+              error: syncMsg,
+              canSync: true,
+              internalAgentId: agentId,
+              bolnaAgentId: null,
+              syncStatus: agent.sync_status || 'DRAFT',
+              correlationId,
+            },
+            { status: 400 }
+          );
+        }
       }
     }
 
@@ -389,12 +418,16 @@ export async function POST(
     }
 
     // 6. Record call in database with call_type (TEST), billing clock, and sync_status
+    const initialTransferDest = agent.transfer_enabled && agent.transfer_destination ? agent.transfer_destination : null;
+    const initialTransferStatus = agent.transfer_enabled ? 'NOT_REQUESTED' : null;
+
     const callRes = await db.query(
       `INSERT INTO public.call_records (
         organization_id, user_id, agent_id, provider_execution_id, bolna_execution_id, direction,
         call_type, status, sync_status, recipient_phone, caller_phone,
-        start_time, dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute
-      ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
+        start_time, dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute,
+        transfer_destination, transfer_status
+      ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000, $6, $7)
       RETURNING *`,
       [
         session.organizationId,
@@ -402,6 +435,8 @@ export async function POST(
         agentId,
         dispatchRes.executionId,
         normalizedPhone,
+        initialTransferDest,
+        initialTransferStatus,
       ]
     );
 

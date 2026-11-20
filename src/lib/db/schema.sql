@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS public.call_records (
     provider_cost_paise INT NOT NULL DEFAULT 0,
     bolna_duration_seconds INT NOT NULL DEFAULT 0,
     duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
-    sync_status VARCHAR(50) DEFAULT 'PENDING' CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED')),
+    sync_status VARCHAR(50) DEFAULT 'PENDING' CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'SYNCED')),
     transfer_status VARCHAR(50),
     transfer_destination VARCHAR(50),
     sentiment VARCHAR(50),

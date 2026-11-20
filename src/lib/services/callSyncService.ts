@@ -28,6 +28,8 @@ export interface SyncExecutionResult {
   transcriptText?: string | null;
   summary?: string | null;
   extractionData?: Record<string, any>;
+  transferStatus?: string | null;
+  transferDestination?: string | null;
   isDuplicate?: boolean;
   message?: string;
   error?: string;
@@ -255,6 +257,92 @@ export class CallSyncService {
     }
 
     // 6. Extract Provider Metadata & Costs
+    // 6b. Live Call Transfer Resolution & Lifecycle State Machine
+    const transferCallData = fullExecution.transfer_call_data || fullExecution.telephony_data?.transfer_call_data || null;
+    const toolCallLogs = Array.isArray(fullExecution.tool_call_logs) ? fullExecution.tool_call_logs : [];
+    const hasTransferToolCall =
+      toolCallLogs.some((t: any) =>
+        t.tool_name === 'transfer_call' ||
+        t.name === 'transfer_call' ||
+        (typeof t.tool_name === 'string' && t.tool_name.startsWith('transfer_call')) ||
+        (typeof t.name === 'string' && t.name.startsWith('transfer_call'))
+      ) ||
+      Boolean(fullExecution.extracted_data?.transfer_call) ||
+      (Array.isArray(fullExecution.tools_called) && fullExecution.tools_called.includes('transfer_call')) ||
+      (Array.isArray(fullExecution.tool_calls) && fullExecution.tool_calls.some((t: any) => t.name === 'transfer_call' || t.tool_name === 'transfer_call'));
+
+    // Extract destination phone from transfer data or call record
+    const resolvedTransferDestination =
+      transferCallData?.to_number ||
+      transferCallData?.destination ||
+      call.transfer_destination ||
+      null;
+
+    // Terminal transfer states
+    const TERMINAL_TRANSFER_STATUSES = new Set(['TRANSFERRED', 'FAILED', 'BUSY', 'NO_ANSWER', 'REJECTED']);
+    const isCurrentTransferTerminal = call.transfer_status && TERMINAL_TRANSFER_STATUSES.has(call.transfer_status);
+
+    let resolvedTransferStatus: string | null = call.transfer_status || null;
+
+    if (!isCurrentTransferTerminal) {
+      const rawTransferStatus = (transferCallData?.status || '').toLowerCase();
+      const rawTermReason = (terminationReason || '').toLowerCase();
+
+      // Check Stage 3: Actual Transfer Completion (provider confirmed destination answered)
+      if (
+        rawTransferStatus === 'completed' ||
+        rawTermReason === 'destination_hung_up' ||
+        rawTermReason === 'call_transferred' ||
+        rawTermReason === 'transfer_completed'
+      ) {
+        resolvedTransferStatus = 'TRANSFERRED';
+      }
+      // Check Stage 3 Failures:
+      else if (
+        rawTransferStatus === 'busy' ||
+        rawTermReason === 'destination_busy' ||
+        rawTermReason === 'transfer_busy'
+      ) {
+        resolvedTransferStatus = 'BUSY';
+      } else if (
+        rawTransferStatus === 'no-answer' ||
+        rawTransferStatus === 'no_answer' ||
+        rawTermReason === 'destination_no_answer' ||
+        rawTermReason === 'transfer_no_answer'
+      ) {
+        resolvedTransferStatus = 'NO_ANSWER';
+      } else if (
+        rawTransferStatus === 'failed' ||
+        rawTransferStatus === 'rejected' ||
+        rawTermReason === 'transfer_failed' ||
+        rawTermReason === 'transfer_rejected'
+      ) {
+        resolvedTransferStatus = 'FAILED';
+      }
+      // Check Stage 2: Provider Transfer Acceptance / In-Progress
+      else if (
+        rawTransferStatus === 'in-progress' ||
+        rawTransferStatus === 'in_progress' ||
+        rawTransferStatus === 'initiated' ||
+        (transferCallData && transferCallData.provider_call_id)
+      ) {
+        resolvedTransferStatus = 'INITIATED';
+      }
+      // Check Stage 1: AI Transfer Request
+      else if (hasTransferToolCall) {
+        resolvedTransferStatus = 'REQUESTED';
+      }
+      // Check if conversation transcript shows AI initiated pre-transfer announcement
+      else if (
+        transcriptText &&
+        (transcriptText.includes('कॉल कनेक्ट करवा रही हूँ') ||
+         transcriptText.includes('कॉल ट्रांसफर') ||
+         transcriptText.includes('transfer the call for you'))
+      ) {
+        resolvedTransferStatus = 'REQUESTED';
+      }
+    }
+
     const providerMetadata = {
       telephony_data: fullExecution.telephony_data || {},
       cost_breakdown: fullExecution.cost_breakdown || {},
@@ -263,6 +351,10 @@ export class CallSyncService {
       provider: fullExecution.telephony_data?.provider || 'plivo',
       bolna_agent_id: fullExecution.agent_id || null,
       call_type: fullExecution.telephony_data?.call_type || call.call_type || 'OUTBOUND',
+      transfer_call_data: transferCallData,
+      tool_call_logs: toolCallLogs,
+      transfer_status: resolvedTransferStatus,
+      transfer_destination: resolvedTransferDestination,
     };
 
     const providerCost = parseFloat(
@@ -318,9 +410,9 @@ export class CallSyncService {
     } else if (!isTerminal) {
       syncStatus = 'IN_PROGRESS';
     } else {
-      // Terminal state: mark SYNCED if transcript is available or if no-answer/failed/busy
+      // Terminal state: mark COMPLETED if transcript is available or if no-answer/failed/busy
       if (transcriptText || ['FAILED', 'BUSY', 'NO_ANSWER', 'REJECTED', 'CANCELLED'].includes(normalizedStatus)) {
-        syncStatus = 'SYNCED';
+        syncStatus = 'COMPLETED';
       } else {
         // Delayed Bolna post-processing (transcript still compiling)
         syncStatus = 'PENDING';
@@ -366,6 +458,8 @@ export class CallSyncService {
              billing_stopped_at = CASE WHEN $18 OR $20 THEN COALESCE(billing_stopped_at, NOW()) ELSE billing_stopped_at END,
              call_ended_at = CASE WHEN $18 OR $20 THEN COALESCE(call_ended_at, NOW()) ELSE call_ended_at END,
              bolna_duration_seconds = CASE WHEN $21 > 0 THEN $21 ELSE bolna_duration_seconds END,
+             transfer_status = COALESCE($22, transfer_status),
+             transfer_destination = COALESCE($23, transfer_destination),
              updated_at = NOW()
          WHERE id = $19`,
         [
@@ -390,6 +484,8 @@ export class CallSyncService {
           call.id,
           bolnaStatus === 'call-disconnected',
           durationSeconds,
+          resolvedTransferStatus,
+          resolvedTransferDestination,
         ]
       );
 
@@ -616,6 +712,8 @@ export class CallSyncService {
       transcriptText,
       summary,
       extractionData,
+      transferStatus: resolvedTransferStatus,
+      transferDestination: resolvedTransferDestination,
       isDuplicate: isAlreadyTerminal || isDuplicateBilling,
       message: 'Call execution synchronized successfully',
     };

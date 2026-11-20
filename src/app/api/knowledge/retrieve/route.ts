@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
       success: true,
       query: query.trim(),
       results,
+      chunks: results,
       count: results.length,
     });
   } catch (error: any) {
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
       success: true,
       query: query.trim(),
       results,
+      chunks: results,
       count: results.length,
     });
   } catch (error: any) {

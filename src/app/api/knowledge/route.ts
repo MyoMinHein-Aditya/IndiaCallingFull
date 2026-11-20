@@ -49,10 +49,26 @@ export async function GET(request: NextRequest) {
 
     // Filter by agent association if requested
     if (agentId) {
+      let agentDocIds: string[] = [];
+      try {
+        const agentRes = await query(
+          `SELECT canonical_config FROM public.agents WHERE id = $1 AND organization_id = $2`,
+          [agentId, session.organizationId]
+        );
+        if (agentRes.rowCount && agentRes.rowCount > 0) {
+          const cfg = agentRes.rows[0].canonical_config || {};
+          if (Array.isArray(cfg.knowledgeDocIds)) {
+            agentDocIds = cfg.knowledgeDocIds;
+          }
+        }
+      } catch (err) {
+        console.warn('[GET /api/knowledge] Agent lookup error:', err);
+      }
+
       documents = documents.filter((doc) => {
         const meta = doc.metadata || {};
         const agentIds: string[] = meta.associatedAgentIds || [];
-        return agentIds.includes(agentId);
+        return agentIds.includes(agentId) || agentDocIds.includes(doc.id);
       });
     }
 

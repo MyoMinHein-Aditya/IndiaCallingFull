@@ -36,6 +36,7 @@ import {
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 
 interface SubAgent {
   id: string;
@@ -1022,22 +1023,35 @@ export default function AgentsPage() {
 
               <div>
                 <label className="block font-semibold text-[#292524] mb-1.5">
-                  Recipient Phone Number (E.164 +91 format)
+                  Recipient Phone Number
                 </label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="+91 98765 43210"
+                <IndiaPhoneInput
                   value={testPhone}
-                  onChange={(e) => setTestPhone(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  onChange={(val) => setTestPhone(val)}
+                  required
                 />
               </div>
 
               {testCallError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{testCallError}</span>
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{testCallError}</span>
+                  </div>
+                  {testCallError.toLowerCase().includes('synchroniz') && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleSyncAgent(selectedAgent);
+                        setTestCallError(null);
+                      }}
+                      disabled={syncingAgentId === selectedAgent.id}
+                      className="px-2.5 py-1 rounded-lg bg-rose-200 hover:bg-rose-300 font-semibold text-[11px] text-rose-900 shrink-0 transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCw className={`w-3 h-3 ${syncingAgentId === selectedAgent.id ? 'animate-spin' : ''}`} />
+                      <span>{syncingAgentId === selectedAgent.id ? 'Syncing...' : 'Sync Agent Now'}</span>
+                    </button>
+                  )}
                 </div>
               )}
 

@@ -21,20 +21,61 @@ export async function GET(
     const qualified = searchParams.get('qualified');
     const search = searchParams.get('search');
 
-    // Fetch aggregate intelligence summary for this campaign
+    // 1. Reconcile on-the-fly: sync any analyzed calls from call_records to leads in this campaign
+    try {
+      await db.query(
+        `UPDATE public.leads l
+         SET 
+           lead_temperature = CASE 
+             WHEN c.qualification_status IN ('HOT', 'WARM', 'COLD') THEN c.qualification_status
+             ELSE l.lead_temperature
+           END,
+           qualification_status = CASE 
+             WHEN c.qualification_status IN ('HOT', 'WARM', 'COLD') THEN c.qualification_status
+             ELSE l.qualification_status
+           END,
+           ai_analysis_status = CASE 
+             WHEN c.qualification_status IN ('HOT', 'WARM', 'COLD') OR c.summary IS NOT NULL THEN 'COMPLETED'
+             ELSE l.ai_analysis_status
+           END,
+           last_analyzed_call_id = COALESCE(l.last_analyzed_call_id, c.id),
+           updated_at = NOW()
+         FROM public.call_records c
+         WHERE l.campaign_id = $1 
+           AND l.organization_id = $2
+           AND c.campaign_id = l.campaign_id
+           AND c.organization_id = l.organization_id
+           AND (c.lead_id = l.id OR c.recipient_phone = l.phone_e164)
+           AND (c.qualification_status IN ('HOT', 'WARM', 'COLD') OR c.summary IS NOT NULL)
+           AND (l.lead_temperature IS NULL OR l.lead_temperature = 'UNCLASSIFIED' OR l.last_analyzed_call_id IS NULL)`,
+        [campaignId, session.organizationId]
+      );
+    } catch (reconcileErr) {
+      console.warn('[GET /api/campaigns/leads] Lead reconciliation notice:', reconcileErr);
+    }
+
+    // 2. Fetch aggregate intelligence summary for this campaign with correlated call_records
     const summaryRes = await db.query(
       `SELECT 
          COUNT(*)::int as total_leads,
-         COUNT(CASE WHEN ai_analysis_status = 'COMPLETED' THEN 1 END)::int as total_analyzed,
-         COUNT(CASE WHEN lead_temperature = 'HOT' THEN 1 END)::int as hot_leads,
-         COUNT(CASE WHEN lead_temperature = 'WARM' THEN 1 END)::int as warm_leads,
-         COUNT(CASE WHEN lead_temperature = 'COLD' THEN 1 END)::int as cold_leads,
-         COUNT(CASE WHEN lead_temperature = 'UNCLASSIFIED' OR lead_temperature IS NULL THEN 1 END)::int as unclassified_leads,
-         COUNT(CASE WHEN lead_temperature IN ('HOT', 'WARM') OR qualification_status IN ('HOT', 'WARM', 'QUALIFIED') THEN 1 END)::int as qualified_leads,
-         COUNT(CASE WHEN status IN ('NEW', 'QUEUED') THEN 1 END)::int as pending_leads,
-         COUNT(CASE WHEN status = 'FAILED' OR ai_analysis_status = 'FAILED' THEN 1 END)::int as failed_leads
-       FROM public.leads
-       WHERE campaign_id = $1 AND organization_id = $2`,
+         COUNT(CASE WHEN l.ai_analysis_status = 'COMPLETED' OR l.lead_temperature IN ('HOT', 'WARM', 'COLD') OR c.summary IS NOT NULL THEN 1 END)::int as total_analyzed,
+         COUNT(CASE WHEN l.lead_temperature = 'HOT' OR (l.lead_temperature IS NULL AND c.qualification_status = 'HOT') THEN 1 END)::int as hot_leads,
+         COUNT(CASE WHEN l.lead_temperature = 'WARM' OR (l.lead_temperature IS NULL AND c.qualification_status = 'WARM') THEN 1 END)::int as warm_leads,
+         COUNT(CASE WHEN l.lead_temperature = 'COLD' OR (l.lead_temperature IS NULL AND c.qualification_status = 'COLD') THEN 1 END)::int as cold_leads,
+         COUNT(CASE WHEN (l.lead_temperature = 'UNCLASSIFIED' OR l.lead_temperature IS NULL) AND (c.qualification_status IS NULL OR c.qualification_status NOT IN ('HOT', 'WARM', 'COLD')) THEN 1 END)::int as unclassified_leads,
+         COUNT(CASE WHEN l.lead_temperature IN ('HOT', 'WARM') OR c.qualification_status IN ('HOT', 'WARM') OR l.qualification_status IN ('HOT', 'WARM', 'QUALIFIED') THEN 1 END)::int as qualified_leads,
+         COUNT(CASE WHEN l.status IN ('NEW', 'QUEUED') THEN 1 END)::int as pending_leads,
+         COUNT(CASE WHEN l.status = 'FAILED' OR l.ai_analysis_status = 'FAILED' THEN 1 END)::int as failed_leads
+       FROM public.leads l
+       LEFT JOIN LATERAL (
+         SELECT cr.id, cr.status, cr.summary, cr.qualification_status
+         FROM public.call_records cr
+         WHERE cr.organization_id = l.organization_id
+           AND (cr.lead_id = l.id OR (cr.campaign_id = l.campaign_id AND cr.recipient_phone = l.phone_e164))
+         ORDER BY cr.created_at DESC
+         LIMIT 1
+       ) c ON true
+       WHERE l.campaign_id = $1 AND l.organization_id = $2`,
       [campaignId, session.organizationId]
     );
 
@@ -50,20 +91,20 @@ export async function GET(
       failed_leads: 0,
     };
 
-    // Build filter query
-    let queryConditions = `campaign_id = $1 AND organization_id = $2`;
+    // 3. Build filter query
+    let queryConditions = `l.campaign_id = $1 AND l.organization_id = $2`;
     const queryParams: any[] = [campaignId, session.organizationId];
 
     if (temperature) {
       queryParams.push(temperature.toUpperCase());
-      queryConditions += ` AND lead_temperature = $${queryParams.length}`;
+      queryConditions += ` AND (l.lead_temperature = $${queryParams.length} OR (l.lead_temperature IS NULL AND c.qualification_status = $${queryParams.length}))`;
     }
 
     if (qualified !== null && qualified !== undefined && qualified !== '') {
       if (qualified === 'true') {
-        queryConditions += ` AND (lead_temperature IN ('HOT', 'WARM') OR qualification_status IN ('HOT', 'WARM', 'QUALIFIED'))`;
+        queryConditions += ` AND (l.lead_temperature IN ('HOT', 'WARM') OR c.qualification_status IN ('HOT', 'WARM') OR l.qualification_status IN ('HOT', 'WARM', 'QUALIFIED'))`;
       } else {
-        queryConditions += ` AND (lead_temperature NOT IN ('HOT', 'WARM') AND qualification_status NOT IN ('HOT', 'WARM', 'QUALIFIED'))`;
+        queryConditions += ` AND (COALESCE(l.lead_temperature, c.qualification_status, 'UNCLASSIFIED') NOT IN ('HOT', 'WARM') AND l.qualification_status NOT IN ('HOT', 'WARM', 'QUALIFIED'))`;
       }
     }
 
@@ -71,38 +112,63 @@ export async function GET(
       queryParams.push(`%${search.trim().toLowerCase()}%`);
       const pIdx = queryParams.length;
       queryConditions += ` AND (
-        LOWER(full_name) LIKE $${pIdx} OR 
-        phone_e164 LIKE $${pIdx} OR 
-        LOWER(COALESCE(company, '')) LIKE $${pIdx} OR 
-        LOWER(COALESCE(location, '')) LIKE $${pIdx} OR
-        LOWER(COALESCE(email, '')) LIKE $${pIdx}
+        LOWER(l.full_name) LIKE $${pIdx} OR 
+        l.phone_e164 LIKE $${pIdx} OR 
+        LOWER(COALESCE(l.company, '')) LIKE $${pIdx} OR 
+        LOWER(COALESCE(l.location, '')) LIKE $${pIdx} OR
+        LOWER(COALESCE(l.email, '')) LIKE $${pIdx}
       )`;
     }
 
     const countRes = await db.query(
-      `SELECT COUNT(*)::int as total FROM public.leads WHERE ${queryConditions}`,
+      `SELECT COUNT(*)::int as total
+       FROM public.leads l
+       LEFT JOIN LATERAL (
+         SELECT cr.id, cr.status, cr.summary, cr.qualification_status
+         FROM public.call_records cr
+         WHERE cr.organization_id = l.organization_id
+           AND (cr.lead_id = l.id OR (cr.campaign_id = l.campaign_id AND cr.recipient_phone = l.phone_e164))
+         ORDER BY cr.created_at DESC
+         LIMIT 1
+       ) c ON true
+       WHERE ${queryConditions}`,
       queryParams
     );
     const total = countRes.rows[0]?.total || 0;
 
     queryParams.push(limit, offset);
     const res = await db.query(
-      `SELECT id, organization_id, campaign_id, full_name, phone_e164, email, status, qualification_status,
-              company, location, assigned_sales_rep, lead_temperature, ai_confidence,
-              recommended_next_action, follow_up_required, follow_up_status,
-              ai_analysis, last_analyzed_call_id, ai_analysis_status,
-              consent_status, call_attempts, last_dispatched_at, source,
-              notes, custom_message, dynamic_variables, metadata, created_at, updated_at
-       FROM public.leads
+      `SELECT 
+         l.id, l.organization_id, l.campaign_id, l.full_name, l.phone_e164, l.email, l.status, l.qualification_status,
+         l.company, l.location, l.assigned_sales_rep, l.lead_temperature, l.ai_confidence,
+         l.recommended_next_action, l.follow_up_required, l.follow_up_status,
+         l.ai_analysis, l.last_analyzed_call_id, l.ai_analysis_status,
+         l.consent_status, l.call_attempts, l.last_dispatched_at, l.source,
+         l.notes, l.custom_message, l.dynamic_variables, l.metadata, l.created_at, l.updated_at,
+         c.id AS latest_call_id,
+         c.status AS latest_call_status,
+         c.duration_seconds AS latest_call_duration,
+         c.summary AS call_summary,
+         c.qualification_status AS call_qualification_status,
+         c.created_at AS call_created_at
+       FROM public.leads l
+       LEFT JOIN LATERAL (
+         SELECT cr.id, cr.status, cr.duration_seconds, cr.summary, cr.qualification_status, cr.created_at
+         FROM public.call_records cr
+         WHERE cr.organization_id = l.organization_id
+           AND (cr.lead_id = l.id OR (cr.campaign_id = l.campaign_id AND cr.recipient_phone = l.phone_e164))
+         ORDER BY cr.created_at DESC
+         LIMIT 1
+       ) c ON true
        WHERE ${queryConditions}
        ORDER BY 
-         CASE lead_temperature 
+         CASE COALESCE(l.lead_temperature, c.qualification_status)
            WHEN 'HOT' THEN 1 
            WHEN 'WARM' THEN 2 
            WHEN 'COLD' THEN 3 
            ELSE 4 
          END ASC,
-         created_at DESC
+         l.created_at DESC
        LIMIT $${queryParams.length - 1} OFFSET $${queryParams.length}`,
       queryParams
     );
@@ -121,10 +187,26 @@ export async function GET(
         pendingLeads: parseInt(summary.pending_leads, 10),
         failedLeads: parseInt(summary.failed_leads, 10),
       },
-      leads: res.rows.map((lead) => ({
-        ...lead,
-        maskedPhone: telecomCompliance.maskPhone(lead.phone_e164),
-      })),
+      leads: res.rows.map((row) => {
+        const resolvedTemp = (row.lead_temperature && row.lead_temperature !== 'UNCLASSIFIED'
+          ? row.lead_temperature
+          : row.call_qualification_status) || 'UNCLASSIFIED';
+
+        const narrativeSummary = row.call_summary || 
+          row.ai_analysis?.conversation_analysis?.summary || 
+          row.ai_analysis?.summary || 
+          row.ai_analysis?.callSummary || 
+          null;
+
+        return {
+          ...row,
+          lead_temperature: resolvedTemp,
+          call_summary: narrativeSummary,
+          latest_call_status: row.latest_call_status || null,
+          latest_call_id: row.latest_call_id || row.last_analyzed_call_id || null,
+          maskedPhone: telecomCompliance.maskPhone(row.phone_e164),
+        };
+      }),
     });
   } catch (error: any) {
     return NextResponse.json(

@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 
 interface Lead {
   id: string;
@@ -1231,18 +1232,11 @@ export default function LeadsPage() {
 
               <div>
                 <label className="block text-xs font-medium text-stone-700 mb-1">Indian Mobile Number *</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-stone-400 font-mono">+91</span>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="9876543210"
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                    className="w-full pl-12 pr-3 py-2 text-xs rounded-lg bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
-                  />
-                </div>
-                <p className="text-[10px] text-stone-500 mt-1">Normalized automatically to strict E.164 (+91XXXXXXXXXX).</p>
+                <IndiaPhoneInput
+                  value={newPhone}
+                  onChange={(val) => setNewPhone(val)}
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">

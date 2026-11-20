@@ -42,6 +42,7 @@ import {
   Square,
   Lock,
 } from 'lucide-react';
+import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 import { useToast } from '@/components/ui/Toast';
 import {
   APPROVED_ELEVENLABS_VOICES,
@@ -1797,29 +1798,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       </div>
 
                       {transferDestType === 'PHONE' ? (
-                        <>
-                          <input
-                            type="tel"
-                            value={transferDestination}
-                            onChange={(e) => setTransferDestination(e.target.value)}
-                            placeholder="+919876543210"
-                            className={`w-full px-3 py-2 text-xs rounded-xl bg-white border ${
-                              transferDestination && !/^\+[1-9]\d{6,14}$/.test(transferDestination.trim())
-                                ? 'border-amber-400 focus:ring-amber-400'
-                                : 'border-[#E7E0D5] focus:ring-[#FF6A00]'
-                            } text-[#292524] font-mono`}
-                          />
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="text-[#78716C]">International E.164 format with country code</span>
-                            {transferDestination && /^\+[1-9]\d{6,14}$/.test(transferDestination.trim()) ? (
-                              <span className="text-emerald-600 font-semibold flex items-center gap-0.5">
-                                <CheckCircle2 className="w-3 h-3" /> Valid Phone
-                              </span>
-                            ) : (
-                              <span className="text-amber-600 font-medium">Must start with +91...</span>
-                            )}
-                          </div>
-                        </>
+                        <IndiaPhoneInput
+                          value={transferDestination}
+                          onChange={(val) => setTransferDestination(val)}
+                          placeholder="98765 43210"
+                        />
                       ) : (
                         <>
                           <input

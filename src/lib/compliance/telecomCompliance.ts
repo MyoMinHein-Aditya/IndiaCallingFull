@@ -148,13 +148,17 @@ export class TelecomComplianceEngine {
     if (!phone || typeof phone !== 'string' || !phone.trim()) {
       throw new Error("Phone number is required");
     }
-    let cleaned = phone.replace(/[^\d+]/g, "");
-    let digits = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+    // Extract only digits
+    let digits = phone.replace(/\D/g, "");
 
-    if (digits.startsWith("91") && digits.length === 12) {
-      digits = digits.slice(2);
-    } else if (digits.startsWith("0") && digits.length === 11) {
+    // Strip leading trunk zeros (e.g. 09876543210 or 0091...)
+    while (digits.startsWith("0")) {
       digits = digits.slice(1);
+    }
+
+    // Strip redundant Indian country codes (e.g. 91919876543210 or 919876543210) while length > 10
+    while (digits.startsWith("91") && digits.length > 10) {
+      digits = digits.slice(2);
     }
 
     if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {

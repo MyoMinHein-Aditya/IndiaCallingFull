@@ -15,15 +15,7 @@
  * - Transparent fallback: clearly marks responses with engine ('groq' vs 'local'), isFallback flag, and providerError.
  */
 
-import dns from 'node:dns';
 import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
-
-// Optimize DNS resolution for Node 18+ to prevent IPv6 undici connection timeouts
-try {
-  dns.setDefaultResultOrder?.('ipv4first');
-} catch {
-  // Ignore in environments where not supported
-}
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';

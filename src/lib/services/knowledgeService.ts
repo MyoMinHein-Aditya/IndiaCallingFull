@@ -348,9 +348,79 @@ export async function indexDocumentChunks(
       `,
       [documentId, JSON.stringify(chunks.length), organizationId]
     );
+
+    // Flag organization agents to PENDING sync so they pick up new knowledge
+    await client.query(
+      `UPDATE public.agents
+       SET sync_status = 'PENDING', updated_at = NOW()
+       WHERE organization_id = $1 AND sync_status = 'SYNCED';`,
+      [organizationId]
+    );
   });
 
   return chunks.length;
+}
+
+/**
+ * Retrieves and formats active indexed knowledge base content for an agent.
+ */
+export async function getKnowledgePromptForAgent(
+  organizationId: string,
+  agentId?: string,
+  associatedDocIds?: string[]
+): Promise<string> {
+  const queryParts = [
+    `organization_id = $1`,
+    `status = 'INDEXED'`
+  ];
+  const params: any[] = [organizationId];
+
+  if (associatedDocIds && associatedDocIds.length > 0) {
+    params.push(associatedDocIds);
+    queryParts.push(`id = ANY($${params.length})`);
+  } else if (agentId) {
+    params.push(agentId);
+    queryParts.push(`(
+      metadata->'associatedAgentIds' IS NULL OR 
+      metadata->'associatedAgentIds' = '[]'::jsonb OR 
+      metadata->'associatedAgentIds' ? $${params.length}
+    )`);
+  }
+
+  const res = await query(
+    `SELECT id, title, content_text, metadata 
+     FROM public.knowledge_documents 
+     WHERE ${queryParts.join(' AND ')} 
+     ORDER BY updated_at DESC LIMIT 5`,
+    params
+  );
+
+  if (!res.rows || res.rows.length === 0) {
+    return '';
+  }
+
+  const sections: string[] = ['Use the following approved organizational knowledge & FAQs to answer caller questions accurately:'];
+
+  for (const doc of res.rows) {
+    const title = doc.title || 'Document';
+    if (doc.content_text) {
+      const snippet = doc.content_text.length > 1200
+        ? doc.content_text.substring(0, 1200) + '... [remaining section indexed]'
+        : doc.content_text;
+      sections.push(`\n[APPROVED REFERENCE: ${title}]\n${snippet}`);
+    }
+    const faqs = doc.metadata?.faqs;
+    if (Array.isArray(faqs) && faqs.length > 0) {
+      sections.push(`\n[FAQ SECTION: ${title}]`);
+      for (const faq of faqs) {
+        if (faq.question && faq.answer) {
+          sections.push(`Q: ${faq.question}\nA: ${faq.answer}`);
+        }
+      }
+    }
+  }
+
+  return sections.join('\n');
 }
 
 /**
@@ -766,6 +836,25 @@ export async function searchKnowledgeChunks(options: {
   const terms = cleanQuery.split(/\s+/).filter((t) => t.length > 2);
   if (terms.length === 0) return [];
 
+  // If agentId specified, fetch agent's configured knowledgeDocIds as well
+  let agentConfigDocIds: string[] = [];
+  if (agentId) {
+    try {
+      const agentRes = await query(
+        `SELECT canonical_config FROM public.agents WHERE id = $1 AND organization_id = $2`,
+        [agentId, organizationId]
+      );
+      if (agentRes.rowCount && agentRes.rowCount > 0) {
+        const cfg = agentRes.rows[0].canonical_config || {};
+        if (Array.isArray(cfg.knowledgeDocIds)) {
+          agentConfigDocIds = cfg.knowledgeDocIds;
+        }
+      }
+    } catch (err) {
+      console.warn('[searchKnowledgeChunks] Failed to query agent canonical_config:', err);
+    }
+  }
+
   // Fetch candidate chunks within tenant boundary
   const chunksRes = await query(
     `
@@ -796,9 +885,14 @@ export async function searchKnowledgeChunks(options: {
   for (const row of chunksRes.rows) {
     const docMeta = row.doc_metadata || {};
 
-    // If agentId specified, verify association
-    if (agentId && Array.isArray(docMeta.associatedAgentIds) && docMeta.associatedAgentIds.length > 0) {
-      if (!docMeta.associatedAgentIds.includes(agentId)) {
+    // If agentId specified, verify association via metadata or agent config
+    if (agentId) {
+      const docAgentIds: string[] = Array.isArray(docMeta.associatedAgentIds) ? docMeta.associatedAgentIds : [];
+      const isAssociatedViaDoc = docAgentIds.includes(agentId);
+      const isAssociatedViaAgentConfig = agentConfigDocIds.includes(row.document_id);
+
+      // If document has explicit agent restrictions or agent has explicit doc list
+      if (!isAssociatedViaDoc && !isAssociatedViaAgentConfig && (docAgentIds.length > 0 || agentConfigDocIds.length > 0)) {
         continue; // Skip chunk not associated with this agent
       }
     }

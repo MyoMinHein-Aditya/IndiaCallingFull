@@ -13,6 +13,8 @@ import {
   Layers,
   X,
   Upload,
+  AlertCircle,
+  HelpCircle,
 } from 'lucide-react';
 
 interface KnowledgeDoc {
@@ -41,6 +43,9 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
   const [testQuery, setTestQuery] = useState('');
   const [testing, setTesting] = useState(false);
   const [retrievedChunks, setRetrievedChunks] = useState<any[]>([]);
+  const [ragTestedQuery, setRagTestedQuery] = useState<string>('');
+  const [ragTestExecuted, setRagTestExecuted] = useState<boolean>(false);
+  const [ragError, setRagError] = useState<string | null>(null);
 
   const fetchDocuments = useCallback(async () => {
     try {
@@ -95,16 +100,26 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
   };
 
   const handleTestRetrieval = async () => {
-    if (!testQuery.trim()) return;
+    const q = testQuery.trim();
+    if (!q) return;
     try {
       setTesting(true);
-      const res = await fetch(`/api/knowledge/retrieve?query=${encodeURIComponent(testQuery)}&agentId=${agentId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setRetrievedChunks(data.chunks || []);
+      setRagError(null);
+      setRagTestedQuery(q);
+      const res = await fetch(`/api/knowledge/retrieve?query=${encodeURIComponent(q)}&agentId=${encodeURIComponent(agentId)}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Retrieval failed with HTTP ${res.status}`);
       }
-    } catch (err) {
+      const data = await res.json();
+      const chunks = Array.isArray(data.results) ? data.results : (Array.isArray(data.chunks) ? data.chunks : []);
+      setRetrievedChunks(chunks);
+      setRagTestExecuted(true);
+    } catch (err: any) {
       console.error('Retrieval test failed:', err);
+      setRagError(err.message || 'Retrieval failed. Please verify agent knowledge configuration.');
+      setRetrievedChunks([]);
+      setRagTestExecuted(true);
     } finally {
       setTesting(false);
     }
@@ -204,20 +219,81 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
           </button>
         </div>
 
-        {retrievedChunks.length > 0 && (
-          <div className="p-3 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] space-y-2 text-xs">
-            <div className="font-semibold text-stone-700 text-[11px]">
-              Retrieved Semantic Chunks ({retrievedChunks.length}):
+        {/* Retrieval Output Section - Rendered Directly Below Input */}
+        {testing && (
+          <div className="p-4 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] flex items-center justify-center gap-2 text-xs text-[#78716C]">
+            <RotateCw className="w-4 h-4 animate-spin text-[#FF6A00]" />
+            <span>Searching agent knowledge base and retrieving semantic context...</span>
+          </div>
+        )}
+
+        {ragError && !testing && (
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl space-y-1.5 text-xs text-rose-800">
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>RAG Retrieval Error</span>
             </div>
-            {retrievedChunks.map((ch, idx) => (
-              <div key={idx} className="p-2.5 rounded-lg bg-white border border-[#E7E0D5] space-y-1">
-                <div className="flex items-center justify-between text-[10px] text-[#78716C]">
-                  <span>Source: {ch.documentTitle}</span>
-                  <span className="font-semibold text-emerald-700">Relevance: {ch.score}%</span>
-                </div>
-                <p className="text-[#292524] leading-relaxed text-[11px]">{ch.chunkText}</p>
+            <p className="text-[11px] text-rose-700 pl-6 leading-relaxed">{ragError}</p>
+          </div>
+        )}
+
+        {ragTestExecuted && !testing && !ragError && retrievedChunks.length === 0 && (
+          <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2 text-xs text-amber-900">
+            <div className="flex items-center gap-2 font-semibold">
+              <HelpCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>No relevant information found in the associated Knowledge Base.</span>
+            </div>
+            <div className="text-[11px] text-amber-800/90 pl-6 space-y-1">
+              <div>
+                <strong>Original Query:</strong> &ldquo;{ragTestedQuery}&rdquo;
               </div>
-            ))}
+              <p>
+                No semantic chunks exceeded the relevance threshold for this agent. Ensure related facts or keywords are included in the documents bound to this agent.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {ragTestExecuted && !testing && !ragError && retrievedChunks.length > 0 && (
+          <div className="p-4 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] space-y-3 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#E7E0D5]">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-[#292524] text-xs">RAG Retrieval Output</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    STATUS: SUCCESS ({retrievedChunks.length} chunk{retrievedChunks.length > 1 ? 's' : ''} retrieved)
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#78716C]">
+                  <strong>Original Query:</strong> &ldquo;{ragTestedQuery}&rdquo;
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {retrievedChunks.map((ch, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#E7E0D5] shadow-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#292524]">
+                      <FileText className="w-3.5 h-3.5 text-[#FF6A00]" />
+                      <span>Source: {ch.documentTitle || 'Untitled Document'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-stone-500 bg-stone-100 px-2 py-0.5 rounded-md text-[10px]">
+                        ID: {(ch.chunkId || `chunk-${idx + 1}`).slice(0, 14)}...
+                      </span>
+                      <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md text-[10px]">
+                        Relevance: {ch.score}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E0D5]/70 text-[#292524] leading-relaxed text-[11px] whitespace-pre-wrap font-sans">
+                    {ch.chunkText}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

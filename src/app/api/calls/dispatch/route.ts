@@ -131,14 +131,17 @@ export async function POST(request: NextRequest) {
     );
 
     // 5. Insert call record with call_type, billing clock, and sync_status
+    const initialTransferDest = agent.transfer_enabled && agent.transfer_destination ? agent.transfer_destination : null;
+    const initialTransferStatus = agent.transfer_enabled ? 'NOT_REQUESTED' : null;
+
     const callRes = await db.query(
       `INSERT INTO public.call_records (
          organization_id, user_id, agent_id, lead_id, provider_execution_id, bolna_execution_id,
          direction, call_type, status, sync_status, recipient_phone, caller_phone,
          start_time, dispatch_requested_at, provider_request_started_at,
          provider_response_received_at, dispatch_accepted_at, processing_duration_seconds,
-         billing_status, rate_per_minute
-       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 3.5000)
+         billing_status, rate_per_minute, transfer_destination, transfer_status
+       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 3.5000, $12, $13)
        RETURNING *`,
       [
         session.organizationId,
@@ -152,6 +155,8 @@ export async function POST(request: NextRequest) {
         providerResponseReceivedAt,
         dispatchAcceptedAt,
         processingDurationSeconds,
+        initialTransferDest,
+        initialTransferStatus,
       ]
     );
 

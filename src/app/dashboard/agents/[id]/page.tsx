@@ -10,17 +10,13 @@ import {
   AlertCircle,
   Sliders,
   PhoneCall,
-  Users2,
-  Volume2,
   BookOpen,
 } from 'lucide-react';
 import { AgentStudioForm } from '@/components/agents/AgentStudioForm';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
-import { ContextualLeadsView } from '@/components/contextual/ContextualLeadsView';
-import { ContextualRecordingsView } from '@/components/contextual/ContextualRecordingsView';
 import { ContextualKnowledgeView } from '@/components/contextual/ContextualKnowledgeView';
 
-type AgentDetailTab = 'studio' | 'calls' | 'leads' | 'recordings' | 'knowledge';
+type AgentDetailTab = 'studio' | 'calls' | 'knowledge';
 
 export default function EditAgentPage() {
   const params = useParams();
@@ -155,30 +151,6 @@ export default function EditAgentPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('leads')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'leads'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
-          }`}
-        >
-          <Users2 className={`w-3.5 h-3.5 ${activeTab === 'leads' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Qualified Leads</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('recordings')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'recordings'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
-          }`}
-        >
-          <Volume2 className={`w-3.5 h-3.5 ${activeTab === 'recordings' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Audio Recordings &amp; Transcripts</span>
-        </button>
-
-        <button
           onClick={() => setActiveTab('knowledge')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'knowledge'
@@ -198,14 +170,6 @@ export default function EditAgentPage() {
 
       {activeTab === 'calls' && (
         <ContextualCallLogs agentId={agentId} />
-      )}
-
-      {activeTab === 'leads' && (
-        <ContextualLeadsView agentId={agentId} />
-      )}
-
-      {activeTab === 'recordings' && (
-        <ContextualRecordingsView agentId={agentId} />
       )}
 
       {activeTab === 'knowledge' && (

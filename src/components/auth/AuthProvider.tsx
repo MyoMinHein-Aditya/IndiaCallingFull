@@ -77,13 +77,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         inFlightAuthPromise = fetch('/api/auth/me', {
           headers: { 'Cache-Control': 'no-cache' },
         }).then(async (res) => {
+          const resText = await res.text();
+          let data: any = {};
+          try {
+            data = resText ? JSON.parse(resText) : {};
+          } catch {
+            data = {};
+          }
           if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            const err = new Error(errData.message || 'Unauthorized');
+            const err = new Error(data.message || data.error || 'Unauthorized');
             (err as any).status = res.status;
             throw err;
           }
-          return res.json();
+          return data;
         }).finally(() => {
           inFlightAuthPromise = null;
         });

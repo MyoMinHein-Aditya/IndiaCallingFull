@@ -1,8 +1,8 @@
 import { db } from '@/lib/db/db';
 import { groqService } from './groqService';
-import { extractionService } from './extractionService';
+import { callbackScheduler } from './callbackScheduler';
 
-export type LeadTemperature = 'HOT' | 'WARM' | 'COLD' | 'UNCLASSIFIED';
+export type LeadTemperature = 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION' | 'UNCLASSIFIED';
 
 export interface StructuredAiLeadAnalysis {
   schema_version: string;
@@ -12,6 +12,12 @@ export interface StructuredAiLeadAnalysis {
   lead_qualified: boolean;
   lead_temperature: LeadTemperature;
   confidence: number;
+  comprehensive_paragraph: string;
+  classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION';
+  classification_reasoning: string;
+  customer_sentiment: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED';
+  sentiment_reasoning: string;
+  detected_intent: string;
   customer: {
     name: string | null;
     phone: string | null;
@@ -34,6 +40,7 @@ export interface StructuredAiLeadAnalysis {
     key_objections: string[];
     buying_signals: string[];
     customer_sentiment: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED';
+    sentiment_reasoning?: string;
     objections?: string[];
     questions?: string[];
   };
@@ -41,6 +48,9 @@ export interface StructuredAiLeadAnalysis {
     recommended_next_action: string;
     follow_up_required: boolean;
     follow_up_notes: string;
+    callback_requested?: boolean;
+    callback_time_requested?: string | null;
+    callback_reason?: string | null;
   };
   analysis_status: 'COMPLETED' | 'FAILED' | 'REVIEW_REQUIRED';
   model_metadata?: {
@@ -51,11 +61,11 @@ export interface StructuredAiLeadAnalysis {
 }
 
 export class AiLeadAnalysisService {
-  private readonly CURRENT_VERSION = '1.0';
+  private readonly CURRENT_VERSION = '2.0';
 
   /**
    * Main entry point: Analyzes a saved call transcript using Groq LLM
-   * and persists structured lead intelligence against the organization, campaign, and lead.
+   * and persists structured lead intelligence, full natural language analysis, and auto-callbacks.
    */
   async analyzeCallTranscript(
     callId: string,
@@ -77,7 +87,6 @@ export class AiLeadAnalysisService {
 
     const call = callRes.rows[0];
 
-    // Check Trigger Conditions
     if (!call.organization_id) {
       return { success: false, error: 'Call does not have an associated organization' };
     }
@@ -102,16 +111,28 @@ export class AiLeadAnalysisService {
     const hasSufficientTranscript = transcriptText.length >= 25;
     const isCompletedCall = call.status === 'COMPLETED' || call.status === 'CONNECTED';
 
-    // 2. If call failed, unanswered, or transcript is empty/insufficient, mark as UNCLASSIFIED without hallucination
+    // 2. If call failed, unanswered, or transcript is empty/insufficient, mark as INSUFFICIENT INFORMATION without hallucination
     if (!hasSufficientTranscript || !isCompletedCall) {
+      const reasonSummary = !isCompletedCall
+        ? `Call did not connect (Status: ${call.status}). No spoken sales conversation occurred.`
+        : 'The call transcript is empty or insufficient to evaluate customer intent or qualification.';
+
       const emptyAnalysis: StructuredAiLeadAnalysis = {
         schema_version: this.CURRENT_VERSION,
         call_id: call.id,
         organization_id: call.organization_id,
         campaign_id: call.campaign_id || null,
         lead_qualified: false,
-        lead_temperature: 'UNCLASSIFIED',
+        lead_temperature: 'INSUFFICIENT INFORMATION',
         confidence: 0.0,
+        comprehensive_paragraph: reasonSummary,
+        classification: 'INSUFFICIENT INFORMATION',
+        classification_reasoning: !isCompletedCall
+          ? `Call status was ${call.status}; audio connection was not established.`
+          : 'Under 25 characters of dialogue recorded; no meaningful verbal interaction took place.',
+        customer_sentiment: 'NEUTRAL',
+        sentiment_reasoning: 'Neutral: No bilateral conversation was conducted.',
+        detected_intent: !isCompletedCall ? `Call Attempt (${call.status})` : 'Unanswered / Dropped Call',
         customer: {
           name: call.recipient_name || null,
           phone: call.recipient_phone || null,
@@ -130,19 +151,18 @@ export class AiLeadAnalysisService {
           location: null,
         },
         conversation_analysis: {
-          summary: !isCompletedCall
-            ? `Call did not connect (Status: ${call.status}). No sales conversation occurred.`
-            : 'Transcript is empty or insufficient to evaluate sales intent.',
+          summary: reasonSummary,
           key_objections: [],
           buying_signals: [],
           customer_sentiment: 'NEUTRAL',
+          sentiment_reasoning: 'No conversation took place.',
           objections: [],
           questions: [],
         },
         sales: {
-          recommended_next_action: !isCompletedCall ? 'Retry outreach attempt' : 'Review call recording',
+          recommended_next_action: !isCompletedCall ? 'Retry outbound call attempt during calling hours' : 'Verify recipient contact number',
           follow_up_required: false,
-          follow_up_notes: 'Unclassified: insufficient verbal data.',
+          follow_up_notes: 'Unclassified: insufficient verbal dialogue to qualify.',
         },
         analysis_status: 'COMPLETED',
         model_metadata: {
@@ -164,7 +184,6 @@ export class AiLeadAnalysisService {
     } catch (err: any) {
       console.error(`[AiLeadAnalysisService] Groq analysis error for call ${callId}:`, err.message);
 
-      // Record failure state in database
       await db.query(`
         INSERT INTO public.transcript_lead_analyses (
           call_id, organization_id, campaign_id, lead_id, analysis_version,
@@ -184,52 +203,83 @@ export class AiLeadAnalysisService {
    * Calls Groq chat completion with JSON mode and bounded retry.
    */
   private async executeGroqAnalysis(call: any, transcript: string): Promise<StructuredAiLeadAnalysis> {
+    // Intelligent chunking / trimming for large transcripts (> 6000 chars)
+    let processedTranscript = transcript;
+    if (transcript.length > 6000) {
+      const startPortion = transcript.slice(0, 2500);
+      const endPortion = transcript.slice(-3500);
+      processedTranscript = `${startPortion}\n\n... [middle dialogue truncated for token bounds] ...\n\n${endPortion}`;
+    }
+
     const systemPrompt = `You are the India Calling Enterprise Sales Intelligence & Lead Qualification Engine.
 Analyze the provided telephone call transcript between an AI voice representative and a customer.
-Extract structured sales intelligence in strictly valid JSON format conforming to the exact schema provided below.
+Produce a comprehensive natural-language narrative analysis and structured intelligence in strictly valid JSON format conforming to the exact schema provided below.
 
-RULES:
-1. ONLY extract information explicitly stated in the conversation. Never hallucinate or assume customer details.
-2. If an attribute (name, email, company, budget, location) was not spoken, return null.
-3. Classify lead_temperature strictly into one of:
-   - "HOT": Strong buying intent, clear interest in proceeding, demo/pricing requested, high-priority follow-up.
-   - "WARM": Demonstrates positive interest, requests more information, open to follow-up, buying decision not yet final.
-   - "COLD": Shows low or no interest, explicitly rejects offer, unqualified, wrong number, or asks not to be contacted.
-   - "UNCLASSIFIED": Incomplete dialogue, hung up immediately, or intent cannot be reasonably determined.
-4. Output must be a single, valid JSON object matching this schema:
+MANDATORY RULES:
+1. COMPREHENSIVE PARAGRAPH ANALYSIS:
+   - Generate a detailed, highly readable narrative paragraph (4 to 8 cohesive sentences) explaining the entire conversation from start to finish.
+   - Do NOT use bullet points or raw key-value pairs in the paragraph.
+   - Cover:
+     * What the customer said and their tone.
+     * Why the call took place (outreach purpose or customer enquiry).
+     * The customer's specific requirements, interests, or questions (e.g. plot size, course, budget, timing).
+     * Any objections, hesitations, or concerns raised.
+     * The exact answers or explanations given by the AI agent.
+     * The customer's final attitude, decision, or hesitation.
+     * Any commitments made by either side (e.g. callback, transfer to sales, site visit).
+     * Next steps agreed upon.
+   - Write in professional, clear business English (incorporating native context if Hindi/Hinglish terms were spoken).
+
+2. STRICT LEAD CLASSIFICATION (ONE OF FOUR CATEGORIES):
+   - "HOT": Customer showed strong buying intent, asked for pricing/quotes/demo/admission, agreed to a visit/meeting, or explicitly requested a sales callback or live transfer.
+   - "WARM": Customer showed positive interest, asked exploratory questions, requested brochure or details, but postponed decision, was temporarily busy, or needs more time.
+   - "COLD": Customer explicitly declined, said "not interested", said wrong number, or rejected the offering.
+   - "INSUFFICIENT INFORMATION": Dialogue was truncated, dropped immediately, silence, or lacked substance to evaluate sales intent.
+   - You MUST provide a 1-2 sentence "classification_reasoning" explaining exactly WHY it received this classification.
+
+3. SENTIMENT & INTENT:
+   - customer_sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | "MIXED"
+   - sentiment_reasoning: 1 concise sentence explaining the sentiment.
+   - detected_intent: A clear, human-readable phrase describing the customer's goal (e.g. "Residential Plot Investment Inquiry", "Admission Fees Enquiry", "Requested Callback Later").
+
+4. CALLBACK / BUSY DETECTION:
+   - callback_requested: true if the customer mentioned being busy ("driving", "in meeting", "call later", "call after 1 hour", "busy right now"), or explicitly requested a callback.
+   - callback_time_requested: text of when they want a callback (e.g. "after 1 hour", "tomorrow morning", "5 PM") or null.
+
+5. JSON SCHEMA TO RETURN:
 {
-  "schema_version": "1.0",
-  "call_id": "${call.id}",
-  "organization_id": "${call.organization_id}",
-  "campaign_id": ${call.campaign_id ? `"${call.campaign_id}"` : 'null'},
-  "lead_qualified": true/false,
-  "lead_temperature": "HOT" | "WARM" | "COLD" | "UNCLASSIFIED",
+  "comprehensive_paragraph": "detailed 4-8 sentence narrative paragraph",
+  "classification": "HOT" | "WARM" | "COLD" | "INSUFFICIENT INFORMATION",
+  "classification_reasoning": "1-2 sentence explanation",
+  "customer_sentiment": "POSITIVE" | "NEUTRAL" | "NEGATIVE" | "MIXED",
+  "sentiment_reasoning": "1 sentence explanation",
+  "detected_intent": "concise intent phrase",
   "confidence": 0.00 to 1.00,
   "customer": {
     "name": string or null,
     "phone": string or null,
     "email": string or null,
-    "company": string or null
+    "company": string or null,
+    "location": string or null
   },
   "interest": {
+    "primary_intent": string or null,
+    "specific_use_case": string or null,
+    "budget_mentioned": string or null,
+    "timeline": string or null,
     "product_or_service": string or null,
     "requirements": string[],
     "budget": string or null,
-    "location": string or null,
-    "timeline": string or null
-  },
-  "conversation_analysis": {
-    "summary": "concise 2-3 sentence overview",
-    "buying_signals": string[],
-    "objections": string[],
-    "questions": string[]
+    "location": string or null
   },
   "sales": {
-    "recommended_next_action": "clear actionable next step",
+    "recommended_next_action": "clear actionable next step for sales rep",
     "follow_up_required": true/false,
-    "follow_up_notes": "guidance for sales representative"
-  },
-  "analysis_status": "COMPLETED"
+    "follow_up_notes": "guidance for sales representative",
+    "callback_requested": true/false,
+    "callback_time_requested": string or null,
+    "callback_reason": string or null
+  }
 }`;
 
     const userPrompt = `CALL CONTEXT:
@@ -239,7 +289,7 @@ Call Duration: ${call.duration_seconds || 0} seconds
 Call Termination: ${call.termination_reason || 'Normal'}
 
 TRANSCRIPT:
-${transcript}`;
+${processedTranscript}`;
 
     let parsed: any = null;
     let attempts = 0;
@@ -254,7 +304,7 @@ ${transcript}`;
             { role: 'user', content: userPrompt },
           ],
           jsonMode: true,
-          temperature: 0.1, // low temperature for deterministic structured extraction
+          temperature: 0.1,
         });
 
         if (!result.content) {
@@ -270,24 +320,52 @@ ${transcript}`;
     }
 
     // Validate and sanitize parsed output
-    const validTemperatures: LeadTemperature[] = ['HOT', 'WARM', 'COLD', 'UNCLASSIFIED'];
-    let temp: LeadTemperature = (parsed.lead_temperature || '').toUpperCase();
-    if (!validTemperatures.includes(temp)) {
-      temp = 'UNCLASSIFIED';
+    const validClassifications = ['HOT', 'WARM', 'COLD', 'INSUFFICIENT INFORMATION'];
+    let classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION' = (parsed.classification || parsed.lead_temperature || '').toUpperCase();
+    if (!validClassifications.includes(classification)) {
+      classification = 'INSUFFICIENT INFORMATION';
     }
 
     const confidence = typeof parsed.confidence === 'number'
       ? Math.max(0, Math.min(1, parsed.confidence))
-      : (temp === 'HOT' ? 0.90 : temp === 'WARM' ? 0.75 : temp === 'COLD' ? 0.85 : 0.40);
+      : (classification === 'HOT' ? 0.90 : classification === 'WARM' ? 0.75 : classification === 'COLD' ? 0.85 : 0.40);
+
+    const validSentiments = ['POSITIVE', 'NEUTRAL', 'NEGATIVE', 'MIXED'];
+    let sentiment: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED' = (parsed.customer_sentiment || '').toUpperCase();
+    if (!validSentiments.includes(sentiment)) {
+      sentiment = classification === 'HOT' ? 'POSITIVE' : classification === 'COLD' ? 'NEGATIVE' : 'NEUTRAL';
+    }
+
+    const narrative = (parsed.comprehensive_paragraph || '').trim() ||
+      `The conversation was analyzed. The customer expressed interest regarding ${parsed.interest?.primary_intent || 'the offering'}. The sales representative provided guidance accordingly.`;
+
+    const classificationReasoning = (parsed.classification_reasoning || '').trim() ||
+      (classification === 'HOT' ? 'Strong buying signals and explicit interest were identified.' :
+       classification === 'WARM' ? 'Exploratory queries and openness to communication were noted.' :
+       classification === 'COLD' ? 'Explicit rejection or lack of fit indicated.' :
+       'Insufficient conversational substance to evaluate lead potential.');
+
+    const detectedIntent = (parsed.detected_intent || parsed.interest?.primary_intent || 'General Inquiry').trim();
+
+    const callbackRequested = Boolean(
+      parsed.sales?.callback_requested ||
+      /busy|later|callback|call\s+back|driving|meeting/i.test(transcript)
+    );
 
     return {
       schema_version: this.CURRENT_VERSION,
       call_id: call.id,
       organization_id: call.organization_id,
       campaign_id: call.campaign_id || null,
-      lead_qualified: Boolean(parsed.lead_qualified ?? (temp === 'HOT' || temp === 'WARM')),
-      lead_temperature: temp,
+      lead_qualified: Boolean(classification === 'HOT' || classification === 'WARM'),
+      lead_temperature: classification,
       confidence: parseFloat(confidence.toFixed(2)),
+      comprehensive_paragraph: narrative,
+      classification,
+      classification_reasoning: classificationReasoning,
+      customer_sentiment: sentiment,
+      sentiment_reasoning: parsed.sentiment_reasoning || `Customer demonstrated ${sentiment.toLowerCase()} engagement during the interaction.`,
+      detected_intent: detectedIntent,
       customer: {
         name: parsed.customer?.name || null,
         phone: parsed.customer?.phone || call.recipient_phone || null,
@@ -296,37 +374,31 @@ ${transcript}`;
         location: parsed.customer?.location || parsed.interest?.location || null,
       },
       interest: {
-        primary_intent: parsed.interest?.primary_intent || parsed.interest?.product_or_service || null,
+        primary_intent: detectedIntent,
         specific_use_case: parsed.interest?.specific_use_case || (Array.isArray(parsed.interest?.requirements) ? parsed.interest.requirements.join(', ') : null),
         budget_mentioned: parsed.interest?.budget_mentioned || parsed.interest?.budget || null,
         timeline: parsed.interest?.timeline || null,
-        product_or_service: parsed.interest?.product_or_service || parsed.interest?.primary_intent || null,
+        product_or_service: parsed.interest?.product_or_service || detectedIntent,
         requirements: Array.isArray(parsed.interest?.requirements) ? parsed.interest.requirements : [],
         budget: parsed.interest?.budget || parsed.interest?.budget_mentioned || null,
         location: parsed.interest?.location || parsed.customer?.location || null,
       },
       conversation_analysis: {
-        summary: parsed.conversation_analysis?.summary || 'Call conversation analyzed.',
-        key_objections: Array.isArray(parsed.conversation_analysis?.key_objections)
-          ? parsed.conversation_analysis.key_objections
-          : Array.isArray(parsed.conversation_analysis?.objections)
-            ? parsed.conversation_analysis.objections
-            : [],
+        summary: narrative,
+        key_objections: Array.isArray(parsed.conversation_analysis?.key_objections) ? parsed.conversation_analysis.key_objections : [],
         buying_signals: Array.isArray(parsed.conversation_analysis?.buying_signals) ? parsed.conversation_analysis.buying_signals : [],
-        customer_sentiment: ['POSITIVE', 'NEUTRAL', 'NEGATIVE', 'MIXED'].includes(parsed.conversation_analysis?.customer_sentiment)
-          ? parsed.conversation_analysis.customer_sentiment
-          : (temp === 'HOT' ? 'POSITIVE' : temp === 'COLD' ? 'NEGATIVE' : 'NEUTRAL'),
-        objections: Array.isArray(parsed.conversation_analysis?.objections)
-          ? parsed.conversation_analysis.objections
-          : Array.isArray(parsed.conversation_analysis?.key_objections)
-            ? parsed.conversation_analysis.key_objections
-            : [],
+        customer_sentiment: sentiment,
+        sentiment_reasoning: parsed.sentiment_reasoning,
+        objections: Array.isArray(parsed.conversation_analysis?.objections) ? parsed.conversation_analysis.objections : [],
         questions: Array.isArray(parsed.conversation_analysis?.questions) ? parsed.conversation_analysis.questions : [],
       },
       sales: {
-        recommended_next_action: parsed.sales?.recommended_next_action || (temp === 'HOT' ? 'Immediate callback by sales representative' : 'Standard nurture sequence'),
-        follow_up_required: Boolean(parsed.sales?.follow_up_required ?? (temp === 'HOT' || temp === 'WARM')),
+        recommended_next_action: parsed.sales?.recommended_next_action || (classification === 'HOT' ? 'Immediate priority sales callback' : 'Standard nurture sequence'),
+        follow_up_required: Boolean(parsed.sales?.follow_up_required ?? (classification === 'HOT' || classification === 'WARM')),
         follow_up_notes: parsed.sales?.follow_up_notes || '',
+        callback_requested: callbackRequested,
+        callback_time_requested: parsed.sales?.callback_time_requested || null,
+        callback_reason: parsed.sales?.callback_reason || (callbackRequested ? 'Customer was busy or requested later follow-up' : null),
       },
       analysis_status: 'COMPLETED',
       model_metadata: {
@@ -338,7 +410,7 @@ ${transcript}`;
   }
 
   /**
-   * Persists analysis into transcript_lead_analyses and syncs to public.leads idempotently.
+   * Persists analysis into transcript_lead_analyses and syncs to public.leads and public.call_records idempotently.
    */
   private async persistAnalysis(call: any, analysis: StructuredAiLeadAnalysis): Promise<void> {
     const phone = analysis.customer.phone || call.recipient_phone;
@@ -348,7 +420,6 @@ ${transcript}`;
 
     // 1. Link or provision lead record for this campaign & organization
     if (!leadId && phone) {
-      // Check if lead already exists in this campaign
       if (call.campaign_id) {
         const campLead = await db.query(
           `SELECT id FROM public.leads WHERE campaign_id = $1 AND phone_e164 = $2 LIMIT 1`,
@@ -359,7 +430,6 @@ ${transcript}`;
         }
       }
 
-      // Check if lead exists in organization
       if (!leadId) {
         const orgLead = await db.query(
           `SELECT id, campaign_id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
@@ -367,7 +437,6 @@ ${transcript}`;
         );
         if (orgLead.rowCount && orgLead.rowCount > 0) {
           leadId = orgLead.rows[0].id;
-          // Associate with campaign if currently unassigned
           if (!orgLead.rows[0].campaign_id && call.campaign_id) {
             await db.query(
               `UPDATE public.leads SET campaign_id = $1, updated_at = NOW() WHERE id = $2`,
@@ -377,7 +446,6 @@ ${transcript}`;
         }
       }
 
-      // If still no lead exists, create a new campaign lead
       if (!leadId) {
         leadId = `lead_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         await db.query(
@@ -394,8 +462,8 @@ ${transcript}`;
             name,
             phone,
             analysis.customer.email,
-            analysis.lead_qualified ? 'QUALIFIED' : (analysis.lead_temperature === 'COLD' ? 'NOT_INTERESTED' : 'CONTACTED'),
-            analysis.lead_temperature,
+            analysis.lead_qualified ? 'QUALIFIED' : (analysis.classification === 'COLD' ? 'NOT_INTERESTED' : 'CONTACTED'),
+            analysis.classification,
             analysis.confidence,
             analysis.customer.company,
             analysis.interest.location,
@@ -437,7 +505,7 @@ ${transcript}`;
           analysis.customer.email,
           analysis.customer.company,
           analysis.interest.location,
-          analysis.lead_temperature,
+          analysis.classification,
           analysis.confidence,
           analysis.sales.recommended_next_action,
           analysis.sales.follow_up_required,
@@ -446,11 +514,6 @@ ${transcript}`;
           leadId,
         ]
       );
-
-      // Link call_records to this lead_id if unset
-      if (!call.lead_id) {
-        await db.query(`UPDATE public.call_records SET lead_id = $1 WHERE id = $2`, [leadId, call.id]);
-      }
     }
 
     // 3. Upsert into transcript_lead_analyses
@@ -480,15 +543,75 @@ ${transcript}`;
         leadId || null,
         analysis.schema_version,
         analysis.lead_qualified,
-        analysis.lead_temperature,
+        analysis.classification,
         analysis.confidence,
         JSON.stringify(analysis.customer),
         JSON.stringify(analysis.interest),
-        JSON.stringify(analysis.conversation_analysis),
+        JSON.stringify({
+          ...analysis.conversation_analysis,
+          summary: analysis.comprehensive_paragraph,
+          comprehensive_paragraph: analysis.comprehensive_paragraph,
+          classification_reasoning: analysis.classification_reasoning,
+          customer_sentiment: analysis.customer_sentiment,
+          sentiment_reasoning: analysis.sentiment_reasoning,
+          detected_intent: analysis.detected_intent,
+        }),
         JSON.stringify(analysis.sales),
         JSON.stringify(analysis),
       ]
     );
+
+    // 4. Update public.call_records with comprehensive paragraph, classification, and sentiment
+    await db.query(
+      `UPDATE public.call_records SET
+        summary = $1,
+        qualification_status = $2,
+        sentiment = $3,
+        intent = $4,
+        extraction_data = $5,
+        lead_id = COALESCE(lead_id, $6),
+        updated_at = NOW()
+      WHERE id = $7`,
+      [
+        analysis.comprehensive_paragraph,
+        analysis.classification,
+        analysis.customer_sentiment,
+        analysis.detected_intent,
+        JSON.stringify({
+          comprehensive_paragraph: analysis.comprehensive_paragraph,
+          classification: analysis.classification,
+          classification_reasoning: analysis.classification_reasoning,
+          customer_sentiment: analysis.customer_sentiment,
+          sentiment_reasoning: analysis.sentiment_reasoning,
+          detected_intent: analysis.detected_intent,
+          recommended_next_action: analysis.sales.recommended_next_action,
+          interest: analysis.interest,
+          customer: analysis.customer,
+          sales: analysis.sales,
+        }),
+        leadId || null,
+        call.id,
+      ]
+    );
+
+    // 5. Automatic Callback Scheduling (Part 5: Busy / Reschedule Detection)
+    if (analysis.sales.callback_requested && phone) {
+      try {
+        await callbackScheduler.scheduleBusyCallback({
+          organizationId: call.organization_id,
+          callRecordId: call.id,
+          leadId: leadId || null,
+          agentId: call.agent_id || null,
+          attendeeName: name,
+          attendeePhone: phone,
+          requestedTimeString: analysis.sales.callback_time_requested,
+          reason: analysis.sales.callback_reason || 'Prospect requested callback / indicated busy',
+          notes: `Automatic callback scheduled from AI transcript analysis. Recommended action: ${analysis.sales.recommended_next_action}`,
+        });
+      } catch (cbErr: any) {
+        console.warn(`[AiLeadAnalysisService] Auto-callback scheduling note:`, cbErr.message);
+      }
+    }
   }
 
   /**
@@ -512,7 +635,6 @@ ${transcript}`;
 
     const previousTemp = leadRes.rows[0].lead_temperature || 'UNCLASSIFIED';
 
-    // 1. Audit log entry
     const auditRes = await db.query(
       `INSERT INTO public.lead_temperature_audits (
         lead_id, organization_id, previous_temperature, new_temperature, reason, actor_user_id
@@ -521,7 +643,6 @@ ${transcript}`;
       [leadId, organizationId, previousTemp, newTemperature, reason || 'Manual user adjustment', actorUserId]
     );
 
-    // 2. Update lead
     const updatedRes = await db.query(
       `UPDATE public.leads SET
         lead_temperature = $1::varchar,

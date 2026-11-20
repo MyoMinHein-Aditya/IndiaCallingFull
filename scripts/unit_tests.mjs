@@ -168,6 +168,12 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
     /Forbidden/
   );
 
+  // Clean up test organization to keep production database clean
+  await client.query('DELETE FROM public.audit_logs WHERE organization_id = $1', [org.id]);
+  await client.query('DELETE FROM public.organization_members WHERE organization_id = $1', [org.id]);
+  await client.query('DELETE FROM public.organizations WHERE id = $1', [org.id]);
+  await client.query('DELETE FROM public.users WHERE id = $1', [ownerUserId]);
+
   await client.end();
 });
 
@@ -225,6 +231,12 @@ test('Suite 5: Dashboard Zero State Verification for Fresh Organization', async 
   // Audit logs must record creation event
   assert.ok(metrics.recentActivity.length > 0, 'Recent activity must capture ORGANIZATION_CREATED audit event');
   assert.equal(metrics.recentActivity[0].action, 'ORGANIZATION_CREATED');
+
+  // Clean up test organization to keep production database clean
+  await client.query('DELETE FROM public.audit_logs WHERE organization_id = $1', [newOrg.id]);
+  await client.query('DELETE FROM public.organization_members WHERE organization_id = $1', [newOrg.id]);
+  await client.query('DELETE FROM public.organizations WHERE id = $1', [newOrg.id]);
+  await client.query('DELETE FROM public.users WHERE id = $1', [ownerUserId]);
 
   await client.end();
 });
@@ -313,9 +325,15 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
   assert.equal(getOrgDataB.organization.id, regDataB.organization.id);
   assert.notEqual(getOrgDataB.organization.id, regDataA.organization.id);
 
+  // Clean up test organizations to keep production database clean
+  const { pool } = await import('../src/lib/db/db.ts');
+  await pool.query('DELETE FROM public.audit_logs WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await pool.query('DELETE FROM public.organization_members WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await pool.query('DELETE FROM public.organizations WHERE id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await pool.query('DELETE FROM public.users WHERE id IN ($1, $2)', [regDataA.user.id, regDataB.user.id]);
+
   // Cleanly close Redis and DB pool
   const { redis } = await import('../src/lib/redis/redis.ts');
-  const { pool } = await import('../src/lib/db/db.ts');
   await redis.quit();
   await pool.end();
   process.exit(0);
