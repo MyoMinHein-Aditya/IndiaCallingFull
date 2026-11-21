@@ -2827,7 +2827,7 @@ export class AiToolsService {
               contactEmail: org.contact_email,
               contactPhone: org.contact_phone,
               walletBalanceInr: parseFloat(org.balance_inr || '0'),
-              telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
+              telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
               callingWindow: '09:00 - 21:00 IST (TRAI Standard Compliance)',
               isActive: org.is_active,
             },
@@ -2846,7 +2846,7 @@ export class AiToolsService {
             data: {
               ...overview,
               balance_inr: parseFloat(org.balance_inr || '0'),
-              telephony_rate_per_min: parseFloat(org.telephony_rate_per_min || '3.50'),
+              telephony_rate_per_min: parseFloat(org.telephony_rate_per_min || '5.00'),
             },
           };
         }

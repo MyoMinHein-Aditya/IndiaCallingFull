@@ -294,7 +294,7 @@ export default function SettingsPage() {
     return (
       <div className="p-16 flex flex-col items-center justify-center space-y-3">
         <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs text-[#78716C]">Loading account settings...</p>
+        <p className="text-xs text-[#71717A]">Loading account settings...</p>
       </div>
     );
   }
@@ -309,26 +309,26 @@ export default function SettingsPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
       {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E7E0D5] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#292524] flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[#121214] flex items-center gap-2.5">
             <Sliders className="w-6 h-6 text-[#FF6A00]" />
             Settings
           </h1>
-          <p className="text-xs text-[#78716C] mt-1">
+          <p className="text-xs text-[#71717A] mt-1">
             Manage your personal profile, workspace details, notification channels, and security settings.
           </p>
         </div>
 
         {/* Workspace Quick ID */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#E7E0D5] text-xs shadow-xs">
-          <span className="text-[#78716C]">Workspace ID:</span>
-          <span className="font-mono text-[#292524] font-semibold truncate max-w-[120px]">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] text-xs shadow-xs">
+          <span className="text-[#71717A]">Workspace ID:</span>
+          <span className="font-mono text-[#121214] font-semibold truncate max-w-[120px]">
             {organization?.id}
           </span>
           <button
             onClick={handleCopyOrgId}
-            className="p-1 rounded-md hover:bg-[#F3F0E9] text-[#78716C] hover:text-[#292524]"
+            className="p-1 rounded-md hover:bg-[#F4F4F5] text-[#71717A] hover:text-[#121214]"
             title="Copy ID"
           >
             {copiedOrgId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -337,7 +337,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E7E0D5] pb-2 overflow-x-auto scrollbar-none text-xs font-semibold">
+      <div className="flex items-center gap-2 border-b border-[#E5E7EB] pb-2 overflow-x-auto scrollbar-none text-xs font-semibold">
         {[
           { id: 'profile', label: 'Personal Profile', icon: User },
           { id: 'organization', label: 'Organization Info', icon: Building2 },
@@ -355,7 +355,7 @@ export default function SettingsPage() {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
                 active
                   ? 'bg-[#FF6A00] text-white shadow-xs'
-                  : 'bg-white text-[#78716C] hover:text-[#292524] hover:bg-[#F7F5F0] border border-[#E7E0D5]'
+                  : 'bg-white text-[#71717A] hover:text-[#121214] hover:bg-[#F4F5F7] border border-[#E5E7EB]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -367,20 +367,20 @@ export default function SettingsPage() {
 
       {/* TAB 1: PERSONAL PROFILE */}
       {activeTab === 'profile' && (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
           <div>
-            <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
               <User className="w-4 h-4 text-[#FF6A00]" />
               Personal Profile
             </h3>
-            <p className="text-xs text-[#78716C] mt-0.5">
+            <p className="text-xs text-[#71717A] mt-0.5">
               Update your individual display name, authenticated email, and direct mobile number.
             </p>
           </div>
 
           <form onSubmit={handleSaveUserProfile} className="space-y-4 max-w-xl">
             <div>
-              <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+              <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                 Full Name
               </label>
               <input
@@ -388,27 +388,27 @@ export default function SettingsPage() {
                 value={userProfileForm.fullName}
                 onChange={(e) => setUserProfileForm((prev) => ({ ...prev, fullName: e.target.value }))}
                 required
-                className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+              <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                 Email Address (Account Identifier)
               </label>
               <input
                 type="email"
                 value={user?.email || ''}
                 disabled
-                className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-stone-500 cursor-not-allowed"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-500 cursor-not-allowed"
               />
-              <p className="text-[10px] text-[#78716C] mt-1">
+              <p className="text-[10px] text-[#71717A] mt-1">
                 Primary email address cannot be changed directly for security compliance.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+              <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                 Mobile Number
               </label>
               <input
@@ -416,7 +416,7 @@ export default function SettingsPage() {
                 value={userProfileForm.phone}
                 onChange={(e) => setUserProfileForm((prev) => ({ ...prev, phone: e.target.value }))}
                 placeholder="+91 98765 43210"
-                className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
               />
             </div>
 
@@ -436,14 +436,14 @@ export default function SettingsPage() {
 
       {/* TAB 2: ORGANIZATION INFORMATION */}
       {activeTab === 'organization' && (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#FF6A00]" />
                 Organization &amp; Legal Identity
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Company branding, sector classification, and official business contact information.
               </p>
             </div>
@@ -457,7 +457,7 @@ export default function SettingsPage() {
           <form onSubmit={handleSaveOrganization} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Company Name
                 </label>
                 <input
@@ -466,12 +466,12 @@ export default function SettingsPage() {
                   onChange={(e) => setOrgForm((prev) => ({ ...prev, name: e.target.value }))}
                   disabled={!canManageOrg}
                   required
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F7F5F0]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F4F5F7]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Legal Registered Entity Name
                 </label>
                 <input
@@ -479,17 +479,17 @@ export default function SettingsPage() {
                   value={orgForm.legalName}
                   onChange={(e) => setOrgForm((prev) => ({ ...prev, legalName: e.target.value }))}
                   disabled={!canManageOrg}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F7F5F0]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F4F5F7]"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[#292524] flex items-center gap-1.5">
-                    <Lock className="w-3 h-3 text-stone-400" />
+                  <label className="text-xs font-semibold text-[#121214] flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-neutral-400" />
                     <span>Business Category / Industry</span>
                   </label>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#F7F5F0] text-[#78716C] border border-[#E7E0D5] font-medium">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#F4F5F7] text-[#71717A] border border-[#E5E7EB] font-medium">
                     Fixed After Onboarding
                   </span>
                 </div>
@@ -512,15 +512,15 @@ export default function SettingsPage() {
                       ? 'Hospitality & Travel'
                       : orgForm.industry || 'Enterprise Sector'
                   }
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#78716C] cursor-not-allowed select-none font-medium"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#71717A] cursor-not-allowed select-none font-medium"
                 />
-                <p className="text-[10px] text-[#78716C] mt-1">
+                <p className="text-[10px] text-[#71717A] mt-1">
                   Business category is locked to prevent compliance domain mismatch and cannot be altered in settings.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Support Contact Email
                 </label>
                 <input
@@ -528,12 +528,12 @@ export default function SettingsPage() {
                   value={orgForm.contactEmail}
                   onChange={(e) => setOrgForm((prev) => ({ ...prev, contactEmail: e.target.value }))}
                   disabled={!canManageOrg}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F7F5F0]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F4F5F7]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Support Contact Phone
                 </label>
                 <input
@@ -541,12 +541,12 @@ export default function SettingsPage() {
                   value={orgForm.contactPhone}
                   onChange={(e) => setOrgForm((prev) => ({ ...prev, contactPhone: e.target.value }))}
                   disabled={!canManageOrg}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F7F5F0]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F4F5F7]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Corporate Website URL
                 </label>
                 <input
@@ -555,7 +555,7 @@ export default function SettingsPage() {
                   onChange={(e) => setOrgForm((prev) => ({ ...prev, website: e.target.value }))}
                   disabled={!canManageOrg}
                   placeholder="https://yourcompany.in"
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F7F5F0]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] disabled:bg-[#F4F5F7]"
                 />
               </div>
             </div>
@@ -578,38 +578,38 @@ export default function SettingsPage() {
 
       {/* TAB 3: PREFERENCES & NOTIFICATIONS */}
       {activeTab === 'preferences' && (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
           <div>
-            <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
               <Bell className="w-4 h-4 text-[#FF6A00]" />
               Account Preferences &amp; Notification Alerts
             </h3>
-            <p className="text-xs text-[#78716C] mt-0.5">
+            <p className="text-xs text-[#71717A] mt-0.5">
               Control alert delivery preferences for call completions, low balances, and campaign milestones.
             </p>
           </div>
 
           <div className="space-y-4 max-w-xl">
-            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0]">
+            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7]">
               <div>
-                <div className="text-xs font-semibold text-[#292524]">Low Credit Balance Warning</div>
-                <div className="text-[11px] text-[#78716C]">Receive email notifications when balance falls below ₹500</div>
+                <div className="text-xs font-semibold text-[#121214]">Low Credit Balance Warning</div>
+                <div className="text-[11px] text-[#71717A]">Receive email notifications when balance falls below ₹500</div>
               </div>
               <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#FF6A00] rounded" />
             </div>
 
-            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0]">
+            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7]">
               <div>
-                <div className="text-xs font-semibold text-[#292524]">Campaign Completion Summary</div>
-                <div className="text-[11px] text-[#78716C]">Receive executive summary report upon campaign completion</div>
+                <div className="text-xs font-semibold text-[#121214]">Campaign Completion Summary</div>
+                <div className="text-[11px] text-[#71717A]">Receive executive summary report upon campaign completion</div>
               </div>
               <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#FF6A00] rounded" />
             </div>
 
-            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0]">
+            <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7]">
               <div>
-                <div className="text-xs font-semibold text-[#292524]">High-Value Lead Qualified Alert</div>
-                <div className="text-[11px] text-[#78716C]">Instant notification when an agent marks a lead as Interested</div>
+                <div className="text-xs font-semibold text-[#121214]">High-Value Lead Qualified Alert</div>
+                <div className="text-[11px] text-[#71717A]">Instant notification when an agent marks a lead as Interested</div>
               </div>
               <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#FF6A00] rounded" />
             </div>
@@ -629,38 +629,38 @@ export default function SettingsPage() {
 
       {/* TAB 4: INTEGRATIONS */}
       {activeTab === 'integrations' && (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
           <div>
-            <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
               <Webhook className="w-4 h-4 text-[#FF6A00]" />
               Available Integrations
             </h3>
-            <p className="text-xs text-[#78716C] mt-0.5">
+            <p className="text-xs text-[#71717A] mt-0.5">
               Connect India Calling with external telecommunications, CRM systems, and AI execution pipelines.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl border border-[#E7E0D5] bg-[#F7F5F0] space-y-3">
+            <div className="p-4 rounded-2xl border border-[#E5E7EB] bg-[#F4F5F7] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#292524]">Bolna Voice AI Engine</span>
+                <span className="text-xs font-bold text-[#121214]">Bolna Voice AI Engine</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
                   CONNECTED
                 </span>
               </div>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#71717A]">
                 Powers real-time speech-to-text, LLM orchestration, and low-latency voice synthesis for your agents.
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl border border-[#E7E0D5] bg-[#F7F5F0] space-y-3">
+            <div className="p-4 rounded-2xl border border-[#E5E7EB] bg-[#F4F5F7] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#292524]">CRM &amp; Webhook Delivery</span>
+                <span className="text-xs font-bold text-[#121214]">CRM &amp; Webhook Delivery</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold border border-amber-200">
                   CONFIGURABLE
                 </span>
               </div>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#71717A]">
                 Deliver live call transcripts, recordings, and lead extractions directly to your CRM endpoints.
               </p>
             </div>
@@ -672,13 +672,13 @@ export default function SettingsPage() {
       {activeTab === 'security' && (
         <div className="space-y-6">
           {/* Password Change Card */}
-          <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
             <div>
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Key className="w-4 h-4 text-[#FF6A00]" />
                 Change Password
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Ensure your account uses a strong, unique password with at least 8 characters.
               </p>
             </div>
@@ -698,7 +698,7 @@ export default function SettingsPage() {
 
             <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Current Password
                 </label>
                 <input
@@ -706,12 +706,12 @@ export default function SettingsPage() {
                   value={passwordForm.currentPassword}
                   onChange={(e) => setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
                   required
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   New Password
                 </label>
                 <input
@@ -719,12 +719,12 @@ export default function SettingsPage() {
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))}
                   required
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Confirm New Password
                 </label>
                 <input
@@ -732,7 +732,7 @@ export default function SettingsPage() {
                   value={passwordForm.confirmPassword}
                   onChange={(e) => setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
                   required
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
                 />
               </div>
 
@@ -750,13 +750,13 @@ export default function SettingsPage() {
           </div>
 
           {/* Session & Sign Out Card */}
-          <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <LogOut className="w-4 h-4 text-rose-500" />
                 Active Session &amp; Sign Out
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Terminate your authenticated session on this browser device.
               </p>
             </div>
@@ -782,7 +782,7 @@ export default function SettingsPage() {
                   <AlertTriangle className="w-5 h-5 text-rose-600" />
                   Reset Application Data
                 </h3>
-                <p className="text-xs text-[#78716C] mt-1">
+                <p className="text-xs text-[#71717A] mt-1">
                   Intended for development and testing workflows where you want to clean operational records and start with a fresh workspace without affecting account logins or organization configuration.
                 </p>
               </div>
@@ -835,7 +835,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="pt-2 flex items-center justify-between">
-              <span className="text-[11px] text-stone-500">
+              <span className="text-[11px] text-neutral-500">
                 Action restricted to Organization Owners &amp; Administrators.
               </span>
               <button
@@ -857,8 +857,8 @@ export default function SettingsPage() {
 
       {/* Confirmation Dialog Modal */}
       {resetModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-4 bg-rose-50 border-b border-rose-200 flex items-center justify-between">
               <div className="flex items-center gap-2 text-rose-700">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
@@ -866,14 +866,14 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={() => setResetModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-rose-100 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-rose-100 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-4 text-xs">
-              <p className="text-[#292524] leading-relaxed">
+              <p className="text-[#121214] leading-relaxed">
                 You are about to permanently delete all operational records for workspace <strong>{organization?.name}</strong>.
               </p>
 
@@ -883,7 +883,7 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-[#292524] mb-1.5">
+                <label className="block text-[11px] font-semibold text-[#121214] mb-1.5">
                   Type <span className="font-mono text-rose-700 font-bold">RESET MY ORGANIZATION DATA</span> below to confirm:
                 </label>
                 <input
@@ -891,7 +891,7 @@ export default function SettingsPage() {
                   value={confirmationPhrase}
                   onChange={(e) => setConfirmationPhrase(e.target.value)}
                   placeholder="RESET MY ORGANIZATION DATA"
-                  className="w-full px-3.5 py-2 font-mono text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  className="w-full px-3.5 py-2 font-mono text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-rose-500"
                 />
               </div>
 
@@ -901,11 +901,11 @@ export default function SettingsPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E7E0D5]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
                 <button
                   type="button"
                   onClick={() => setResetModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white font-semibold text-xs"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white font-semibold text-xs"
                 >
                   Cancel
                 </button>
@@ -926,8 +926,8 @@ export default function SettingsPage() {
 
       {/* Reset Summary Modal */}
       {resetSummary && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="p-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
               <div className="flex items-center gap-2 text-emerald-800">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600" />
@@ -935,32 +935,32 @@ export default function SettingsPage() {
               </div>
               <button
                 onClick={() => setResetSummary(null)}
-                className="p-1.5 rounded-xl hover:bg-emerald-100 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-emerald-100 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-4 text-xs">
-              <p className="text-[#292524]">
+              <p className="text-[#121214]">
                 Operational test records for <strong>{resetSummary.organizationName}</strong> have been successfully purged.
               </p>
 
               {/* Deleted Counts */}
-              <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-2">
-                <div className="font-bold text-[#292524] flex items-center justify-between text-xs">
+              <div className="p-3.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
+                <div className="font-bold text-[#121214] flex items-center justify-between text-xs">
                   <span>Operational Records Removed</span>
                   <span className="font-mono text-rose-600 font-bold">{resetSummary.deleted.totalOperationalRecords} records</span>
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[#78716C]">
-                  <div>Campaigns: <span className="font-mono text-[#292524]">{resetSummary.deleted.campaigns}</span></div>
-                  <div>Leads &amp; Contacts: <span className="font-mono text-[#292524]">{resetSummary.deleted.leads}</span></div>
-                  <div>Call Records: <span className="font-mono text-[#292524]">{resetSummary.deleted.callRecords}</span></div>
-                  <div>Appointments: <span className="font-mono text-[#292524]">{resetSummary.deleted.appointments}</span></div>
-                  <div>Lead Notes: <span className="font-mono text-[#292524]">{resetSummary.deleted.leadNotes}</span></div>
-                  <div>AI Conversations: <span className="font-mono text-[#292524]">{resetSummary.deleted.aiConversations}</span></div>
-                  <div>Knowledge Docs: <span className="font-mono text-[#292524]">{resetSummary.deleted.knowledgeDocuments}</span></div>
-                  <div>Notifications: <span className="font-mono text-[#292524]">{resetSummary.deleted.notifications}</span></div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[#71717A]">
+                  <div>Campaigns: <span className="font-mono text-[#121214]">{resetSummary.deleted.campaigns}</span></div>
+                  <div>Leads &amp; Contacts: <span className="font-mono text-[#121214]">{resetSummary.deleted.leads}</span></div>
+                  <div>Call Records: <span className="font-mono text-[#121214]">{resetSummary.deleted.callRecords}</span></div>
+                  <div>Appointments: <span className="font-mono text-[#121214]">{resetSummary.deleted.appointments}</span></div>
+                  <div>Lead Notes: <span className="font-mono text-[#121214]">{resetSummary.deleted.leadNotes}</span></div>
+                  <div>AI Conversations: <span className="font-mono text-[#121214]">{resetSummary.deleted.aiConversations}</span></div>
+                  <div>Knowledge Docs: <span className="font-mono text-[#121214]">{resetSummary.deleted.knowledgeDocuments}</span></div>
+                  <div>Notifications: <span className="font-mono text-[#121214]">{resetSummary.deleted.notifications}</span></div>
                 </div>
               </div>
 

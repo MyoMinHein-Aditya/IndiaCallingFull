@@ -179,7 +179,7 @@ export class SuperAdminService {
         COALESCE(o.industry, 'General') AS industry,
         o.is_active,
         COALESCE(o.calling_suspended, FALSE) AS calling_suspended,
-        COALESCE(o.telephony_rate_per_min, 3.50)::numeric(10, 2) AS telephony_rate_per_min,
+        COALESCE(o.telephony_rate_per_min, 5.00)::numeric(10, 2) AS telephony_rate_per_min,
         COALESCE(o.unbilled_usage_inr, 0)::numeric(12, 2) AS unbilled_usage_inr,
         (SELECT COUNT(*)::int FROM public.agents WHERE organization_id = o.id) AS agents_count,
         COALESCE(c.call_count, 0)::int AS call_count,
@@ -217,7 +217,7 @@ export class SuperAdminService {
     const organizationPricingBreakdown = orgBreakdownRes.rows.map((row) => {
       const totalInvoiced = parseFloat(row.total_invoiced_inr || '0');
       const unbilled = parseFloat(row.unbilled_usage_inr || '0');
-      const rate = parseFloat(row.telephony_rate_per_min || '3.50');
+      const rate = parseFloat(row.telephony_rate_per_min || '5.00');
       const durationSec = row.total_duration_seconds || 0;
       
       let billableMins = row.billable_minutes || 0;
@@ -427,7 +427,7 @@ export class SuperAdminService {
       industry = 'Commercial Services',
       adminEmail,
       adminFullName,
-      telephonyRatePerMin = 3.50,
+      telephonyRatePerMin = 5.00,
       creditLimitInr = 25000,
       actorUserId,
     } = input;
@@ -804,7 +804,7 @@ export class SuperAdminService {
     const res = await db.query(`SELECT key, value FROM public.platform_settings`);
     const settings: Record<string, any> = {
       max_organizations_capacity: 100,
-      default_telephony_rate_per_min: 3.50,
+      default_telephony_rate_per_min: 5.00,
       calling_window: { start: '09:00', end: '21:00', timezone: 'Asia/Kolkata' },
       auto_suspension_overdue_days: 7,
       platform_mode: 'PRODUCTION',
@@ -1316,7 +1316,7 @@ export class SuperAdminService {
         id: org.id,
         name: org.name,
         slug: org.slug,
-        ratePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
+        ratePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
         unbilledUsageInr: orgUnbilled,
         creditLimitInr: parseFloat(org.credit_limit_inr || '25000'),
         billingCycle: org.billing_cycle || 'MONTHLY',
@@ -1496,7 +1496,7 @@ export class SuperAdminService {
     }
 
     const charges = itemizedCharges.length > 0 ? itemizedCharges : [
-      { description: 'Voice AI Telephony Usage', amount: subtotal, rate: 3.50, quantity: Math.round(subtotal / 3.50) }
+      { description: 'Voice AI Telephony Usage', amount: subtotal, rate: 5.00, quantity: Math.round(subtotal / 5.00) }
     ];
 
     const taxBreakdown = [
@@ -1695,7 +1695,7 @@ export class SuperAdminService {
         legalName: org.legal_name || org.name,
         slug: org.slug,
         industry: org.industry,
-        telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
+        telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
         unbilledUsageInr: parseFloat(org.unbilled_usage_inr || '0'),
         isActive: Boolean(org.is_active),
         callingSuspended: Boolean(org.calling_suspended),

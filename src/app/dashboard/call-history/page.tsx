@@ -483,8 +483,8 @@ export default function CallHistoryPage() {
         );
       case 'NO_ANSWER':
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-            <XCircle className="w-3 h-3 text-stone-500" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200">
+            <XCircle className="w-3 h-3 text-neutral-500" />
             No Answer
           </span>
         );
@@ -499,7 +499,7 @@ export default function CallHistoryPage() {
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-50 text-stone-600 border border-stone-200">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-neutral-50 text-neutral-600 border border-neutral-200">
             {status}
           </span>
         );
@@ -533,7 +533,7 @@ export default function CallHistoryPage() {
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-stone-100 text-stone-600">
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-neutral-100 text-neutral-600">
             {s}
           </span>
         );
@@ -589,9 +589,9 @@ export default function CallHistoryPage() {
         return (
           <span
             title={dest ? `Transfer target ${dest} did not answer` : 'Destination unanswered'}
-            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200"
+            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200"
           >
-            <Clock className="w-2.5 h-2.5 text-stone-500" />
+            <Clock className="w-2.5 h-2.5 text-neutral-500" />
             No Answer
           </span>
         );
@@ -616,15 +616,15 @@ export default function CallHistoryPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[#E7E0D5]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-[#E5E7EB]">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#084835]/10 flex items-center justify-center text-[#084835]">
               <PhoneCall className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-[#292524] tracking-tight">Call History</h1>
-              <p className="text-sm text-[#78716C] mt-0.5">
+              <h1 className="text-2xl font-bold text-[#121214] tracking-tight">Call History</h1>
+              <p className="text-sm text-[#71717A] mt-0.5">
                 Full relational logs, transcripts, recordings, and AI extractions across all Main Agents and Sub-Agents.
               </p>
             </div>
@@ -635,7 +635,7 @@ export default function CallHistoryPage() {
           <button
             onClick={() => fetchCalls()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#44403C] bg-white border border-[#E7E0D5] rounded-lg hover:bg-stone-50 transition-colors shadow-sm disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#3F3F46] bg-white border border-[#E5E7EB] rounded-lg hover:bg-neutral-50 transition-colors shadow-sm disabled:opacity-50"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#084835]' : ''}`} />
             Refresh
@@ -653,18 +653,18 @@ export default function CallHistoryPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white rounded-xl border border-[#E7E0D5] p-4 shadow-sm space-y-4">
+      <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 shadow-sm space-y-4">
         {/* Row 1: Search and Primary Entity Dropdowns */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Search Input */}
           <form onSubmit={handleSearchSubmit} className="relative">
-            <Search className="w-4 h-4 text-[#A8A29E] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search phone, recipient, or execution ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#292524] placeholder-[#A8A29E] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
+              className="w-full pl-9 pr-3 py-2 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#121214] placeholder-[#A1A1AA] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
             />
           </form>
 
@@ -676,7 +676,7 @@ export default function CallHistoryPage() {
                 setAgentTypeFilter(e.target.value as any);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
+              className="w-full px-3 py-2 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
             >
               <option value="ALL">All Agent Types</option>
               <option value="MAIN">Main Agents Only</option>
@@ -692,7 +692,7 @@ export default function CallHistoryPage() {
                 setAgentFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
+              className="w-full px-3 py-2 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
             >
               <option value="">All Individual Agents</option>
               {filterOptions.agents.map((a) => (
@@ -711,7 +711,7 @@ export default function CallHistoryPage() {
                 setCampaignFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
+              className="w-full px-3 py-2 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#084835] focus:bg-white transition-all"
             >
               <option value="">All Campaigns</option>
               {filterOptions.campaigns.map((c) => (
@@ -724,7 +724,7 @@ export default function CallHistoryPage() {
         </div>
 
         {/* Row 2: Secondary Filters (Project, Status, Transfer, Media, Dates) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 pt-2 border-t border-stone-100">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 pt-2 border-t border-neutral-100">
           {/* Project Dropdown */}
           <select
             value={projectFilter}
@@ -732,7 +732,7 @@ export default function CallHistoryPage() {
               setProjectFilter(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
           >
             <option value="">All Projects</option>
             {filterOptions.projects.map((p) => (
@@ -749,7 +749,7 @@ export default function CallHistoryPage() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
           >
             <option value="">All Statuses</option>
             <option value="COMPLETED">Completed</option>
@@ -766,7 +766,7 @@ export default function CallHistoryPage() {
               setTransferStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
           >
             <option value="">All Transfers</option>
             <option value="TRANSFERRED">Transferred</option>
@@ -784,7 +784,7 @@ export default function CallHistoryPage() {
               setTranscriptFilter(e.target.value as any);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
           >
             <option value="ALL">Transcript: All</option>
             <option value="TRUE">Transcript Available</option>
@@ -798,7 +798,7 @@ export default function CallHistoryPage() {
               setRecordingFilter(e.target.value as any);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
           >
             <option value="ALL">Recording: All</option>
             <option value="TRUE">Recording Available</option>
@@ -813,7 +813,7 @@ export default function CallHistoryPage() {
               setStartDate(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+            className="px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
             placeholder="From Date"
           />
 
@@ -826,13 +826,13 @@ export default function CallHistoryPage() {
                 setEndDate(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-2.5 py-1.5 text-xs bg-stone-50 border border-[#E7E0D5] rounded-lg text-[#44403C] focus:outline-none focus:ring-1 focus:ring-[#084835]"
+              className="w-full px-2.5 py-1.5 text-xs bg-neutral-50 border border-[#E5E7EB] rounded-lg text-[#3F3F46] focus:outline-none focus:ring-1 focus:ring-[#084835]"
               placeholder="To Date"
             />
             <button
               onClick={resetFilters}
               title="Reset Filters"
-              className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors shrink-0"
+              className="p-1.5 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors shrink-0"
             >
               <RotateCw className="w-3.5 h-3.5" />
             </button>
@@ -857,20 +857,20 @@ export default function CallHistoryPage() {
       )}
 
       {/* Calls Table Card */}
-      <div className="bg-white rounded-xl border border-[#E7E0D5] shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#E5E7EB] shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-center">
             <RotateCw className="w-8 h-8 text-[#084835] animate-spin mb-3" />
-            <p className="text-sm font-medium text-[#292524]">Loading call records...</p>
-            <p className="text-xs text-[#78716C]">Querying database with tenant isolation</p>
+            <p className="text-sm font-medium text-[#121214]">Loading call records...</p>
+            <p className="text-xs text-[#71717A]">Querying database with tenant isolation</p>
           </div>
         ) : calls.length === 0 ? (
           <div className="py-16 text-center px-4">
-            <div className="w-12 h-12 rounded-full bg-stone-100 mx-auto flex items-center justify-center text-stone-400 mb-3">
+            <div className="w-12 h-12 rounded-full bg-neutral-100 mx-auto flex items-center justify-center text-neutral-400 mb-3">
               <PhoneCall className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-semibold text-[#292524]">No call records found</h3>
-            <p className="text-xs text-[#78716C] max-w-sm mx-auto mt-1">
+            <h3 className="text-sm font-semibold text-[#121214]">No call records found</h3>
+            <p className="text-xs text-[#71717A] max-w-sm mx-auto mt-1">
               No calls match the selected filters. Try broadening your search or resetting filters.
             </p>
             <button
@@ -882,8 +882,8 @@ export default function CallHistoryPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-[#292524]">
-              <thead className="bg-[#FAF8F5] border-b border-[#E7E0D5] text-[11px] font-semibold text-[#78716C] uppercase tracking-wider select-none">
+            <table className="w-full text-left text-xs text-[#121214]">
+              <thead className="bg-[#FAF8F5] border-b border-[#E5E7EB] text-[11px] font-semibold text-[#71717A] uppercase tracking-wider select-none">
                 <tr>
                   <th className="py-3 px-4">Customer / Recipient</th>
                   <th className="py-3 px-4">Agent</th>
@@ -898,7 +898,7 @@ export default function CallHistoryPage() {
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-neutral-100">
                 {calls.map((call) => (
                   <tr
                     key={call.id}
@@ -907,10 +907,10 @@ export default function CallHistoryPage() {
                   >
                     {/* Customer & Masked Phone */}
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-stone-900 group-hover:text-[#084835] transition-colors">
+                      <div className="font-semibold text-neutral-900 group-hover:text-[#084835] transition-colors">
                         {call.customerName || 'Direct Outbound'}
                       </div>
-                      <div className="text-[11px] text-[#78716C] font-mono mt-0.5">
+                      <div className="text-[11px] text-[#71717A] font-mono mt-0.5">
                         {call.maskedPhone}
                       </div>
                     </td>
@@ -919,7 +919,7 @@ export default function CallHistoryPage() {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5">
                         <Bot className="w-3.5 h-3.5 text-[#084835] shrink-0" />
-                        <span className="font-medium text-stone-900">{call.agentName}</span>
+                        <span className="font-medium text-neutral-900">{call.agentName}</span>
                       </div>
                       <div className="mt-1 flex items-center gap-1">
                         {call.isSubagent ? (
@@ -929,7 +929,7 @@ export default function CallHistoryPage() {
                             {call.agentRole ? ` (${call.agentRole})` : ''}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.2 rounded bg-stone-100 text-stone-600">
+                          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600">
                             Main Agent
                           </span>
                         )}
@@ -939,16 +939,16 @@ export default function CallHistoryPage() {
                     {/* Campaign & Project */}
                     <td className="py-3.5 px-4">
                       {call.campaignName ? (
-                        <div className="flex items-center gap-1 text-stone-800 font-medium truncate max-w-[150px]">
-                          <Megaphone className="w-3 h-3 text-stone-400 shrink-0" />
+                        <div className="flex items-center gap-1 text-neutral-800 font-medium truncate max-w-[150px]">
+                          <Megaphone className="w-3 h-3 text-neutral-400 shrink-0" />
                           <span className="truncate">{call.campaignName}</span>
                         </div>
                       ) : (
-                        <span className="text-[#A8A29E] italic text-[11px]">Direct Outbound</span>
+                        <span className="text-[#A1A1AA] italic text-[11px]">Direct Outbound</span>
                       )}
                       {call.projectName && call.projectName !== 'Direct' && (
-                        <div className="flex items-center gap-1 text-[10px] text-[#78716C] mt-0.5">
-                          <Briefcase className="w-2.5 h-2.5 text-stone-400 shrink-0" />
+                        <div className="flex items-center gap-1 text-[10px] text-[#71717A] mt-0.5">
+                          <Briefcase className="w-2.5 h-2.5 text-neutral-400 shrink-0" />
                           <span className="truncate">{call.projectName}</span>
                         </div>
                       )}
@@ -956,7 +956,7 @@ export default function CallHistoryPage() {
 
                     {/* Direction */}
                     <td className="py-3.5 px-3">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-600">
                         {call.direction === 'INBOUND' ? (
                           <>
                             <ArrowDownLeft className="w-3 h-3 text-blue-600" />
@@ -980,12 +980,12 @@ export default function CallHistoryPage() {
                     </td>
 
                     {/* Duration */}
-                    <td className="py-3.5 px-3 whitespace-nowrap font-mono text-stone-700">
+                    <td className="py-3.5 px-3 whitespace-nowrap font-mono text-neutral-700">
                       {formatDuration(call.durationSeconds)}
                     </td>
 
                     {/* Date and Time */}
-                    <td className="py-3.5 px-4 whitespace-nowrap text-[#78716C] text-[11px]">
+                    <td className="py-3.5 px-4 whitespace-nowrap text-[#71717A] text-[11px]">
                       {formatDateTime(call.createdAt)}
                     </td>
 
@@ -996,7 +996,7 @@ export default function CallHistoryPage() {
                           <FileText className="w-3.5 h-3.5" />
                         </span>
                       ) : (
-                        <span className="inline-flex p-1 rounded-md bg-stone-100 text-stone-300" title="Transcript Pending / Unavailable">
+                        <span className="inline-flex p-1 rounded-md bg-neutral-100 text-neutral-300" title="Transcript Pending / Unavailable">
                           <FileText className="w-3.5 h-3.5" />
                         </span>
                       )}
@@ -1009,7 +1009,7 @@ export default function CallHistoryPage() {
                           <Volume2 className="w-3.5 h-3.5" />
                         </span>
                       ) : (
-                        <span className="inline-flex p-1 rounded-md bg-stone-100 text-stone-300" title="Recording Unavailable">
+                        <span className="inline-flex p-1 rounded-md bg-neutral-100 text-neutral-300" title="Recording Unavailable">
                           <Volume2 className="w-3.5 h-3.5" />
                         </span>
                       )}
@@ -1027,7 +1027,7 @@ export default function CallHistoryPage() {
                           onClick={() => handleSyncCall(call.id)}
                           disabled={syncingId === call.id}
                           title="Sync with Voice Gateway"
-                          className="p-1.5 text-stone-400 hover:text-[#084835] hover:bg-stone-100 rounded-lg transition-colors disabled:opacity-50"
+                          className="p-1.5 text-neutral-400 hover:text-[#084835] hover:bg-neutral-100 rounded-lg transition-colors disabled:opacity-50"
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${syncingId === call.id ? 'animate-spin text-[#084835]' : ''}`} />
                         </button>
@@ -1047,37 +1047,37 @@ export default function CallHistoryPage() {
         )}
 
         {/* Server-Side Pagination Bar */}
-        <div className="px-4 py-3 bg-[#FAF8F5] border-t border-[#E7E0D5] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[#78716C]">
+        <div className="px-4 py-3 bg-[#FAF8F5] border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-[#71717A]">
           <div>
             Showing{' '}
-            <span className="font-semibold text-stone-800">
+            <span className="font-semibold text-neutral-800">
               {totalCalls === 0 ? 0 : (page - 1) * pageSize + 1}
             </span>{' '}
             to{' '}
-            <span className="font-semibold text-stone-800">
+            <span className="font-semibold text-neutral-800">
               {Math.min(page * pageSize, totalCalls)}
             </span>{' '}
-            of <span className="font-semibold text-stone-800">{totalCalls}</span> total calls
+            of <span className="font-semibold text-neutral-800">{totalCalls}</span> total calls
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setPage((p) => Math.max(p - 1, 1))}
               disabled={page <= 1 || loading}
-              className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E7E0D5] rounded-lg bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors shadow-sm"
+              className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E5E7EB] rounded-lg bg-white text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 transition-colors shadow-sm"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               Previous
             </button>
 
-            <span className="px-3 py-1.5 font-medium text-stone-800">
+            <span className="px-3 py-1.5 font-medium text-neutral-800">
               Page {page} of {totalPages}
             </span>
 
             <button
               onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
               disabled={page >= totalPages || loading}
-              className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E7E0D5] rounded-lg bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors shadow-sm"
+              className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E5E7EB] rounded-lg bg-white text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 transition-colors shadow-sm"
             >
               Next
               <ChevronRight className="w-3.5 h-3.5" />
@@ -1088,25 +1088,25 @@ export default function CallHistoryPage() {
 
       {/* CALL DETAILS DRAWER / MODAL */}
       {selectedCallId && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end transition-opacity">
-          <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-[#E7E0D5] animate-in slide-in-from-right duration-200">
+        <div className="fixed inset-0 z-[100] overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end transition-opacity">
+          <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-[#E5E7EB] animate-in slide-in-from-right duration-200">
             {/* Drawer Header */}
-            <div className="p-5 border-b border-[#E7E0D5] flex items-center justify-between bg-[#FAF8F5]">
+            <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FAF8F5]">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[#084835]/10 flex items-center justify-center text-[#084835]">
                   <PhoneCall className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-stone-900">
+                    <h2 className="text-base font-bold text-neutral-900">
                       {selectedCall?.customerName || 'Call Record Details'}
                     </h2>
                     {selectedCall && getStatusBadge(selectedCall.status)}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-[#78716C] mt-0.5">
+                  <div className="flex items-center gap-2 text-xs text-[#71717A] mt-0.5">
                     <span className="font-mono">{selectedCall?.maskedPhone}</span>
                     {selectedCall?.bolnaExecutionId && (
-                      <span className="text-[11px] font-mono text-stone-400">
+                      <span className="text-[11px] font-mono text-neutral-400">
                         • Exec: {selectedCall.bolnaExecutionId.slice(0, 12)}...
                       </span>
                     )}
@@ -1129,7 +1129,7 @@ export default function CallHistoryPage() {
                     setSelectedCallId(null);
                     setSelectedCall(null);
                   }}
-                  className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg transition-colors"
+                  className="p-1.5 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1137,13 +1137,13 @@ export default function CallHistoryPage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-1 px-5 border-b border-[#E7E0D5] bg-white text-xs font-medium">
+            <div className="flex items-center gap-1 px-5 border-b border-[#E5E7EB] bg-white text-xs font-medium">
               <button
                 onClick={() => setDetailTab('info')}
                 className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                   detailTab === 'info'
                     ? 'border-[#084835] text-[#084835] font-semibold'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-800'
                 }`}
               >
                 <PhoneCall className="w-3.5 h-3.5" />
@@ -1154,7 +1154,7 @@ export default function CallHistoryPage() {
                 className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                   detailTab === 'transcript'
                     ? 'border-[#084835] text-[#084835] font-semibold'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-800'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -1168,7 +1168,7 @@ export default function CallHistoryPage() {
                 className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                   detailTab === 'recording'
                     ? 'border-[#084835] text-[#084835] font-semibold'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-800'
                 }`}
               >
                 <Volume2 className="w-3.5 h-3.5" />
@@ -1182,7 +1182,7 @@ export default function CallHistoryPage() {
                 className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
                   detailTab === 'extraction'
                     ? 'border-[#084835] text-[#084835] font-semibold'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-800'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -1195,37 +1195,37 @@ export default function CallHistoryPage() {
               {detailLoading ? (
                 <div className="py-20 flex flex-col items-center justify-center text-center">
                   <RotateCw className="w-7 h-7 text-[#084835] animate-spin mb-3" />
-                  <p className="text-xs text-[#78716C]">Loading call details...</p>
+                  <p className="text-xs text-[#71717A]">Loading call details...</p>
                 </div>
               ) : !selectedCall ? (
-                <div className="text-center py-10 text-stone-500 text-xs">Call details not found</div>
+                <div className="text-center py-10 text-neutral-500 text-xs">Call details not found</div>
               ) : (
                 <>
                   {/* TAB A: CALL INFORMATION */}
                   {detailTab === 'info' && (
                     <div className="space-y-5">
                       {/* Grid 1: Basic Identifiers */}
-                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E7E0D5] space-y-3">
-                        <h4 className="text-xs font-bold text-stone-700 uppercase tracking-wider">Telephony Identifiers</h4>
+                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E5E7EB] space-y-3">
+                        <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">Telephony Identifiers</h4>
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <span className="text-stone-500 text-[11px]">Customer Phone:</span>
-                            <div className="font-mono font-semibold text-stone-900 mt-0.5">{selectedCall.maskedPhone}</div>
+                            <span className="text-neutral-500 text-[11px]">Customer Phone:</span>
+                            <div className="font-mono font-semibold text-neutral-900 mt-0.5">{selectedCall.maskedPhone}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Caller CLI:</span>
-                            <div className="font-mono text-stone-800 mt-0.5">{selectedCall.callerPhone || '+91-INDIACALLING'}</div>
+                            <span className="text-neutral-500 text-[11px]">Caller CLI:</span>
+                            <div className="font-mono text-neutral-800 mt-0.5">{selectedCall.callerPhone || '+91-INDIACALLING'}</div>
                           </div>
                           <div className="col-span-2">
-                            <span className="text-stone-500 text-[11px]">Provider Execution ID:</span>
+                            <span className="text-neutral-500 text-[11px]">Provider Execution ID:</span>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-xs bg-white px-2 py-1 rounded border border-[#E7E0D5] text-stone-800 break-all select-all">
+                              <span className="font-mono text-xs bg-white px-2 py-1 rounded border border-[#E5E7EB] text-neutral-800 break-all select-all">
                                 {selectedCall.bolnaExecutionId || '—'}
                               </span>
                               {selectedCall.bolnaExecutionId && (
                                 <button
                                   onClick={() => copyToClipboard(selectedCall.bolnaExecutionId!, 'exec')}
-                                  className="p-1 text-stone-400 hover:text-stone-700 rounded transition-colors shrink-0"
+                                  className="p-1 text-neutral-400 hover:text-neutral-700 rounded transition-colors shrink-0"
                                   title="Copy Execution ID"
                                 >
                                   {copiedId === 'exec' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1238,9 +1238,9 @@ export default function CallHistoryPage() {
 
                       {/* Live Call Transfer & Human Escalation Card */}
                       {(selectedCall.transferStatus || selectedCall.transferDestination || (selectedCall.safeProviderMetadata as any)?.transfer_call_data) && (
-                        <div className="bg-[#FAF7F2] rounded-xl p-4 border border-[#E7E0D5] space-y-3">
+                        <div className="bg-[#F4F5F7] rounded-xl p-4 border border-[#E5E7EB] space-y-3">
                           <div className="flex items-center justify-between">
-                            <h4 className="text-xs font-bold text-[#292524] uppercase tracking-wider flex items-center gap-1.5">
+                            <h4 className="text-xs font-bold text-[#121214] uppercase tracking-wider flex items-center gap-1.5">
                               <PhoneForwarded className="w-3.5 h-3.5 text-[#FF6A00]" />
                               Live Call Transfer &amp; Escalation
                             </h4>
@@ -1248,19 +1248,19 @@ export default function CallHistoryPage() {
                           </div>
                           <div className="grid grid-cols-2 gap-3 text-xs">
                             <div>
-                              <span className="text-stone-500 text-[11px]">Transfer Target:</span>
-                              <div className="font-mono font-semibold text-stone-900 mt-0.5">
+                              <span className="text-neutral-500 text-[11px]">Transfer Target:</span>
+                              <div className="font-mono font-semibold text-neutral-900 mt-0.5">
                                 {selectedCall.transferDestination ? (selectedCall.transferDestination.length > 5 ? selectedCall.transferDestination.slice(0, 3) + '••••' + selectedCall.transferDestination.slice(-4) : selectedCall.transferDestination) : 'Not configured'}
                               </div>
                             </div>
                             <div>
-                              <span className="text-stone-500 text-[11px]">Handoff Status:</span>
-                              <div className="font-semibold text-stone-900 mt-0.5">
+                              <span className="text-neutral-500 text-[11px]">Handoff Status:</span>
+                              <div className="font-semibold text-neutral-900 mt-0.5">
                                 {selectedCall.transferStatus || 'NOT_REQUESTED'}
                               </div>
                             </div>
                             {selectedCall.transferData && (
-                              <div className="col-span-2 pt-2 border-t border-[#E7E0D5]/60 text-[11px] text-stone-600 space-y-1">
+                              <div className="col-span-2 pt-2 border-t border-[#E5E7EB]/60 text-[11px] text-neutral-600 space-y-1">
                                 {selectedCall.transferData.duration && (
                                   <div>Transferred Talk Time: <span className="font-mono font-semibold">{selectedCall.transferData.duration}s</span></div>
                                 )}
@@ -1277,12 +1277,12 @@ export default function CallHistoryPage() {
                       )}
 
                       {/* Grid 2: Agent & Organization Relationship */}
-                      <div className="bg-white rounded-xl p-4 border border-[#E7E0D5] space-y-3">
-                        <h4 className="text-xs font-bold text-stone-700 uppercase tracking-wider">Agent & Association</h4>
+                      <div className="bg-white rounded-xl p-4 border border-[#E5E7EB] space-y-3">
+                        <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">Agent & Association</h4>
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <span className="text-stone-500 text-[11px]">Assigned Agent:</span>
-                            <div className="font-semibold text-stone-900 mt-0.5 flex items-center gap-1.5">
+                            <span className="text-neutral-500 text-[11px]">Assigned Agent:</span>
+                            <div className="font-semibold text-neutral-900 mt-0.5 flex items-center gap-1.5">
                               <Bot className="w-3.5 h-3.5 text-[#084835]" />
                               {selectedCall.agent?.name || 'Default Voice Agent'}
                             </div>
@@ -1293,20 +1293,20 @@ export default function CallHistoryPage() {
                             )}
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Role / Type:</span>
-                            <div className="text-stone-800 mt-0.5 font-medium">
+                            <span className="text-neutral-500 text-[11px]">Role / Type:</span>
+                            <div className="text-neutral-800 mt-0.5 font-medium">
                               {selectedCall.agent?.isSubagent ? `Sub-Agent (${selectedCall.agent.agentRole || 'Assistant'})` : 'Main Voice Agent'}
                             </div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Campaign:</span>
-                            <div className="text-stone-800 font-medium mt-0.5">
+                            <span className="text-neutral-500 text-[11px]">Campaign:</span>
+                            <div className="text-neutral-800 font-medium mt-0.5">
                               {selectedCall.campaign?.name || 'Direct Outbound'}
                             </div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Project:</span>
-                            <div className="text-stone-800 font-medium mt-0.5">
+                            <span className="text-neutral-500 text-[11px]">Project:</span>
+                            <div className="text-neutral-800 font-medium mt-0.5">
                               {selectedCall.project?.name || 'Standard Calling'}
                             </div>
                           </div>
@@ -1314,32 +1314,32 @@ export default function CallHistoryPage() {
                       </div>
 
                       {/* Grid 3: Call Timing & Duration */}
-                      <div className="bg-white rounded-xl p-4 border border-[#E7E0D5] space-y-3">
-                        <h4 className="text-xs font-bold text-stone-700 uppercase tracking-wider">Timing & Billing</h4>
+                      <div className="bg-white rounded-xl p-4 border border-[#E5E7EB] space-y-3">
+                        <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">Timing & Billing</h4>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                           <div>
-                            <span className="text-stone-500 text-[11px]">Start Time:</span>
-                            <div className="text-stone-800 mt-0.5 text-[11px] font-mono">{formatDateTime(selectedCall.startTime)}</div>
+                            <span className="text-neutral-500 text-[11px]">Start Time:</span>
+                            <div className="text-neutral-800 mt-0.5 text-[11px] font-mono">{formatDateTime(selectedCall.startTime)}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">End Time:</span>
-                            <div className="text-stone-800 mt-0.5 text-[11px] font-mono">{formatDateTime(selectedCall.endTime)}</div>
+                            <span className="text-neutral-500 text-[11px]">End Time:</span>
+                            <div className="text-neutral-800 mt-0.5 text-[11px] font-mono">{formatDateTime(selectedCall.endTime)}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Actual Duration:</span>
-                            <div className="font-semibold text-stone-900 mt-0.5 font-mono">{formatDuration(selectedCall.durationSeconds)}</div>
+                            <span className="text-neutral-500 text-[11px]">Actual Duration:</span>
+                            <div className="font-semibold text-neutral-900 mt-0.5 font-mono">{formatDuration(selectedCall.durationSeconds)}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Billable Seconds:</span>
-                            <div className="text-stone-800 mt-0.5 font-mono">{selectedCall.billableSeconds}s</div>
+                            <span className="text-neutral-500 text-[11px]">Billable Seconds:</span>
+                            <div className="text-neutral-800 mt-0.5 font-mono">{selectedCall.billableSeconds}s</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Usage Charge:</span>
+                            <span className="text-neutral-500 text-[11px]">Usage Charge:</span>
                             <div className="font-semibold text-[#084835] mt-0.5">₹{selectedCall.billableAmountInr.toFixed(2)}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Termination Reason:</span>
-                            <div className="text-stone-800 mt-0.5 text-[11px] font-mono bg-stone-100 px-1.5 py-0.5 rounded inline-block">
+                            <span className="text-neutral-500 text-[11px]">Termination Reason:</span>
+                            <div className="text-neutral-800 mt-0.5 text-[11px] font-mono bg-neutral-100 px-1.5 py-0.5 rounded inline-block">
                               {selectedCall.terminationReason || 'normal_clearing'}
                             </div>
                           </div>
@@ -1347,27 +1347,27 @@ export default function CallHistoryPage() {
                       </div>
 
                       {/* Grid 4: Telephony Network Diagnostics */}
-                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E7E0D5] space-y-2">
-                        <h4 className="text-xs font-bold text-stone-700 uppercase tracking-wider">Telephony Diagnostics</h4>
+                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E5E7EB] space-y-2">
+                        <h4 className="text-xs font-bold text-neutral-700 uppercase tracking-wider">Telephony Diagnostics</h4>
                         <div className="grid grid-cols-2 gap-2 text-xs">
                           <div>
-                            <span className="text-stone-500 text-[11px]">Provider:</span>
-                            <div className="font-medium text-stone-800">{selectedCall.safeProviderMetadata.provider}</div>
+                            <span className="text-neutral-500 text-[11px]">Provider:</span>
+                            <div className="font-medium text-neutral-800">{selectedCall.safeProviderMetadata.provider}</div>
                           </div>
                           <div>
-                            <span className="text-stone-500 text-[11px]">Carrier:</span>
-                            <div className="font-medium text-stone-800">{selectedCall.safeProviderMetadata.carrier || 'Standard Telecom'}</div>
+                            <span className="text-neutral-500 text-[11px]">Carrier:</span>
+                            <div className="font-medium text-neutral-800">{selectedCall.safeProviderMetadata.carrier || 'Standard Telecom'}</div>
                           </div>
                           {selectedCall.safeProviderMetadata.hangupBy && (
                             <div>
-                              <span className="text-stone-500 text-[11px]">Disconnected By:</span>
-                              <div className="text-stone-800">{selectedCall.safeProviderMetadata.hangupBy}</div>
+                              <span className="text-neutral-500 text-[11px]">Disconnected By:</span>
+                              <div className="text-neutral-800">{selectedCall.safeProviderMetadata.hangupBy}</div>
                             </div>
                           )}
                           {selectedCall.lastSyncedAt && (
                             <div>
-                              <span className="text-stone-500 text-[11px]">Last Sync Timestamp:</span>
-                              <div className="text-stone-800 text-[11px] font-mono">{formatDateTime(selectedCall.lastSyncedAt)}</div>
+                              <span className="text-neutral-500 text-[11px]">Last Sync Timestamp:</span>
+                              <div className="text-neutral-800 text-[11px] font-mono">{formatDateTime(selectedCall.lastSyncedAt)}</div>
                             </div>
                           )}
                         </div>
@@ -1379,9 +1379,9 @@ export default function CallHistoryPage() {
                   {detailTab === 'transcript' && (
                     <div className="space-y-4">
                       {/* Transcript Header Actions */}
-                      <div className="flex items-center justify-between pb-2 border-b border-stone-200">
+                      <div className="flex items-center justify-between pb-2 border-b border-neutral-200">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-stone-800">Conversation Turns</span>
+                          <span className="text-xs font-semibold text-neutral-800">Conversation Turns</span>
                           {selectedCall.transcriptStatus === 'AVAILABLE' ? (
                             <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Verified
@@ -1395,7 +1395,7 @@ export default function CallHistoryPage() {
                         {selectedCall.hasTranscript && (
                           <button
                             onClick={copyTranscriptText}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-600 bg-stone-100 hover:bg-stone-200 rounded transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded transition-colors"
                           >
                             {copiedTranscript ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                             {copiedTranscript ? 'Copied' : 'Copy Full Transcript'}
@@ -1423,12 +1423,12 @@ export default function CallHistoryPage() {
                           </button>
                         </div>
                       ) : selectedCall.transcriptStatus === 'UNAVAILABLE' ? (
-                        <div className="p-8 text-center bg-stone-50 rounded-xl border border-stone-200 space-y-2">
-                          <AlertCircle className="w-8 h-8 text-stone-400 mx-auto" />
-                          <h4 className="text-xs font-bold text-stone-800">
+                        <div className="p-8 text-center bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
+                          <AlertCircle className="w-8 h-8 text-neutral-400 mx-auto" />
+                          <h4 className="text-xs font-bold text-neutral-800">
                             Transcript unavailable — retry synchronization
                           </h4>
-                          <p className="text-[11px] text-stone-500 max-w-sm mx-auto">
+                          <p className="text-[11px] text-neutral-500 max-w-sm mx-auto">
                             No transcript was captured or the call ended prior to speech exchange.
                           </p>
                           <button
@@ -1447,12 +1447,12 @@ export default function CallHistoryPage() {
                               key={i}
                               className={`p-3.5 rounded-xl text-xs space-y-1 ${
                                 turn.role === 'assistant'
-                                  ? 'bg-[#FAF8F5] border border-[#E7E0D5] ml-4'
-                                  : 'bg-white border border-stone-200 mr-4 shadow-2xs'
+                                  ? 'bg-[#FAF8F5] border border-[#E5E7EB] ml-4'
+                                  : 'bg-white border border-neutral-200 mr-4 shadow-2xs'
                               }`}
                             >
                               <div className="flex items-center justify-between text-[11px]">
-                                <span className="font-semibold text-stone-900 flex items-center gap-1">
+                                <span className="font-semibold text-neutral-900 flex items-center gap-1">
                                   {turn.role === 'assistant' ? (
                                     <>
                                       <Bot className="w-3.5 h-3.5 text-[#084835]" />
@@ -1460,16 +1460,16 @@ export default function CallHistoryPage() {
                                     </>
                                   ) : (
                                     <>
-                                      <User className="w-3.5 h-3.5 text-stone-500" />
+                                      <User className="w-3.5 h-3.5 text-neutral-500" />
                                       {turn.speaker}
                                     </>
                                   )}
                                 </span>
                                 {turn.time && (
-                                  <span className="text-[10px] text-stone-400 font-mono">{turn.time}</span>
+                                  <span className="text-[10px] text-neutral-400 font-mono">{turn.time}</span>
                                 )}
                               </div>
-                              <p className="text-stone-800 leading-relaxed whitespace-pre-wrap">{turn.content}</p>
+                              <p className="text-neutral-800 leading-relaxed whitespace-pre-wrap">{turn.content}</p>
                             </div>
                           ))}
                         </div>
@@ -1480,8 +1480,8 @@ export default function CallHistoryPage() {
                   {/* TAB C: RECORDING */}
                   {detailTab === 'recording' && (
                     <div className="space-y-5">
-                      <div className="flex items-center justify-between pb-2 border-b border-stone-200">
-                        <h4 className="text-xs font-semibold text-stone-800">Voice Recording Playback</h4>
+                      <div className="flex items-center justify-between pb-2 border-b border-neutral-200">
+                        <h4 className="text-xs font-semibold text-neutral-800">Voice Recording Playback</h4>
                         {selectedCall.hasRecording && (
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Available
@@ -1490,14 +1490,14 @@ export default function CallHistoryPage() {
                       </div>
 
                       {selectedCall.hasRecording && selectedCall.recordingUrl ? (
-                        <div className="bg-[#FAF8F5] rounded-xl p-6 border border-[#E7E0D5] space-y-4">
+                        <div className="bg-[#FAF8F5] rounded-xl p-6 border border-[#E5E7EB] space-y-4">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full bg-[#084835] text-white flex items-center justify-center">
                               <Volume2 className="w-5 h-5" />
                             </div>
                             <div>
-                              <div className="text-xs font-bold text-stone-900">Audio Telephony Recording</div>
-                              <div className="text-[11px] text-stone-500 font-mono mt-0.5">
+                              <div className="text-xs font-bold text-neutral-900">Audio Telephony Recording</div>
+                              <div className="text-[11px] text-neutral-500 font-mono mt-0.5">
                                 Duration: {formatDuration(selectedCall.durationSeconds)}
                               </div>
                             </div>
@@ -1515,7 +1515,7 @@ export default function CallHistoryPage() {
                             </audio>
                           </div>
 
-                          <div className="pt-2 flex items-center justify-between text-xs text-stone-500 border-t border-stone-200">
+                          <div className="pt-2 flex items-center justify-between text-xs text-neutral-500 border-t border-neutral-200">
                             <span>Hosted Telephony Media</span>
                             <a
                               href={selectedCall.recordingUrl}
@@ -1547,12 +1547,12 @@ export default function CallHistoryPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="p-8 text-center bg-stone-50 rounded-xl border border-stone-200 space-y-2">
-                          <AlertCircle className="w-8 h-8 text-stone-400 mx-auto" />
-                          <h4 className="text-xs font-bold text-stone-800">
+                        <div className="p-8 text-center bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
+                          <AlertCircle className="w-8 h-8 text-neutral-400 mx-auto" />
+                          <h4 className="text-xs font-bold text-neutral-800">
                             Recording not available from provider
                           </h4>
-                          <p className="text-[11px] text-stone-500 max-w-sm mx-auto">
+                          <p className="text-[11px] text-neutral-500 max-w-sm mx-auto">
                             No recording was retained for this call session or call terminated before audio connection.
                           </p>
                         </div>
@@ -1567,14 +1567,14 @@ export default function CallHistoryPage() {
                       <div className="flex items-center justify-between pb-1">
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-amber-500" />
-                          <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">
+                          <h4 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
                             Comprehensive Call Intelligence
                           </h4>
                         </div>
                         <button
                           onClick={() => handleReanalyzeCall(selectedCall.id)}
                           disabled={analyzingId === selectedCall.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-50 transition shadow-sm"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 disabled:opacity-50 transition shadow-sm"
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${analyzingId === selectedCall.id ? 'animate-spin' : ''}`} />
                           {analyzingId === selectedCall.id ? 'Analyzing with Groq...' : 'Re-analyze Transcript'}
@@ -1582,9 +1582,9 @@ export default function CallHistoryPage() {
                       </div>
 
                       {/* Card A: Complete Conversation Analysis Narrative */}
-                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E7E0D5] space-y-2.5">
+                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E5E7EB] space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-stone-800 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-amber-600" /> Complete Conversation Analysis
                           </span>
                           {(selectedCall.aiAnalysis?.comprehensiveParagraph || selectedCall.summary) && (
@@ -1595,14 +1595,14 @@ export default function CallHistoryPage() {
                                 setCopiedParagraph(true);
                                 setTimeout(() => setCopiedParagraph(false), 2000);
                               }}
-                              className="text-[11px] text-stone-500 hover:text-stone-900 flex items-center gap-1 font-medium transition"
+                              className="text-[11px] text-neutral-500 hover:text-neutral-900 flex items-center gap-1 font-medium transition"
                             >
                               {copiedParagraph ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
                               {copiedParagraph ? 'Copied' : 'Copy'}
                             </button>
                           )}
                         </div>
-                        <p className="text-xs text-stone-800 leading-relaxed font-normal whitespace-pre-line">
+                        <p className="text-xs text-neutral-800 leading-relaxed font-normal whitespace-pre-line">
                           {selectedCall.aiAnalysis?.comprehensiveParagraph ||
                            selectedCall.summary ||
                            'No comprehensive narrative analysis generated yet. Click "Re-analyze Transcript" above to evaluate with Groq.'}
@@ -1610,9 +1610,9 @@ export default function CallHistoryPage() {
                       </div>
 
                       {/* Card B: Lead Qualification & Classification */}
-                      <div className="p-4 bg-white border border-[#E7E0D5] rounded-xl space-y-2.5">
+                      <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">
+                          <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
                             Lead Qualification & Classification
                           </span>
                           <span className={`px-2.5 py-1 text-xs font-bold rounded-md border ${
@@ -1622,13 +1622,13 @@ export default function CallHistoryPage() {
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : (selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus) === 'COLD'
                               ? 'bg-slate-100 text-slate-800 border-slate-300'
-                              : 'bg-stone-100 text-stone-700 border-stone-200'
+                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
                           }`}>
                             {selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus || 'INSUFFICIENT INFORMATION'}
                           </span>
                         </div>
-                        <div className="text-xs text-stone-600 bg-stone-50 p-2.5 rounded-lg border border-stone-100">
-                          <span className="font-semibold text-stone-700">Classification Reasoning: </span>
+                        <div className="text-xs text-neutral-600 bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
+                          <span className="font-semibold text-neutral-700">Classification Reasoning: </span>
                           {selectedCall.aiAnalysis?.classificationReasoning ||
                            'Evaluated based on customer verbal responses and expressed sales intent.'}
                         </div>
@@ -1636,9 +1636,9 @@ export default function CallHistoryPage() {
 
                       {/* Card C: Customer Sentiment & Detected Intent */}
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="p-3.5 bg-white border border-[#E7E0D5] rounded-xl text-xs space-y-1.5">
+                        <div className="p-3.5 bg-white border border-[#E5E7EB] rounded-xl text-xs space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-stone-500 text-[11px] font-semibold uppercase">Customer Sentiment</span>
+                            <span className="text-neutral-500 text-[11px] font-semibold uppercase">Customer Sentiment</span>
                             <span className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
                               (selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment) === 'POSITIVE'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -1646,33 +1646,33 @@ export default function CallHistoryPage() {
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                                 : (selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment) === 'MIXED'
                                 ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                : 'bg-stone-50 text-stone-700 border-stone-200'
+                                : 'bg-neutral-50 text-neutral-700 border-neutral-200'
                             }`}>
                               {selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment || 'NEUTRAL'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-stone-600 line-clamp-2">
+                          <p className="text-[11px] text-neutral-600 line-clamp-2">
                             {selectedCall.aiAnalysis?.sentimentReasoning || 'Assessed through tonal inflection and customer responses.'}
                           </p>
                         </div>
 
-                        <div className="p-3.5 bg-white border border-[#E7E0D5] rounded-xl text-xs space-y-1.5">
-                          <span className="text-stone-500 text-[11px] font-semibold uppercase">Detected Intent</span>
-                          <div className="font-bold text-stone-900 text-xs">
+                        <div className="p-3.5 bg-white border border-[#E5E7EB] rounded-xl text-xs space-y-1.5">
+                          <span className="text-neutral-500 text-[11px] font-semibold uppercase">Detected Intent</span>
+                          <div className="font-bold text-neutral-900 text-xs">
                             {selectedCall.aiAnalysis?.detectedIntent || selectedCall.intent || 'General Inquiry'}
                           </div>
-                          <p className="text-[11px] text-stone-500">
+                          <p className="text-[11px] text-neutral-500">
                             Primary customer objective identified from transcript turns.
                           </p>
                         </div>
                       </div>
 
                       {/* Card D: Recommended Next Action */}
-                      <div className="p-4 bg-white border border-[#E7E0D5] rounded-xl space-y-1.5">
-                        <span className="text-xs font-bold text-stone-500 uppercase tracking-wider flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-stone-700" /> Recommended Next Action
+                      <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-1.5">
+                        <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-neutral-700" /> Recommended Next Action
                         </span>
-                        <p className="text-xs text-stone-800 font-medium">
+                        <p className="text-xs text-neutral-800 font-medium">
                           {selectedCall.aiAnalysis?.recommendedNextAction ||
                            selectedCall.extractionData?.recommended_next_action ||
                            'Review call details and coordinate follow-up with the account owner.'}

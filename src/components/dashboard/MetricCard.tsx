@@ -21,7 +21,7 @@ export function MetricCard({
   variant = 'default',
 }: MetricCardProps) {
   const iconColors = {
-    default: 'text-stone-500 bg-stone-100 border-stone-200',
+    default: 'text-neutral-500 bg-neutral-100 border-neutral-200',
     success: 'text-[#00B853] bg-emerald-50 border-emerald-200',
     warning: 'text-amber-600 bg-amber-50 border-amber-200',
     danger: 'text-rose-600 bg-rose-50 border-rose-200',
@@ -30,20 +30,20 @@ export function MetricCard({
   };
 
   return (
-    <div className="bg-white border border-[#EBE6DC] rounded-2xl p-4 flex flex-col justify-between hover:border-orange-200/80 hover:shadow-md transition-all duration-200 shadow-sm">
+    <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between hover:border-orange-200/80 hover:shadow-md transition-all duration-200 shadow-sm">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">{title}</span>
+        <span className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">{title}</span>
         <div className={`p-2 rounded-xl border ${iconColors[variant]} transition-transform duration-200 hover:scale-105`}>
           <Icon className="w-4 h-4 shrink-0" />
         </div>
       </div>
       <div className="mt-3">
-        <div className="text-2xl font-bold tracking-tight text-stone-900 flex items-baseline gap-1">
+        <div className="text-2xl font-bold tracking-tight text-neutral-900 flex items-baseline gap-1">
           <span>{value}</span>
-          {unit && <span className="text-xs font-normal text-stone-400">{unit}</span>}
+          {unit && <span className="text-xs font-normal text-neutral-400">{unit}</span>}
         </div>
         {description && (
-          <p className="text-[11px] text-stone-400 mt-1 truncate">{description}</p>
+          <p className="text-[11px] text-neutral-400 mt-1 truncate">{description}</p>
         )}
       </div>
     </div>

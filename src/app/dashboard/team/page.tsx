@@ -68,7 +68,7 @@ export default function TeamPage() {
 
   if (authLoading || !user || !organization || !membership || loading) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -80,24 +80,24 @@ export default function TeamPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <div>
-        <h2 className="text-xl font-bold tracking-tight text-[#292524] flex items-center gap-2">
+        <h2 className="text-xl font-bold tracking-tight text-[#121214] flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[#FF6A00]" />
           Team Members &amp; Role-Based Access Control
         </h2>
-        <p className="text-xs text-[#78716C] mt-1">
+        <p className="text-xs text-[#71717A] mt-1">
           Manage organization memberships, seat permissions, and access privileges.
         </p>
       </div>
 
-          <div className="bg-white border border-[#EBE6DC] rounded-2xl overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-[#EBE6DC] flex items-center justify-between">
-              <span className="text-sm font-semibold text-stone-900">Active Members ({members.length})</span>
-              <span className="text-xs text-stone-400">Tenant-Scoped Isolation</span>
+          <div className="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden shadow-sm">
+            <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between">
+              <span className="text-sm font-semibold text-neutral-900">Active Members ({members.length})</span>
+              <span className="text-xs text-neutral-400">Tenant-Scoped Isolation</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="text-stone-500 border-b border-[#EBE6DC] uppercase tracking-wider font-semibold bg-[#FAF7F2]">
+                <thead className="text-neutral-500 border-b border-[#E5E7EB] uppercase tracking-wider font-semibold bg-[#F4F5F7]">
                   <tr>
                     <th className="py-3 px-4">Member Name</th>
                     <th className="py-3 px-4">Email Address</th>
@@ -107,10 +107,10 @@ export default function TeamPage() {
                     {isAdmin && <th className="py-3 px-4 text-right">Actions</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBE6DC] text-stone-700">
+                <tbody className="divide-y divide-[#E5E7EB] text-neutral-700">
                   {members.map((m) => (
-                    <tr key={m.member_id} className="hover:bg-[#FAF7F2] transition-colors">
-                      <td className="py-3 px-4 font-semibold text-stone-900 flex items-center gap-2">
+                    <tr key={m.member_id} className="hover:bg-[#F4F5F7] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-neutral-900 flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-[#18181B] text-white flex items-center justify-center text-[11px] font-semibold uppercase">
                           {m.full_name?.substring(0, 2) || 'U'}
                         </div>
@@ -121,19 +121,19 @@ export default function TeamPage() {
                           </span>
                         )}
                         {m.user_id === user.id && (
-                          <span className="text-[10px] bg-[#FFF2E5] text-[#C2410C] px-2 py-0.5 rounded-full font-semibold border border-[#FFD8BF]">
+                          <span className="text-[10px] bg-[#FFF2E5] text-[#C2410C] px-2 py-0.5 rounded-full font-semibold border border-[#FED7AA]">
                             You
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-stone-500">{m.email}</td>
+                      <td className="py-3 px-4 text-neutral-500">{m.email}</td>
                       <td className="py-3 px-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${
                           m.role === 'ORGANIZATION_OWNER'
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : m.role === 'ORGANIZATION_ADMIN'
                             ? 'bg-purple-50 text-purple-700 border-purple-200'
-                            : 'bg-stone-100 text-stone-600 border-stone-200'
+                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
                         }`}>
                           {m.role.replace('ORGANIZATION_', '')}
                         </span>
@@ -144,21 +144,21 @@ export default function TeamPage() {
                           Active
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-stone-400">
+                      <td className="py-3 px-4 text-neutral-400">
                         {new Date(m.created_at).toLocaleDateString()}
                       </td>
                       {isAdmin && (
                         <td className="py-3 px-4 text-right">
                           {m.user_id === user.id ? (
-                            <span className="text-stone-400 text-[11px] italic font-medium">Your Role (Locked)</span>
+                            <span className="text-neutral-400 text-[11px] italic font-medium">Your Role (Locked)</span>
                           ) : m.role === 'ORGANIZATION_OWNER' && !isOwner ? (
-                            <span className="text-stone-400 text-[11px] italic">Owner (Protected)</span>
+                            <span className="text-neutral-400 text-[11px] italic">Owner (Protected)</span>
                           ) : (
                             <select
                               disabled={updatingId === m.member_id}
                               value={m.role}
                               onChange={(e) => handleRoleChange(m.member_id, e.target.value as UserRole)}
-                              className="bg-[#FAF7F2] border border-[#E2DDD5] rounded-lg px-2.5 py-1 text-xs text-stone-800 focus:outline-none focus:border-[#FF6A00]"
+                              className="bg-[#F4F5F7] border border-[#E5E7EB] rounded-lg px-2.5 py-1 text-xs text-neutral-800 focus:outline-none focus:border-[#FF6A00]"
                             >
                               {ROLES_LIST.map((r) => (
                                 <option key={r} value={r} disabled={r === 'ORGANIZATION_OWNER' && !isOwner}>

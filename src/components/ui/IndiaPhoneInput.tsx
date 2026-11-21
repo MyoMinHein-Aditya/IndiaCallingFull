@@ -80,13 +80,13 @@ export function IndiaPhoneInput({
 
   return (
     <div className={`space-y-1 ${className}`}>
-      <div className="relative flex items-center rounded-xl border border-[#E7E0D5] bg-white focus-within:ring-1 focus-within:ring-[#FF6A00] focus-within:border-[#FF6A00] transition-all shadow-2xs">
+      <div className="relative flex items-center rounded-xl border border-[#E5E7EB] bg-white focus-within:ring-1 focus-within:ring-[#FF6A00] focus-within:border-[#FF6A00] transition-all shadow-2xs">
         {/* Fixed +91 Badge */}
-        <div className="flex items-center gap-1.5 px-3 py-2 bg-[#F7F5F0] border-r border-[#E7E0D5] text-stone-700 font-mono text-xs select-none rounded-l-xl">
+        <div className="flex items-center gap-1.5 px-3 py-2 bg-[#F4F5F7] border-r border-[#E5E7EB] text-neutral-700 font-mono text-xs select-none rounded-l-xl">
           <span className="text-sm leading-none" role="img" aria-label="India Flag">
             🇮🇳
           </span>
-          <span className="font-semibold text-[#292524]">+91</span>
+          <span className="font-semibold text-[#121214]">+91</span>
         </div>
 
         {/* 10-digit mobile input */}
@@ -104,7 +104,7 @@ export function IndiaPhoneInput({
           onPaste={handlePaste}
           maxLength={10}
           placeholder={placeholder}
-          className="flex-1 px-3 py-2 text-xs bg-transparent text-[#292524] placeholder-stone-400 font-mono tracking-wider focus:outline-none disabled:bg-stone-100 disabled:cursor-not-allowed"
+          className="flex-1 px-3 py-2 text-xs bg-transparent text-[#121214] placeholder-neutral-400 font-mono tracking-wider focus:outline-none disabled:bg-neutral-100 disabled:cursor-not-allowed"
         />
 
         {/* Status Indicator */}
@@ -133,7 +133,7 @@ export function IndiaPhoneInput({
           Indian mobile numbers must start with 6, 7, 8, or 9.
         </p>
       ) : (
-        <p className="text-[10px] text-stone-500 mt-0.5">
+        <p className="text-[10px] text-neutral-500 mt-0.5">
           Enter 10-digit mobile number. Stored in E.164 format (+91XXXXXXXXXX).
         </p>
       )}

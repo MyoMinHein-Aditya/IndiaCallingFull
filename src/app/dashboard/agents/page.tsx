@@ -335,10 +335,10 @@ export default function AgentsPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E7E0D5] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-[#292524] flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#121214] flex items-center gap-2.5">
               <Bot className="w-6 h-6 text-[#FF6A00]" />
               AI Agents
             </h1>
@@ -346,7 +346,7 @@ export default function AgentsPage() {
               Main + Optional Sub-Agents
             </span>
           </div>
-          <p className="text-xs text-[#78716C] mt-1">
+          <p className="text-xs text-[#71717A] mt-1">
             Build Main Agents with independent master prompts. Sub-Agents are completely optional for workload specialization.
           </p>
         </div>
@@ -355,7 +355,7 @@ export default function AgentsPage() {
           <button
             onClick={fetchAgents}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E7E0D5] bg-white text-[#292524] hover:bg-[#F7F5F0] text-xs font-semibold transition-all shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white text-[#121214] hover:bg-[#F4F5F7] text-xs font-semibold transition-all shadow-xs"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : ''}`} />
             <span>Refresh</span>
@@ -371,7 +371,7 @@ export default function AgentsPage() {
       </div>
 
       {/* Managed AI Prompt Support Banner (Chargeable Professional Assistance) */}
-      <div className="rounded-2xl border border-[#FFD8BF] bg-gradient-to-r from-[#FFF1E6] via-white to-[#FAF7F2] p-4 sm:p-5 shadow-xs">
+      <div className="rounded-2xl border border-[#FED7AA] bg-gradient-to-r from-[#FFF7ED] via-white to-[#F4F5F7] p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -379,14 +379,14 @@ export default function AgentsPage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-[#292524]">
+                <h3 className="text-sm font-bold text-[#121214]">
                   Need Expert Help Crafting Your AI Voice Agent Prompts?
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FF6A00]/10 text-[#FF6A00] border border-[#FF6A00]/25">
                   Managed Support Service
                 </span>
               </div>
-              <p className="text-xs text-[#78716C] mt-1 max-w-2xl">
+              <p className="text-xs text-[#71717A] mt-1 max-w-2xl">
                 Some businesses find it challenging to configure complex conversational prompts, objection handling, or regional Hindi/English voice parameters. Our India Calling engineering team can configure, tune, and test your prompts directly for your organization (Chargeable Support Configuration).
               </p>
             </div>
@@ -396,7 +396,7 @@ export default function AgentsPage() {
               setShowSupportRequestModal(true);
               setSupportRequestedSuccess(false);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold transition-all shrink-0 shadow-xs active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#121214] hover:bg-[#1C1917] text-white text-xs font-bold transition-all shrink-0 shadow-xs active:scale-95"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
             <span>Request Managed Support</span>
@@ -411,12 +411,12 @@ export default function AgentsPage() {
           placeholder="Search Main Agents by name, voice, or Bolna ID..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full sm:max-w-md px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+          className="w-full sm:max-w-md px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
         />
 
         <div className="flex items-center gap-2">
           {/* Status filter pills */}
-          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E7E0D5] text-xs font-semibold">
+          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E5E7EB] text-xs font-semibold">
             {(['ALL', 'SYNCED', 'DRAFT'] as const).map((st) => (
               <button
                 key={st}
@@ -424,7 +424,7 @@ export default function AgentsPage() {
                 className={`px-2.5 py-1 rounded-lg transition-all ${
                   statusFilter === st
                     ? 'bg-[#FF6A00] text-white shadow-xs'
-                    : 'text-[#78716C] hover:text-[#292524]'
+                    : 'text-[#71717A] hover:text-[#121214]'
                 }`}
               >
                 {st === 'ALL' ? 'All' : st === 'SYNCED' ? 'Live / Synced' : 'Draft'}
@@ -433,11 +433,11 @@ export default function AgentsPage() {
           </div>
 
           {/* View mode toggle */}
-          <div className="flex items-center bg-white p-1 rounded-xl border border-[#E7E0D5]">
+          <div className="flex items-center bg-white p-1 rounded-xl border border-[#E5E7EB]">
             <button
               onClick={() => setViewMode('cards')}
               className={`p-1.5 rounded-lg transition-colors ${
-                viewMode === 'cards' ? 'bg-[#F7F5F0] text-[#FF6A00]' : 'text-[#78716C]'
+                viewMode === 'cards' ? 'bg-[#F4F5F7] text-[#FF6A00]' : 'text-[#71717A]'
               }`}
               title="Card View"
             >
@@ -446,7 +446,7 @@ export default function AgentsPage() {
             <button
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-lg transition-colors ${
-                viewMode === 'table' ? 'bg-[#F7F5F0] text-[#FF6A00]' : 'text-[#78716C]'
+                viewMode === 'table' ? 'bg-[#F4F5F7] text-[#FF6A00]' : 'text-[#71717A]'
               }`}
               title="Table View"
             >
@@ -467,15 +467,15 @@ export default function AgentsPage() {
       {loading ? (
         <div className="p-16 flex flex-col items-center justify-center space-y-3">
           <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-xs text-[#78716C]">Loading Main Voice Agents...</p>
+          <p className="text-xs text-[#71717A]">Loading Main Voice Agents...</p>
         </div>
       ) : filteredAgents.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-3 shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-3 shadow-xs">
           <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF6A00] mx-auto flex items-center justify-center">
             <Bot className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-[#292524]">No Main Agents Found</h3>
-          <p className="text-xs text-[#78716C] max-w-sm mx-auto">
+          <h3 className="text-sm font-bold text-[#121214]">No Main Agents Found</h3>
+          <p className="text-xs text-[#71717A] max-w-sm mx-auto">
             {searchQuery
               ? 'No agents matched your search query. Try clearing filters.'
               : 'Create your first autonomous Indian voice calling agent to start handling customer calls.'}
@@ -499,7 +499,7 @@ export default function AgentsPage() {
             return (
               <div
                 key={agent.id}
-                className="bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs hover:border-[#FF6A00]/40 transition-all flex flex-col justify-between"
+                className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs hover:border-[#FF6A00]/40 transition-all flex flex-col justify-between"
               >
                 <div>
                   {/* Card Header */}
@@ -510,12 +510,12 @@ export default function AgentsPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-[#292524] truncate">{agent.name}</h3>
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#F7F5F0] text-stone-600 border border-[#E7E0D5] uppercase font-semibold">
+                          <h3 className="text-sm font-bold text-[#121214] truncate">{agent.name}</h3>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#F4F5F7] text-neutral-600 border border-[#E5E7EB] uppercase font-semibold">
                             Main Agent
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#78716C] truncate mt-0.5">
+                        <div className="text-[11px] text-[#71717A] truncate mt-0.5">
                           {agent.objective || 'Autonomous Voice Interaction'}
                         </div>
                       </div>
@@ -538,22 +538,22 @@ export default function AgentsPage() {
                   </div>
 
                   {/* Badges / Specs */}
-                  <div className="mt-4 grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[11px]">
+                  <div className="mt-4 grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[11px]">
                     <div>
-                      <div className="text-[10px] text-[#78716C]">Language</div>
-                      <div className="font-semibold text-[#292524] truncate mt-0.5">
+                      <div className="text-[10px] text-[#71717A]">Language</div>
+                      <div className="font-semibold text-[#121214] truncate mt-0.5">
                         {agent.primary_language || 'Hindi (hi-IN)'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#78716C]">Voice Engine</div>
-                      <div className="font-semibold text-[#292524] truncate mt-0.5">
+                      <div className="text-[10px] text-[#71717A]">Voice Engine</div>
+                      <div className="font-semibold text-[#121214] truncate mt-0.5">
                         {agent.voice_provider || 'Sarvam / ElevenLabs'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#78716C]">Sub-Agents</div>
-                      <div className="font-semibold text-[#292524] mt-0.5 flex items-center gap-1">
+                      <div className="text-[10px] text-[#71717A]">Sub-Agents</div>
+                      <div className="font-semibold text-[#121214] mt-0.5 flex items-center gap-1">
                         <Users className="w-3 h-3 text-[#FF6A00]" />
                         <span>{subAgents.length} Optional</span>
                       </div>
@@ -562,13 +562,13 @@ export default function AgentsPage() {
 
                   {/* Bolna Agent ID */}
                   {agent.bolna_agent_id && (
-                    <div className="mt-3 flex items-center justify-between px-3 py-1.5 rounded-xl bg-white border border-[#E7E0D5] text-[11px] text-[#78716C]">
+                    <div className="mt-3 flex items-center justify-between px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] text-[11px] text-[#71717A]">
                       <span className="font-mono text-[10px] truncate max-w-[200px]">
                         Bolna ID: {agent.bolna_agent_id}
                       </span>
                       <button
                         onClick={() => copyBolnaId(agent.bolna_agent_id!)}
-                        className="text-stone-400 hover:text-[#292524] transition-colors p-1"
+                        className="text-neutral-400 hover:text-[#121214] transition-colors p-1"
                         title="Copy Bolna ID"
                       >
                         {copiedId === agent.bolna_agent_id ? (
@@ -582,10 +582,10 @@ export default function AgentsPage() {
 
                   {/* Expandable Sub-Agents List */}
                   {subAgents.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-[#E7E0D5]">
+                    <div className="mt-3 pt-3 border-t border-[#E5E7EB]">
                       <button
                         onClick={() => toggleExpand(agent.id)}
-                        className="w-full flex items-center justify-between text-xs font-semibold text-[#78716C] hover:text-[#292524]"
+                        className="w-full flex items-center justify-between text-xs font-semibold text-[#71717A] hover:text-[#121214]"
                       >
                         <span className="flex items-center gap-1.5">
                           <Users className="w-3.5 h-3.5 text-[#FF6A00]" />
@@ -603,15 +603,15 @@ export default function AgentsPage() {
                           {subAgents.map((sub) => (
                             <div
                               key={sub.id}
-                              className="p-2 rounded-lg bg-[#F7F5F0] border border-[#E7E0D5] flex items-center justify-between text-xs"
+                              className="p-2 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between text-xs"
                             >
                               <div>
-                                <div className="font-semibold text-[#292524]">{sub.name}</div>
-                                <div className="text-[10px] text-[#78716C]">
+                                <div className="font-semibold text-[#121214]">{sub.name}</div>
+                                <div className="text-[10px] text-[#71717A]">
                                   Role: {sub.agent_role} • {sub.sync_status}
                                 </div>
                               </div>
-                              <span className="text-[9px] px-2 py-0.5 rounded-full bg-white text-stone-600 border border-[#E7E0D5]">
+                              <span className="text-[9px] px-2 py-0.5 rounded-full bg-white text-neutral-600 border border-[#E5E7EB]">
                                 Child
                               </span>
                             </div>
@@ -623,7 +623,7 @@ export default function AgentsPage() {
                 </div>
 
                 {/* Card Actions */}
-                <div className="mt-5 pt-4 border-t border-[#E7E0D5] flex items-center justify-between gap-2">
+                <div className="mt-5 pt-4 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     {agent.sync_status !== 'SYNCED' && (
                       <button
@@ -639,7 +639,7 @@ export default function AgentsPage() {
 
                     <button
                       onClick={() => handleOpenAddSubAgent(agent)}
-                      className="px-2.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 shadow-xs transition-colors"
+                      className="px-2.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-xs font-semibold text-[#121214] flex items-center gap-1 shadow-xs transition-colors"
                       title="Add optional specialized sub-agent"
                     >
                       <Plus className="w-3 h-3 text-[#FF6A00]" />
@@ -654,7 +654,7 @@ export default function AgentsPage() {
                         setTestCallError(null);
                         setTestModalOpen(true);
                       }}
-                      className="px-2.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#292524] flex items-center gap-1 shadow-xs transition-colors"
+                      className="px-2.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-xs font-semibold text-[#121214] flex items-center gap-1 shadow-xs transition-colors"
                     >
                       <PhoneCall className="w-3 h-3 text-[#FF6A00]" />
                       <span>Test Call</span>
@@ -664,14 +664,14 @@ export default function AgentsPage() {
                   <div className="flex items-center gap-1">
                     <Link
                       href={`/dashboard/agents/${agent.id}`}
-                      className="p-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524] transition-colors"
+                      className="p-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#121214] transition-colors"
                       title="Open Bolna-Inspired Agent Studio"
                     >
                       <Edit className="w-3.5 h-3.5" />
                     </Link>
                     <button
                       onClick={() => handleDeleteAgent(agent.id, agent.name)}
-                      className="p-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors"
+                      className="p-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-rose-50 text-neutral-400 hover:text-rose-600 transition-colors"
                       title="Delete Agent"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -684,10 +684,10 @@ export default function AgentsPage() {
         </div>
       ) : (
         /* TABLE VIEW */
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px] tracking-wider">
+              <thead className="bg-[#F4F5F7] border-b border-[#E5E7EB] text-[#71717A] uppercase font-semibold text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Agent Name</th>
                   <th className="py-3 px-4">Type</th>
@@ -697,28 +697,28 @@ export default function AgentsPage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E0D5]">
+              <tbody className="divide-y divide-[#E5E7EB]">
                 {filteredAgents.map((agent) => {
                   const subAgents = subAgentsMap[agent.id] || [];
                   return (
-                    <tr key={agent.id} className="hover:bg-[#F7F5F0]/50 transition-colors">
+                    <tr key={agent.id} className="hover:bg-[#F4F5F7]/50 transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#292524]">{agent.name}</div>
-                        <div className="text-[10px] text-[#78716C] font-mono">
+                        <div className="font-semibold text-[#121214]">{agent.name}</div>
+                        <div className="text-[10px] text-[#71717A] font-mono">
                           {agent.bolna_agent_id || 'ID Pending Sync'}
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[10px] font-semibold text-[#292524] uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-[#F4F5F7] border border-[#E5E7EB] text-[10px] font-semibold text-[#121214] uppercase">
                           Main Agent
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-[#78716C]">
+                      <td className="py-3 px-4 text-[#71717A]">
                         <div>{agent.primary_language || 'Hindi (hi-IN)'}</div>
                         <div className="text-[10px]">{agent.voice_provider}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="text-[11px] font-medium text-[#292524]">
+                        <span className="text-[11px] font-medium text-[#121214]">
                           {subAgents.length} Sub-Agents
                         </span>
                       </td>
@@ -739,19 +739,19 @@ export default function AgentsPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => handleOpenAddSubAgent(agent)}
-                            className="px-2 py-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524] text-[11px] font-semibold"
+                            className="px-2 py-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#121214] text-[11px] font-semibold"
                           >
                             + Sub-Agent
                           </button>
                           <Link
                             href={`/dashboard/agents/${agent.id}`}
-                            className="p-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#292524]"
+                            className="p-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#121214]"
                           >
                             <Edit className="w-3.5 h-3.5" />
                           </Link>
                           <button
                             onClick={() => handleDeleteAgent(agent.id, agent.name)}
-                            className="p-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-rose-50 text-stone-400 hover:text-rose-600"
+                            className="p-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-rose-50 text-neutral-400 hover:text-rose-600"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -767,17 +767,17 @@ export default function AgentsPage() {
       )}
 
       {/* SECTION: WORKLOAD CALL DISTRIBUTION (MULTI-AGENT SAFETY & WORKLOAD SLICING) */}
-      <div className="bg-white rounded-2xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E7E0D5] pb-4">
+      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E7EB] pb-4">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-[#FF6A00] flex items-center justify-center">
               <Scale className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#292524]">
+              <h3 className="text-sm font-bold text-[#121214]">
                 Multi-Agent Workload Call Distribution Calculator
               </h3>
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#71717A]">
                 Configure work assignment across Main Agents and eligible Sub-Agents for upcoming campaigns.
               </p>
             </div>
@@ -788,12 +788,12 @@ export default function AgentsPage() {
         </div>
 
         {/* Informative Rule Callout */}
-        <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs text-[#292524] space-y-1.5 leading-relaxed">
+        <div className="p-3.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-xs text-[#121214] space-y-1.5 leading-relaxed">
           <div className="flex items-center gap-2 font-bold text-[#FF6A00]">
             <ShieldCheck className="w-4 h-4" />
             <span>Pricing &amp; Queue Safety Rule</span>
           </div>
-          <p className="text-[#78716C]">
+          <p className="text-[#71717A]">
             Billing is strictly based on actual billable call usage. Splitting 10 eligible calls across 2 agents assigns 5 calls to each agent, resulting in <strong>exactly 10 billable calls</strong> (never 20).
             The queue strictly enforces provider concurrency limits, organization safety limits, and duplicate dispatch protection.
           </p>
@@ -803,7 +803,7 @@ export default function AgentsPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
           {/* Slices Input */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-[#292524]">
+            <label className="block text-xs font-semibold text-[#121214]">
               Total Eligible Calls to Distribute
             </label>
             <input
@@ -812,17 +812,17 @@ export default function AgentsPage() {
               max={10000}
               value={distSimTotalCalls}
               onChange={(e) => setDistSimTotalCalls(Math.max(1, parseInt(e.target.value) || 1))}
-              className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+              className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
             />
-            <span className="text-[10px] text-[#78716C]">Example workload slicing</span>
+            <span className="text-[10px] text-[#71717A]">Example workload slicing</span>
           </div>
 
           {/* Agent Selection Multi */}
           <div className="space-y-2 md:col-span-2">
-            <label className="block text-xs font-semibold text-[#292524]">
+            <label className="block text-xs font-semibold text-[#121214]">
               Select Main / Sub-Agents for Workload ({distSimSelectedAgents.length} Selected)
             </label>
-            <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto p-2 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5]">
+            <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto p-2 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB]">
               {agents.map((ag) => {
                 const isSelected = distSimSelectedAgents.includes(ag.id);
                 return (
@@ -839,7 +839,7 @@ export default function AgentsPage() {
                     className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all ${
                       isSelected
                         ? 'bg-[#FF6A00] text-white shadow-xs font-semibold'
-                        : 'bg-white border border-[#E7E0D5] text-[#292524] hover:border-orange-300'
+                        : 'bg-white border border-[#E5E7EB] text-[#121214] hover:border-orange-300'
                     }`}
                   >
                     {ag.name}
@@ -865,11 +865,11 @@ export default function AgentsPage() {
 
                 return (
                   <div key={agId} className="p-2.5 rounded-lg bg-white border border-emerald-200 shadow-xs">
-                    <div className="font-bold text-[#292524] truncate">{ag?.name || 'Agent'}</div>
+                    <div className="font-bold text-[#121214] truncate">{ag?.name || 'Agent'}</div>
                     <div className="text-[11px] text-[#FF6A00] font-semibold mt-1">
                       {assigned} Assigned Calls
                     </div>
-                    <div className="text-[10px] text-[#78716C]">
+                    <div className="text-[10px] text-[#71717A]">
                       {((assigned / distSimTotalCalls) * 100).toFixed(0)}% of workload
                     </div>
                   </div>
@@ -882,23 +882,23 @@ export default function AgentsPage() {
 
       {/* MODAL: ADD OPTIONAL SUB-AGENT */}
       {subAgentModalOpen && targetMainAgent && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center">
                   <Users className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#292524]">Add Optional Sub-Agent</h3>
-                  <p className="text-[11px] text-[#78716C]">
-                    Parent: <span className="font-semibold text-[#292524]">{targetMainAgent.name}</span>
+                  <h3 className="text-sm font-bold text-[#121214]">Add Optional Sub-Agent</h3>
+                  <p className="text-[11px] text-[#71717A]">
+                    Parent: <span className="font-semibold text-[#121214]">{targetMainAgent.name}</span>
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setSubAgentModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500 transition-colors"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -906,23 +906,23 @@ export default function AgentsPage() {
 
             <form onSubmit={handleCreateSubAgent} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">Sub-Agent Name *</label>
+                <label className="block font-semibold text-[#121214] mb-1.5">Sub-Agent Name *</label>
                 <input
                   type="text"
                   required
                   value={subAgentForm.name}
                   onChange={(e) => setSubAgentForm((prev) => ({ ...prev, name: e.target.value }))}
                   placeholder="e.g. Real Estate - Hindi Inbound Specialist"
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">Specialist Role</label>
+                <label className="block font-semibold text-[#121214] mb-1.5">Specialist Role</label>
                 <select
                   value={subAgentForm.agentRole}
                   onChange={(e) => setSubAgentForm((prev) => ({ ...prev, agentRole: e.target.value }))}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <option value="SPECIALIST">Domain Specialist</option>
                   <option value="FOLLOW_UP">Follow-Up / Reschedule</option>
@@ -932,18 +932,18 @@ export default function AgentsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">Role Description</label>
+                <label className="block font-semibold text-[#121214] mb-1.5">Role Description</label>
                 <input
                   type="text"
                   value={subAgentForm.description}
                   onChange={(e) => setSubAgentForm((prev) => ({ ...prev, description: e.target.value }))}
                   placeholder="Specific role or handoff duty"
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">
+                <label className="block font-semibold text-[#121214] mb-1.5">
                   Custom Specialized Prompt Override (Optional)
                 </label>
                 <textarea
@@ -951,9 +951,9 @@ export default function AgentsPage() {
                   value={subAgentForm.customPrompt}
                   onChange={(e) => setSubAgentForm((prev) => ({ ...prev, customPrompt: e.target.value }))}
                   placeholder="Leave empty to inherit the Parent Agent's Master Prompt..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
-                <span className="text-[10px] text-[#78716C]">
+                <span className="text-[10px] text-[#71717A]">
                   Voice provider, Indic language, and Bolna runner are inherited from the parent.
                 </span>
               </div>
@@ -962,7 +962,7 @@ export default function AgentsPage() {
                 <button
                   type="button"
                   onClick={() => setSubAgentModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 font-semibold text-[#292524]"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 font-semibold text-[#121214]"
                 >
                   Cancel
                 </button>
@@ -982,21 +982,21 @@ export default function AgentsPage() {
 
       {/* MODAL: TEST CALL */}
       {testModalOpen && selectedAgent && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center">
                   <PhoneCall className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#292524]">Initiate Test Voice Call</h3>
-                  <p className="text-[11px] text-[#78716C]">{selectedAgent.name}</p>
+                  <h3 className="text-sm font-bold text-[#121214]">Initiate Test Voice Call</h3>
+                  <p className="text-[11px] text-[#71717A]">{selectedAgent.name}</p>
                 </div>
               </div>
               <button
                 onClick={() => setTestModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500 transition-colors"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1022,7 +1022,7 @@ export default function AgentsPage() {
               )}
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1.5">
+                <label className="block font-semibold text-[#121214] mb-1.5">
                   Recipient Phone Number
                 </label>
                 <IndiaPhoneInput
@@ -1061,7 +1061,7 @@ export default function AgentsPage() {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>Call Queued Successfully</span>
                   </div>
-                  <div className="font-mono text-[10px] text-stone-600">
+                  <div className="font-mono text-[10px] text-neutral-600">
                     Execution ID: {testCallResult.callRecordId || testCallResult.executionId || 'Dispatched'}
                   </div>
                 </div>
@@ -1071,7 +1071,7 @@ export default function AgentsPage() {
                 <button
                   type="button"
                   onClick={() => setTestModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 font-semibold text-[#292524]"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 font-semibold text-[#121214]"
                 >
                   Close
                 </button>
@@ -1091,25 +1091,25 @@ export default function AgentsPage() {
 
       {/* Managed Support Request Modal */}
       {showSupportRequestModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-[#E7E0D5] shadow-2xl overflow-hidden p-6 text-xs text-[#292524] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="relative w-full max-w-lg rounded-2xl bg-white border border-[#E5E7EB] shadow-2xl overflow-hidden p-6 text-xs text-[#121214] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FFF1E6] text-[#FF6A00] flex items-center justify-center border border-[#FFD8BF]">
+                <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] text-[#FF6A00] flex items-center justify-center border border-[#FED7AA]">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#292524]">
+                  <h3 className="text-sm font-bold text-[#121214]">
                     Managed AI Prompt Support
                   </h3>
-                  <span className="text-[10px] text-[#78716C]">
+                  <span className="text-[10px] text-[#71717A]">
                     Professional Agent Configuration Service
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setShowSupportRequestModal(false)}
-                className="p-1 rounded-lg text-stone-400 hover:bg-[#F7F5F0] hover:text-[#292524]"
+                className="p-1 rounded-lg text-neutral-400 hover:bg-[#F4F5F7] hover:text-[#121214]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1119,7 +1119,7 @@ export default function AgentsPage() {
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
                 <h4 className="font-bold text-emerald-800 text-sm">Support Request Received!</h4>
-                <p className="text-[#78716C] text-xs">
+                <p className="text-[#71717A] text-xs">
                   Our platform engineering team has been notified. We will inspect your agent configuration and fine-tune your prompts directly in your organization console.
                 </p>
                 <button
@@ -1131,14 +1131,14 @@ export default function AgentsPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] p-3.5 space-y-2">
+                <div className="rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#292524]">What is included:</span>
-                    <span className="font-bold text-[#FF6A00] bg-[#FFF1E6] px-2 py-0.5 rounded-full border border-[#FFD8BF]">
+                    <span className="font-bold text-[#121214]">What is included:</span>
+                    <span className="font-bold text-[#FF6A00] bg-[#FFF7ED] px-2 py-0.5 rounded-full border border-[#FED7AA]">
                       ₹1,500 / configuration session
                     </span>
                   </div>
-                  <ul className="space-y-1 text-[#78716C] text-[11px] list-disc pl-4">
+                  <ul className="space-y-1 text-[#71717A] text-[11px] list-disc pl-4">
                     <li>Custom conversational prompt engineering for your industry</li>
                     <li>Hindi, Hinglish, or English natural vocabulary &amp; objection handling</li>
                     <li>First greeting and call flow tuning</li>
@@ -1155,15 +1155,15 @@ export default function AgentsPage() {
                     placeholder="e.g. Inbound property enquiries, course admissions, appointment booking"
                     value={supportUseCase}
                     onChange={(e) => setSupportUseCase(e.target.value)}
-                    className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E7E0D5]">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
                   <button
                     type="button"
                     onClick={() => setShowSupportRequestModal(false)}
-                    className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] hover:bg-stone-200 font-semibold text-[#57534E]"
+                    className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] hover:bg-neutral-200 font-semibold text-[#52525B]"
                   >
                     Cancel
                   </button>

@@ -117,7 +117,6 @@ export async function GET(
     <div>
       <div class="logo"><span style="color: #FF6A00;">IndiaCalling</span><span style="color: #00C853;">.ai</span></div>
       <div style="color: #6b7280; font-size: 11px;">Enterprise AI Voice & Telephony Platform</div>
-      <div style="margin-top: 4px; font-size: 11px;">GSTIN: 29AABCU9603R1ZM</div>
       <div style="font-size: 11px;">Bengaluru, Karnataka, India</div>
     </div>
     <div style="text-align: right;">

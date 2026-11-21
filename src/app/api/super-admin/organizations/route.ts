@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       industry,
       adminEmail,
       adminFullName,
-      telephonyRatePerMin: telephonyRatePerMin ? parseFloat(telephonyRatePerMin) : 3.50,
+      telephonyRatePerMin: telephonyRatePerMin ? parseFloat(telephonyRatePerMin) : 5.00,
       creditLimitInr: creditLimitInr ? parseFloat(creditLimitInr) : 25000,
       actorUserId: session.userId,
     });

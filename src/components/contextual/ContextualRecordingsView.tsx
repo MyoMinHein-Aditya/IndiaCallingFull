@@ -103,19 +103,19 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
       {/* Search Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="relative w-full max-w-xs">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
             placeholder="Search recordings by phone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
           />
         </div>
 
         <button
           onClick={fetchRecordings}
-          className="p-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 text-stone-500"
+          className="p-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-neutral-500"
           title="Refresh Recordings"
         >
           <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -123,30 +123,30 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
       </div>
 
       {loading ? (
-        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#78716C]">
+        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#71717A]">
           <RotateCw className="w-6 h-6 animate-spin text-[#FF6A00]" />
           <span>Loading recordings &amp; transcripts...</span>
         </div>
       ) : filteredRecordings.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-2">
-          <Volume2 className="w-8 h-8 text-stone-300 mx-auto" />
-          <div className="text-xs font-semibold text-[#292524]">No audio recordings available yet</div>
-          <p className="text-[11px] text-[#78716C]">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-2">
+          <Volume2 className="w-8 h-8 text-neutral-300 mx-auto" />
+          <div className="text-xs font-semibold text-[#121214]">No audio recordings available yet</div>
+          <p className="text-[11px] text-[#71717A]">
             Audio recordings captured by Bolna telephony for this {agentId ? 'agent' : 'campaign'} will be available here with speaker turns.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Audio Player and Selected Call Panel */}
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs space-y-4">
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs space-y-4">
             {selectedCall ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-bold text-[#292524]">
+                    <h3 className="text-sm font-bold text-[#121214]">
                       {selectedCall.recipient_phone}
                     </h3>
-                    <p className="text-[11px] text-[#78716C]">
+                    <p className="text-[11px] text-[#71717A]">
                       {new Date(selectedCall.start_time).toLocaleString()} • Duration: {selectedCall.duration_seconds}s
                     </p>
                   </div>
@@ -159,7 +159,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                 </div>
 
                 {/* Audio Element & Controls */}
-                <div className="p-4 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-3">
+                <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
                   <audio
                     ref={audioRef}
                     onEnded={() => setCurrentlyPlayingId(null)}
@@ -169,7 +169,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                   />
 
                   <div className="flex items-center justify-between text-xs pt-1">
-                    <div className="flex items-center gap-1.5 font-semibold text-[#78716C]">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#71717A]">
                       <span className="text-[10px] uppercase">Speed:</span>
                       {[1.0, 1.25, 1.5].map((spd) => (
                         <button
@@ -178,7 +178,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                           className={`px-2 py-0.5 rounded-md text-[10px] transition-colors ${
                             playbackSpeed === spd
                               ? 'bg-[#FF6A00] text-white'
-                              : 'bg-white border border-[#E7E0D5] text-[#292524]'
+                              : 'bg-white border border-[#E5E7EB] text-[#121214]'
                           }`}
                         >
                           {spd}x
@@ -206,49 +206,49 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                       <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                       <span>AI Call Executive Summary</span>
                     </div>
-                    <p className="text-stone-700 leading-relaxed">{selectedCall.summary}</p>
+                    <p className="text-neutral-700 leading-relaxed">{selectedCall.summary}</p>
                   </div>
                 )}
 
                 {/* Dialogue Transcript */}
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#292524]">Conversation Dialogue</div>
-                  <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] max-h-[300px] overflow-y-auto space-y-2.5 text-xs">
+                  <div className="text-xs font-semibold text-[#121214]">Conversation Dialogue</div>
+                  <div className="p-3.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] max-h-[300px] overflow-y-auto space-y-2.5 text-xs">
                     {selectedCall.transcript_text ? (
-                      <p className="whitespace-pre-wrap leading-relaxed text-[#292524]">
+                      <p className="whitespace-pre-wrap leading-relaxed text-[#121214]">
                         {selectedCall.transcript_text}
                       </p>
                     ) : (
-                      <p className="text-stone-500 italic">No transcript turns captured.</p>
+                      <p className="text-neutral-500 italic">No transcript turns captured.</p>
                     )}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="p-12 text-center text-xs text-[#78716C]">
+              <div className="p-12 text-center text-xs text-[#71717A]">
                 Select a recording from the list to preview
               </div>
             )}
           </div>
 
           {/* Recordings List */}
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs flex flex-col">
-            <div className="p-3 bg-[#F7F5F0] border-b border-[#E7E0D5] text-[10px] uppercase font-semibold text-[#78716C]">
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-xs flex flex-col">
+            <div className="p-3 bg-[#F4F5F7] border-b border-[#E5E7EB] text-[10px] uppercase font-semibold text-[#71717A]">
               Call Recordings ({filteredRecordings.length})
             </div>
 
-            <div className="divide-y divide-[#E7E0D5] max-h-[500px] overflow-y-auto">
+            <div className="divide-y divide-[#E5E7EB] max-h-[500px] overflow-y-auto">
               {filteredRecordings.map((rec) => (
                 <div
                   key={rec.id}
                   onClick={() => setSelectedCall(rec)}
                   className={`p-3 text-xs cursor-pointer transition-colors flex items-center justify-between ${
-                    selectedCall?.id === rec.id ? 'bg-orange-50/70' : 'hover:bg-[#F7F5F0]/60'
+                    selectedCall?.id === rec.id ? 'bg-orange-50/70' : 'hover:bg-[#F4F5F7]/60'
                   }`}
                 >
                   <div className="space-y-0.5">
-                    <div className="font-semibold text-[#292524]">{rec.recipient_phone}</div>
-                    <div className="text-[10px] text-[#78716C]">
+                    <div className="font-semibold text-[#121214]">{rec.recipient_phone}</div>
+                    <div className="text-[10px] text-[#71717A]">
                       {new Date(rec.start_time).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} • {rec.duration_seconds}s
                     </div>
                   </div>
@@ -261,7 +261,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                     className={`p-2 rounded-xl transition-colors ${
                       currentlyPlayingId === rec.id
                         ? 'bg-[#FF6A00] text-white shadow-xs'
-                        : 'border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#FF6A00]'
+                        : 'border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#FF6A00]'
                     }`}
                   >
                     {currentlyPlayingId === rec.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}

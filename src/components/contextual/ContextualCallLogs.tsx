@@ -106,7 +106,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
         );
       default:
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-stone-50 text-stone-600 border border-stone-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-neutral-50 text-neutral-600 border border-neutral-200">
             {qual || 'UNQUALIFIED'}
           </span>
         );
@@ -123,17 +123,17 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
       {/* Search and Filters Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative w-full sm:max-w-xs">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
             placeholder="Search phone or summary..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
           />
         </div>
 
-        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E7E0D5] text-xs font-semibold overflow-x-auto">
+        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E5E7EB] text-xs font-semibold overflow-x-auto">
           {['ALL', 'COMPLETED', 'BUSY', 'NO_ANSWER', 'FAILED'].map((st) => (
             <button
               key={st}
@@ -141,7 +141,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
               className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap ${
                 statusFilter === st
                   ? 'bg-[#FF6A00] text-white shadow-xs'
-                  : 'text-[#78716C] hover:text-[#292524]'
+                  : 'text-[#71717A] hover:text-[#121214]'
               }`}
             >
               {st}
@@ -149,7 +149,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
           ))}
           <button
             onClick={fetchCalls}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-700 ml-1"
+            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 ml-1"
             title="Refresh Calls"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -159,23 +159,23 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
 
       {/* Calls Table */}
       {loading ? (
-        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#78716C]">
+        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#71717A]">
           <RotateCw className="w-6 h-6 animate-spin text-[#FF6A00]" />
           <span>Loading call logs...</span>
         </div>
       ) : calls.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-2">
-          <PhoneCall className="w-8 h-8 text-stone-300 mx-auto" />
-          <div className="text-xs font-semibold text-[#292524]">No call records found</div>
-          <p className="text-[11px] text-[#78716C]">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-2">
+          <PhoneCall className="w-8 h-8 text-neutral-300 mx-auto" />
+          <div className="text-xs font-semibold text-[#121214]">No call records found</div>
+          <p className="text-[11px] text-[#71717A]">
             Calls initiated by this {agentId ? 'agent' : 'campaign'} will appear here with recording links and qualification tags.
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px]">
+              <thead className="bg-[#F4F5F7] border-b border-[#E5E7EB] text-[#71717A] uppercase font-semibold text-[10px]">
                 <tr>
                   <th className="py-2.5 px-3.5">Time</th>
                   <th className="py-2.5 px-3.5">Recipient</th>
@@ -186,10 +186,10 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
                   <th className="py-2.5 px-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E0D5]">
+              <tbody className="divide-y divide-[#E5E7EB]">
                 {calls.map((call) => (
-                  <tr key={call.id} className="hover:bg-[#F7F5F0]/50 transition-colors">
-                    <td className="py-2.5 px-3.5 text-[#78716C] whitespace-nowrap">
+                  <tr key={call.id} className="hover:bg-[#F4F5F7]/50 transition-colors">
+                    <td className="py-2.5 px-3.5 text-[#71717A] whitespace-nowrap">
                       {new Date(call.start_time).toLocaleDateString([], {
                         month: 'short',
                         day: 'numeric',
@@ -197,7 +197,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
                         minute: '2-digit',
                       })}
                     </td>
-                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#292524] font-medium">
+                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#121214] font-medium">
                       {call.maskedPhone || maskPhone(call.recipient_phone)}
                     </td>
                     <td className="py-2.5 px-3.5">
@@ -213,10 +213,10 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
                         {call.status}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3.5 text-[#292524]">
+                    <td className="py-2.5 px-3.5 text-[#121214]">
                       {call.duration_seconds}s
                     </td>
-                    <td className="py-2.5 px-3.5 font-medium text-[#292524]">
+                    <td className="py-2.5 px-3.5 font-medium text-[#121214]">
                       ₹{Number(call.billable_amount_inr || 0).toFixed(2)}
                     </td>
                     <td className="py-2.5 px-3.5">
@@ -227,7 +227,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
                         {call.recording_url && (
                           <button
                             onClick={() => setActiveAudioCall(call)}
-                            className="p-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#FF6A00]"
+                            className="p-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#FF6A00]"
                             title="Play Audio Recording"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
@@ -235,7 +235,7 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
                         )}
                         <button
                           onClick={() => setActiveTranscriptCall(call)}
-                          className="px-2 py-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[11px] font-semibold text-[#292524] flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[11px] font-semibold text-[#121214] flex items-center gap-1"
                         >
                           <FileText className="w-3 h-3 text-[#FF6A00]" />
                           <span>Transcript</span>
@@ -252,21 +252,21 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
 
       {/* Transcript Modal */}
       {activeTranscriptCall && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between shrink-0">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-[#FF6A00]" />
                 <div>
-                  <h3 className="text-sm font-bold text-[#292524]">Call Transcript &amp; Summary</h3>
-                  <p className="text-[11px] text-[#78716C]">
+                  <h3 className="text-sm font-bold text-[#121214]">Call Transcript &amp; Summary</h3>
+                  <p className="text-[11px] text-[#71717A]">
                     {activeTranscriptCall.recipient_phone} • {activeTranscriptCall.duration_seconds}s
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setActiveTranscriptCall(null)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -276,18 +276,18 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
               {activeTranscriptCall.summary && (
                 <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
                   <div className="font-semibold text-amber-800 text-[11px]">AI Call Summary</div>
-                  <p className="text-stone-700 leading-relaxed">{activeTranscriptCall.summary}</p>
+                  <p className="text-neutral-700 leading-relaxed">{activeTranscriptCall.summary}</p>
                 </div>
               )}
 
               <div className="space-y-2">
-                <div className="font-semibold text-[#292524] text-xs">Full Dialogue</div>
+                <div className="font-semibold text-[#121214] text-xs">Full Dialogue</div>
                 {activeTranscriptCall.transcript_text ? (
-                  <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] font-sans leading-relaxed text-[#292524] whitespace-pre-wrap">
+                  <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] font-sans leading-relaxed text-[#121214] whitespace-pre-wrap">
                     {activeTranscriptCall.transcript_text}
                   </div>
                 ) : (
-                  <p className="text-[#78716C] italic">No dialogue text captured for this call.</p>
+                  <p className="text-[#71717A] italic">No dialogue text captured for this call.</p>
                 )}
               </div>
             </div>
@@ -297,16 +297,16 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
 
       {/* Audio Playback Drawer */}
       {activeAudioCall && (
-        <div className="p-3 bg-white border border-[#E7E0D5] rounded-2xl shadow-sm flex items-center justify-between gap-4">
+        <div className="p-3 bg-white border border-[#E5E7EB] rounded-2xl shadow-sm flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs">
             <Volume2 className="w-4 h-4 text-[#FF6A00]" />
-            <span className="font-semibold text-[#292524]">Playing Call Recording:</span>
-            <span className="font-mono text-[11px] text-[#78716C]">{activeAudioCall.recipient_phone}</span>
+            <span className="font-semibold text-[#121214]">Playing Call Recording:</span>
+            <span className="font-mono text-[11px] text-[#71717A]">{activeAudioCall.recipient_phone}</span>
           </div>
           <audio controls autoPlay src={activeAudioCall.recording_url || undefined} className="h-8 max-w-xs" />
           <button
             onClick={() => setActiveAudioCall(null)}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-600"
+            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-600"
           >
             <X className="w-4 h-4" />
           </button>

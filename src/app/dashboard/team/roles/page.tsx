@@ -101,8 +101,8 @@ export default function RolesPage() {
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
       {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-stone-500">
-        <Link href="/dashboard/team" className="hover:text-stone-900 flex items-center gap-1 transition-colors">
+      <div className="flex items-center gap-2 text-xs text-neutral-500">
+        <Link href="/dashboard/team" className="hover:text-neutral-900 flex items-center gap-1 transition-colors">
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Team
         </Link>
@@ -110,12 +110,12 @@ export default function RolesPage() {
         <span className="text-zinc-200">Roles & Permissions</span>
       </div>
 
-      <div className="border-b border-[#EBE6DC] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
+      <div className="border-b border-[#E5E7EB] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
           <ShieldCheck className="w-6 h-6 text-purple-400" />
           Role-Based Access Control (RBAC) Matrix
         </h1>
-        <p className="text-sm text-stone-500 mt-1">
+        <p className="text-sm text-neutral-500 mt-1">
           Cryptographically enforced permissions matrix across the 5 organizational tenant roles.
         </p>
       </div>
@@ -125,16 +125,16 @@ export default function RolesPage() {
         {roles.map((r) => (
           <div
             key={r.key}
-            className="p-4 rounded-xl border border-[#EBE6DC] bg-white shadow-sm flex flex-col justify-between"
+            className="p-4 rounded-xl border border-[#E5E7EB] bg-white shadow-sm flex flex-col justify-between"
           >
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900 mb-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-900 mb-1">
                 {r.isLeader && <Crown className="w-3.5 h-3.5 text-amber-400" />}
                 {r.title}
               </div>
-              <p className="text-[11px] text-stone-500 leading-snug">{r.desc}</p>
+              <p className="text-[11px] text-neutral-500 leading-snug">{r.desc}</p>
             </div>
-            <div className="mt-3 text-[10px] font-mono text-stone-400 uppercase">
+            <div className="mt-3 text-[10px] font-mono text-neutral-400 uppercase">
               {r.key.replace('ORGANIZATION_', '')}
             </div>
           </div>
@@ -144,14 +144,14 @@ export default function RolesPage() {
       {/* Permissions Matrix Table */}
       <div className="space-y-6 pt-4">
         {permissionCategories.map((cat, idx) => (
-          <div key={idx} className="border border-[#EBE6DC] rounded-xl overflow-hidden bg-white shadow-sm">
-            <div className="bg-[#FAF7F2]/90 px-4 py-2.5 border-b border-[#EBE6DC] font-semibold text-xs text-stone-900 flex items-center gap-2">
+          <div key={idx} className="border border-[#E5E7EB] rounded-xl overflow-hidden bg-white shadow-sm">
+            <div className="bg-[#F4F5F7]/90 px-4 py-2.5 border-b border-[#E5E7EB] font-semibold text-xs text-neutral-900 flex items-center gap-2">
               <Key className="w-3.5 h-3.5 text-brand" />
               {cat.category}
             </div>
 
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#FAF7F2] text-stone-600 border-b border-[#EBE6DC] text-[10px] uppercase font-semibold">
+              <thead className="bg-[#F4F5F7] text-neutral-600 border-b border-[#E5E7EB] text-[10px] uppercase font-semibold">
                 <tr>
                   <th className="py-2.5 px-4 w-1/3">Permission</th>
                   {roles.map((r) => (
@@ -163,10 +163,10 @@ export default function RolesPage() {
               </thead>
               <tbody className="divide-y divide-zinc-800/60">
                 {cat.permissions.map((perm) => (
-                  <tr key={perm.code} className="hover:bg-stone-100/20 text-stone-700">
-                    <td className="py-2.5 px-4 font-medium text-stone-900">
+                  <tr key={perm.code} className="hover:bg-neutral-100/20 text-neutral-700">
+                    <td className="py-2.5 px-4 font-medium text-neutral-900">
                       <div>{perm.label}</div>
-                      <span className="text-[10px] font-mono text-stone-400">{perm.code}</span>
+                      <span className="text-[10px] font-mono text-neutral-400">{perm.code}</span>
                     </td>
                     {roles.map((r) => {
                       const rolePerms = ROLE_PERMISSIONS[r.key] as readonly string[];
@@ -178,7 +178,7 @@ export default function RolesPage() {
                               <Check className="w-3.5 h-3.5" />
                             </span>
                           ) : (
-                            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#FAF7F2] text-zinc-600">
+                            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#F4F5F7] text-zinc-600">
                               <XIcon className="w-3 h-3" />
                             </span>
                           )}

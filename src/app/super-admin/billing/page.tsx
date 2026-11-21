@@ -395,34 +395,34 @@ export default function SuperAdminBillingPage() {
 
   if (loading) {
     return (
-      <div className="flex h-96 items-center justify-center bg-[#FAF7F2]">
+      <div className="flex h-96 items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-xs text-[#78716C]">Loading Verified Database Invoices & Receivables...</p>
+          <p className="text-xs text-neutral-400">Loading Verified Database Invoices & Receivables...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto text-[#292524] pb-10">
+    <div className="space-y-6 max-w-7xl mx-auto text-slate-900 pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E7E0D5] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-5">
         <div>
-          <h2 className="text-xl font-bold text-[#292524] tracking-tight flex items-center gap-2">
+          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             Platform Billing & Invoices
             <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               Database Connected
             </span>
           </h2>
-          <p className="text-xs text-[#78716C] mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Canonical multi-tenant accounts receivable, verified GST tax invoices, and live payment settlements from PostgreSQL.
           </p>
         </div>
         <div className="flex items-center gap-3 self-start sm:self-auto">
           <button
             onClick={openCreateInvoiceModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-4 py-2 text-xs font-bold text-white shadow-md shadow-[#FF6A00]/20 transition-all active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-4 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Generate Platform Invoice
@@ -430,7 +430,7 @@ export default function SuperAdminBillingPage() {
           <button
             onClick={loadBilling}
             disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-[#F7F5F0] px-3.5 py-2 text-xs font-semibold text-[#292524] border border-[#E7E0D5] shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-[#FF6A00] ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
@@ -446,15 +446,15 @@ export default function SuperAdminBillingPage() {
             : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
           <span>{notification.message}</span>
-          <button onClick={() => setNotification(null)} className="text-stone-400 hover:text-stone-700 cursor-pointer">
+          <button onClick={() => setNotification(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-800 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-rose-500 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -462,61 +462,61 @@ export default function SuperAdminBillingPage() {
       {/* 4 Summary Cards (100% Dynamic from Database) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Invoiced */}
-        <div className="rounded-2xl border border-[#E7E0D5] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-[#78716C]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
+          <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Total Invoiced</span>
-            <div className="w-8 h-8 rounded-lg bg-[#FFF1E6] flex items-center justify-center text-[#FF6A00]">
+            <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#FF6A00] border border-orange-200/60">
               <FileText className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-[#292524]">
+          <p className="mt-3 text-2xl font-bold text-slate-900">
             ₹{data?.summary.totalBilledInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">
+          <p className="mt-1 text-xs text-slate-500">
             {data?.summary.invoicesCount || 0} canonical invoice{data?.summary.invoicesCount === 1 ? '' : 's'} issued
           </p>
         </div>
 
         {/* Total Collected */}
-        <div className="rounded-2xl border border-[#E7E0D5] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-[#78716C]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
+          <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Total Collected</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-200/60">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-emerald-700">
+          <p className="mt-3 text-2xl font-bold text-emerald-600">
             ₹{data?.summary.totalCollectedInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">Verified bank payments & UTRs</p>
+          <p className="mt-1 text-xs text-slate-500">Verified bank payments & UTRs</p>
         </div>
 
         {/* Outstanding Balance */}
-        <div className="rounded-2xl border border-[#E7E0D5] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-[#78716C]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
+          <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Outstanding Balance</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-200/60">
               <AlertTriangle className="h-4 w-4" />
             </div>
           </div>
           <p className="mt-3 text-2xl font-bold text-[#FF6A00]">
             ₹{data?.summary.totalOutstandingInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">Unsettled receivables pending</p>
+          <p className="mt-1 text-xs text-slate-500">Unsettled receivables pending</p>
         </div>
 
         {/* Net Unbilled Usage */}
-        <div className="rounded-2xl border border-[#E7E0D5] bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-[#78716C]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
+          <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Net Unbilled Usage</span>
-            <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600">
+            <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-200/60">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-sky-700">
+          <p className="mt-3 text-2xl font-bold text-sky-600">
             ₹{data?.summary.unbilledUsageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#78716C]">Uninvoiced call minutes in flight</p>
+          <p className="mt-1 text-xs text-slate-500">Uninvoiced call minutes in flight</p>
         </div>
       </div>
 
@@ -524,14 +524,14 @@ export default function SuperAdminBillingPage() {
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#78716C]" />
+          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             placeholder="Search by invoice number or organization name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && loadBilling()}
-            className="w-full rounded-xl border border-[#E7E0D5] bg-white pl-10 pr-4 py-2 text-xs text-[#292524] placeholder-stone-400 focus:border-[#FF6A00] focus:outline-none transition-colors"
+            className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF6A00] focus:outline-none transition-colors shadow-2xs"
           />
         </div>
 
@@ -540,7 +540,7 @@ export default function SuperAdminBillingPage() {
           <select
             value={organizationFilter}
             onChange={(e) => handleOrgFilterChange(e.target.value)}
-            className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-xs text-[#292524] focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
           >
             <option value="ALL">All Organizations</option>
             {orgOptions.map((o) => (
@@ -556,7 +556,7 @@ export default function SuperAdminBillingPage() {
           <select
             value={statusFilter}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-xs text-[#292524] focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
           >
             <option value="ALL">All Statuses</option>
             <option value="ISSUED">Issued / Unpaid</option>
@@ -576,7 +576,7 @@ export default function SuperAdminBillingPage() {
               setSortOrder(order as 'ASC' | 'DESC');
               setPage(1);
             }}
-            className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-xs text-[#292524] focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
           >
             <option value="issue_date:DESC">Issue Date (Newest)</option>
             <option value="issue_date:ASC">Issue Date (Oldest)</option>
@@ -589,14 +589,14 @@ export default function SuperAdminBillingPage() {
       </div>
 
       {/* Dynamic Invoice Table */}
-      <div className="rounded-2xl border border-[#E7E0D5] bg-white overflow-hidden shadow-xs">
-        <div className="p-4 sm:p-5 border-b border-[#E7E0D5] bg-[#F7F5F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm text-slate-900">
+        <div className="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Receipt className="h-4 w-4 text-[#FF6A00]" />
               Tenant Invoices & Receivables Ledger
             </h3>
-            <p className="text-xs text-[#78716C] mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Live transactional records from PostgreSQL with audit verification
             </p>
           </div>
@@ -608,7 +608,7 @@ export default function SuperAdminBillingPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F7F5F0] text-[#78716C] uppercase font-bold border-b border-[#E7E0D5] text-[10px] tracking-wider select-none">
+            <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200 text-[10px] tracking-wider select-none">
               <tr>
                 <th className="py-3 px-3.5">Invoice #</th>
                 <th className="py-3 px-3.5">Organization</th>
@@ -622,12 +622,12 @@ export default function SuperAdminBillingPage() {
                 <th className="py-3 px-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E7E0D5] text-[#292524]">
+            <tbody className="divide-y divide-slate-100 text-slate-800">
               {data?.invoices && data.invoices.length > 0 ? (
                 data.invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-[#FAF7F2] transition-colors">
+                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
                     {/* Invoice Number */}
-                    <td className="py-3 px-3.5 font-mono font-bold text-[#292524]">
+                    <td className="py-3 px-3.5 font-mono font-bold text-slate-900">
                       <span className="text-[#FF6A00] hover:underline cursor-pointer" onClick={() => setViewInvoice(inv)}>
                         {inv.invoiceNumber}
                       </span>
@@ -638,24 +638,24 @@ export default function SuperAdminBillingPage() {
                       <div className="flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-[#FF6A00] shrink-0" />
                         <div>
-                          <p className="font-bold text-[#292524]">{inv.organizationName}</p>
-                          <p className="text-[10px] text-[#78716C] font-mono">{inv.organizationSlug}</p>
+                          <p className="font-bold text-slate-900">{inv.organizationName}</p>
+                          <p className="text-[10px] text-slate-400 font-mono">{inv.organizationSlug}</p>
                         </div>
                       </div>
                     </td>
 
                     {/* Billing Period */}
-                    <td className="py-3 px-3.5 text-[#57534E] whitespace-nowrap">
+                    <td className="py-3 px-3.5 text-slate-600 whitespace-nowrap">
                       {formatPeriod(inv.periodStart, inv.periodEnd)}
                     </td>
 
                     {/* Billable Minutes */}
-                    <td className="py-3 px-3.5 text-right font-semibold text-[#292524]">
+                    <td className="py-3 px-3.5 text-right font-semibold text-slate-800">
                       {inv.billableMinutes} min
                     </td>
 
                     {/* Total Amount */}
-                    <td className="py-3 px-3.5 text-right font-bold text-[#292524]">
+                    <td className="py-3 px-3.5 text-right font-bold text-slate-900">
                       ₹{inv.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </td>
 
@@ -685,7 +685,7 @@ export default function SuperAdminBillingPage() {
                     </td>
 
                     {/* Due Date */}
-                    <td className="py-3 px-3.5 text-right text-[#78716C] whitespace-nowrap">
+                    <td className="py-3 px-3.5 text-right text-slate-500 whitespace-nowrap">
                       {new Date(inv.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
 
@@ -695,7 +695,7 @@ export default function SuperAdminBillingPage() {
                         <button
                           onClick={() => setViewInvoice(inv)}
                           title="View Invoice Details"
-                          className="p-1.5 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[#57534E] hover:text-[#292524] transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer shadow-2xs"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -709,7 +709,7 @@ export default function SuperAdminBillingPage() {
                             Mark Paid
                           </button>
                         ) : (
-                          <span className="text-[11px] text-[#78716C] font-semibold px-2">Settled</span>
+                          <span className="text-[11px] text-slate-400 font-semibold px-2">Settled</span>
                         )}
                       </div>
                     </td>
@@ -717,11 +717,11 @@ export default function SuperAdminBillingPage() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-[#78716C]">
+                  <td colSpan={10} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Receipt className="h-8 w-8 text-stone-300" />
-                      <p className="font-semibold text-sm text-[#292524]">No Invoices Found in Database</p>
-                      <p className="text-xs text-[#78716C]">
+                      <Receipt className="h-8 w-8 text-slate-300" />
+                      <p className="font-semibold text-sm text-slate-800">No Invoices Found in Database</p>
+                      <p className="text-xs text-slate-500">
                         {search || statusFilter !== 'ALL' || organizationFilter !== 'ALL'
                           ? 'No invoices match your current search and filter criteria.'
                           : 'No platform invoices have been generated yet.'}
@@ -736,28 +736,28 @@ export default function SuperAdminBillingPage() {
 
         {/* Pagination Footer */}
         {data && data.total > 0 && (
-          <div className="p-4 border-t border-[#E7E0D5] bg-[#F7F5F0] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#78716C]">
+          <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
             <div>
-              Showing <span className="font-bold text-[#292524]">{(page - 1) * limit + 1}</span> to{' '}
-              <span className="font-bold text-[#292524]">{Math.min(page * limit, data.total)}</span> of{' '}
-              <span className="font-bold text-[#292524]">{data.total}</span> invoices
+              Showing <span className="font-bold text-slate-900">{(page - 1) * limit + 1}</span> to{' '}
+              <span className="font-bold text-slate-900">{Math.min(page * limit, data.total)}</span> of{' '}
+              <span className="font-bold text-slate-900">{data.total}</span> invoices
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E7E0D5] bg-white text-[#292524] hover:bg-stone-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Previous
               </button>
-              <span className="px-2 font-semibold">
+              <span className="px-2 font-semibold text-slate-700">
                 Page {page} of {totalPages}
               </span>
               <button
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E7E0D5] bg-white text-[#292524] hover:bg-stone-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
               >
                 Next
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -769,28 +769,28 @@ export default function SuperAdminBillingPage() {
 
       {/* MARK PAID MODAL */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-2xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#E7E0D5] bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl text-[#292524]">
             <div className="flex items-center justify-between pb-4 border-b border-[#E7E0D5]">
               <h3 className="text-base font-bold text-[#292524] flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-emerald-600" />
                 Confirm Payment Settlement
               </h3>
-              <button onClick={() => setSelectedInvoice(null)} className="text-stone-400 hover:text-stone-700 cursor-pointer">
+              <button onClick={() => setSelectedInvoice(null)} className="text-[#78716C] hover:text-[#292524] cursor-pointer">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="py-4 space-y-3 text-xs">
-              <div className="flex justify-between py-1 border-b border-[#E7E0D5]">
+              <div className="flex justify-between py-1.5 border-b border-stone-100">
                 <span className="text-[#78716C]">Invoice:</span>
                 <span className="font-mono font-bold text-[#292524]">{selectedInvoice.invoiceNumber}</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-[#E7E0D5]">
+              <div className="flex justify-between py-1.5 border-b border-stone-100">
                 <span className="text-[#78716C]">Organization:</span>
                 <span className="font-semibold text-[#292524]">{selectedInvoice.organizationName}</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-[#E7E0D5]">
+              <div className="flex justify-between py-1.5 border-b border-stone-100">
                 <span className="text-[#78716C]">Outstanding Due:</span>
                 <span className="font-bold text-emerald-700 text-sm">
                   ₹{selectedInvoice.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -807,7 +807,7 @@ export default function SuperAdminBillingPage() {
                   placeholder="e.g. UTR1948204928, NEFT-8392, IMPS-9482"
                   value={paymentRef}
                   onChange={(e) => setPaymentRef(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] placeholder-stone-400 focus:border-[#FF6A00] focus:outline-none font-mono"
+                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] placeholder-stone-400 focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
                 />
                 <p className="text-[10px] text-[#78716C] mt-1">
                   Settles this invoice in both the Super Admin console and the Organization Portal.
@@ -827,7 +827,7 @@ export default function SuperAdminBillingPage() {
                 type="button"
                 onClick={handleMarkPaid}
                 disabled={submitting}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 shadow-sm cursor-pointer"
               >
                 {submitting ? 'Settling...' : 'Confirm Paid'}
               </button>
@@ -838,19 +838,21 @@ export default function SuperAdminBillingPage() {
 
       {/* VIEW INVOICE DETAILS MODAL */}
       {viewInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-2xs p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#292524]">
             <div className="flex items-center justify-between pb-4 border-b border-[#E7E0D5]">
               <div>
                 <h3 className="text-base font-bold text-[#292524] flex items-center gap-2">
-                  <Receipt className="h-5 w-5 text-[#FF6A00]" />
+                  <div className="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center">
+                    <Receipt className="h-4 w-4 text-[#FF6A00]" />
+                  </div>
                   Invoice Details: {viewInvoice.invoiceNumber}
                 </h3>
                 <p className="text-xs text-[#78716C] mt-0.5">
                   Issued to {viewInvoice.organizationName} ({viewInvoice.organizationSlug})
                 </p>
               </div>
-              <button onClick={() => setViewInvoice(null)} className="text-stone-400 hover:text-stone-700 cursor-pointer">
+              <button onClick={() => setViewInvoice(null)} className="text-[#78716C] hover:text-[#292524] cursor-pointer p-1 rounded-lg hover:bg-[#F7F5F0]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -859,7 +861,7 @@ export default function SuperAdminBillingPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 border-b border-[#E7E0D5] text-xs">
               <div>
                 <span className="text-[#78716C] block">Status:</span>
-                <span className={`inline-block mt-1 font-bold px-2 py-0.5 rounded-full text-[10px] ${
+                <span className={`inline-block mt-1 font-bold px-2.5 py-0.5 rounded-full text-[10px] ${
                   viewInvoice.status === 'PAID'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-amber-50 text-amber-700 border border-amber-200'
@@ -888,27 +890,27 @@ export default function SuperAdminBillingPage() {
             </div>
 
             {/* Usage Summary */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-3 border-b border-[#E7E0D5] text-xs bg-[#FAF7F2] rounded-xl px-4 my-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-3 border border-[#E7E0D5] text-xs bg-[#FAF7F2] rounded-2xl px-4 my-3">
               <div>
-                <span className="text-[#78716C] block">Total Connected Calls:</span>
+                <span className="text-[#78716C] block text-[11px]">Total Connected Calls:</span>
                 <span className="font-bold text-[#292524] text-sm">{viewInvoice.totalCalls} calls</span>
               </div>
               <div>
-                <span className="text-[#78716C] block">Billable Telephony Duration:</span>
+                <span className="text-[#78716C] block text-[11px]">Billable Telephony Duration:</span>
                 <span className="font-bold text-[#292524] text-sm">{viewInvoice.billableMinutes} minutes</span>
               </div>
               <div>
-                <span className="text-[#78716C] block">Payment Reference:</span>
-                <span className="font-mono text-[#292524] text-xs">{viewInvoice.paymentReference || 'None recorded'}</span>
+                <span className="text-[#78716C] block text-[11px]">Payment Reference:</span>
+                <span className="font-mono text-[#292524] text-xs font-semibold">{viewInvoice.paymentReference || 'None recorded'}</span>
               </div>
             </div>
 
             {/* Line Items Table */}
             <div className="py-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-2">Itemized Charges</h4>
-              <div className="border border-[#E7E0D5] rounded-xl overflow-hidden">
+              <div className="border border-[#E7E0D5] rounded-2xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F7F5F0] text-[#78716C] border-b border-[#E7E0D5] text-[10px] font-bold">
+                  <thead className="bg-[#F7F5F0] text-[#78716C] border-b border-[#E7E0D5] text-[10px] font-bold uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3">Description</th>
                       <th className="py-2.5 px-3 text-right">Units / Mins</th>
@@ -916,10 +918,10 @@ export default function SuperAdminBillingPage() {
                       <th className="py-2.5 px-3 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7E0D5]">
+                  <tbody className="divide-y divide-[#E7E0D5] text-[#292524] bg-white">
                     {viewInvoice.itemizedCharges && viewInvoice.itemizedCharges.length > 0 ? (
                       viewInvoice.itemizedCharges.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-[#FAF7F2]">
+                        <tr key={idx} className="hover:bg-[#FAF7F2]/60">
                           <td className="py-2.5 px-3 font-medium text-[#292524]">
                             {item.description || (item.callId ? `Call to ${item.recipientPhone || 'Recipient'}` : 'Telephony Usage')}
                           </td>
@@ -963,15 +965,15 @@ export default function SuperAdminBillingPage() {
                   ₹{viewInvoice.taxInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between font-bold text-sm text-[#292524] pt-1 border-t border-[#E7E0D5]">
+              <div className="flex justify-between font-bold text-sm text-[#292524] pt-1.5 border-t border-[#E7E0D5]">
                 <span>Total Invoice Amount:</span>
-                <span>₹{viewInvoice.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                <span className="text-base text-[#292524]">₹{viewInvoice.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between text-emerald-700 font-semibold">
                 <span>Amount Paid / Settled:</span>
                 <span>₹{viewInvoice.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex justify-between font-bold text-[#FF6A00]">
+              <div className="flex justify-between font-bold text-[#FF6A00] text-sm">
                 <span>Remaining Balance Due:</span>
                 <span>₹{viewInvoice.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
@@ -981,7 +983,7 @@ export default function SuperAdminBillingPage() {
               <button
                 type="button"
                 onClick={() => setViewInvoice(null)}
-                className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] px-4 py-2 text-xs font-semibold text-[#57534E] hover:bg-stone-200 transition-colors cursor-pointer"
+                className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] hover:bg-stone-200 px-5 py-2 text-xs font-semibold text-[#57534E] transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -992,8 +994,8 @@ export default function SuperAdminBillingPage() {
 
       {/* GENERATE PLATFORM INVOICE MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-2xs">
-          <div className="w-full max-w-lg rounded-2xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#292524]">
             <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
               <div>
                 <h3 className="text-base font-bold text-[#292524]">Generate Platform Invoice</h3>
@@ -1001,17 +1003,17 @@ export default function SuperAdminBillingPage() {
                   Persists an official invoice with GST breakdown, updating ledger & organization views.
                 </p>
               </div>
-              <button onClick={() => setShowCreateModal(false)} className="text-stone-400 hover:text-stone-700 cursor-pointer">
+              <button onClick={() => setShowCreateModal(false)} className="text-[#78716C] hover:text-[#292524] cursor-pointer p-1 rounded-lg hover:bg-[#F7F5F0]">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Mode Toggle */}
-            <div className="flex rounded-xl bg-[#F7F5F0] p-1 my-4 border border-[#E7E0D5]">
+            <div className="flex rounded-2xl bg-[#F7F5F0] p-1 my-4 border border-[#E7E0D5]">
               <button
                 type="button"
                 onClick={() => setInvoiceMode('USAGE')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                   invoiceMode === 'USAGE'
                     ? 'bg-white text-[#FF6A00] shadow-xs'
                     : 'text-[#78716C] hover:text-[#292524]'
@@ -1022,7 +1024,7 @@ export default function SuperAdminBillingPage() {
               <button
                 type="button"
                 onClick={() => setInvoiceMode('CUSTOM')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                   invoiceMode === 'CUSTOM'
                     ? 'bg-white text-[#FF6A00] shadow-xs'
                     : 'text-[#78716C] hover:text-[#292524]'
@@ -1044,7 +1046,7 @@ export default function SuperAdminBillingPage() {
                     setCreateForm({ ...createForm, organizationId: orgId });
                     fetchUnbilledForOrg(orgId);
                   }}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2.5 text-[#292524] focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2.5 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none cursor-pointer"
                 >
                   <option value="" disabled>Select an organization...</option>
                   {orgOptions.map(o => (
@@ -1055,12 +1057,12 @@ export default function SuperAdminBillingPage() {
 
               {/* Real Unbilled Preview Banner */}
               {loadingPreview ? (
-                <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#E7E0D5] flex items-center justify-center gap-2 text-[#78716C]">
+                <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] flex items-center justify-center gap-2 text-[#78716C]">
                   <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" />
                   <span>Checking database for unbilled call records...</span>
                 </div>
               ) : unbilledPreview ? (
-                <div className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#E7E0D5] space-y-2">
+                <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] space-y-2">
                   <div className="flex items-center justify-between font-semibold">
                     <span className="text-[#292524] flex items-center gap-1.5">
                       <PhoneCall className="h-3.5 w-3.5 text-[#FF6A00]" />
@@ -1086,7 +1088,7 @@ export default function SuperAdminBillingPage() {
                   </div>
                   {unbilledPreview.unbilledCallsCount === 0 && (
                     <p className="text-[10px] text-amber-700 font-medium">
-                      Notice: Zero unbilled calls found for this organization. To issue a custom subscription or setup invoice, switch to "Custom Platform Charge".
+                      Notice: Zero unbilled calls found for this organization. To issue a custom subscription or setup invoice, switch to &quot;Custom Platform Charge&quot;.
                     </p>
                   )}
                 </div>
@@ -1105,7 +1107,7 @@ export default function SuperAdminBillingPage() {
                         placeholder="e.g. 5000.00"
                         value={createForm.subtotalInr}
                         onChange={(e) => setCreateForm({ ...createForm, subtotalInr: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none font-mono"
+                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
                       />
                     </div>
                     <div>
@@ -1115,7 +1117,7 @@ export default function SuperAdminBillingPage() {
                         placeholder="Auto-generated if empty"
                         value={createForm.invoiceNumber}
                         onChange={(e) => setCreateForm({ ...createForm, invoiceNumber: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none font-mono"
+                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
                       />
                     </div>
                   </div>
@@ -1128,7 +1130,7 @@ export default function SuperAdminBillingPage() {
                         required
                         value={createForm.periodStart}
                         onChange={(e) => setCreateForm({ ...createForm, periodStart: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none"
+                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1138,7 +1140,7 @@ export default function SuperAdminBillingPage() {
                         required
                         value={createForm.periodEnd}
                         onChange={(e) => setCreateForm({ ...createForm, periodEnd: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none"
+                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1150,7 +1152,7 @@ export default function SuperAdminBillingPage() {
                       placeholder="e.g. Enterprise Voice AI Telephony & Platform Retainer"
                       value={createForm.description}
                       onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                      className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none"
+                      className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </>
@@ -1164,7 +1166,7 @@ export default function SuperAdminBillingPage() {
                   required
                   value={createForm.dueDate}
                   onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-white px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1173,14 +1175,14 @@ export default function SuperAdminBillingPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] px-4 py-2 text-[#57534E] hover:bg-stone-200 transition-colors cursor-pointer"
+                  className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] px-4 py-2 text-xs font-semibold text-[#57534E] hover:bg-stone-200 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || (invoiceMode === 'USAGE' && (!unbilledPreview || unbilledPreview.unbilledCallsCount === 0))}
-                  className="rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-4 py-2 font-bold text-white transition-colors shadow-md shadow-[#FF6A00]/20 disabled:opacity-50 cursor-pointer"
+                  className="rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-5 py-2 text-xs font-bold text-white transition-colors shadow-md shadow-[#FF6A00]/20 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting
                     ? 'Processing...'

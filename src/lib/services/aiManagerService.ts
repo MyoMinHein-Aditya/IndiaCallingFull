@@ -100,7 +100,7 @@ export class AiManagerService {
       query(`SELECT COUNT(*)::int AS count FROM public.campaigns WHERE organization_id = $1;`, [organizationId]),
     ]);
 
-    const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: 3.50 };
+    const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: 5.00 };
     const activeAgentsCount = agentsRes.rows[0]?.count || 0;
     const totalCampaignsCount = campaignsRes.rows[0]?.count || 0;
 

@@ -60,7 +60,7 @@ export async function createOrganization(input: CreateOrganizationInput) {
         reserved_balance_inr,
         is_active,
         business_profile
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 3.50, 0.00, 0.00, TRUE, '{}'::jsonb)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 5.00, 0.00, 0.00, TRUE, '{}'::jsonb)
       RETURNING *;
       `,
       [

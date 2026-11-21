@@ -319,21 +319,21 @@ export default function IntegrationsPage() {
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6">
       {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-stone-500">
-        <Link href="/dashboard/settings" className="hover:text-stone-900 flex items-center gap-1 transition-colors">
+      <div className="flex items-center gap-2 text-xs text-neutral-500">
+        <Link href="/dashboard/settings" className="hover:text-neutral-900 flex items-center gap-1 transition-colors">
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Settings
         </Link>
         <span>/</span>
-        <span className="text-stone-900 font-medium">Integrations &amp; CRM Webhooks</span>
+        <span className="text-neutral-900 font-medium">Integrations &amp; CRM Webhooks</span>
       </div>
 
-      <div className="border-b border-[#EBE6DC] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
+      <div className="border-b border-[#E5E7EB] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
           <Building2 className="w-6 h-6 text-sky-500" />
           Integrations &amp; CRM Webhooks
         </h1>
-        <p className="text-sm text-stone-500 mt-1">
+        <p className="text-sm text-neutral-500 mt-1">
           Configure outgoing real-time CRM webhooks with HMAC signatures, retry policies, and SSRF security.
         </p>
       </div>
@@ -349,8 +349,8 @@ export default function IntegrationsPage() {
                 <Webhook className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-bold text-stone-900 text-base">Customer CRM Webhook (Outgoing)</h3>
-                <p className="text-xs text-stone-500">
+                <h3 className="font-bold text-neutral-900 text-base">Customer CRM Webhook (Outgoing)</h3>
+                <p className="text-xs text-neutral-500">
                   Sends signed real-time events to your CRM (HubSpot, Salesforce, Zoho, LeadSquared, Zapier, Custom API)
                 </p>
               </div>
@@ -364,7 +364,7 @@ export default function IntegrationsPage() {
                     className={`px-3 py-1 text-xs font-semibold rounded-full border transition-colors flex items-center gap-1.5 ${
                       crmConfig.isActive
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                        : 'bg-stone-100 text-stone-500 border-stone-200 hover:bg-stone-200'
+                        : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
                     }`}
                   >
                     <Power className="w-3 h-3" />
@@ -372,14 +372,14 @@ export default function IntegrationsPage() {
                   </button>
                   <button
                     onClick={openHistoryDrawer}
-                    className="px-3 py-1 text-xs font-semibold rounded-xl bg-white border border-[#EBE6DC] hover:bg-stone-50 text-stone-700 flex items-center gap-1.5 shadow-sm"
+                    className="px-3 py-1 text-xs font-semibold rounded-xl bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 flex items-center gap-1.5 shadow-sm"
                   >
-                    <History className="w-3.5 h-3.5 text-stone-500" />
+                    <History className="w-3.5 h-3.5 text-neutral-500" />
                     Delivery Logs
                   </button>
                 </>
               ) : (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-stone-500">
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-500">
                   NOT CONFIGURED
                 </span>
               )}
@@ -388,32 +388,32 @@ export default function IntegrationsPage() {
 
           {/* Config Summary Card */}
           {crmConfig && !isEditingCrm && (
-            <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <span className="text-stone-400 block text-[10px] uppercase font-bold">Destination URL</span>
-                  <div className="font-mono text-stone-900 font-semibold mt-0.5 truncate" title={crmConfig.url}>
+                  <span className="text-neutral-400 block text-[10px] uppercase font-bold">Destination URL</span>
+                  <div className="font-mono text-neutral-900 font-semibold mt-0.5 truncate" title={crmConfig.url}>
                     {crmConfig.url}
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-stone-400 block text-[10px] uppercase font-bold">Signing Secret (HMAC-SHA256)</span>
-                  <div className="font-mono text-stone-600 mt-0.5 flex items-center gap-2">
+                  <span className="text-neutral-400 block text-[10px] uppercase font-bold">Signing Secret (HMAC-SHA256)</span>
+                  <div className="font-mono text-neutral-600 mt-0.5 flex items-center gap-2">
                     <span>{crmConfig.secretPrefix}</span>
-                    <span className="text-[10px] text-stone-400 font-sans">(Encrypted via AES-256-GCM)</span>
+                    <span className="text-[10px] text-neutral-400 font-sans">(Encrypted via AES-256-GCM)</span>
                   </div>
                 </div>
               </div>
 
               {/* Subscribed Events List */}
-              <div className="pt-2 border-t border-[#EBE6DC]/80">
-                <span className="text-stone-400 block text-[10px] uppercase font-bold mb-1.5">Subscribed Event Triggers</span>
+              <div className="pt-2 border-t border-[#E5E7EB]/80">
+                <span className="text-neutral-400 block text-[10px] uppercase font-bold mb-1.5">Subscribed Event Triggers</span>
                 <div className="flex flex-wrap gap-1.5">
                   {crmConfig.events.map((evt) => (
                     <span
                       key={evt}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-white border border-[#EBE6DC] text-stone-800"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-white border border-[#E5E7EB] text-neutral-800"
                     >
                       <Check className="w-3 h-3 text-emerald-500" />
                       {evt}
@@ -422,8 +422,8 @@ export default function IntegrationsPage() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#EBE6DC]/80 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 text-[11px] text-stone-500">
+              <div className="pt-2 border-t border-[#E5E7EB]/80 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-[11px] text-neutral-500">
                   <span>Rate Limit: <strong>{crmConfig.rateLimitPerMinute} req/min</strong></span>
                   <span>•</span>
                   <span>
@@ -447,14 +447,14 @@ export default function IntegrationsPage() {
                   <button
                     onClick={handleSendTestWebhook}
                     disabled={testingCrm || !crmConfig.isActive}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-[#EBE6DC] hover:bg-stone-50 text-stone-700 font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                   >
-                    <Send className={`w-3.5 h-3.5 ${testingCrm ? 'animate-spin text-[#FF6A00]' : 'text-stone-500'}`} />
+                    <Send className={`w-3.5 h-3.5 ${testingCrm ? 'animate-spin text-[#FF6A00]' : 'text-neutral-500'}`} />
                     {testingCrm ? 'Sending...' : 'Send Test Ping'}
                   </button>
                   <button
                     onClick={() => setIsEditingCrm(true)}
-                    className="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold"
+                    className="px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
                   >
                     Edit Configuration
                   </button>
@@ -473,7 +473,7 @@ export default function IntegrationsPage() {
               <p className="text-amber-700 text-[11px]">
                 This signing secret is used to verify the <code>x-indiacalling-signature</code> header. It will not be shown again.
               </p>
-              <div className="p-2.5 rounded-lg bg-white border border-amber-300 font-mono text-stone-900 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-white border border-amber-300 font-mono text-neutral-900 flex items-center justify-between">
                 <span>{revealedSecret}</span>
                 <button
                   onClick={() => copySigningSecret(revealedSecret)}
@@ -488,20 +488,20 @@ export default function IntegrationsPage() {
 
           {/* Edit / Setup Webhook Form */}
           {(isEditingCrm || !crmConfig) && (
-            <form onSubmit={handleSaveCrmWebhook} className="space-y-4 pt-2 border-t border-[#EBE6DC] text-xs">
+            <form onSubmit={handleSaveCrmWebhook} className="space-y-4 pt-2 border-t border-[#E5E7EB] text-xs">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Webhook Name</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Webhook Name</label>
                   <input
                     type="text"
                     value={crmName}
                     onChange={(e) => setCrmName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                     placeholder="e.g. Production Salesforce Webhook"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label className="block font-semibold text-neutral-700 mb-1">
                     Destination HTTPS URL (with SSRF Defense) *
                   </label>
                   <input
@@ -509,10 +509,10 @@ export default function IntegrationsPage() {
                     required
                     value={crmUrl}
                     onChange={(e) => setCrmUrl(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-stone-900 font-mono focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-900 font-mono focus:outline-none focus:border-[#FF6A00]"
                     placeholder="https://api.yourcrm.com/v1/indiacalling-webhook"
                   />
-                  <span className="text-[10px] text-stone-400 mt-1 block">
+                  <span className="text-[10px] text-neutral-400 mt-1 block">
                     Must use HTTPS. Internal RFC1918 subnets, 127.0.0.1, and cloud metadata IPs are strictly blocked.
                   </span>
                 </div>
@@ -520,7 +520,7 @@ export default function IntegrationsPage() {
 
               {/* Event Subscriptions Checkboxes */}
               <div>
-                <label className="block font-semibold text-stone-700 mb-2">Subscribe to Events</label>
+                <label className="block font-semibold text-neutral-700 mb-2">Subscribe to Events</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {allAvailableEvents.map((evt) => {
                     const isChecked = crmEvents.includes(evt.id);
@@ -528,7 +528,7 @@ export default function IntegrationsPage() {
                       <label
                         key={evt.id}
                         className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors ${
-                          isChecked ? 'bg-orange-50/50 border-[#FF6A00]/40' : 'bg-white border-[#EBE6DC]'
+                          isChecked ? 'bg-orange-50/50 border-[#FF6A00]/40' : 'bg-white border-[#E5E7EB]'
                         }`}
                       >
                         <input
@@ -544,8 +544,8 @@ export default function IntegrationsPage() {
                           className="mt-0.5 rounded text-[#FF6A00] focus:ring-[#FF6A00]"
                         />
                         <div>
-                          <span className="font-semibold text-stone-900 block font-mono text-[11px]">{evt.id}</span>
-                          <span className="text-[10px] text-stone-500">{evt.desc}</span>
+                          <span className="font-semibold text-neutral-900 block font-mono text-[11px]">{evt.id}</span>
+                          <span className="text-[10px] text-neutral-500">{evt.desc}</span>
                         </div>
                       </label>
                     );
@@ -565,7 +565,7 @@ export default function IntegrationsPage() {
                   <button
                     type="button"
                     onClick={() => setIsEditingCrm(false)}
-                    className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold"
+                    className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
                   >
                     Cancel
                   </button>
@@ -586,15 +586,15 @@ export default function IntegrationsPage() {
         {/* ============================================================== */}
         {/* MODULE 2: INBOUND TELEPHONY (BOLNA VOICE AI ENGINE)            */}
         {/* ============================================================== */}
-        <div className="p-6 rounded-2xl border border-[#EBE6DC] bg-white shadow-sm space-y-4">
+        <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-sm space-y-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
                 <Bot className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-stone-900 text-base">Bolna Voice AI Telephony Engine</h3>
-                <p className="text-xs text-stone-500">Outbound voice carrier & speech intelligence provider</p>
+                <h3 className="font-semibold text-neutral-900 text-base">Bolna Voice AI Telephony Engine</h3>
+                <p className="text-xs text-neutral-500">Outbound voice carrier & speech intelligence provider</p>
               </div>
             </div>
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
@@ -603,11 +603,11 @@ export default function IntegrationsPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-[#EBE6DC]">
-            <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] flex items-center justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-[#E5E7EB]">
+            <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between">
               <div>
-                <div className="text-stone-400 text-[10px] uppercase font-semibold">Active Bolna API Key</div>
-                <div className="font-mono text-stone-800 mt-1">{maskedKey}</div>
+                <div className="text-neutral-400 text-[10px] uppercase font-semibold">Active Bolna API Key</div>
+                <div className="font-mono text-neutral-800 mt-1">{maskedKey}</div>
               </div>
               <button
                 onClick={() => {
@@ -615,22 +615,22 @@ export default function IntegrationsPage() {
                   setKeySaveError(null);
                   setKeySaveMessage(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-medium flex items-center gap-1"
               >
                 <Edit className="w-3 h-3" />
                 {isEditingKey ? 'Cancel' : 'Change Key'}
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC]">
-              <div className="text-stone-400 text-[10px] uppercase font-semibold">Telephony Gateway Whitelist</div>
-              <div className="font-mono text-stone-800 mt-1">13.203.39.153, 13.126.9.249, 13.202.133.53</div>
+            <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB]">
+              <div className="text-neutral-400 text-[10px] uppercase font-semibold">Telephony Gateway Whitelist</div>
+              <div className="font-mono text-neutral-800 mt-1">13.203.39.153, 13.126.9.249, 13.202.133.53</div>
             </div>
           </div>
 
           {isEditingKey && (
-            <form onSubmit={handleSaveApiKey} className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3">
-              <div className="text-xs font-semibold text-stone-900 flex items-center gap-2">
+            <form onSubmit={handleSaveApiKey} className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
+              <div className="text-xs font-semibold text-neutral-900 flex items-center gap-2">
                 <Key className="w-3.5 h-3.5 text-[#FF6A00]" />
                 Enter New Bolna API Key
               </div>
@@ -641,7 +641,7 @@ export default function IntegrationsPage() {
                   placeholder="bn-xxxxxxxxxxxxxxxxxxxxxxxx"
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
-                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#EBE6DC] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
                 <button
                   type="submit"
@@ -666,7 +666,7 @@ export default function IntegrationsPage() {
             <button
               onClick={testBolnaConnection}
               disabled={testingBolna}
-              className="px-3.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-2"
+              className="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center gap-2"
             >
               {testingBolna ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
               Test Gateway Connection
@@ -677,15 +677,15 @@ export default function IntegrationsPage() {
         {/* ============================================================== */}
         {/* MODULE 3: INBOUND WEBHOOK INGESTION (INBOUND BOLNA RECEIVER)    */}
         {/* ============================================================== */}
-        <div className="p-6 rounded-2xl border border-[#EBE6DC] bg-white shadow-sm space-y-4">
+        <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-sm space-y-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
                 <Webhook className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-stone-900 text-base">Inbound Bolna Receiver Endpoint</h3>
-                <p className="text-xs text-stone-500">
+                <h3 className="font-semibold text-neutral-900 text-base">Inbound Bolna Receiver Endpoint</h3>
+                <p className="text-xs text-neutral-500">
                   Receives call completion executions, audio recordings, and computes ₹3.50/min telephony billing
                 </p>
               </div>
@@ -695,13 +695,13 @@ export default function IntegrationsPage() {
             </span>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] flex items-center justify-between text-xs">
-            <div className="font-mono text-stone-700 truncate mr-3">
+          <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between text-xs">
+            <div className="font-mono text-neutral-700 truncate mr-3">
               /api/webhooks/bolna
             </div>
             <button
               onClick={copyInboundWebhookUrl}
-              className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold flex items-center gap-1 shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold flex items-center gap-1 shrink-0"
             >
               <Copy className="w-3 h-3" />
               {copiedInbound ? 'Copied!' : 'Copy Relative URL'}
@@ -715,15 +715,15 @@ export default function IntegrationsPage() {
       {/* ============================================================== */}
       {historyDrawerOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end">
-          <div className="bg-white border-l border-[#EBE6DC] w-full max-w-2xl h-full flex flex-col shadow-2xl relative animate-in slide-in-from-right duration-200">
+          <div className="bg-white border-l border-[#E5E7EB] w-full max-w-2xl h-full flex flex-col shadow-2xl relative animate-in slide-in-from-right duration-200">
             {/* Header */}
-            <div className="p-5 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]">
+            <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F4F5F7]">
               <div>
-                <h3 className="font-bold text-stone-900 text-base flex items-center gap-2">
+                <h3 className="font-bold text-neutral-900 text-base flex items-center gap-2">
                   <History className="w-4 h-4 text-[#FF6A00]" />
                   CRM Webhook Delivery History
                 </h3>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <p className="text-xs text-neutral-500 mt-0.5">
                   Real-time audit trail of outgoing webhook dispatches, HTTP statuses, and retry attempts
                 </p>
               </div>
@@ -731,14 +731,14 @@ export default function IntegrationsPage() {
                 <button
                   onClick={fetchDeliveries}
                   disabled={loadingDeliveries}
-                  className="p-1.5 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-50"
+                  className="p-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
                   title="Refresh deliveries"
                 >
                   <RotateCw className={`w-3.5 h-3.5 ${loadingDeliveries ? 'animate-spin' : ''}`} />
                 </button>
                 <button
                   onClick={() => setHistoryDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700"
+                  className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -750,23 +750,23 @@ export default function IntegrationsPage() {
               {loadingDeliveries ? (
                 <div className="py-20 flex flex-col items-center justify-center space-y-2">
                   <RotateCw className="w-6 h-6 text-[#FF6A00] animate-spin" />
-                  <p className="text-xs text-stone-500">Loading delivery records...</p>
+                  <p className="text-xs text-neutral-500">Loading delivery records...</p>
                 </div>
               ) : deliveries.length === 0 ? (
-                <div className="py-16 text-center border border-dashed border-[#EBE6DC] rounded-2xl bg-[#FAF7F2] text-xs text-stone-500">
-                  <Webhook className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+                <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-2xl bg-[#F4F5F7] text-xs text-neutral-500">
+                  <Webhook className="w-8 h-8 text-neutral-400 mx-auto mb-2" />
                   No webhook deliveries recorded yet.
                 </div>
               ) : (
                 deliveries.map((del) => (
                   <div
                     key={del.id}
-                    className="p-4 rounded-xl border border-[#EBE6DC] bg-white hover:border-orange-200 space-y-2 transition-all shadow-sm text-xs"
+                    className="p-4 rounded-xl border border-[#E5E7EB] bg-white hover:border-orange-200 space-y-2 transition-all shadow-sm text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-stone-900">{del.eventType}</span>
-                        <span className="text-[10px] text-stone-400 font-mono">
+                        <span className="font-mono font-bold text-neutral-900">{del.eventType}</span>
+                        <span className="text-[10px] text-neutral-400 font-mono">
                           {new Date(del.createdAt).toLocaleTimeString()}
                         </span>
                       </div>
@@ -783,7 +783,7 @@ export default function IntegrationsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-stone-500">
+                    <div className="flex items-center justify-between text-[11px] text-neutral-500">
                       <span className="truncate max-w-[280px] font-mono">{del.destinationUrl}</span>
                       <div className="flex items-center gap-2">
                         {del.responseStatus && (
@@ -798,7 +798,7 @@ export default function IntegrationsPage() {
                           </span>
                         )}
                         {del.durationMs !== undefined && (
-                          <span className="text-stone-400 font-mono">{del.durationMs}ms</span>
+                          <span className="text-neutral-400 font-mono">{del.durationMs}ms</span>
                         )}
                       </div>
                     </div>
@@ -809,8 +809,8 @@ export default function IntegrationsPage() {
                       </p>
                     )}
 
-                    <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-[11px]">
-                      <span className="text-stone-400">
+                    <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px]">
+                      <span className="text-neutral-400">
                         Attempt {del.attemptNumber} of {del.maxAttempts}
                       </span>
                       <div className="flex items-center gap-2">
@@ -826,7 +826,7 @@ export default function IntegrationsPage() {
                         )}
                         <button
                           onClick={() => setInspectingDelivery(del)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold"
+                          className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
                         >
                           Inspect Payload
                         </button>
@@ -843,19 +843,19 @@ export default function IntegrationsPage() {
       {/* INSPECT DELIVERY MODAL */}
       {inspectingDelivery && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-xl w-full p-6 shadow-2xl relative max-h-[85vh] overflow-y-auto text-xs space-y-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-xl w-full p-6 shadow-2xl relative max-h-[85vh] overflow-y-auto text-xs space-y-4">
             <button
               onClick={() => setInspectingDelivery(null)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-stone-900 text-base">Webhook Dispatch Inspector</h3>
+            <h3 className="font-bold text-neutral-900 text-base">Webhook Dispatch Inspector</h3>
 
             <div>
-              <span className="text-stone-400 text-[10px] uppercase font-bold block mb-1">Event Metadata</span>
-              <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-1 font-mono text-[11px]">
+              <span className="text-neutral-400 text-[10px] uppercase font-bold block mb-1">Event Metadata</span>
+              <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1 font-mono text-[11px]">
                 <div>Event ID: {inspectingDelivery.eventId}</div>
                 <div>Event Type: {inspectingDelivery.eventType}</div>
                 <div>Destination: {inspectingDelivery.destinationUrl}</div>
@@ -865,8 +865,8 @@ export default function IntegrationsPage() {
 
             {inspectingDelivery.responseBody && (
               <div>
-                <span className="text-stone-400 text-[10px] uppercase font-bold block mb-1">Receiver Response Body</span>
-                <pre className="p-3 rounded-xl bg-stone-900 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-40">
+                <span className="text-neutral-400 text-[10px] uppercase font-bold block mb-1">Receiver Response Body</span>
+                <pre className="p-3 rounded-xl bg-neutral-900 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-40">
                   {inspectingDelivery.responseBody}
                 </pre>
               </div>
@@ -875,7 +875,7 @@ export default function IntegrationsPage() {
             <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setInspectingDelivery(null)}
-                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold"
+                className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
               >
                 Close Inspector
               </button>

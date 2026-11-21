@@ -184,27 +184,27 @@ export class TelecomComplianceEngine {
 
   /**
    * Calculates customer telephony charge according to India Calling business rules:
-   * Customer billing rate: ₹3.50 per billable minute.
+   * Customer billing rate: ₹5.00 per billable minute.
    * Billing uses CEILING rounding, with a minimum of one billable minute for every eligible attempted call.
    * Formula:
    * billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
-   * call_charge = billable_minutes × 3.50
+   * call_charge = billable_minutes × 5.00
    *
    * Integer paise calculation ensures zero floating-point imprecision.
-   * - 8 seconds = ₹3.50
-   * - 35 seconds = ₹3.50
-   * - 60 seconds = ₹3.50
-   * - 61 seconds = ₹7.00
-   * - 120 seconds = ₹7.00
-   * - 180 seconds = ₹10.50
-   * - 240 seconds = ₹14.00
-   * - 300 seconds = ₹17.50
+   * - 8 seconds = ₹5.00
+   * - 35 seconds = ₹5.00
+   * - 60 seconds = ₹5.00
+   * - 61 seconds = ₹10.00
+   * - 120 seconds = ₹10.00
+   * - 180 seconds = ₹15.00
+   * - 240 seconds = ₹20.00
+   * - 300 seconds = ₹25.00
    * - Ineligible / unattempted / rejected dispatches = ₹0.00
    */
   calculateCustomerCharge(
     durationSeconds: number,
     isEligible = true,
-    ratePerMinute = 3.50
+    ratePerMinute = 5.00
   ): {
     durationSeconds: number;
     billableSeconds: number;

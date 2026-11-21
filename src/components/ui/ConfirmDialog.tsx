@@ -69,7 +69,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
           <div
-            className="w-full max-w-md bg-white rounded-2xl border border-[#EBE6DC] shadow-2xl p-6 transform transition-all animate-in zoom-in-95 duration-200"
+            className="w-full max-w-md bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl p-6 transform transition-all animate-in zoom-in-95 duration-200"
             role="dialog"
             aria-modal="true"
           >
@@ -91,28 +91,28 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-stone-900 leading-snug">
+                <h3 className="text-base font-semibold text-neutral-900 leading-snug">
                   {config.title}
                 </h3>
-                <p className="mt-1.5 text-sm text-stone-600 whitespace-pre-wrap leading-relaxed">
+                <p className="mt-1.5 text-sm text-neutral-600 whitespace-pre-wrap leading-relaxed">
                   {config.message}
                 </p>
               </div>
 
               <button
                 onClick={handleCancel}
-                className="text-stone-400 hover:text-stone-600 p-1 rounded-lg transition-colors"
+                className="text-neutral-400 hover:text-neutral-600 p-1 rounded-lg transition-colors"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3 pt-3 border-t border-stone-100">
+            <div className="mt-6 flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition-all duration-150 active:scale-95"
+                className="px-4 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-all duration-150 active:scale-95"
               >
                 {config.cancelText}
               </button>
@@ -124,7 +124,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                     ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-200'
                     : config.variant === 'warning'
                     ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-200'
-                    : 'bg-[#18181B] hover:bg-black shadow-stone-300'
+                    : 'bg-[#18181B] hover:bg-black shadow-neutral-300'
                 }`}
               >
                 {config.confirmText}

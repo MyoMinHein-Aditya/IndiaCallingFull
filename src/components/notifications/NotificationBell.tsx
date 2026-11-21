@@ -7,7 +7,6 @@ import {
   Bell,
   Check,
   CheckCheck,
-  ExternalLink,
   Settings,
   PhoneCall,
   Megaphone,
@@ -15,9 +14,6 @@ import {
   CreditCard,
   Network,
   Info,
-  AlertTriangle,
-  CheckCircle2,
-  X,
 } from 'lucide-react';
 
 interface NotificationItem {
@@ -52,7 +48,6 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch unread count periodically or on mount
   const fetchUnreadCount = async () => {
     try {
       const res = await fetch('/api/notifications/unread-count');
@@ -67,22 +62,21 @@ export function NotificationBell() {
 
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000); // 30s polling
+    const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch full notifications list when dropdown opens
   const fetchNotifications = async () => {
-    setLoading(true);
     try {
-      const res = await fetch('/api/notifications?limit=25');
+      setLoading(true);
+      const res = await fetch('/api/notifications?limit=20');
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
         setUnreadCount(data.unreadCount || 0);
       }
-    } catch (err) {
-      console.error('Failed to load notifications:', err);
+    } catch {
+      // ignore
     } finally {
       setLoading(false);
     }
@@ -95,36 +89,40 @@ export function NotificationBell() {
     setIsOpen(!isOpen);
   };
 
-  const handleMarkAsRead = async (id: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  const handleMarkAsRead = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     try {
-      const res = await fetch(`/api/notifications/${id}`, { method: 'PATCH' });
+      const res = await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
       if (res.ok) {
         setNotifications((prev) =>
           prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
         );
-        setUnreadCount((c) => Math.max(0, c - 1));
+        setUnreadCount((prev) => Math.max(0, prev - 1));
       }
-    } catch (err) {
-      console.error('Failed to mark read:', err);
+    } catch {
+      // ignore
     }
   };
 
   const handleMarkAllAsRead = async () => {
     try {
-      const res = await fetch('/api/notifications', { method: 'PATCH' });
+      const res = await fetch('/api/notifications/mark-all-read', { method: 'POST' });
       if (res.ok) {
         setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
         setUnreadCount(0);
       }
-    } catch (err) {
-      console.error('Failed to mark all read:', err);
+    } catch {
+      // ignore
     }
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
     if (!item.isRead) {
-      handleMarkAsRead(item.id);
+      fetch(`/api/notifications/${item.id}/read`, { method: 'POST' }).catch(() => {});
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
     }
     if (item.link) {
       setIsOpen(false);
@@ -135,17 +133,17 @@ export function NotificationBell() {
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'CAMPAIGN':
-        return <Megaphone className="w-4 h-4 text-purple-600" />;
+        return <Megaphone className="w-4 h-4 text-[#FF6A00]" />;
       case 'CALL':
-        return <PhoneCall className="w-4 h-4 text-emerald-600" />;
+        return <PhoneCall className="w-4 h-4 text-emerald-400" />;
       case 'APPOINTMENT':
-        return <CalendarCheck className="w-4 h-4 text-teal-600" />;
+        return <CalendarCheck className="w-4 h-4 text-cyan-400" />;
       case 'BILLING':
-        return <CreditCard className="w-4 h-4 text-blue-600" />;
+        return <CreditCard className="w-4 h-4 text-amber-400" />;
       case 'INTEGRATION':
-        return <Network className="w-4 h-4 text-amber-600" />;
+        return <Network className="w-4 h-4 text-purple-400" />;
       default:
-        return <Info className="w-4 h-4 text-stone-600" />;
+        return <Info className="w-4 h-4 text-neutral-400" />;
     }
   };
 
@@ -169,30 +167,30 @@ export function NotificationBell() {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Bell Button */}
+      {/* Bell Button (Clean Light Pill) */}
       <button
         onClick={handleToggle}
-        className="relative p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-[#FAF7F2] transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500/20 active:scale-95"
+        className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors relative"
         title="Notifications"
         aria-label="View notifications"
       >
-        <Bell className="w-4 h-4" />
+        <Bell className="w-3.5 h-3.5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#FF6A00] rounded-full shadow-sm animate-in zoom-in-50">
+          <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[15px] h-[15px] px-1 text-[8px] font-bold text-white bg-[#FF6A00] rounded-full shadow-xs">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Floating Center Dropdown */}
+      {/* Light Clean Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-[#EBE6DC] overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white/98 backdrop-blur-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-[70] text-slate-900 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-[#EBE6DC] flex items-center justify-between bg-[#FAF7F2]/80">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-stone-900">Notifications</h3>
+              <h3 className="text-xs font-bold text-slate-900">Notifications</h3>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 text-[10px] font-semibold text-[#C2410C] bg-[#FFF2E5] border border-[#FFD8BF] rounded-full">
+                <span className="px-2 py-0.5 text-[10px] font-bold text-white bg-[#FF6A00] rounded-full shadow-xs">
                   {unreadCount} unread
                 </span>
               )}
@@ -201,17 +199,17 @@ export function NotificationBell() {
               {unreadCount > 0 && (
                 <button
                   onClick={handleMarkAllAsRead}
-                  className="text-[11px] font-medium text-stone-600 hover:text-stone-900 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white transition-colors"
+                  className="text-[11px] font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2 py-1 rounded-xl hover:bg-slate-100 transition-colors"
                   title="Mark all as read"
                 >
-                  <CheckCheck className="w-3.5 h-3.5 text-orange-600" />
+                  <CheckCheck className="w-3.5 h-3.5 text-[#FF6A00]" />
                   <span>Mark all read</span>
                 </button>
               )}
               <Link
                 href="/dashboard/settings/notifications"
                 onClick={() => setIsOpen(false)}
-                className="p-1 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-white transition-colors"
+                className="p-1.5 text-slate-400 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition-colors"
                 title="Notification Preferences"
               >
                 <Settings className="w-3.5 h-3.5" />
@@ -220,23 +218,23 @@ export function NotificationBell() {
           </div>
 
           {/* Quick Filters */}
-          <div className="px-4 py-2 border-b border-[#EBE6DC] flex items-center gap-2 text-xs bg-white">
+          <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-2 text-xs">
             <button
               onClick={() => setFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                 filter === 'ALL'
-                  ? 'bg-stone-900 text-white'
-                  : 'text-stone-600 hover:bg-[#FAF7F2]'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               All ({notifications.length})
             </button>
             <button
               onClick={() => setFilter('UNREAD')}
-              className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                 filter === 'UNREAD'
-                  ? 'bg-stone-900 text-white'
-                  : 'text-stone-600 hover:bg-[#FAF7F2]'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
               Unread ({unreadCount})
@@ -244,19 +242,19 @@ export function NotificationBell() {
           </div>
 
           {/* Notification Items List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#F5EFE6]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
             {loading ? (
-              <div className="p-8 text-center text-xs text-stone-500 flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+              <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                <div className="w-4 h-4 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
                 <span>Loading notifications...</span>
               </div>
             ) : filteredNotifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-stone-500">
-                <div className="w-10 h-10 rounded-full bg-[#FAF7F2] flex items-center justify-center mx-auto mb-2 text-stone-400">
-                  <Bell className="w-5 h-5 text-stone-400" />
+              <div className="p-8 text-center text-xs text-slate-500">
+                <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                  <Bell className="w-5 h-5 text-slate-400" />
                 </div>
-                <p className="font-medium text-stone-700">No notifications</p>
-                <p className="text-[11px] text-stone-400 mt-0.5">
+                <p className="font-semibold text-slate-800">No notifications</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
                   {filter === 'UNREAD'
                     ? "You're all caught up! No unread notifications."
                     : 'You will receive updates here for campaigns, calls, and appointments.'}
@@ -268,39 +266,39 @@ export function NotificationBell() {
                   key={item.id}
                   onClick={() => handleNotificationClick(item)}
                   className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer group ${
-                    !item.isRead ? 'bg-[#FFF9F3]/60 hover:bg-[#FFF4E8]' : 'bg-white hover:bg-[#FAF7F2]'
+                    !item.isRead ? 'bg-orange-50/70 hover:bg-orange-50' : 'hover:bg-slate-50'
                   }`}
                 >
                   {/* Category Icon */}
-                  <div className="mt-0.5 w-7 h-7 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] flex items-center justify-center shrink-0">
+                  <div className="mt-0.5 w-7 h-7 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
                     {getCategoryIcon(item.category)}
                   </div>
 
                   {/* Content */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h4 className="text-xs font-semibold text-stone-900 truncate">
+                      <h4 className="text-xs font-semibold text-slate-900 truncate">
                         {item.title}
                       </h4>
-                      <span className="text-[10px] text-stone-400 shrink-0">
+                      <span className="text-[10px] text-slate-500 shrink-0">
                         {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-stone-600 mt-0.5 line-clamp-2">
+                    <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">
                       {item.message}
                     </p>
                   </div>
 
-                  {/* Read / Unread Indicator & Actions */}
+                  {/* Read Indicator */}
                   <div className="shrink-0 flex items-center gap-1">
                     {!item.isRead ? (
                       <button
                         onClick={(e) => handleMarkAsRead(item.id, e)}
-                        className="w-2.5 h-2.5 rounded-full bg-[#FF6A00] group-hover:scale-125 transition-transform"
+                        className="w-2.5 h-2.5 rounded-full bg-[#FF6A00] shadow-xs"
                         title="Mark as read"
                       />
                     ) : (
-                      <Check className="w-3.5 h-3.5 text-stone-300" />
+                      <Check className="w-3.5 h-3.5 text-slate-400" />
                     )}
                   </div>
                 </div>
@@ -309,19 +307,21 @@ export function NotificationBell() {
           </div>
 
           {/* Footer */}
-          <div className="px-4 py-2.5 border-t border-[#EBE6DC] bg-[#FAF7F2]/80 flex items-center justify-between text-xs">
+          <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs">
             <Link
               href="/dashboard/settings/notifications"
               onClick={() => setIsOpen(false)}
-              className="text-stone-600 hover:text-stone-900 font-medium flex items-center gap-1.5 transition-colors"
+              className="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors"
             >
-              <Settings className="w-3.5 h-3.5 text-stone-500" />
+              <Settings className="w-3.5 h-3.5 text-slate-500" />
               <span>Preferences</span>
             </Link>
-            <span className="text-[10px] text-stone-400">India Calling v2</span>
+            <span className="text-[10px] text-slate-400">India Calling v2</span>
           </div>
         </div>
       )}
     </div>
   );
 }
+
+export default NotificationBell;

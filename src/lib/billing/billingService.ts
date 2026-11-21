@@ -36,6 +36,7 @@ export interface TaxBreakdownItem {
   amountInr: number;
 }
 
+export const GLOBAL_TELEPHONY_RATE_PER_MINUTE = 5.00;
 export const BASE_CUSTOMER_RATE_PER_MINUTE = 5.00;
 export const DEFAULT_CUSTOMER_RATE_PER_MIN = 5.00;
 export const HISTORICAL_RATE_PER_MIN = 3.50;
@@ -95,7 +96,7 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS actual_call_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS billable_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS billable_minutes INT NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+        ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
         ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS customer_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
@@ -1033,7 +1034,7 @@ export class BillingService {
     const finalizedBillingInr = parseFloat(ledger.net_ledger_inr || '0');
     const finalizedCalls = callCounts.finalized_calls || 0;
     const pendingTranscriptCalls = callCounts.pending_transcript_calls || 0;
-    const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * 3.50).toFixed(2));
+    const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * GLOBAL_TELEPHONY_RATE_PER_MINUTE).toFixed(2));
     const inProgressCalls = callCounts.in_progress_calls || 0;
     const callsProcessed = usage.total_calls || 0;
     const currentPeriodUsage = parseFloat(org.unbilled_usage_inr || '0');
@@ -1074,7 +1075,7 @@ export class BillingService {
       success: true,
       billingMode: org.billing_mode,
       billingCycle: org.billing_cycle,
-      telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '3.50'),
+      telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(GLOBAL_TELEPHONY_RATE_PER_MINUTE)),
       currentPeriodUsage,
       currentPeriodMinutes,
       unbilledUsage: currentPeriodUsage,
@@ -1323,7 +1324,7 @@ export class BillingService {
              call_charge_paise = 0,
              customer_charge_paise = 0,
              billable_amount_inr = 0.0000,
-             rate_per_minute = 3.5000,
+             rate_per_minute = 5.0000,
              billing_status = 'UNBILLED',
              billing_finalized_at = NOW(),
              updated_at = NOW()
@@ -1442,21 +1443,21 @@ export class BillingService {
     }
 
     // 6. Apply Exact Central Pricing Rule (Module 6):
-    // Customer billing rate: ₹5.00 per billable minute ("Starting at ₹5/min").
+    // Customer billing rate: ₹5.00 per billable minute ("₹5/min").
     // billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
     // call_charge_paise = billable_minutes * 500
     // Historical backward compatibility: calls created prior to effective date retain historical ₹3.50 rate
     const billableMinutes = Math.max(1, Math.ceil(billableDurationSeconds / 60));
-    const explicitRate = call.rate_per_minute !== null && call.rate_per_minute !== undefined
-      ? parseFloat(call.rate_per_minute)
-      : undefined;
     const isHistorical = Boolean(
       call.created_at &&
       new Date(call.created_at) < RATE_5_EFFECTIVE_DATE
     );
-    const ratePerMin = explicitRate !== undefined
-      ? explicitRate
-      : (isHistorical ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE);
+    // For non-historical records, the authoritative global rate is ₹5.00/min.
+    const ratePerMin = isHistorical
+      ? (call.rate_per_minute !== null && call.rate_per_minute !== undefined
+          ? parseFloat(call.rate_per_minute)
+          : HISTORICAL_RATE_PER_MIN)
+      : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
     const ratePaise = Math.round(ratePerMin * 100);
     const callChargePaise = billableMinutes * ratePaise;
     const subtotalPaise = callChargePaise;

@@ -1212,7 +1212,7 @@ export class LeadService {
          organization_id, agent_id, lead_id, provider_execution_id, bolna_execution_id,
          direction, call_type, status, sync_status, recipient_phone, caller_phone, start_time,
          dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute
-       ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
+       ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000)
        RETURNING *`,
       [
         organizationId,

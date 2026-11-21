@@ -198,7 +198,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
             industry: orgRow.industry,
             displayName: orgRow.display_name,
             logoUrl: orgRow.logo_url || undefined,
-            telephonyRatePerMin: parseFloat(orgRow.telephony_rate_per_min || '3.50'),
+            telephonyRatePerMin: parseFloat(orgRow.telephony_rate_per_min || '5.00'),
             balanceInr: parseFloat(orgRow.balance_inr || '0'),
             reservedBalanceInr: parseFloat(orgRow.reserved_balance_inr || '0'),
             businessProfile: orgRow.business_profile || {},
@@ -359,7 +359,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           industry: row.org_industry,
           displayName: row.org_display_name,
           logoUrl: row.org_logo_url || undefined,
-          telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '3.50'),
+          telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '5.00'),
           balanceInr: parseFloat(row.balance_inr || '0'),
           reservedBalanceInr: parseFloat(row.reserved_balance_inr || '0'),
           businessProfile: row.business_profile || {},
@@ -437,7 +437,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
             industry: row.org_industry || 'Commercial Services',
             displayName: row.org_name,
             logoUrl: undefined,
-            telephonyRatePerMin: 3.50,
+            telephonyRatePerMin: 5.00,
             balanceInr: 0,
             reservedBalanceInr: 0,
             businessProfile: {},
@@ -511,6 +511,33 @@ export async function requireAuth(
 
   const { auth } = result;
 
+  // Enforce server-side maintenance mode for non-super-admins on operational endpoints
+  // (Keep authentication/session mechanisms and status checks functional per requirements)
+  const pathname = req.nextUrl?.pathname || '';
+  const isAuthOrStatusEndpoint = pathname === '/api/auth/me' || pathname.startsWith('/api/maintenance');
+
+  if (!isAuthOrStatusEndpoint && !auth.user.isSuperAdmin && !auth.user.impersonation?.isImpersonating) {
+    try {
+      const { maintenanceService } = await import('@/lib/services/maintenanceService');
+      const maint = await maintenanceService.getStatus();
+      if (maint.enabled) {
+        return {
+          error: NextResponse.json(
+            {
+              error: 'Service Unavailable',
+              code: 'MAINTENANCE_MODE',
+              message: maint.message,
+              estimatedEndTime: maint.estimatedEndTime,
+            },
+            { status: 503 }
+          ),
+        };
+      }
+    } catch {
+      // If maintenance check fails, allow normal request processing
+    }
+  }
+
   if (
     requiredPermission &&
     !hasPermission(
@@ -569,10 +596,13 @@ export async function requireSession(
   const result = await requireAuth(req, requiredPermission);
   if (result.error) {
     const status = result.error.status;
-    const msg = status === 403 ? 'Forbidden' : status === 503 ? 'Database Unavailable' : 'Authentication required';
+    let msg = 'Authentication required';
+    if (status === 403) msg = 'Forbidden';
+    else if (status === 503) msg = 'Service Unavailable';
     throw new AuthenticationError(msg, status);
   }
   const { auth } = result;
+
   return {
     userId: auth.user.id,
     organizationId: auth.organization.id,

@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         draggable
         pauseOnHover
         theme="light"
-        toastClassName="shadow-lg rounded-2xl border border-[#EBE6DC] text-sm font-medium text-stone-800"
+        toastClassName="shadow-lg rounded-2xl border border-[#E5E7EB] text-sm font-medium text-neutral-800"
       />
     </ToastContext.Provider>
   );

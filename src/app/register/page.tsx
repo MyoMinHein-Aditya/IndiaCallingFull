@@ -88,10 +88,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] flex flex-col justify-center py-10 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background warm glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-orange-100/40 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="min-h-screen bg-[#F4F5F7] flex flex-col justify-center py-10 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white">
       {/* Brand Logo Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-xl relative z-10 flex flex-col items-center">
         <Link href="/" className="mb-4 transition-transform duration-200 hover:scale-105">
@@ -101,86 +98,92 @@ export default function RegisterPage() {
 
       {/* Card Container */}
       <div className="mt-2 sm:mx-auto sm:w-full sm:max-w-xl relative z-10 px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 border border-[#EBE6DC] rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.04)]">
-          {/* Header pill badge */}
+        <div className="bg-white py-8 px-6 sm:px-10 border border-neutral-200/90 rounded-3xl shadow-sm">
+          {/* Header */}
           <div className="flex flex-col items-center text-center mb-6">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-[#FFF2E5] text-[#C2410C] border border-[#FFD8BF]">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
               <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-              <span>Instant Client Workspace Setup</span>
+              <span>Instant Workspace Setup</span>
             </span>
-            <h2 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-              Create Your Voice Agent Portal
+            <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+              Create Your Voice Portal
             </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-stone-500 max-w-md">
-              Register your company to launch automated conversational cadences in your industry.
+            <p className="mt-1 text-xs text-neutral-500 max-w-md font-medium">
+              Register your organization to launch automated AI voice agents.
             </p>
           </div>
 
           <form className="space-y-4" onSubmit={handleSubmit}>
             {/* Row 1: Full Name & Business Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
                   Full Name <span className="text-[#FF6A00]">*</span>
                 </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+                <div className="mt-1 relative rounded-xl">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                    <User className="h-4 w-4" />
+                  </div>
                   <input
                     type="text"
                     required
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
                     placeholder="Kalpataru Dash"
-                    className="w-full bg-[#F4F8FC] sm:bg-white border border-[#E2DDD5] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
                   Business Email <span className="text-[#FF6A00]">*</span>
                 </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+                <div className="mt-1 relative rounded-xl">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                    <Mail className="h-4 w-4" />
+                  </div>
                   <input
                     type="email"
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="kalpataru05aug@gmail.com"
-                    className="w-full bg-[#F4F8FC] sm:bg-white border border-[#E2DDD5] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
+                    placeholder="name@company.com"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Row 2: Company Name & Industry */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Row 2: Organization Name & Industry */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
-                  Company Name <span className="text-[#FF6A00]">*</span>
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
+                  Organization / Company <span className="text-[#FF6A00]">*</span>
                 </label>
-                <div className="relative">
-                  <Building className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+                <div className="mt-1 relative rounded-xl">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                    <Building className="h-4 w-4" />
+                  </div>
                   <input
                     type="text"
                     required
                     value={formData.organizationName}
                     onChange={(e) => setFormData({ ...formData, organizationName: e.target.value })}
-                    placeholder="NexusStudio"
-                    className="w-full bg-[#F4F8FC] sm:bg-white border border-[#E2DDD5] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
+                    placeholder="Acme Voice Corp"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
-                  Industry / Sector <span className="text-[#FF6A00]">*</span>
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
+                  Industry Vertical <span className="text-[#FF6A00]">*</span>
                 </label>
                 <select
                   value={formData.industry}
                   onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
-                  className="w-full bg-white border border-[#E2DDD5] rounded-xl px-3.5 py-2.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                  className="mt-1 block w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
                 >
                   {INDUSTRIES.map((ind) => (
                     <option key={ind} value={ind}>
@@ -191,83 +194,81 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Contact Phone */}
+            {/* Phone Number */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
-                Contact Phone (With Country Code) <span className="text-[#FF6A00]">*</span>
+              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
+                Direct Contact Phone (Indian E.164)
               </label>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+              <div className="mt-1 relative rounded-xl">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                  <Phone className="h-4 w-4" />
+                </div>
                 <input
                   type="tel"
-                  required
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="+91 91469 22610"
-                  className="w-full bg-white border border-[#E2DDD5] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                  className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
+                  placeholder="+91 98765 43210"
                 />
               </div>
             </div>
 
-            {/* Password & Confirm Password */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Password & Confirm */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
                   Password <span className="text-[#FF6A00]">*</span>
                 </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+                <div className="mt-1 relative rounded-xl">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                    <Lock className="h-4 w-4" />
+                  </div>
                   <input
                     type="password"
                     required
-                    minLength={8}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="••••••••••••"
-                    className="w-full bg-white border border-[#E2DDD5] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
+                    placeholder="Min 8 characters"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
                   Confirm Password <span className="text-[#FF6A00]">*</span>
                 </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
+                <div className="mt-1 relative rounded-xl">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
+                    <Lock className="h-4 w-4" />
+                  </div>
                   <input
                     type="password"
                     required
-                    minLength={8}
                     value={formData.confirmPassword}
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                    placeholder="••••••••••••"
-                    className="w-full bg-white border border-[#FF6A00] rounded-xl pl-10 pr-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/25 focus:border-[#FF6A00] transition-colors"
+                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
+                    placeholder="Re-enter password"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Checkbox: Terms of Service */}
-            <div className="pt-2">
-              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 rounded border-[#E2DDD5] text-[#FF6A00] focus:ring-[#FF6A00]"
-                />
-                <span>
-                  I accept the{' '}
-                  <span className="text-[#FF6A00] font-medium hover:underline">
-                    Terms of Service
-                  </span>{' '}
-                  and acknowledge the{' '}
-                  <span className="text-[#FF6A00] font-medium hover:underline">
-                    Privacy Policy
-                  </span>
-                  .
-                </span>
+            {/* Terms checkbox */}
+            <div className="flex items-start gap-2 pt-2">
+              <input
+                type="checkbox"
+                id="agreed"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-0.5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+              />
+              <label htmlFor="agreed" className="text-xs text-neutral-600 leading-tight">
+                I agree to the{' '}
+                <Link href="/dashboard/terms" className="text-neutral-900 font-bold hover:underline">
+                  Terms of Service &amp; Telephony Compliance
+                </Link>{' '}
+                and understand that calls adhere to TRAI calling window guidelines.
               </label>
             </div>
 
@@ -276,32 +277,25 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#1E1E1E] hover:bg-black text-white font-semibold text-sm transition-all duration-150 active:scale-[0.98] shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white bg-[#121214] hover:bg-black transition-all duration-150 active:scale-[0.98] shadow-xs disabled:opacity-50"
               >
                 {loading ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
-                    <span className="tracking-wide uppercase text-xs font-bold">
-                      Create Organization &amp; Workspace
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>Create Organization Workspace</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}
               </button>
             </div>
           </form>
 
-          {/* Bottom Link */}
-          <div className="mt-6 pt-5 border-t border-[#EBE6DC] text-center">
-            <p className="text-xs text-stone-500">
+          <div className="mt-6 pt-5 border-t border-neutral-100 text-center">
+            <p className="text-xs text-neutral-500">
               Already have an account?{' '}
-              <Link href="/login" className="font-semibold text-[#FF6A00] hover:underline">
+              <Link href="/login" className="font-bold text-[#FF6A00] hover:underline transition-colors">
                 Sign In
-              </Link>
-              {' • '}
-              <Link href="/login" className="text-stone-500 hover:text-stone-800">
-                Admin Portal
               </Link>
             </p>
           </div>

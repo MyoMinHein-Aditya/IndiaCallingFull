@@ -49,7 +49,7 @@ export default function SuperAdminLayout({
           setAuthorized(true);
         }
       } catch (err: any) {
-        setErrorMsg('Failed to verify Super Admin authentication.');
+        setErrorMsg('Failed to verify Super Admin authorization.');
       } finally {
         setLoading(false);
       }
@@ -119,10 +119,10 @@ export default function SuperAdminLayout({
 
   if (loading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#FAF7F2] text-[#292524]">
+      <div className="flex h-screen w-full items-center justify-center bg-[#F8FAFC] text-slate-900">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-sm text-[#78716C] font-medium tracking-wide">
+          <p className="text-sm text-slate-500 font-medium tracking-wide">
             Verifying Super Admin Authorization...
           </p>
         </div>
@@ -132,19 +132,19 @@ export default function SuperAdminLayout({
 
   if (!authorized) {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center bg-[#FAF7F2] p-6 text-[#292524]">
-        <div className="max-w-md w-full rounded-2xl border border-red-200 bg-white p-8 text-center shadow-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500 border border-red-200">
+      <div className="flex h-screen w-full flex-col items-center justify-center bg-[#F8FAFC] p-6 text-slate-900">
+        <div className="max-w-md w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 border border-rose-200">
             <AlertTriangle className="h-7 w-7" />
           </div>
-          <h2 className="text-xl font-bold text-[#292524] mb-2">Super Admin Access Required</h2>
-          <p className="text-sm text-[#78716C] mb-6">
+          <h2 className="text-xl font-bold text-slate-900 mb-2">Super Admin Access Required</h2>
+          <p className="text-sm text-slate-500 mb-6">
             {errorMsg || 'This section is strictly restricted to authorized platform Super Administrators.'}
           </p>
           <div className="flex flex-col gap-3">
             <Link
               href="/login"
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF6A00] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#E55F00] transition shadow-md shadow-[#FF6A00]/20"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#FF6A00] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#E85D00] transition shadow-sm"
             >
               Sign in as Super Admin
             </Link>
@@ -165,138 +165,212 @@ export default function SuperAdminLayout({
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FAF7F2] text-[#292524]">
-      {/* Sidebar - Matching User Portal Theme Exactly */}
-      <aside className="w-64 flex-shrink-0 flex flex-col border-r border-[#E7E0D5] bg-white select-none shadow-[2px_0_12px_rgba(41,37,36,0.02)] transition-all duration-200">
-        {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between border-b border-[#E7E0D5] px-4">
-          <Link href="/super-admin" className="flex items-center gap-2">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col selection:bg-[#FF6A00]/20 selection:text-slate-900">
+      {/* Top Header: Responsive flex layout with Logo, Badges, Status, and Controls */}
+      <header className="h-16 px-4 sm:px-6 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between shrink-0 z-30 w-full">
+        {/* Left: IndiaCallingLogo, SUPER ADMIN badge, PRO badge */}
+        <div className="flex items-center gap-3 sm:gap-4 shrink-0 min-w-0">
+          <Link href="/super-admin" className="flex items-center shrink-0 transition-transform active:scale-95">
             <IndiaCallingLogo size="md" showBadge={false} />
           </Link>
-          <div className="flex items-center gap-1.5">
-            <span className="px-2 py-0.5 rounded-full bg-[#FFF1E6] text-[#FF6A00] border border-[#FFD8BF] text-[9px] font-bold uppercase tracking-wider">
-              Super Admin
-            </span>
-            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 border border-emerald-200">
-              PROD
-            </span>
+
+          <span className="px-3 py-1 rounded-full bg-orange-50 text-[#FF6A00] border border-orange-200 text-xs font-bold uppercase tracking-wider whitespace-nowrap shadow-2xs">
+            SUPER ADMIN
+          </span>
+
+          <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold uppercase tracking-wider whitespace-nowrap shadow-2xs">
+            PRO
+          </span>
+
+          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 font-medium pl-3 border-l border-slate-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Platform Governance Engine</span>
           </div>
         </div>
 
-        {/* Governance Center Badge (Harmonized with Workspace Card) */}
-        <div className="mx-3 mt-3 p-3 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5]">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#FF6A00] uppercase">
-              <Shield className="w-3.5 h-3.5" />
-              <span>SUPER ADMIN CONSOLE</span>
+        {/* Right: Zero-PII Shield badge, User avatar, Sign out button */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1 text-xs text-slate-700 border border-slate-200 shadow-2xs">
+            <Shield className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="text-[11px] font-semibold text-slate-800">Zero-PII Active</span>
+          </div>
+
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs text-slate-800 shadow-2xs">
+            <div className="w-6 h-6 rounded-full bg-[#FF6A00] text-white flex items-center justify-center text-[10px] font-bold">
+              SA
             </div>
-            <span className="text-[9px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded-full bg-white text-stone-600 border border-[#E7E0D5]">
-              GOVERNANCE
+            <span className="font-semibold hidden md:inline max-w-[140px] truncate">
+              {user?.fullName || 'Super Administrator'}
             </span>
           </div>
-          <div
-            className="mt-1 font-semibold text-xs text-[#292524] truncate"
-            title={user?.fullName || 'India Calling Super Admin'}
+
+          <button
+            onClick={handleLogout}
+            title="Sign Out of Super Admin"
+            className="w-8 h-8 rounded-full bg-slate-50 hover:bg-rose-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-rose-600 transition-colors shadow-2xs"
           >
-            {user?.fullName || 'India Calling Super Admin'}
-          </div>
-          <div className="text-[10px] text-[#78716C] truncate mt-0.5">
-            Access: <span className="font-medium text-[#292524]">MULTI-TENANT ROOT</span>
-          </div>
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Container: Compact Sidebar on Left, Content Canvas on Right */}
+      <div className="flex-1 flex min-w-0 relative z-10 px-4 sm:px-6 py-5 gap-5">
+        {/* Desktop Compact Icon Sidebar with Hover Floating Submenu (z-50) */}
+        <div className="hidden md:flex flex-col shrink-0 sticky top-20 self-start z-50">
+          <SuperAdminCompactSidebar
+            pathname={pathname}
+            navItems={navItems}
+            user={user}
+            onLogout={handleLogout}
+          />
         </div>
 
-        {/* Navigation List */}
-        <nav className="flex-1 space-y-1 p-3 overflow-y-auto text-sm font-medium">
-          <div className="px-3 pb-1 text-[10px] font-bold tracking-wider text-[#78716C] uppercase">
-            Platform Management
-          </div>
+        {/* Dynamic Super Admin Page Content */}
+        <main className="flex-1 min-w-0 overflow-y-auto relative z-10">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function SuperAdminCompactSidebar({
+  pathname,
+  navItems,
+  user,
+  onLogout,
+}: {
+  pathname: string;
+  navItems: Array<{
+    name: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    exact: boolean;
+    description: string;
+  }>;
+  user: { fullName: string; email: string } | null;
+  onLogout: () => void;
+}) {
+  const [hoveredNavHref, setHoveredNavHref] = React.useState<string | null>(null);
+  const closeTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnterNav = (href: string) => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setHoveredNavHref(href);
+  };
+
+  const handleMouseLeaveNav = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = setTimeout(() => {
+      setHoveredNavHref(null);
+    }, 180);
+  };
+
+  const handleMouseEnterSubmenu = () => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  };
+
+  const handleMouseLeaveSubmenu = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = setTimeout(() => {
+      setHoveredNavHref(null);
+    }, 180);
+  };
+
+  const activeHoveredItem = navItems.find((item) => item.href === hoveredNavHref);
+
+  return (
+    <div className="relative select-none z-50 my-auto py-2">
+      {/* Vertical Pill Capsule */}
+      <aside className="w-14 bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-3xl py-4 px-2 flex flex-col items-center justify-between shadow-lg shadow-slate-200/60">
+        <div className="flex flex-col items-center gap-2.5 w-full">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href
               : pathname.startsWith(item.href);
+            const isHovered = hoveredNavHref === item.href;
 
             return (
-              <Link
+              <div
                 key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 active:scale-[0.98] ${
-                  active
-                    ? 'bg-[#FFF1E6] text-[#FF6A00] font-semibold border border-[#FFD8BF] shadow-xs'
-                    : 'hover:bg-[#F7F5F0] text-[#57534E] hover:text-[#292524]'
-                }`}
+                className="relative flex items-center justify-center w-full"
+                onMouseEnter={() => handleMouseEnterNav(item.href)}
+                onMouseLeave={handleMouseLeaveNav}
               >
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                    active ? 'bg-[#FF6A00] text-white shadow-xs' : 'bg-[#F3F0E9] text-[#78716C]'
+                <Link
+                  href={item.href}
+                  className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all duration-200 relative group ${
+                    active
+                      ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] scale-105 shadow-xs font-bold'
+                      : isHovered
+                      ? 'bg-slate-100 text-slate-900 scale-105'
+                      : 'text-slate-400 hover:text-slate-800 hover:bg-slate-50'
                   }`}
+                  title={item.name}
                 >
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold truncate leading-tight">{item.name}</div>
-                  <div className="text-[10px] text-[#78716C] truncate leading-tight mt-0.5">
-                    {item.description}
-                  </div>
-                </div>
-              </Link>
+                  <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+
+                  {active && (
+                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-1 h-3 rounded-r-full bg-[#FF6A00]" />
+                  )}
+                </Link>
+              </div>
             );
           })}
-        </nav>
+        </div>
 
-        {/* User Footer */}
-        <div className="p-3 border-t border-[#E7E0D5] bg-[#F7F5F0]/60">
-          <div className="flex items-center justify-between p-2 rounded-xl bg-white border border-[#E7E0D5] shadow-xs">
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-[#FF6A00] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                SA
-              </div>
-              <div className="overflow-hidden min-w-0">
-                <div className="text-xs font-semibold text-[#292524] truncate">
-                  {user?.fullName || 'Super Administrator'}
-                </div>
-                <div className="text-[10px] text-[#78716C] truncate">
-                  {user?.email || 'superadmin@indiacalling.ai'}
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="Sign Out"
-              className="p-1.5 rounded-lg hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {/* Bottom Sign Out */}
+        <div className="pt-3 border-t border-slate-100 mt-2 w-full flex justify-center">
+          <button
+            onClick={onLogout}
+            title="Sign out of Super Admin"
+            className="w-8 h-8 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-500 flex items-center justify-center transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Navbar */}
-        <header className="flex h-16 items-center justify-between border-b border-[#E7E0D5] bg-white/90 px-6 backdrop-blur">
-          <div className="flex items-center gap-3">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <h1 className="text-sm font-semibold text-[#292524] tracking-tight">
-              Platform Control Center
-            </h1>
-            <span className="text-[11px] text-[#78716C] hidden sm:inline">
-              Multi-Tenant Governance Engine
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#F7F5F0] px-3 py-1 text-xs text-[#57534E] border border-[#E7E0D5]">
-              <Shield className="h-3.5 w-3.5 text-emerald-600" />
-              <span className="text-[11px] font-medium text-[#292524]">Zero-PII Active</span>
+      {/* Floating Hover Submenu / Tooltip Card (z-[100] overlays all content) */}
+      {activeHoveredItem && (
+        <div
+          className="absolute left-16 top-1/2 -translate-y-1/2 w-56 bg-white/98 backdrop-blur-2xl border border-slate-200/90 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150"
+          onMouseEnter={handleMouseEnterSubmenu}
+          onMouseLeave={handleMouseLeaveSubmenu}
+        >
+          <Link
+            href={activeHoveredItem.href}
+            onClick={() => setHoveredNavHref(null)}
+            className="block group"
+          >
+            <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100 mb-2">
+              <div className="w-7 h-7 rounded-xl bg-orange-50 text-[#FF6A00] border border-orange-200/60 flex items-center justify-center shrink-0">
+                <activeHoveredItem.icon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-900 group-hover:text-[#FF6A00] transition-colors truncate">
+                  {activeHoveredItem.name}
+                </div>
+                <div className="text-[10px] text-slate-500 font-medium truncate">
+                  Super Admin Module
+                </div>
+              </div>
             </div>
-          </div>
-        </header>
 
-        {/* Content Body */}
-        <main className="flex-1 overflow-y-auto p-6 bg-[#FAF7F2]">
-          {children}
-        </main>
-      </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed font-normal">
+              {activeHoveredItem.description}
+            </p>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

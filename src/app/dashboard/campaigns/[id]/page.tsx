@@ -110,7 +110,7 @@ export default function CampaignDetailPage() {
     return (
       <div className="p-16 flex flex-col items-center justify-center space-y-3">
         <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs text-[#78716C]">Loading campaign details...</p>
+        <p className="text-xs text-[#71717A]">Loading campaign details...</p>
       </div>
     );
   }
@@ -120,7 +120,7 @@ export default function CampaignDetailPage() {
       <div className="p-6 max-w-4xl mx-auto space-y-4">
         <Link
           href="/dashboard/campaigns"
-          className="hover:text-[#292524] flex items-center gap-1 text-xs text-[#78716C] transition-colors"
+          className="hover:text-[#121214] flex items-center gap-1 text-xs text-[#71717A] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Campaigns</span>
@@ -146,16 +146,16 @@ export default function CampaignDetailPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-5">
       {/* Breadcrumb & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#78716C]">
+        <div className="flex items-center gap-2 text-xs text-[#71717A]">
           <Link
             href="/dashboard/campaigns"
-            className="hover:text-[#292524] flex items-center gap-1 transition-colors font-medium"
+            className="hover:text-[#121214] flex items-center gap-1 transition-colors font-medium"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Campaigns</span>
           </Link>
           <span>/</span>
-          <span className="text-[#292524] font-semibold">{campaign.name}</span>
+          <span className="text-[#121214] font-semibold">{campaign.name}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -184,7 +184,7 @@ export default function CampaignDetailPage() {
               ? 'bg-orange-50 text-[#FF6A00] border-orange-200'
               : campaign.status === 'COMPLETED'
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-stone-50 text-stone-700 border-stone-200'
+              : 'bg-neutral-50 text-neutral-700 border-neutral-200'
           }`}>
             {campaign.status}
           </span>
@@ -192,18 +192,18 @@ export default function CampaignDetailPage() {
       </div>
 
       {/* Campaign Details Hero Card */}
-      <div className="bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-[#292524] tracking-tight">{campaign.name}</h2>
+              <h2 className="text-lg font-bold text-[#121214] tracking-tight">{campaign.name}</h2>
             </div>
-            <p className="text-xs text-[#78716C] mt-0.5">
-              Assigned AI Agent: <strong className="text-[#292524]">{campaign.agent_name || 'Default Agent'}</strong>
+            <p className="text-xs text-[#71717A] mt-0.5">
+              Assigned AI Agent: <strong className="text-[#121214]">{campaign.agent_name || 'Default Agent'}</strong>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#78716C]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[#71717A]">
             <div className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border ${
               scheduleStatus?.isPermittedNow
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -217,7 +217,7 @@ export default function CampaignDetailPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-1 bg-[#F7F5F0] px-2.5 py-1 rounded-lg border border-[#E7E0D5]">
+            <div className="flex items-center gap-1 bg-[#F4F5F7] px-2.5 py-1 rounded-lg border border-[#E5E7EB]">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span>Max Concurrent: {campaign.concurrency_limit || 5}</span>
             </div>
@@ -233,13 +233,13 @@ export default function CampaignDetailPage() {
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-1.5 bg-[#F7F5F0] p-1.5 rounded-2xl border border-[#E7E0D5] overflow-x-auto scrollbar-none text-xs font-semibold">
+      <div className="flex items-center gap-1.5 bg-[#F4F5F7] p-1.5 rounded-2xl border border-[#E5E7EB] overflow-x-auto scrollbar-none text-xs font-semibold">
         <button
           onClick={() => setActiveTab('overview')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'overview'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <TrendingUp className={`w-3.5 h-3.5 ${activeTab === 'overview' ? 'text-[#FF6A00]' : ''}`} />
@@ -250,8 +250,8 @@ export default function CampaignDetailPage() {
           onClick={() => setActiveTab('leads')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'leads'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <Users2 className={`w-3.5 h-3.5 ${activeTab === 'leads' ? 'text-[#FF6A00]' : ''}`} />
@@ -262,8 +262,8 @@ export default function CampaignDetailPage() {
           onClick={() => setActiveTab('calls')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'calls'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <PhoneCall className={`w-3.5 h-3.5 ${activeTab === 'calls' ? 'text-[#FF6A00]' : ''}`} />
@@ -275,52 +275,52 @@ export default function CampaignDetailPage() {
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {/* Strict Sequential Queue Engine Live Status Banner */}
-          <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-3">
+          <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F5F2EB] pb-2.5">
               <div className="flex items-center gap-2">
                 <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-[#292524] uppercase tracking-wider">
+                <span className="text-xs font-bold text-[#121214] uppercase tracking-wider">
                   Sequential Engine Tracker
                 </span>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800">
                   Strictly 1 Active Call at a Time
                 </span>
               </div>
-              <span className="text-[11px] text-[#78716C]">
+              <span className="text-[11px] text-[#71717A]">
                 Max Campaign Limit: <strong>100 Contacts</strong>
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               {/* Active Call Status */}
-              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
-                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Currently Processing</div>
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E7EB] space-y-1">
+                <div className="text-[10px] font-semibold text-[#71717A] uppercase">Currently Processing</div>
                 {seqQueue?.activeCall ? (
                   <div>
-                    <div className="font-bold text-[#292524] flex items-center gap-1.5">
+                    <div className="font-bold text-[#121214] flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-full bg-emerald-600 animate-ping" />
                       <span>{seqQueue.activeCall.leadName}</span>
-                      <span className="text-[10px] font-normal text-[#78716C]">({seqQueue.activeCall.phone})</span>
+                      <span className="text-[10px] font-normal text-[#71717A]">({seqQueue.activeCall.phone})</span>
                     </div>
                     <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
                       Status: {seqQueue.activeCall.status}
                     </div>
                   </div>
                 ) : (
-                  <div className="text-stone-500 italic">No call currently active (idle)</div>
+                  <div className="text-neutral-500 italic">No call currently active (idle)</div>
                 )}
               </div>
 
               {/* Last Completed Call */}
-              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
-                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Last Completed Outcome</div>
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E7EB] space-y-1">
+                <div className="text-[10px] font-semibold text-[#71717A] uppercase">Last Completed Outcome</div>
                 {seqQueue?.lastCompletedCall ? (
                   <div>
-                    <div className="font-bold text-[#292524]">
+                    <div className="font-bold text-[#121214]">
                       {seqQueue.lastCompletedCall.leadName}{' '}
-                      <span className="text-[10px] font-normal text-[#78716C]">({seqQueue.lastCompletedCall.phone})</span>
+                      <span className="text-[10px] font-normal text-[#71717A]">({seqQueue.lastCompletedCall.phone})</span>
                     </div>
-                    <div className="text-[11px] text-[#78716C] mt-0.5">
+                    <div className="text-[11px] text-[#71717A] mt-0.5">
                       Outcome:{' '}
                       <strong className={`font-semibold ${
                         seqQueue.lastCompletedCall.status === 'COMPLETED' ? 'text-emerald-700' : 'text-amber-700'
@@ -331,19 +331,19 @@ export default function CampaignDetailPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-stone-500 italic">No prior completed calls yet</div>
+                  <div className="text-neutral-500 italic">No prior completed calls yet</div>
                 )}
               </div>
 
               {/* Next in Line */}
-              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E0D5] space-y-1">
-                <div className="text-[10px] font-semibold text-[#78716C] uppercase">Next Eligible Contact</div>
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E5E7EB] space-y-1">
+                <div className="text-[10px] font-semibold text-[#71717A] uppercase">Next Eligible Contact</div>
                 {seqQueue?.nextEligibleLead ? (
                   <div>
-                    <div className="font-bold text-[#292524]">
+                    <div className="font-bold text-[#121214]">
                       {seqQueue.nextEligibleLead.leadName}
                     </div>
-                    <div className="text-[11px] text-[#78716C] mt-0.5">
+                    <div className="text-[11px] text-[#71717A] mt-0.5">
                       {seqQueue.nextEligibleLead.phone} (Attempt {seqQueue.nextEligibleLead.attempt})
                     </div>
                   </div>
@@ -356,38 +356,38 @@ export default function CampaignDetailPage() {
 
           {/* Actual Database-Backed Progress Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Total Contacts</div>
-              <div className="text-xl font-bold text-[#292524]">
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#71717A] font-semibold uppercase">Total Contacts</div>
+              <div className="text-xl font-bold text-[#121214]">
                 {seqQueue?.totalContacts ?? metrics?.totalLeads ?? campaign.total_leads ?? 0}
-                <span className="text-[10px] text-stone-400 font-normal ml-1">/ 100 max</span>
+                <span className="text-[10px] text-neutral-400 font-normal ml-1">/ 100 max</span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Completed</div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#71717A] font-semibold uppercase">Completed</div>
               <div className="text-xl font-bold text-emerald-700">
                 {seqQueue?.completedContacts ?? metrics?.completedLeads ?? campaign.completed_leads ?? 0}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Currently Calling</div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#71717A] font-semibold uppercase">Currently Calling</div>
               <div className="text-xl font-bold text-[#FF6A00] flex items-center gap-1.5">
                 <span>{seqQueue?.inFlightContacts ?? (metrics?.inFlightCalls ? 1 : 0)}</span>
-                <span className="text-[10px] text-[#78716C] font-normal">(Max 1 Active)</span>
+                <span className="text-[10px] text-[#71717A] font-normal">(Max 1 Active)</span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Pending Queue</div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#71717A] font-semibold uppercase">Pending Queue</div>
               <div className="text-xl font-bold text-amber-600">
                 {seqQueue?.pendingContacts ?? metrics?.pendingLeads ?? 0}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-1">
-              <div className="text-[10px] text-[#78716C] font-semibold uppercase">Failed / Review</div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-1">
+              <div className="text-[10px] text-[#71717A] font-semibold uppercase">Failed / Review</div>
               <div className="text-xl font-bold text-rose-600">
                 {seqQueue?.failedContacts ?? metrics?.failedCalls ?? 0}
               </div>
@@ -396,7 +396,7 @@ export default function CampaignDetailPage() {
 
           {/* Quick Contextual Call Log Preview */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#292524]">
+            <div className="flex items-center justify-between text-xs font-bold text-[#121214]">
               <span>Sequential Call Dispatches (Chronological)</span>
               <button
                 onClick={() => setActiveTab('calls')}

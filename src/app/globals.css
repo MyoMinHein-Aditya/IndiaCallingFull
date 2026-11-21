@@ -3,22 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --background: #F7F5F0;
-  --foreground: #292524;
-  --text-secondary: #78716C;
-  --card-bg: #FFFFFF;
-  --card-secondary: #F3F0E9;
-  --card-border: #E7E0D5;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --text-secondary: #64748B;
+  --card-dark: #FFFFFF;
+  --card-light: #FFFFFF;
+  --card-border: rgba(0, 0, 0, 0.08);
   --brand-orange: #FF6A00;
   --brand-orange-hover: #E85D00;
+  --brand-amber: #F59E0B;
   --brand-green: #16A34A;
-  --brand-amber: #D97706;
-  --brand-red: #DC2626;
+  --brand-red: #EF4444;
 }
 
 html {
   scroll-behavior: smooth;
   text-rendering: optimizeLegibility;
+  color-scheme: light;
 }
 
 body {
@@ -30,58 +31,70 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Optimized smooth transitions & GPU layer promotion */
-* {
-  border-color: #E7E0D5;
+/* Light Futuristic Ambient Background Pattern */
+.futuristic-ambient-bg {
+  background-color: #F8FAFC;
+  background-image: 
+    radial-gradient(ellipse at 85% 15%, rgba(255, 106, 0, 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse at 15% 85%, rgba(245, 158, 11, 0.04) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, rgba(248, 250, 252, 1) 100%);
+  background-attachment: fixed;
 }
 
-.gpu-accelerated {
-  transform: translateZ(0);
-  backface-visibility: hidden;
-  will-change: transform, opacity;
+/* Light Translucent Glass Panels */
+.glass-panel-dark {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
 }
 
-/* Custom warm subtle scrollbar */
+.glass-panel-light {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  color: #0F172A;
+}
+
+.glass-pill {
+  background: rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* Sleek light scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F5F0;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D9D2C5;
+  background: rgba(0, 0, 0, 0.15);
   border-radius: 9999px;
-  border: 2px solid #F7F5F0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #BDB4A5;
+  background: rgba(255, 106, 0, 0.4);
 }
 
-/* Glass panel / card in warm theme */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid #E7E0D5;
-}
-
-/* React Toastify Custom Warm Theme */
+/* React Toastify Light Theme */
 .Toastify__toast-container {
   z-index: 99999 !important;
 }
 
 .Toastify__toast {
   font-family: inherit !important;
-  border-radius: 16px !important;
-  box-shadow: 0 10px 30px -5px rgba(41, 37, 36, 0.08), 0 4px 10px -2px rgba(41, 37, 36, 0.04) !important;
-  border: 1px solid #E7E0D5 !important;
-  padding: 14px 16px !important;
+  border-radius: 18px !important;
+  box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.1) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 14px 18px !important;
   background: #FFFFFF !important;
-  color: #292524 !important;
+  color: #0F172A !important;
+  backdrop-filter: blur(20px) !important;
 }
 
 .Toastify__toast--success {
@@ -89,7 +102,7 @@ body {
 }
 
 .Toastify__toast--error {
-  border-left: 4px solid #DC2626 !important;
+  border-left: 4px solid #EF4444 !important;
 }
 
 .Toastify__toast--info {
@@ -97,7 +110,7 @@ body {
 }
 
 .Toastify__toast--warning {
-  border-left: 4px solid #D97706 !important;
+  border-left: 4px solid #F59E0B !important;
 }
 
 .Toastify__progress-bar--success {
@@ -105,7 +118,7 @@ body {
 }
 
 .Toastify__progress-bar--error {
-  background: #DC2626 !important;
+  background: #EF4444 !important;
 }
 
 .Toastify__progress-bar--info {
@@ -113,13 +126,13 @@ body {
 }
 
 .Toastify__progress-bar--warning {
-  background: #D97706 !important;
+  background: #F59E0B !important;
 }
 
 .Toastify__close-button {
-  color: #9CA3AF !important;
+  color: rgba(255, 255, 255, 0.4) !important;
 }
 
 .Toastify__close-button:hover {
-  color: #4B5563 !important;
+  color: #FFFFFF !important;
 }

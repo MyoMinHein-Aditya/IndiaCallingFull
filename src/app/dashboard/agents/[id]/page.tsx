@@ -54,7 +54,7 @@ export default function EditAgentPage() {
     return (
       <div className="p-16 flex flex-col items-center justify-center space-y-3">
         <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs text-[#78716C]">Loading agent configuration...</p>
+        <p className="text-xs text-[#71717A]">Loading agent configuration...</p>
       </div>
     );
   }
@@ -64,7 +64,7 @@ export default function EditAgentPage() {
       <div className="p-6 max-w-4xl mx-auto space-y-4">
         <Link
           href="/dashboard/agents"
-          className="hover:text-[#292524] flex items-center gap-1 text-xs text-[#78716C] transition-colors"
+          className="hover:text-[#121214] flex items-center gap-1 text-xs text-[#71717A] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Agents</span>
@@ -84,7 +84,7 @@ export default function EditAgentPage() {
             </button>
             <Link
               href="/dashboard/agents"
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#F7F5F0] hover:bg-[#F3F0E9] text-[#292524] border border-[#E7E0D5]"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB]"
             >
               Return to Agents List
             </Link>
@@ -98,16 +98,16 @@ export default function EditAgentPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-5">
       {/* Navigation breadcrumb */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-[#78716C]">
+        <div className="flex items-center gap-2 text-xs text-[#71717A]">
           <Link
             href="/dashboard/agents"
-            className="hover:text-[#292524] flex items-center gap-1 transition-colors font-medium"
+            className="hover:text-[#121214] flex items-center gap-1 transition-colors font-medium"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>AI Agents</span>
           </Link>
           <span>/</span>
-          <span className="text-[#292524] font-semibold">{agent.name}</span>
+          <span className="text-[#121214] font-semibold">{agent.name}</span>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -118,20 +118,20 @@ export default function EditAgentPage() {
           }`}>
             {agent.sync_status}
           </span>
-          <span className="text-[11px] text-[#78716C] font-mono">
+          <span className="text-[11px] text-[#71717A] font-mono">
             ID: {agentId.slice(0, 8)}...
           </span>
         </div>
       </div>
 
       {/* Contextual Sub-View Navigation Tabs */}
-      <div className="flex items-center gap-1.5 bg-[#F7F5F0] p-1.5 rounded-2xl border border-[#E7E0D5] overflow-x-auto scrollbar-none text-xs font-semibold">
+      <div className="flex items-center gap-1.5 bg-[#F4F5F7] p-1.5 rounded-2xl border border-[#E5E7EB] overflow-x-auto scrollbar-none text-xs font-semibold">
         <button
           onClick={() => setActiveTab('studio')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'studio'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <Sliders className={`w-3.5 h-3.5 ${activeTab === 'studio' ? 'text-[#FF6A00]' : ''}`} />
@@ -142,8 +142,8 @@ export default function EditAgentPage() {
           onClick={() => setActiveTab('calls')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'calls'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <PhoneCall className={`w-3.5 h-3.5 ${activeTab === 'calls' ? 'text-[#FF6A00]' : ''}`} />
@@ -154,8 +154,8 @@ export default function EditAgentPage() {
           onClick={() => setActiveTab('knowledge')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'knowledge'
-              ? 'bg-white text-[#292524] shadow-xs border border-[#E7E0D5]'
-              : 'text-[#78716C] hover:text-[#292524]'
+              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
+              : 'text-[#71717A] hover:text-[#121214]'
           }`}
         >
           <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'knowledge' ? 'text-[#FF6A00]' : ''}`} />

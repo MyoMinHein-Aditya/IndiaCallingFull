@@ -376,7 +376,7 @@ export class CallSyncService {
       [call.organization_id]
     );
     const org = orgRes.rows[0] || {};
-    const orgRate = parseFloat(org.telephony_rate_per_min || '3.50');
+    const orgRate = parseFloat(org.telephony_rate_per_min || '5.00');
 
     // 9. Lead & Conversation Extraction (TASK 2)
     const extractionResult = extractionService.processExtraction({

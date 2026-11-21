@@ -886,7 +886,7 @@ export class CampaignService {
              direction, call_type, status, sync_status, recipient_phone,
              caller_phone, start_time, campaign_started_at,
              termination_reason, billing_status, rate_per_minute
-           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 3.5000)`,
+           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, 'VOID', 5.0000)`,
           [organizationId, campaignId, campaign.agent_id, lead.id, String(lead.phone_e164 || '').slice(0, 50), truncatedReason]
         );
 
@@ -939,7 +939,7 @@ export class CampaignService {
              sync_status, recipient_phone, caller_phone, start_time,
              campaign_started_at, dispatch_requested_at, provider_request_started_at,
              dispatch_accepted_at, billing_status, rate_per_minute
-           ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, NOW(), NOW(), NOW(), 'IN_PROGRESS', 3.5000)
+           ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000)
            RETURNING id`,
           [
             organizationId,
@@ -1035,7 +1035,7 @@ export class CampaignService {
              direction, call_type, status, sync_status, recipient_phone,
              caller_phone, start_time, campaign_started_at,
              termination_reason, summary, billing_status, rate_per_minute
-           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, $7, 'VOID', 3.5000)`,
+           ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'CAMPAIGN', 'FAILED', 'FAILED', $5, '+91-INDIACALLING', NOW(), NOW(), $6, $7, 'VOID', 5.0000)`,
           [organizationId, campaignId, campaign.agent_id, lead.id, normalizedPhone, truncatedErr, String(dispatchErr.message || '').slice(0, 500)]
         );
 

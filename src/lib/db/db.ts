@@ -447,8 +447,8 @@ async function ensureSchemaOnce(): Promise<void> {
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           organization_id VARCHAR(100) REFERENCES public.organizations(id) ON DELETE CASCADE,
           telephony_cost_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 1.8000,
-          markup_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 1.7000,
-          effective_rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+          markup_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.2000,
+          effective_rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
           created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
         );`,

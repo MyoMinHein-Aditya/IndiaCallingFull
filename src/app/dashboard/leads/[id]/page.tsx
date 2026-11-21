@@ -208,7 +208,7 @@ export default function LeadDetailPage() {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3">
         <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs font-semibold text-[#78716C]">Loading lead profile & intelligence...</p>
+        <p className="text-xs font-semibold text-[#71717A]">Loading lead profile & intelligence...</p>
       </div>
     );
   }
@@ -217,7 +217,7 @@ export default function LeadDetailPage() {
     return (
       <div className="p-8 max-w-xl mx-auto text-center space-y-4">
         <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
-        <h2 className="text-base font-bold text-[#292524]">{error || 'Lead not found'}</h2>
+        <h2 className="text-base font-bold text-[#121214]">{error || 'Lead not found'}</h2>
         <Link
           href="/dashboard/leads"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-bold"
@@ -250,7 +250,7 @@ export default function LeadDetailPage() {
       <div>
         <Link
           href="/dashboard/leads"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-[#292524] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-600 hover:text-[#121214] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to leads pipeline</span>
@@ -258,23 +258,23 @@ export default function LeadDetailPage() {
       </div>
 
       {/* Lead Header Card matching Screenshot 2 */}
-      <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-6">
+      <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-full bg-stone-100 border border-[#E7E0D5] flex items-center justify-center font-bold text-base text-[#292524]">
+            <div className="w-12 h-12 rounded-full bg-neutral-100 border border-[#E5E7EB] flex items-center justify-center font-bold text-base text-[#121214]">
               {initial}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-[#292524]">{lead.full_name}</h1>
+                <h1 className="text-xl font-bold text-[#121214]">{lead.full_name}</h1>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-200">
                   🔥 {temp}
                 </span>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-800 border border-stone-200 uppercase">
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-800 border border-neutral-200 uppercase">
                   ● {lead.status || 'NEW'}
                 </span>
               </div>
-              <div className="text-xs font-mono text-[#78716C] mt-0.5">
+              <div className="text-xs font-mono text-[#71717A] mt-0.5">
                 {lead.phone_e164}
               </div>
             </div>
@@ -284,7 +284,7 @@ export default function LeadDetailPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleOpenWhatsApp}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 text-xs font-bold text-[#292524] transition-all shadow-xs"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-xs font-bold text-[#121214] transition-all shadow-xs"
             >
               <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
               <span>WhatsApp</span>
@@ -294,7 +294,7 @@ export default function LeadDetailPage() {
                 const handoffEl = document.getElementById('salesman-handoff-section');
                 if (handoffEl) handoffEl.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold shadow-xs transition-all"
             >
               <UserCheck className="w-3.5 h-3.5" />
               <span>Reassign</span>
@@ -303,24 +303,24 @@ export default function LeadDetailPage() {
         </div>
 
         {/* Metrics Row matching Screenshot 2 */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-stone-100">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-neutral-100">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Score</span>
-            <div className="text-sm font-bold text-[#292524] mt-0.5">{score} / 100</div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Score</span>
+            <div className="text-sm font-bold text-[#121214] mt-0.5">{score} / 100</div>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Source</span>
-            <div className="text-sm font-bold text-[#292524] mt-0.5">{lead.source || 'AI_CALL'}</div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Source</span>
+            <div className="text-sm font-bold text-[#121214] mt-0.5">{lead.source || 'AI_CALL'}</div>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Assigned Rep</span>
-            <div className="text-sm font-bold text-[#292524] mt-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Assigned Rep</span>
+            <div className="text-sm font-bold text-[#121214] mt-0.5">
               {lead.assigned_sales_rep || 'Unassigned'}
             </div>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">Created</span>
-            <div className="text-sm font-bold text-[#292524] mt-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Created</span>
+            <div className="text-sm font-bold text-[#121214] mt-0.5">
               {new Date(lead.created_at).toLocaleString('en-IN', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
@@ -335,22 +335,22 @@ export default function LeadDetailPage() {
         {/* Left / Main Section (2 Cols on lg) */}
         <div className="lg:col-span-2 space-y-6">
           {/* 1. Call Intelligence Card matching Screenshot 2 */}
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Call intelligence</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Call intelligence</h3>
               </div>
               <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-200">
                 ● {aiAnalysis.customer_intent || 'Asked for a callback'}
               </span>
             </div>
-            <p className="text-[11px] text-[#78716C]">
+            <p className="text-[11px] text-[#71717A]">
               Summary, outcome and details captured on the call
             </p>
 
             {/* Paragraph Call Summary Box */}
-            <div className="p-4 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs text-[#292524] leading-relaxed font-medium">
+            <div className="p-4 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs text-[#121214] leading-relaxed font-medium">
               {aiAnalysis.summary ||
                 lead.custom_message ||
                 `Hot lead: budget confirmed at ${aiAnalysis.budget || '1.2cr'}, sole decision maker, asked follow-up questions, requested callback with floor plans.`}
@@ -358,37 +358,37 @@ export default function LeadDetailPage() {
 
             {/* 5 Extracted Attribute Boxes matching Screenshot 2 */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
-              <div className="bg-stone-50 rounded-xl border border-[#E7E0D5] p-2.5 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#78716C]">Budget</span>
-                <div className="text-xs font-bold text-[#292524] mt-1 line-clamp-1">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Budget</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
                   {aiAnalysis.budget || '1.2 Cr'}
                 </div>
               </div>
 
-              <div className="bg-stone-50 rounded-xl border border-[#E7E0D5] p-2.5 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#78716C]">Location</span>
-                <div className="text-xs font-bold text-[#292524] mt-1 line-clamp-1">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Location</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
                   {aiAnalysis.location || lead.location || 'Sector 62, Noida'}
                 </div>
               </div>
 
-              <div className="bg-stone-50 rounded-xl border border-[#E7E0D5] p-2.5 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#78716C]">Configuration</span>
-                <div className="text-xs font-bold text-[#292524] mt-1 line-clamp-1">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Configuration</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
                   {aiAnalysis.configuration || '3 BHK'}
                 </div>
               </div>
 
-              <div className="bg-stone-50 rounded-xl border border-[#E7E0D5] p-2.5 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#78716C]">Timeline</span>
-                <div className="text-xs font-bold text-[#292524] mt-1 line-clamp-1">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Timeline</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
                   {aiAnalysis.timeline || '1-3 months'}
                 </div>
               </div>
 
-              <div className="bg-stone-50 rounded-xl border border-[#E7E0D5] p-2.5 text-center">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#78716C]">Site Visit</span>
-                <div className="text-xs font-bold text-[#292524] mt-1 line-clamp-1">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Site Visit</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
                   {aiAnalysis.site_visit || 'Scheduled Saturday'}
                 </div>
               </div>
@@ -396,13 +396,13 @@ export default function LeadDetailPage() {
           </div>
 
           {/* 2. Salesman Handoff & Ownership Section (Feature 2) */}
-          <div id="salesman-handoff-section" className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div id="salesman-handoff-section" className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
                 <Users2 className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Salesman Handoff & Ownership</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Salesman Handoff & Ownership</h3>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 uppercase">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 uppercase">
                 Status: {lead.handoff_status || 'UNASSIGNED'}
               </span>
             </div>
@@ -410,13 +410,13 @@ export default function LeadDetailPage() {
             <form onSubmit={handleAssignSalesperson} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1">
+                  <label className="block text-xs font-semibold text-[#121214] mb-1">
                     Select Salesperson *
                   </label>
                   <select
                     value={selectedSalespersonId}
                     onChange={(e) => setSelectedSalespersonId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                   >
                     <option value="">-- Choose Salesperson --</option>
                     {salespeople.map((sp) => (
@@ -428,20 +428,20 @@ export default function LeadDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1">
+                  <label className="block text-xs font-semibold text-[#121214] mb-1">
                     Registered Mobile Number
                   </label>
                   <input
                     type="text"
                     disabled
                     value={selectedSalesperson ? selectedSalesperson.phone_e164 : (lead.salesperson_phone || 'None')}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-stone-100 text-[#78716C] font-mono"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-neutral-100 text-[#71717A] font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">
+                <label className="block text-xs font-semibold text-[#121214] mb-1">
                   Handoff Notes & Instructions
                 </label>
                 <textarea
@@ -449,12 +449,12 @@ export default function LeadDetailPage() {
                   placeholder="e.g. Prospect wants floor plan PDF sent on WhatsApp before visit."
                   value={handoffNotes}
                   onChange={(e) => setHandoffNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-[#78716C]">
+                <span className="text-[11px] text-[#71717A]">
                   {lead.handoff_date ? `Last assigned: ${new Date(lead.handoff_date).toLocaleString('en-IN')}` : 'Not yet handed off'}
                 </span>
                 <button
@@ -470,23 +470,23 @@ export default function LeadDetailPage() {
 
             {/* Persistent Handoff History Timeline */}
             {assignments.length > 0 && (
-              <div className="pt-4 border-t border-stone-100 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#78716C]">
+              <div className="pt-4 border-t border-neutral-100 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">
                   Handoff History Log
                 </span>
                 <div className="space-y-2 max-h-40 overflow-y-auto">
                   {assignments.map((asg) => (
-                    <div key={asg.id} className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-1">
+                    <div key={asg.id} className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-[#292524]">
+                        <span className="font-bold text-[#121214]">
                           {asg.salesperson_name ? `Assigned to ${asg.salesperson_name}` : 'Unassigned'}
                         </span>
-                        <span className="text-stone-400 font-mono">
+                        <span className="text-neutral-400 font-mono">
                           {new Date(asg.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
                         </span>
                       </div>
-                      {asg.notes && <p className="text-[11px] text-stone-600">{asg.notes}</p>}
-                      <div className="text-[10px] text-stone-400">By {asg.assigned_by}</div>
+                      {asg.notes && <p className="text-[11px] text-neutral-600">{asg.notes}</p>}
+                      <div className="text-[10px] text-neutral-400">By {asg.assigned_by}</div>
                     </div>
                   ))}
                 </div>
@@ -495,15 +495,15 @@ export default function LeadDetailPage() {
           </div>
 
           {/* 3. Appointments & Site Visits Card */}
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
                 <CalendarCheck className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Scheduled Appointments & Site Visits</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Scheduled Appointments & Site Visits</h3>
               </div>
               <button
                 onClick={() => setShowApptModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold transition-all shadow-xs"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-black text-white text-xs font-bold transition-all shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Book Appointment</span>
@@ -513,10 +513,10 @@ export default function LeadDetailPage() {
             {lead.appointments && lead.appointments.length > 0 ? (
               <div className="space-y-2.5">
                 {lead.appointments.map((appt: any) => (
-                  <div key={appt.id} className="p-3.5 rounded-2xl bg-stone-50 border border-[#E7E0D5] flex items-center justify-between gap-3">
+                  <div key={appt.id} className="p-3.5 rounded-2xl bg-neutral-50 border border-[#E5E7EB] flex items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#292524]">{appt.title}</span>
+                        <span className="text-xs font-bold text-[#121214]">{appt.title}</span>
                         <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${
                           appt.appointment_type === 'SITE_VISIT'
                             ? 'bg-orange-100 text-orange-900 border border-orange-200'
@@ -525,7 +525,7 @@ export default function LeadDetailPage() {
                           {appt.appointment_type === 'SITE_VISIT' ? 'Site Visit' : 'General Appointment'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#78716C] flex items-center gap-2">
+                      <div className="text-[11px] text-[#71717A] flex items-center gap-2">
                         <Clock className="w-3 h-3" />
                         <span>
                           {new Date(appt.start_time).toLocaleString('en-IN', {
@@ -535,20 +535,20 @@ export default function LeadDetailPage() {
                         </span>
                       </div>
                       {appt.location && (
-                        <div className="text-[11px] text-stone-600 flex items-center gap-1.5">
+                        <div className="text-[11px] text-neutral-600 flex items-center gap-1.5">
                           <MapPin className="w-3 h-3 text-[#FF6A00]" />
                           <span>{appt.location}</span>
                         </div>
                       )}
                     </div>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-stone-200 text-stone-700">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-neutral-200 text-neutral-700">
                       {appt.status}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="py-6 text-center text-xs text-stone-400 italic bg-stone-50 rounded-2xl border border-dashed border-[#E7E0D5]">
+              <div className="py-6 text-center text-xs text-neutral-400 italic bg-neutral-50 rounded-2xl border border-dashed border-[#E5E7EB]">
                 No appointments booked yet for this lead.
               </div>
             )}
@@ -556,25 +556,25 @@ export default function LeadDetailPage() {
 
           {/* 4. Linked Calls & Audio/Transcript */}
           {lead.calls && lead.calls.length > 0 && (
-            <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2">
                   <PhoneCall className="w-4 h-4 text-[#FF6A00]" />
-                  <h3 className="text-sm font-bold text-[#292524]">Call Audio & Transcripts</h3>
+                  <h3 className="text-sm font-bold text-[#121214]">Call Audio & Transcripts</h3>
                 </div>
-                <span className="text-[10px] font-bold text-stone-500">
+                <span className="text-[10px] font-bold text-neutral-500">
                   {lead.calls.length} call attempt(s)
                 </span>
               </div>
 
               <div className="space-y-4">
                 {lead.calls.map((c: any) => (
-                  <div key={c.id} className="p-4 rounded-2xl bg-stone-50 border border-[#E7E0D5] space-y-2.5">
+                  <div key={c.id} className="p-4 rounded-2xl bg-neutral-50 border border-[#E5E7EB] space-y-2.5">
                     <div className="flex items-center justify-between text-xs">
-                      <div className="font-bold text-[#292524]">
+                      <div className="font-bold text-[#121214]">
                         {c.direction || 'Outbound'} • {c.duration_seconds || 0}s duration
                       </div>
-                      <span className="text-[10px] font-mono text-stone-400">
+                      <span className="text-[10px] font-mono text-neutral-400">
                         {new Date(c.created_at).toLocaleString('en-IN')}
                       </span>
                     </div>
@@ -584,7 +584,7 @@ export default function LeadDetailPage() {
                     )}
 
                     {c.transcript && (
-                      <div className="mt-2 p-3 bg-white rounded-xl border border-stone-200 text-xs text-stone-700 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono leading-relaxed">
+                      <div className="mt-2 p-3 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-700 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono leading-relaxed">
                         {c.transcript}
                       </div>
                     )}
@@ -597,52 +597,52 @@ export default function LeadDetailPage() {
 
         {/* Right Section: Lead Score Engine matching Screenshot 2 */}
         <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Lead Score Engine</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Lead Score Engine</h3>
               </div>
             </div>
-            <p className="text-[11px] text-[#78716C]">
+            <p className="text-[11px] text-[#71717A]">
               Evaluation against scoring ruleset
             </p>
 
             {/* Rules Breakdown List matching Screenshot 2 */}
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#292524]">Budget confirmed</span>
+                <span className="font-semibold text-[#121214]">Budget confirmed</span>
                 <span className="font-bold text-[#FF6A00]">+30</span>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#292524]">Decision maker</span>
+                <span className="font-semibold text-[#121214]">Decision maker</span>
                 <span className="font-bold text-[#FF6A00]">+25</span>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#292524]">Callback requested</span>
+                <span className="font-semibold text-[#121214]">Callback requested</span>
                 <span className="font-bold text-[#FF6A00]">+20</span>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#292524]">Positive sentiment</span>
+                <span className="font-semibold text-[#121214]">Positive sentiment</span>
                 <span className="font-bold text-[#FF6A00]">+15</span>
               </div>
 
               <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#292524]">Call duration &gt; 120s</span>
+                <span className="font-semibold text-[#121214]">Call duration &gt; 120s</span>
                 <span className="font-bold text-[#FF6A00]">+10</span>
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-stone-50 border border-stone-200 text-xs">
-                <span className="font-semibold text-stone-500">Negative sentiment</span>
-                <span className="font-bold text-stone-400">0</span>
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs">
+                <span className="font-semibold text-neutral-500">Negative sentiment</span>
+                <span className="font-bold text-neutral-400">0</span>
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-stone-100 flex items-center justify-between text-xs">
-              <span className="font-bold text-[#292524]">Total Evaluated Score</span>
+            <div className="mt-4 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs">
+              <span className="font-bold text-[#121214]">Total Evaluated Score</span>
               <span className="text-base font-extrabold text-[#FF6A00]">{score} / 100</span>
             </div>
           </div>
@@ -652,10 +652,10 @@ export default function LeadDetailPage() {
       {/* Book Appointment Modal */}
       {showApptModal && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 max-w-lg w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
-              <h3 className="text-sm font-bold text-[#292524]">Book Appointment / Site Visit</h3>
-              <button onClick={() => setShowApptModal(false)} className="text-stone-400 hover:text-stone-600">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 max-w-lg w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+              <h3 className="text-sm font-bold text-[#121214]">Book Appointment / Site Visit</h3>
+              <button onClick={() => setShowApptModal(false)} className="text-neutral-400 hover:text-neutral-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -663,7 +663,7 @@ export default function LeadDetailPage() {
             <form onSubmit={handleCreateAppointment} className="space-y-3.5">
               {/* Type Switcher */}
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Appointment Type *</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Appointment Type *</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -671,7 +671,7 @@ export default function LeadDetailPage() {
                     className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                       apptType === 'SITE_VISIT'
                         ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
-                        : 'bg-stone-50 text-stone-600 border-[#E7E0D5]'
+                        : 'bg-neutral-50 text-neutral-600 border-[#E5E7EB]'
                     }`}
                   >
                     Site Visit
@@ -682,7 +682,7 @@ export default function LeadDetailPage() {
                     className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                       apptType === 'GENERAL'
                         ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
-                        : 'bg-stone-50 text-stone-600 border-[#E7E0D5]'
+                        : 'bg-neutral-50 text-neutral-600 border-[#E5E7EB]'
                     }`}
                   >
                     General Appointment
@@ -691,19 +691,19 @@ export default function LeadDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Title *</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Title *</label>
                 <input
                   type="text"
                   required
                   value={apptTitle}
                   onChange={(e) => setApptTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               {apptType === 'SITE_VISIT' && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1">
+                  <label className="block text-xs font-semibold text-[#121214] mb-1">
                     Site Visit Location / Address *
                   </label>
                   <input
@@ -712,40 +712,40 @@ export default function LeadDetailPage() {
                     placeholder="e.g. Tower B, Sector 62, Noida"
                     value={apptLocation}
                     onChange={(e) => setApptLocation(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1">Date *</label>
+                  <label className="block text-xs font-semibold text-[#121214] mb-1">Date *</label>
                   <input
                     type="date"
                     required
                     value={apptDate}
                     onChange={(e) => setApptDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1">Time (IST) *</label>
+                  <label className="block text-xs font-semibold text-[#121214] mb-1">Time (IST) *</label>
                   <input
                     type="time"
                     required
                     value={apptTime}
                     onChange={(e) => setApptTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524]"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Assign Salesperson</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Assign Salesperson</label>
                 <select
                   value={apptSalespersonId}
                   onChange={(e) => setApptSalespersonId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524]"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214]"
                 >
                   <option value="">-- No specific salesperson --</option>
                   {salespeople.map((sp) => (
@@ -757,13 +757,13 @@ export default function LeadDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Notes / Instructions</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Notes / Instructions</label>
                 <textarea
                   rows={2}
                   value={apptNotes}
                   onChange={(e) => setApptNotes(e.target.value)}
                   placeholder="Meeting agenda, customer preferences, or site gates."
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524]"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214]"
                 />
               </div>
 
@@ -771,7 +771,7 @@ export default function LeadDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowApptModal(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white text-xs font-bold text-[#292524]"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white text-xs font-bold text-[#121214]"
                 >
                   Cancel
                 </button>

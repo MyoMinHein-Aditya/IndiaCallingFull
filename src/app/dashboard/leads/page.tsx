@@ -255,12 +255,12 @@ export default function QualifiedLeadsPipelinePage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* Header section matching Screenshot 1 */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E7E0D5] pb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#292524] flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[#121214] flex items-center gap-2.5">
             Qualified Leads Pipeline
           </h1>
-          <p className="text-xs text-[#78716C] mt-1">
+          <p className="text-xs text-[#71717A] mt-1">
             All scored contacts sorted automatically into qualification buckets.
           </p>
         </div>
@@ -269,13 +269,13 @@ export default function QualifiedLeadsPipelinePage() {
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Search */}
           <form onSubmit={handleSearchSubmit} className="relative">
-            <Search className="w-3.5 h-3.5 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search name or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] placeholder-stone-400 focus:outline-none focus:border-[#FF6A00] w-48 sm:w-56"
+              className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-neutral-400 focus:outline-none focus:border-[#FF6A00] w-48 sm:w-56"
             />
           </form>
 
@@ -283,7 +283,7 @@ export default function QualifiedLeadsPipelinePage() {
           <select
             value={pipelineStatusFilter}
             onChange={(e) => setPipelineStatusFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+            className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
           >
             <option value="ALL">All Pipeline Statuses</option>
             <option value="NEW">New</option>
@@ -295,13 +295,13 @@ export default function QualifiedLeadsPipelinePage() {
           </select>
 
           {/* View Selector Buttons */}
-          <div className="flex items-center bg-stone-100 p-1 rounded-xl border border-[#E7E0D5]">
+          <div className="flex items-center bg-neutral-100 p-1 rounded-xl border border-[#E5E7EB]">
             <button
               onClick={() => setViewMode('cards')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'cards'
                   ? 'bg-black text-white shadow-xs'
-                  : 'text-[#78716C] hover:text-[#292524]'
+                  : 'text-[#71717A] hover:text-[#121214]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -312,7 +312,7 @@ export default function QualifiedLeadsPipelinePage() {
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'kanban'
                   ? 'bg-black text-white shadow-xs'
-                  : 'text-[#78716C] hover:text-[#292524]'
+                  : 'text-[#71717A] hover:text-[#121214]'
               }`}
             >
               <Kanban className="w-3.5 h-3.5" />
@@ -323,7 +323,7 @@ export default function QualifiedLeadsPipelinePage() {
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'table'
                   ? 'bg-black text-white shadow-xs'
-                  : 'text-[#78716C] hover:text-[#292524]'
+                  : 'text-[#71717A] hover:text-[#121214]'
               }`}
             >
               <TableIcon className="w-3.5 h-3.5" />
@@ -332,6 +332,16 @@ export default function QualifiedLeadsPipelinePage() {
           </div>
 
           {/* Quick Actions */}
+          <button
+            type="button"
+            onClick={fetchLeads}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white text-[#121214] hover:bg-[#F4F5F7] text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
+            title="Refresh leads pipeline"
+          >
+            <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : 'text-neutral-500'}`} />
+            <span>Refresh</span>
+          </button>
           <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-bold shadow-xs transition-all"
@@ -349,12 +359,12 @@ export default function QualifiedLeadsPipelinePage() {
           className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             temperatureFilter === 'ALL'
               ? 'bg-black text-white shadow-xs'
-              : 'bg-white border border-[#E7E0D5] text-[#78716C] hover:border-stone-400'
+              : 'bg-white border border-[#E5E7EB] text-[#71717A] hover:border-neutral-400'
           }`}
         >
           <span className="w-2 h-2 rounded-full bg-white/80" />
           <span>All Leads</span>
-          <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-stone-700 text-stone-200">
+          <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-neutral-700 text-neutral-200">
             {counts.all_count}
           </span>
         </button>
@@ -364,7 +374,7 @@ export default function QualifiedLeadsPipelinePage() {
           className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             temperatureFilter === 'HOT'
               ? 'bg-orange-500 text-white shadow-xs'
-              : 'bg-white border border-[#E7E0D5] text-[#78716C] hover:border-orange-300'
+              : 'bg-white border border-[#E5E7EB] text-[#71717A] hover:border-orange-300'
           }`}
         >
           <span>🔥 Hot</span>
@@ -378,7 +388,7 @@ export default function QualifiedLeadsPipelinePage() {
           className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             temperatureFilter === 'WARM'
               ? 'bg-amber-500 text-white shadow-xs'
-              : 'bg-white border border-[#E7E0D5] text-[#78716C] hover:border-amber-300'
+              : 'bg-white border border-[#E5E7EB] text-[#71717A] hover:border-amber-300'
           }`}
         >
           <span>⚡ Warm</span>
@@ -392,7 +402,7 @@ export default function QualifiedLeadsPipelinePage() {
           className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             temperatureFilter === 'COLD'
               ? 'bg-blue-600 text-white shadow-xs'
-              : 'bg-white border border-[#E7E0D5] text-[#78716C] hover:border-blue-300'
+              : 'bg-white border border-[#E5E7EB] text-[#71717A] hover:border-blue-300'
           }`}
         >
           <span>❄️ Cold</span>
@@ -405,12 +415,12 @@ export default function QualifiedLeadsPipelinePage() {
           onClick={() => setTemperatureFilter('UNQUALIFIED')}
           className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shrink-0 ${
             temperatureFilter === 'UNQUALIFIED'
-              ? 'bg-stone-600 text-white shadow-xs'
-              : 'bg-white border border-[#E7E0D5] text-[#78716C] hover:border-stone-400'
+              ? 'bg-neutral-600 text-white shadow-xs'
+              : 'bg-white border border-[#E5E7EB] text-[#71717A] hover:border-neutral-400'
           }`}
         >
           <span>⚪ Unqualified</span>
-          <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-stone-100 text-stone-800">
+          <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-neutral-100 text-neutral-800">
             {counts.unqualified_count}
           </span>
         </button>
@@ -420,13 +430,13 @@ export default function QualifiedLeadsPipelinePage() {
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3">
           <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-xs font-semibold text-[#78716C]">Loading qualified leads pipeline...</p>
+          <p className="text-xs font-semibold text-[#71717A]">Loading qualified leads pipeline...</p>
         </div>
       ) : leads.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#E7E0D5] p-12 text-center max-w-md mx-auto space-y-3 shadow-xs">
-          <Users2 className="w-12 h-12 text-stone-300 mx-auto" />
-          <h3 className="text-base font-bold text-[#292524]">No leads found in this bucket</h3>
-          <p className="text-xs text-[#78716C]">
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-12 text-center max-w-md mx-auto space-y-3 shadow-xs">
+          <Users2 className="w-12 h-12 text-neutral-300 mx-auto" />
+          <h3 className="text-base font-bold text-[#121214]">No leads found in this bucket</h3>
+          <p className="text-xs text-[#71717A]">
             Try clearing your search query or switching to &ldquo;All Leads&rdquo; to view contacts.
           </p>
           <button
@@ -435,7 +445,7 @@ export default function QualifiedLeadsPipelinePage() {
               setPipelineStatusFilter('ALL');
               setTemperatureFilter('ALL');
             }}
-            className="px-4 py-2 rounded-xl bg-[#F7F5F0] hover:bg-[#FFF1E6] text-xs font-bold text-[#FF6A00] border border-[#E7E0D5]"
+            className="px-4 py-2 rounded-xl bg-[#F4F5F7] hover:bg-[#FFF7ED] text-xs font-bold text-[#FF6A00] border border-[#E5E7EB]"
           >
             Reset Filters
           </button>
@@ -460,24 +470,24 @@ export default function QualifiedLeadsPipelinePage() {
                     className={`bg-white rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md flex flex-col justify-between ${
                       isHot
                         ? 'border-orange-300/80 bg-gradient-to-b from-orange-50/20 to-white'
-                        : 'border-[#E7E0D5]'
+                        : 'border-[#E5E7EB]'
                     }`}
                   >
                     <div>
                       {/* Card Header: Avatar, Name, Phone + Score Pill & Temperature */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-full bg-stone-100 border border-[#E7E0D5] flex items-center justify-center font-bold text-xs text-[#292524]">
+                          <div className="w-9 h-9 rounded-full bg-neutral-100 border border-[#E5E7EB] flex items-center justify-center font-bold text-xs text-[#121214]">
                             {initial}
                           </div>
                           <div>
                             <Link
                               href={`/dashboard/leads/${lead.id}`}
-                              className="font-bold text-xs text-[#292524] hover:text-[#FF6A00] transition-colors line-clamp-1"
+                              className="font-bold text-xs text-[#121214] hover:text-[#FF6A00] transition-colors line-clamp-1"
                             >
                               {lead.full_name}
                             </Link>
-                            <div className="text-[11px] font-mono text-[#78716C]">
+                            <div className="text-[11px] font-mono text-[#71717A]">
                               {lead.phone_e164}
                             </div>
                           </div>
@@ -485,7 +495,7 @@ export default function QualifiedLeadsPipelinePage() {
 
                         {/* Score & Temp */}
                         <div className="text-right shrink-0">
-                          <div className="text-xs font-bold text-[#292524] bg-stone-100 px-2 py-0.5 rounded-lg border border-[#E7E0D5]">
+                          <div className="text-xs font-bold text-[#121214] bg-neutral-100 px-2 py-0.5 rounded-lg border border-[#E5E7EB]">
                             {score} pts
                           </div>
                           <div className="mt-1">
@@ -508,7 +518,7 @@ export default function QualifiedLeadsPipelinePage() {
                               </span>
                             )}
                             {!isHot && !isWarm && !isCold && (
-                              <span className="text-[10px] font-medium text-stone-400">
+                              <span className="text-[10px] font-medium text-neutral-400">
                                 Not scored
                               </span>
                             )}
@@ -517,9 +527,9 @@ export default function QualifiedLeadsPipelinePage() {
                       </div>
 
                       {/* Signals Checklist matching Screenshot 1 */}
-                      <div className="mt-4 pt-3 border-t border-stone-100 space-y-1.5 text-xs">
+                      <div className="mt-4 pt-3 border-t border-neutral-100 space-y-1.5 text-xs">
                         {signals.budgetConfirmed && (
-                          <div className="flex items-center gap-2 text-stone-700">
+                          <div className="flex items-center gap-2 text-neutral-700">
                             <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                               ✓
                             </span>
@@ -527,7 +537,7 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         )}
                         {signals.decisionMaker && (
-                          <div className="flex items-center gap-2 text-stone-700">
+                          <div className="flex items-center gap-2 text-neutral-700">
                             <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                               ✓
                             </span>
@@ -535,7 +545,7 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         )}
                         {signals.callbackRequested && (
-                          <div className="flex items-center gap-2 text-stone-700">
+                          <div className="flex items-center gap-2 text-neutral-700">
                             <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                               ✓
                             </span>
@@ -543,7 +553,7 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         )}
                         {signals.durationGt120s && (
-                          <div className="flex items-center gap-2 text-stone-700">
+                          <div className="flex items-center gap-2 text-neutral-700">
                             <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                               ✓
                             </span>
@@ -551,7 +561,7 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         )}
                         {signals.positiveSentiment && (
-                          <div className="flex items-center gap-2 text-stone-700">
+                          <div className="flex items-center gap-2 text-neutral-700">
                             <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                               ✓
                             </span>
@@ -559,7 +569,7 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         )}
                         {signals.negativeSentiment && (
-                          <div className="flex items-center gap-2 text-stone-400">
+                          <div className="flex items-center gap-2 text-neutral-400">
                             <span className="w-4 h-4 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold">
                               ✕
                             </span>
@@ -571,7 +581,7 @@ export default function QualifiedLeadsPipelinePage() {
                           !signals.callbackRequested &&
                           !signals.durationGt120s &&
                           !signals.positiveSentiment && (
-                            <div className="text-[11px] text-stone-400 italic py-2">
+                            <div className="text-[11px] text-neutral-400 italic py-2">
                               No positive qualification signals yet
                             </div>
                           )}
@@ -579,20 +589,20 @@ export default function QualifiedLeadsPipelinePage() {
                     </div>
 
                     {/* Card Footer: Assigned Salesperson + Action Row */}
-                    <div className="mt-4 pt-3 border-t border-stone-100 space-y-2.5">
-                      <div className="text-[11px] text-[#78716C] flex items-center gap-1.5">
-                        <User className="w-3 h-3 text-stone-400" />
+                    <div className="mt-4 pt-3 border-t border-neutral-100 space-y-2.5">
+                      <div className="text-[11px] text-[#71717A] flex items-center gap-1.5">
+                        <User className="w-3 h-3 text-neutral-400" />
                         {lead.assigned_sales_rep ? (
-                          <span>Assigned to <strong className="text-[#292524]">{lead.assigned_sales_rep}</strong></span>
+                          <span>Assigned to <strong className="text-[#121214]">{lead.assigned_sales_rep}</strong></span>
                         ) : (
-                          <span className="text-stone-400">Unassigned</span>
+                          <span className="text-neutral-400">Unassigned</span>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-1">
                         <Link
                           href={`/dashboard/leads/${lead.id}`}
-                          className="text-xs font-bold text-[#292524] hover:text-[#FF6A00] flex items-center gap-1 transition-colors"
+                          className="text-xs font-bold text-[#121214] hover:text-[#FF6A00] flex items-center gap-1 transition-colors"
                         >
                           <span>View Lead</span>
                           <ArrowRight className="w-3 h-3" />
@@ -601,7 +611,7 @@ export default function QualifiedLeadsPipelinePage() {
                         <select
                           value={lead.status?.toLowerCase() || 'new'}
                           onChange={(e) => handleUpdateStatus(lead.id, e.target.value.toUpperCase())}
-                          className="text-[11px] font-semibold px-2 py-1 rounded-lg border border-[#E7E0D5] bg-stone-50 text-[#292524] focus:outline-none"
+                          className="text-[11px] font-semibold px-2 py-1 rounded-lg border border-[#E5E7EB] bg-neutral-50 text-[#121214] focus:outline-none"
                         >
                           <option value="new">new</option>
                           <option value="contacted">contacted</option>
@@ -622,7 +632,7 @@ export default function QualifiedLeadsPipelinePage() {
           {viewMode === 'kanban' && (
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5 items-start overflow-x-auto pb-4">
               {[
-                { key: 'NEW', label: 'New Leads', color: 'border-stone-300' },
+                { key: 'NEW', label: 'New Leads', color: 'border-neutral-300' },
                 { key: 'CONTACTED', label: 'Contacted', color: 'border-blue-300' },
                 { key: 'QUALIFIED', label: 'Qualified', color: 'border-emerald-300' },
                 { key: 'HANDOFF', label: 'Sales Handoff', color: 'border-orange-300' },
@@ -633,35 +643,35 @@ export default function QualifiedLeadsPipelinePage() {
                 );
 
                 return (
-                  <div key={col.key} className="bg-stone-50 rounded-2xl border border-[#E7E0D5] p-3 space-y-3 min-w-[220px]">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#E7E0D5]">
-                      <span className="text-xs font-bold text-[#292524]">{col.label}</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E7E0D5] text-[#78716C]">
+                  <div key={col.key} className="bg-neutral-50 rounded-2xl border border-[#E5E7EB] p-3 space-y-3 min-w-[220px]">
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E5E7EB]">
+                      <span className="text-xs font-bold text-[#121214]">{col.label}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E5E7EB] text-[#71717A]">
                         {colLeads.length}
                       </span>
                     </div>
 
                     <div className="space-y-2.5">
                       {colLeads.map((lead) => (
-                        <div key={lead.id} className="bg-white rounded-xl border border-[#E7E0D5] p-3 shadow-xs space-y-2">
+                        <div key={lead.id} className="bg-white rounded-xl border border-[#E5E7EB] p-3 shadow-xs space-y-2">
                           <div className="flex items-start justify-between">
                             <Link
                               href={`/dashboard/leads/${lead.id}`}
-                              className="font-bold text-xs text-[#292524] hover:text-[#FF6A00]"
+                              className="font-bold text-xs text-[#121214] hover:text-[#FF6A00]"
                             >
                               {lead.full_name}
                             </Link>
-                            <span className="text-[10px] font-bold text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] font-bold text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
                               {getScore(lead)} pts
                             </span>
                           </div>
-                          <div className="text-[11px] font-mono text-[#78716C]">{lead.phone_e164}</div>
+                          <div className="text-[11px] font-mono text-[#71717A]">{lead.phone_e164}</div>
                           {lead.assigned_sales_rep && (
-                            <div className="text-[10px] text-stone-600 font-medium">
+                            <div className="text-[10px] text-neutral-600 font-medium">
                               Rep: {lead.assigned_sales_rep}
                             </div>
                           )}
-                          <div className="flex items-center justify-between pt-1 border-t border-stone-100 text-[10px]">
+                          <div className="flex items-center justify-between pt-1 border-t border-neutral-100 text-[10px]">
                             <Link href={`/dashboard/leads/${lead.id}`} className="text-[#FF6A00] font-bold">
                               Open Profile →
                             </Link>
@@ -669,7 +679,7 @@ export default function QualifiedLeadsPipelinePage() {
                         </div>
                       ))}
                       {colLeads.length === 0 && (
-                        <div className="py-8 text-center text-[11px] text-stone-400 italic">
+                        <div className="py-8 text-center text-[11px] text-neutral-400 italic">
                           No leads in this stage
                         </div>
                       )}
@@ -682,10 +692,10 @@ export default function QualifiedLeadsPipelinePage() {
 
           {/* VIEW 3: DATA TABLE */}
           {viewMode === 'table' && (
-            <div className="bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs">
+            <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-bold text-[10px] tracking-wider">
+                  <thead className="bg-[#F4F5F7] border-b border-[#E5E7EB] text-[#71717A] uppercase font-bold text-[10px] tracking-wider">
                     <tr>
                       <th className="py-3 px-4">Lead Name</th>
                       <th className="py-3 px-4">Phone Number</th>
@@ -696,42 +706,42 @@ export default function QualifiedLeadsPipelinePage() {
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7E0D5]">
+                  <tbody className="divide-y divide-[#E5E7EB]">
                     {leads.map((lead) => {
                       const score = getScore(lead);
                       const temp = (lead.lead_temperature || lead.qualification_status || '').toUpperCase();
 
                       return (
-                        <tr key={lead.id} className="hover:bg-[#FAF7F2] transition-colors">
+                        <tr key={lead.id} className="hover:bg-[#F4F5F7] transition-colors">
                           <td className="py-3 px-4">
                             <Link
                               href={`/dashboard/leads/${lead.id}`}
-                              className="font-bold text-[#292524] hover:text-[#FF6A00]"
+                              className="font-bold text-[#121214] hover:text-[#FF6A00]"
                             >
                               {lead.full_name}
                             </Link>
-                            {lead.company && <div className="text-[10px] text-stone-400">{lead.company}</div>}
+                            {lead.company && <div className="text-[10px] text-neutral-400">{lead.company}</div>}
                           </td>
-                          <td className="py-3 px-4 font-mono text-[#57534E]">{lead.phone_e164}</td>
+                          <td className="py-3 px-4 font-mono text-[#52525B]">{lead.phone_e164}</td>
                           <td className="py-3 px-4">
-                            <span className="font-bold text-[#292524]">{score} pts</span>
-                            <span className="text-[10px] font-bold ml-2 px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
+                            <span className="font-bold text-[#121214]">{score} pts</span>
+                            <span className="text-[10px] font-bold ml-2 px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
                               {temp || 'UNQUALIFIED'}
                             </span>
                           </td>
                           <td className="py-3 px-4">
-                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-stone-100 text-stone-800">
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-800">
                               {lead.status || 'NEW'}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-[#57534E]">
-                            {lead.assigned_sales_rep || <span className="text-stone-400 italic">Unassigned</span>}
+                          <td className="py-3 px-4 text-[#52525B]">
+                            {lead.assigned_sales_rep || <span className="text-neutral-400 italic">Unassigned</span>}
                           </td>
-                          <td className="py-3 px-4 text-[#78716C]">{lead.campaign_name || 'Direct'}</td>
+                          <td className="py-3 px-4 text-[#71717A]">{lead.campaign_name || 'Direct'}</td>
                           <td className="py-3 px-4 text-right">
                             <Link
                               href={`/dashboard/leads/${lead.id}`}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F7F5F0] hover:bg-[#FFF1E6] text-[#FF6A00] font-bold text-xs transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F4F5F7] hover:bg-[#FFF7ED] text-[#FF6A00] font-bold text-xs transition-colors"
                             >
                               <span>View Lead</span>
                               <ChevronRight className="w-3.5 h-3.5" />
@@ -750,30 +760,30 @@ export default function QualifiedLeadsPipelinePage() {
 
       {/* Single Add Lead Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] p-6 max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
-              <h3 className="text-sm font-bold text-[#292524]">Add New Lead to Pipeline</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-stone-400 hover:text-stone-600">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+              <h3 className="text-sm font-bold text-[#121214]">Add New Lead to Pipeline</h3>
+              <button onClick={() => setShowAddModal(false)} className="text-neutral-400 hover:text-neutral-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleAddLead} className="mt-4 space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Full Name *</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Karan Malhotra"
                   value={newLeadName}
                   onChange={(e) => setNewLeadName(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Phone Number (E.164 +91) *</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Phone Number (E.164 +91) *</label>
                 <IndiaPhoneInput
                   value={newLeadPhone}
                   onChange={setNewLeadPhone}
@@ -783,13 +793,13 @@ export default function QualifiedLeadsPipelinePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1">Email Address (Optional)</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1">Email Address (Optional)</label>
                 <input
                   type="email"
                   placeholder="karan@example.com"
                   value={newLeadEmail}
                   onChange={(e) => setNewLeadEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E7E0D5] bg-white text-[#292524] focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E5E7EB] bg-white text-[#121214] focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
@@ -797,7 +807,7 @@ export default function QualifiedLeadsPipelinePage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 text-xs font-semibold text-[#292524]"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-xs font-semibold text-[#121214]"
                 >
                   Cancel
                 </button>

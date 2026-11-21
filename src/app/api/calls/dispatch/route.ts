@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
          start_time, dispatch_requested_at, provider_request_started_at,
          provider_response_received_at, dispatch_accepted_at, processing_duration_seconds,
          billing_status, rate_per_minute, transfer_destination, transfer_status
-       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 3.5000, $12, $13)
+       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 5.0000, $12, $13)
        RETURNING *`,
       [
         session.organizationId,

@@ -420,8 +420,8 @@ export default function AppointmentsPage() {
         );
       case 'COMPLETED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-            <Check className="w-3 h-3 text-stone-600" /> COMPLETED
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200">
+            <Check className="w-3 h-3 text-neutral-600" /> COMPLETED
           </span>
         );
       case 'CANCELLED':
@@ -438,7 +438,7 @@ export default function AppointmentsPage() {
         );
       default:
         return (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600">
             {status}
           </span>
         );
@@ -448,13 +448,13 @@ export default function AppointmentsPage() {
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EBE6DC] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
             <CalendarCheck className="w-6 h-6 text-teal-600" />
             Appointments &amp; Business Calendar
           </h1>
-          <p className="text-sm text-stone-500 mt-1">
+          <p className="text-sm text-neutral-500 mt-1">
             Confirmed consultation slots booked autonomously by AI voice agents or manually scheduled with conflict prevention.
           </p>
         </div>
@@ -462,15 +462,15 @@ export default function AppointmentsPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSettingsModalOpen(true)}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] flex items-center gap-2 transition-all shadow-sm"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-neutral-700 border border-[#E5E7EB] flex items-center gap-2 transition-all shadow-sm"
           >
-            <Settings className="w-3.5 h-3.5 text-stone-500" />
+            <Settings className="w-3.5 h-3.5 text-neutral-500" />
             Calendar Rules
           </button>
           <button
             onClick={fetchAppointments}
             disabled={loading}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#FAF7F2] text-stone-700 border border-[#EBE6DC] flex items-center gap-2 transition-all shadow-sm"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-neutral-700 border border-[#E5E7EB] flex items-center gap-2 transition-all shadow-sm"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : ''}`} />
             Refresh
@@ -487,7 +487,7 @@ export default function AppointmentsPage() {
 
       {/* Navigation Tabs (Calendar View / Upcoming Appointments / Today's Appointments / Past Appointments) */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 bg-[#FAF7F2] p-1 rounded-2xl border border-[#EBE6DC]">
+        <div className="flex items-center gap-2 bg-[#F4F5F7] p-1 rounded-2xl border border-[#E5E7EB]">
           {[
             { id: 'calendar', label: 'Calendar View' },
             { id: 'upcoming', label: 'Upcoming Appointments' },
@@ -499,8 +499,8 @@ export default function AppointmentsPage() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all ${
                 activeTab === tab.id
-                  ? 'bg-white text-stone-900 shadow-sm border border-[#EBE6DC]'
-                  : 'text-stone-500 hover:text-stone-800'
+                  ? 'bg-white text-neutral-900 shadow-sm border border-[#E5E7EB]'
+                  : 'text-neutral-500 hover:text-neutral-800'
               }`}
             >
               {tab.label}
@@ -510,7 +510,7 @@ export default function AppointmentsPage() {
 
         {/* Google Calendar Connection Status Badge */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-stone-400">Google Calendar:</span>
+          <span className="text-neutral-400">Google Calendar:</span>
           {calendarSettings?.googleCalendarConnected ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
               <ShieldCheck className="w-3.5 h-3.5" /> Connected
@@ -518,7 +518,7 @@ export default function AppointmentsPage() {
           ) : (
             <Link
               href="/dashboard/settings/integrations"
-              className="inline-flex items-center gap-1.5 font-medium text-stone-500 bg-stone-100 hover:bg-stone-200 px-2.5 py-1 rounded-lg border border-stone-200 transition-colors"
+              className="inline-flex items-center gap-1.5 font-medium text-neutral-500 bg-neutral-100 hover:bg-neutral-200 px-2.5 py-1 rounded-lg border border-neutral-200 transition-colors"
             >
               <span>Not Configured</span>
               <ChevronRight className="w-3 h-3" />
@@ -528,21 +528,21 @@ export default function AppointmentsPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-[#EBE6DC] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-stone-400" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-neutral-400" />
             <input
               type="text"
               placeholder="Search attendee, phone (+91), title..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-stone-800 placeholder-stone-400 focus:outline-none focus:border-[#FF6A00]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-[#FF6A00]"
             />
           </div>
           <button
             type="submit"
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+            className="px-3 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
           >
             Search
           </button>
@@ -552,7 +552,7 @@ export default function AppointmentsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700 focus:outline-none"
+            className="px-2.5 py-1.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700 focus:outline-none"
           >
             <option value="">All Statuses</option>
             <option value="CONFIRMED">Confirmed</option>
@@ -567,15 +567,15 @@ export default function AppointmentsPage() {
             type="date"
             value={startDateFilter}
             onChange={(e) => setStartDateFilter(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700"
+            className="px-2 py-1 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700"
             title="Start date filter"
           />
-          <span className="text-stone-400">to</span>
+          <span className="text-neutral-400">to</span>
           <input
             type="date"
             value={endDateFilter}
             onChange={(e) => setEndDateFilter(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[#FAF7F2] border border-[#EBE6DC] text-stone-700"
+            className="px-2 py-1 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700"
             title="End date filter"
           />
 
@@ -606,16 +606,16 @@ export default function AppointmentsPage() {
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
           <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-sm text-stone-500">Loading verified consultation slots...</p>
+          <p className="text-sm text-neutral-500">Loading verified consultation slots...</p>
         </div>
       ) : activeTab === 'calendar' ? (
-        <div className="bg-white rounded-3xl border border-[#EBE6DC] p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#EBE6DC]">
-            <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+            <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#FF6A00]" />
               <span>Calendar Overview (Asia/Kolkata IST)</span>
             </h3>
-            <span className="text-xs text-stone-500 font-medium">
+            <span className="text-xs text-neutral-500 font-medium">
               {appointments.length} Total Bookings
             </span>
           </div>
@@ -639,7 +639,7 @@ export default function AppointmentsPage() {
               const keys = Object.keys(grouped);
               if (keys.length === 0) {
                 return (
-                  <div className="py-12 text-center text-xs text-stone-400 italic">
+                  <div className="py-12 text-center text-xs text-neutral-400 italic">
                     No appointments scheduled on the calendar yet.
                   </div>
                 );
@@ -647,15 +647,15 @@ export default function AppointmentsPage() {
 
               return keys.map((dateStr) => (
                 <div key={dateStr} className="space-y-2">
-                  <div className="text-xs font-bold text-stone-800 bg-[#FAF7F2] px-3 py-1.5 rounded-xl border border-[#EBE6DC]">
+                  <div className="text-xs font-bold text-neutral-800 bg-[#F4F5F7] px-3 py-1.5 rounded-xl border border-[#E5E7EB]">
                     📅 {dateStr} ({grouped[dateStr].length} appointment{grouped[dateStr].length > 1 ? 's' : ''})
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-2">
                     {grouped[dateStr].map((apt) => (
-                      <div key={apt.id} className="p-3.5 rounded-xl border border-stone-200 bg-white space-y-2 shadow-2xs">
+                      <div key={apt.id} className="p-3.5 rounded-xl border border-neutral-200 bg-white space-y-2 shadow-2xs">
                         <div className="flex items-start justify-between">
                           <div>
-                            <span className="font-bold text-xs text-stone-900">{apt.title}</span>
+                            <span className="font-bold text-xs text-neutral-900">{apt.title}</span>
                             <div className="text-[11px] font-mono text-teal-700 mt-0.5">
                               {new Date(apt.start_time).toLocaleTimeString('en-IN', {
                                 timeZone: 'Asia/Kolkata',
@@ -666,7 +666,7 @@ export default function AppointmentsPage() {
                           </div>
                           {getStatusBadge(apt.status)}
                         </div>
-                        <div className="text-xs text-stone-600">
+                        <div className="text-xs text-neutral-600">
                           Attendee: <strong>{apt.attendee_name}</strong> ({apt.maskedPhone || apt.attendee_phone})
                         </div>
                         {apt.appointment_type === 'SITE_VISIT' && apt.location && (
@@ -676,7 +676,7 @@ export default function AppointmentsPage() {
                           </div>
                         )}
                         {apt.salesperson_name && (
-                          <div className="text-[11px] text-stone-600 font-medium">
+                          <div className="text-[11px] text-neutral-600 font-medium">
                             Rep: {apt.salesperson_name}
                           </div>
                         )}
@@ -689,12 +689,12 @@ export default function AppointmentsPage() {
           </div>
         </div>
       ) : appointments.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#EBE6DC] rounded-3xl bg-white shadow-sm">
-          <CalendarCheck className="w-12 h-12 text-stone-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-stone-800">
+        <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-3xl bg-white shadow-sm">
+          <CalendarCheck className="w-12 h-12 text-neutral-400 mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-neutral-800">
             No {activeTab} appointments found
           </h3>
-          <p className="text-xs text-stone-500 max-w-sm mx-auto mt-1 mb-5">
+          <p className="text-xs text-neutral-500 max-w-sm mx-auto mt-1 mb-5">
             When voice agents qualify prospects and confirm dates, scheduled slots appear here.
           </p>
           <button
@@ -709,14 +709,14 @@ export default function AppointmentsPage() {
           {appointments.map((apt) => (
             <div
               key={apt.id}
-              className="p-5 rounded-2xl border border-[#EBE6DC] bg-white space-y-4 hover:border-orange-200 hover:shadow-md transition-all duration-200 shadow-sm relative flex flex-col justify-between"
+              className="p-5 rounded-2xl border border-[#E5E7EB] bg-white space-y-4 hover:border-orange-200 hover:shadow-md transition-all duration-200 shadow-sm relative flex flex-col justify-between"
             >
               <div>
                 {/* Card Header: Title & Status */}
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-stone-900 text-base leading-snug">{apt.title}</h3>
+                      <h3 className="font-bold text-neutral-900 text-base leading-snug">{apt.title}</h3>
                       <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${
                         apt.appointment_type === 'SITE_VISIT'
                           ? 'bg-orange-100 text-orange-900 border border-orange-200'
@@ -725,15 +725,15 @@ export default function AppointmentsPage() {
                         {apt.appointment_type === 'SITE_VISIT' ? '📍 Site Visit' : '📅 General Appointment'}
                       </span>
                     </div>
-                    <div className="text-xs text-stone-500 flex items-center gap-2 mt-1 font-mono">
+                    <div className="text-xs text-neutral-500 flex items-center gap-2 mt-1 font-mono">
                       <Clock className="w-3.5 h-3.5 text-teal-600" />
                       <span>{new Date(apt.start_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600">
                         {apt.duration_minutes || 30} mins
                       </span>
                     </div>
                     {apt.location && (
-                      <div className="text-xs text-stone-700 flex items-center gap-1 mt-1 font-medium">
+                      <div className="text-xs text-neutral-700 flex items-center gap-1 mt-1 font-medium">
                         <span className="text-[#FF6A00]">📍</span>
                         <span>{apt.location}</span>
                       </div>
@@ -743,10 +743,10 @@ export default function AppointmentsPage() {
                 </div>
 
                 {/* Attendee Details Card */}
-                <div className="mt-3 p-3 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-1.5 text-xs text-stone-700">
+                <div className="mt-3 p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1.5 text-xs text-neutral-700">
                   <div className="flex items-center gap-2">
-                    <User className="w-3.5 h-3.5 text-stone-400" />
-                    <span className="font-semibold text-stone-900">
+                    <User className="w-3.5 h-3.5 text-neutral-400" />
+                    <span className="font-semibold text-neutral-900">
                       {apt.attendee_name || apt.lead_name || 'Prospect Attendee'}
                     </span>
                     {apt.lead_id && (
@@ -759,19 +759,19 @@ export default function AppointmentsPage() {
                     )}
                   </div>
                   {apt.maskedPhone && (
-                    <div className="flex items-center gap-2 text-stone-600 font-mono text-[11px]">
-                      <Phone className="w-3.5 h-3.5 text-stone-400" />
+                    <div className="flex items-center gap-2 text-neutral-600 font-mono text-[11px]">
+                      <Phone className="w-3.5 h-3.5 text-neutral-400" />
                       <span>{apt.maskedPhone}</span>
                     </div>
                   )}
                   {apt.attendee_email && (
-                    <div className="flex items-center gap-2 text-stone-500 text-[11px]">
-                      <Mail className="w-3.5 h-3.5 text-stone-400" />
+                    <div className="flex items-center gap-2 text-neutral-500 text-[11px]">
+                      <Mail className="w-3.5 h-3.5 text-neutral-400" />
                       <span>{apt.attendee_email}</span>
                     </div>
                   )}
                   {apt.salesperson_name && (
-                    <div className="flex items-center gap-2 text-stone-700 font-medium text-[11px] pt-1.5 border-t border-stone-200/60">
+                    <div className="flex items-center gap-2 text-neutral-700 font-medium text-[11px] pt-1.5 border-t border-neutral-200/60">
                       <User className="w-3.5 h-3.5 text-[#FF6A00]" />
                       <span>Assigned Salesperson: <strong>{apt.salesperson_name}</strong> {apt.salesperson_phone ? `(${apt.salesperson_phone})` : ''}</span>
                     </div>
@@ -781,7 +781,7 @@ export default function AppointmentsPage() {
                 {/* Association Badges (Agent / Call Record) */}
                 <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px]">
                   {apt.agent_name && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200">
                       <Bot className="w-3 h-3 text-[#FF6A00]" />
                       Booked by: <strong>{apt.agent_name}</strong>
                     </span>
@@ -789,7 +789,7 @@ export default function AppointmentsPage() {
                   {apt.call_record_id && (
                     <Link
                       href={`/dashboard/calls`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200 hover:bg-stone-200"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200 hover:bg-neutral-200"
                     >
                       <PhoneCall className="w-3 h-3 text-emerald-600" />
                       Associated Call Record
@@ -800,7 +800,7 @@ export default function AppointmentsPage() {
                       <Check className="w-3 h-3 text-emerald-500" /> GCal Synced
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-50 text-stone-400 border border-stone-200">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-50 text-neutral-400 border border-neutral-200">
                       GCal: Not Synced
                     </span>
                   )}
@@ -813,14 +813,14 @@ export default function AppointmentsPage() {
                   </p>
                 )}
                 {apt.description && !apt.cancellation_reason && (
-                  <p className="mt-2 text-xs text-stone-500 line-clamp-2">
+                  <p className="mt-2 text-xs text-neutral-500 line-clamp-2">
                     {apt.description}
                   </p>
                 )}
               </div>
 
               {/* Bottom Actions Bar */}
-              <div className="pt-3 border-t border-[#EBE6DC] flex items-center justify-between text-xs mt-3">
+              <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs mt-3">
                 {apt.meeting_link ? (
                   <a
                     href={apt.meeting_link}
@@ -833,7 +833,7 @@ export default function AppointmentsPage() {
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (
-                  <span className="text-stone-400 font-medium">Telephony Consultation</span>
+                  <span className="text-neutral-400 font-medium">Telephony Consultation</span>
                 )}
 
                 <div className="flex items-center gap-2">
@@ -841,7 +841,7 @@ export default function AppointmentsPage() {
                   {apt.status !== 'CANCELLED' && apt.status !== 'COMPLETED' && (
                     <button
                       onClick={() => openRescheduleModal(apt)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#EBE6DC] hover:bg-stone-50 text-stone-700 text-[11px] font-semibold transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 text-[11px] font-semibold transition-colors"
                     >
                       Reschedule
                     </button>
@@ -873,7 +873,7 @@ export default function AppointmentsPage() {
                     <button
                       onClick={() => handleGoogleCalendarSync(apt.id)}
                       disabled={syncingId === apt.id}
-                      className="p-1 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-50"
+                      className="p-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
                       title="Sync with Google Calendar"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${syncingId === apt.id ? 'animate-spin text-[#FF6A00]' : ''}`} />
@@ -888,17 +888,17 @@ export default function AppointmentsPage() {
 
       {/* MODAL 1: Book Slot Manually */}
       {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setCreateModalOpen(false)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-stone-900 text-lg mb-1">Book Consultation Slot</h3>
-            <p className="text-xs text-stone-500 mb-4">
+            <h3 className="font-bold text-neutral-900 text-lg mb-1">Book Consultation Slot</h3>
+            <p className="text-xs text-neutral-500 mb-4">
               Schedule a customer appointment with automatic working hours and holiday validation.
             </p>
 
@@ -911,7 +911,7 @@ export default function AppointmentsPage() {
               )}
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Appointment Type *</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Appointment Type *</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['General Appointment', 'Site Visit'] as const).map((type) => (
                     <button
@@ -921,7 +921,7 @@ export default function AppointmentsPage() {
                       className={`p-2.5 rounded-xl text-center border font-bold transition-all ${
                         meetingType === type
                           ? 'border-[#FF6A00] bg-orange-50 text-[#FF6A00]'
-                          : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
                       }`}
                     >
                       {type === 'Site Visit' ? '📍 Site Visit' : '📅 General Appointment'}
@@ -931,20 +931,20 @@ export default function AppointmentsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Topic / Title *</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Topic / Title *</label>
                 <input
                   type="text"
                   required
                   placeholder={meetingType === 'Site Visit' ? 'e.g. 3BHK Luxury Villa Inspection' : 'e.g. Portfolio Consultation'}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               {meetingType === 'Site Visit' && (
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">
+                  <label className="block font-semibold text-neutral-700 mb-1">
                     Site Visit Location / Address *
                   </label>
                   <input
@@ -953,17 +953,17 @@ export default function AppointmentsPage() {
                     placeholder="e.g. Sector 62, Noida, Tower B, Flat 402"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Assign Salesperson</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Assign Salesperson</label>
                 <select
                   value={selectedSalespersonId}
                   onChange={(e) => setSelectedSalespersonId(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 >
                   <option value="">-- No specific salesperson (Unassigned) --</option>
                   {salespeople.map((sp) => (
@@ -976,61 +976,61 @@ export default function AppointmentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Attendee Name *</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Attendee Name *</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Rahul Sharma"
                     value={attendeeName}
                     onChange={(e) => setAttendeeName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Phone Number (+91) *</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Phone Number (+91) *</label>
                   <input
                     type="tel"
                     required
                     placeholder="+919876543210"
                     value={attendeePhone}
                     onChange={(e) => setAttendeePhone(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00] font-mono"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00] font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Email Address (Optional)</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Email Address (Optional)</label>
                 <input
                   type="email"
                   placeholder="rahul@example.com"
                   value={attendeeEmail}
                   onChange={(e) => setAttendeeEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Date &amp; Start Time *</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Date &amp; Start Time *</label>
                   <input
                     type="datetime-local"
                     required
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                   />
-                  <span className="text-[10px] text-stone-400 mt-1 block">
+                  <span className="text-[10px] text-neutral-400 mt-1 block">
                     Working Hours: {calendarSettings?.workingHoursStart || '09:30'} - {calendarSettings?.workingHoursEnd || '18:30'} IST
                   </span>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Duration</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Duration</label>
                   <select
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                   >
                     <option value={15}>15 Minutes</option>
                     <option value={30}>30 Minutes (Standard)</option>
@@ -1041,13 +1041,13 @@ export default function AppointmentsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Notes / Special Instructions</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Notes / Special Instructions</label>
                 <textarea
                   rows={2}
                   placeholder="Location landmark, budget preferences, or meeting notes..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
@@ -1062,7 +1062,7 @@ export default function AppointmentsPage() {
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
                 >
                   Cancel
                 </button>
@@ -1081,40 +1081,40 @@ export default function AppointmentsPage() {
 
       {/* MODAL 2: Reschedule Appointment */}
       {rescheduleModalOpen && selectedAppt && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setRescheduleModalOpen(false)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-stone-900 text-base mb-1">Reschedule Consultation</h3>
-            <p className="text-xs text-stone-500 mb-4">
+            <h3 className="font-bold text-neutral-900 text-base mb-1">Reschedule Consultation</h3>
+            <p className="text-xs text-neutral-500 mb-4">
               Select a new open slot for &ldquo;{selectedAppt.title}&rdquo;
             </p>
 
             <form onSubmit={handleRescheduleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">New Start Time *</label>
+                <label className="block font-semibold text-neutral-700 mb-1">New Start Time *</label>
                 <input
                   type="datetime-local"
                   required
                   value={newStartTime}
                   onChange={(e) => setNewStartTime(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Reason for Rescheduling</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Reason for Rescheduling</label>
                 <input
                   type="text"
                   placeholder="e.g. Customer requested evening slot"
                   value={rescheduleReason}
                   onChange={(e) => setRescheduleReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
               </div>
 
@@ -1128,7 +1128,7 @@ export default function AppointmentsPage() {
                 <button
                   type="button"
                   onClick={() => setRescheduleModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
                 >
                   Back
                 </button>
@@ -1147,11 +1147,11 @@ export default function AppointmentsPage() {
 
       {/* MODAL 3: Cancel Appointment */}
       {cancelModalOpen && selectedAppt && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setCancelModalOpen(false)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1159,20 +1159,20 @@ export default function AppointmentsPage() {
             <h3 className="font-bold text-rose-700 text-base mb-1 flex items-center gap-2">
               <XCircle className="w-5 h-5 text-rose-600" /> Cancel Consultation Slot
             </h3>
-            <p className="text-xs text-stone-500 mb-4">
+            <p className="text-xs text-neutral-500 mb-4">
               Are you sure you want to cancel &ldquo;{selectedAppt.title}&rdquo;?
             </p>
 
             <form onSubmit={handleCancelSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Reason for Cancellation</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Reason for Cancellation</label>
                 <textarea
                   rows={3}
                   required
                   placeholder="e.g. Lead purchased another property / Not interested"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E2DDD5] text-stone-900 focus:outline-none focus:border-rose-500"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-rose-500"
                 />
               </div>
 
@@ -1180,7 +1180,7 @@ export default function AppointmentsPage() {
                 <button
                   type="button"
                   onClick={() => setCancelModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
                 >
                   Keep Appointment
                 </button>
@@ -1199,49 +1199,49 @@ export default function AppointmentsPage() {
 
       {/* MODAL 4: Calendar Rules & Business Hours */}
       {settingsModalOpen && calendarSettings && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#EBE6DC] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setSettingsModalOpen(false)}
-              className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="font-bold text-stone-900 text-lg mb-1 flex items-center gap-2">
+            <h3 className="font-bold text-neutral-900 text-lg mb-1 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-teal-600" />
               Business Calendar Configuration
             </h3>
-            <p className="text-xs text-stone-500 mb-4">
+            <p className="text-xs text-neutral-500 mb-4">
               Configure standard operating hours, non-working days, and gazetted holiday policies.
             </p>
 
             <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
               {/* Working Hours */}
-              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3">
-                <h4 className="font-bold text-stone-800">Daily Operating Hours (IST)</h4>
+              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
+                <h4 className="font-bold text-neutral-800">Daily Operating Hours (IST)</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-stone-500 mb-1">Start Time (HH:MM)</label>
+                    <label className="block text-neutral-500 mb-1">Start Time (HH:MM)</label>
                     <input
                       type="text"
                       value={calendarSettings.workingHoursStart}
                       onChange={(e) =>
                         setCalendarSettings({ ...calendarSettings, workingHoursStart: e.target.value })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 bg-white"
+                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 bg-white"
                       placeholder="09:30"
                     />
                   </div>
                   <div>
-                    <label className="block text-stone-500 mb-1">End Time (HH:MM)</label>
+                    <label className="block text-neutral-500 mb-1">End Time (HH:MM)</label>
                     <input
                       type="text"
                       value={calendarSettings.workingHoursEnd}
                       onChange={(e) =>
                         setCalendarSettings({ ...calendarSettings, workingHoursEnd: e.target.value })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg border border-stone-200 bg-white"
+                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 bg-white"
                       placeholder="18:30"
                     />
                   </div>
@@ -1249,8 +1249,8 @@ export default function AppointmentsPage() {
               </div>
 
               {/* Working Days */}
-              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-3">
-                <h4 className="font-bold text-stone-800">Working Days of the Week</h4>
+              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
+                <h4 className="font-bold text-neutral-800">Working Days of the Week</h4>
                 <div className="grid grid-cols-4 gap-2">
                   {[
                     { id: 1, name: 'Mon' },
@@ -1266,7 +1266,7 @@ export default function AppointmentsPage() {
                       <label
                         key={day.id}
                         className={`flex items-center justify-center p-2 rounded-lg border text-center cursor-pointer transition-colors ${
-                          isChecked ? 'bg-teal-50 border-teal-300 text-teal-800 font-bold' : 'bg-white border-stone-200 text-stone-500'
+                          isChecked ? 'bg-teal-50 border-teal-300 text-teal-800 font-bold' : 'bg-white border-neutral-200 text-neutral-500'
                         }`}
                       >
                         <input
@@ -1295,8 +1295,8 @@ export default function AppointmentsPage() {
               </div>
 
               {/* Holiday Policy */}
-              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[#EBE6DC] space-y-2">
-                <h4 className="font-bold text-stone-800">Public Holidays &amp; Non-Working Days</h4>
+              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
+                <h4 className="font-bold text-neutral-800">Public Holidays &amp; Non-Working Days</h4>
                 <label className="flex items-center gap-2 cursor-pointer pt-1">
                   <input
                     type="checkbox"
@@ -1306,9 +1306,9 @@ export default function AppointmentsPage() {
                     }
                     className="rounded text-[#FF6A00] focus:ring-[#FF6A00]"
                   />
-                  <span className="text-stone-700">Allow slot bookings on Indian Gazetted National Holidays</span>
+                  <span className="text-neutral-700">Allow slot bookings on Indian Gazetted National Holidays</span>
                 </label>
-                <p className="text-[11px] text-stone-400">
+                <p className="text-[11px] text-neutral-400">
                   By default, bookings are prevented on Republic Day, Holi, Independence Day, Gandhi Jayanti, Diwali, Christmas, etc.
                 </p>
               </div>
@@ -1317,7 +1317,7 @@ export default function AppointmentsPage() {
                 <button
                   type="button"
                   onClick={() => setSettingsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
                 >
                   Cancel
                 </button>

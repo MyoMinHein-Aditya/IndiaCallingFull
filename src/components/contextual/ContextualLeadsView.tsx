@@ -276,8 +276,8 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
   const renderTemperatureBadge = (temp?: string, interactive = false, lead?: Lead) => {
     const t = (temp || 'UNCLASSIFIED').toUpperCase();
     let badge = (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-600 border border-stone-200">
-        <HelpCircle className="w-2.5 h-2.5 text-stone-400" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-600 border border-neutral-200">
+        <HelpCircle className="w-2.5 h-2.5 text-neutral-400" />
         UNCLASSIFIED
       </span>
     );
@@ -329,12 +329,12 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
       {/* Module 3 KPI Summary Cards */}
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-0.5">
-            <div className="text-[10px] text-[#78716C] font-semibold uppercase">Total Leads</div>
-            <div className="text-xl font-bold text-[#292524]">{summary.totalLeads}</div>
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-0.5">
+            <div className="text-[10px] text-[#71717A] font-semibold uppercase">Total Leads</div>
+            <div className="text-xl font-bold text-[#121214]">{summary.totalLeads}</div>
           </div>
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-0.5">
-            <div className="text-[10px] text-[#78716C] font-semibold uppercase">AI Analyzed</div>
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-0.5">
+            <div className="text-[10px] text-[#71717A] font-semibold uppercase">AI Analyzed</div>
             <div className="text-xl font-bold text-indigo-700">{summary.totalAnalyzed}</div>
           </div>
           <div className="p-3.5 rounded-2xl bg-white border border-rose-200 shadow-xs space-y-0.5">
@@ -364,30 +364,30 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
               {summary.totalLeads > 0 ? `${Math.round((summary.qualifiedLeads / summary.totalLeads) * 100)}%` : '0%'}
             </div>
           </div>
-          <div className="p-3.5 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs space-y-0.5">
-            <div className="text-[10px] text-[#78716C] font-semibold uppercase">Pending Queued</div>
-            <div className="text-xl font-bold text-stone-600">{summary.pendingLeads}</div>
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs space-y-0.5">
+            <div className="text-[10px] text-[#71717A] font-semibold uppercase">Pending Queued</div>
+            <div className="text-xl font-bold text-neutral-600">{summary.pendingLeads}</div>
           </div>
         </div>
       )}
 
       {/* Controls Bar & Exports */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#E7E0D5]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#E5E7EB]">
         <div className="flex flex-wrap items-center gap-2">
           {/* Search */}
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
               type="text"
               placeholder="Search name, phone, company, city..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-1.5 text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+              className="w-full pl-9 pr-3.5 py-1.5 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
             />
           </div>
 
           {/* Temperature Filter */}
-          <div className="flex items-center gap-1 bg-[#F7F5F0] p-1 rounded-xl border border-[#E7E0D5] text-[11px] font-semibold overflow-x-auto">
+          <div className="flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-xl border border-[#E5E7EB] text-[11px] font-semibold overflow-x-auto">
             {['ALL', 'HOT', 'WARM', 'COLD', 'UNCLASSIFIED'].map((t) => (
               <button
                 key={t}
@@ -395,7 +395,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                 className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap ${
                   temperatureFilter === t
                     ? 'bg-[#FF6A00] text-white shadow-xs'
-                    : 'text-[#78716C] hover:text-[#292524]'
+                    : 'text-[#71717A] hover:text-[#121214]'
                 }`}
               >
                 {t}
@@ -404,15 +404,15 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
           </div>
 
           {/* Qualified Filter */}
-          <div className="flex items-center gap-1 bg-[#F7F5F0] p-1 rounded-xl border border-[#E7E0D5] text-[11px] font-semibold">
+          <div className="flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-xl border border-[#E5E7EB] text-[11px] font-semibold">
             {['ALL', 'QUALIFIED'].map((q) => (
               <button
                 key={q}
                 onClick={() => setQualifiedFilter(q)}
                 className={`px-2 py-1 rounded-lg transition-all ${
                   qualifiedFilter === q
-                    ? 'bg-[#292524] text-white shadow-xs'
-                    : 'text-[#78716C] hover:text-[#292524]'
+                    ? 'bg-[#121214] text-white shadow-xs'
+                    : 'text-[#71717A] hover:text-[#121214]'
                 }`}
               >
                 {q === 'ALL' ? 'All Leads' : 'Qualified Only'}
@@ -430,10 +430,10 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                 href={`/api/campaigns/${campaignId}/leads/export/json`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 text-[#292524] text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                className="px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-[#121214] text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
                 title="Download JSON Lead Intelligence export conforming to schema"
               >
-                <Download className="w-3.5 h-3.5 text-stone-500" />
+                <Download className="w-3.5 h-3.5 text-neutral-500" />
                 <span>JSON Export</span>
               </a>
 
@@ -465,7 +465,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
           <button
             onClick={fetchLeads}
-            className="p-2 rounded-xl border border-[#E7E0D5] bg-white hover:bg-stone-50 text-stone-500"
+            className="p-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-neutral-500"
             title="Refresh Leads"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -475,23 +475,23 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
       {/* Leads Table */}
       {loading ? (
-        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#78716C]">
+        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#71717A]">
           <RotateCw className="w-6 h-6 animate-spin text-[#FF6A00]" />
           <span>Analyzing campaign intelligence & leads...</span>
         </div>
       ) : leads.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-2">
-          <Brain className="w-8 h-8 text-stone-300 mx-auto" />
-          <div className="text-xs font-semibold text-[#292524]">No matching leads found</div>
-          <p className="text-[11px] text-[#78716C]">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-2">
+          <Brain className="w-8 h-8 text-neutral-300 mx-auto" />
+          <div className="text-xs font-semibold text-[#121214]">No matching leads found</div>
+          <p className="text-[11px] text-[#71717A]">
             Upload contacts or run outbound campaign dispatches to trigger AI lead generation.
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] overflow-hidden shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px]">
+              <thead className="bg-[#F4F5F7] border-b border-[#E5E7EB] text-[#71717A] uppercase font-semibold text-[10px]">
                 <tr>
                   <th className="py-2.5 px-3.5">Customer / Company</th>
                   <th className="py-2.5 px-3.5">Phone (E.164)</th>
@@ -503,42 +503,42 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                   <th className="py-2.5 px-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E0D5]">
+              <tbody className="divide-y divide-[#E5E7EB]">
                 {leads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-[#F7F5F0]/50 transition-colors">
+                  <tr key={lead.id} className="hover:bg-[#F4F5F7]/50 transition-colors">
                     <td className="py-2.5 px-3.5">
-                      <div className="font-semibold text-[#292524]">{lead.full_name}</div>
+                      <div className="font-semibold text-[#121214]">{lead.full_name}</div>
                       {lead.company && (
-                        <div className="text-[11px] text-stone-500 flex items-center gap-1 mt-0.5">
+                        <div className="text-[11px] text-neutral-500 flex items-center gap-1 mt-0.5">
                           <Building className="w-2.5 h-2.5" />
                           <span>{lead.company}</span>
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#78716C]">
+                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#71717A]">
                       {lead.maskedPhone || lead.phone_e164}
                     </td>
-                    <td className="py-2.5 px-3.5 text-stone-600 text-[11px]">
+                    <td className="py-2.5 px-3.5 text-neutral-600 text-[11px]">
                       {lead.location ? (
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-2.5 h-2.5 text-stone-400" />
+                          <MapPin className="w-2.5 h-2.5 text-neutral-400" />
                           {lead.location}
                         </span>
                       ) : (
-                        <span className="text-stone-400">-</span>
+                        <span className="text-neutral-400">-</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3.5">
                       {renderTemperatureBadge(lead.lead_temperature, true, lead)}
                     </td>
-                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-stone-700">
+                    <td className="py-2.5 px-3.5 font-mono text-[11px] text-neutral-700">
                       {lead.ai_confidence !== null && lead.ai_confidence !== undefined
                         ? `${Math.round(parseFloat(String(lead.ai_confidence)) * 100)}%`
                         : '-'}
                     </td>
-                    <td className="py-2.5 px-3.5 max-w-xs truncate text-[11px] text-stone-700">
+                    <td className="py-2.5 px-3.5 max-w-xs truncate text-[11px] text-neutral-700">
                       {lead.recommended_next_action || (
-                        <span className="text-stone-400 italic">Pending analysis</span>
+                        <span className="text-neutral-400 italic">Pending analysis</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3.5">
@@ -548,13 +548,13 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                           REQUIRED
                         </span>
                       ) : (
-                        <span className="text-stone-400 text-[10px]">None</span>
+                        <span className="text-neutral-400 text-[10px]">None</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3.5 text-right whitespace-nowrap space-x-1.5">
                       <button
                         onClick={() => setSelectedLead(lead)}
-                        className="px-2 py-1 rounded-lg border border-[#E7E0D5] bg-white hover:bg-[#F7F5F0] text-[11px] font-semibold text-[#292524]"
+                        className="px-2 py-1 rounded-lg border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[11px] font-semibold text-[#121214]"
                       >
                         Intelligence
                       </button>
@@ -569,16 +569,16 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
       {/* Manual Temperature Edit Modal (Module 3 requirement) */}
       {editTempLead && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Update Lead Temperature</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Update Lead Temperature</h3>
               </div>
               <button
                 onClick={() => setEditTempLead(null)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -586,13 +586,13 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
             <div className="p-5 space-y-4 text-xs">
               <div>
-                <span className="text-stone-500">Contact:</span>{' '}
-                <strong className="text-stone-900">{editTempLead.full_name}</strong>{' '}
-                <span className="font-mono text-stone-500">({editTempLead.phone_e164})</span>
+                <span className="text-neutral-500">Contact:</span>{' '}
+                <strong className="text-neutral-900">{editTempLead.full_name}</strong>{' '}
+                <span className="font-mono text-neutral-500">({editTempLead.phone_e164})</span>
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1.5">Select New Temperature:</label>
+                <label className="block font-semibold text-neutral-700 mb-1.5">Select New Temperature:</label>
                 <div className="grid grid-cols-4 gap-2">
                   {(['HOT', 'WARM', 'COLD', 'UNCLASSIFIED'] as LeadTemperature[]).map((t) => (
                     <button
@@ -607,8 +607,8 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                             ? 'bg-amber-50 border-amber-400 text-amber-700 shadow-xs'
                             : t === 'COLD'
                             ? 'bg-blue-50 border-blue-400 text-blue-700 shadow-xs'
-                            : 'bg-stone-100 border-stone-400 text-stone-800 shadow-xs'
-                          : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-50'
+                            : 'bg-neutral-100 border-neutral-400 text-neutral-800 shadow-xs'
+                          : 'bg-white border-neutral-200 text-neutral-500 hover:bg-neutral-50'
                       }`}
                     >
                       {t}
@@ -618,21 +618,21 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
               </div>
 
               <div>
-                <label className="block font-semibold text-stone-700 mb-1">Reason for Adjustment (Audit Log):</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Reason for Adjustment (Audit Log):</label>
                 <textarea
                   rows={2}
                   value={tempReason}
                   onChange={(e) => setTempReason(e.target.value)}
                   placeholder="e.g., Customer confirmed budget on WhatsApp callback..."
-                  className="w-full p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] text-xs focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full p-2.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] text-xs focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E7E0D5]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E5E7EB]">
                 <button
                   type="button"
                   onClick={() => setEditTempLead(null)}
-                  className="px-3.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white font-semibold text-stone-700 hover:bg-stone-50"
+                  className="px-3.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white font-semibold text-neutral-700 hover:bg-neutral-50"
                 >
                   Cancel
                 </button>
@@ -653,21 +653,21 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
       {/* Lead Intelligence Full Profile Modal */}
       {selectedLead && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between shrink-0">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-[#292524]">{selectedLead.full_name}</h3>
+                  <h3 className="text-base font-bold text-[#121214]">{selectedLead.full_name}</h3>
                   {renderTemperatureBadge(selectedLead.lead_temperature)}
                 </div>
-                <p className="text-[11px] font-mono text-[#78716C] mt-0.5">
+                <p className="text-[11px] font-mono text-[#71717A] mt-0.5">
                   {selectedLead.phone_e164} {selectedLead.email ? `• ${selectedLead.email}` : ''}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedLead(null)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -692,15 +692,15 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
               {/* Customer Intent & Use Case */}
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-1">
-                  <span className="text-[10px] text-stone-500 font-semibold uppercase">Company & Location</span>
-                  <div className="font-semibold text-stone-900">{selectedLead.company || 'Not Specified'}</div>
-                  <div className="text-stone-600 text-[11px]">{selectedLead.location || 'Location on file'}</div>
+                <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1">
+                  <span className="text-[10px] text-neutral-500 font-semibold uppercase">Company & Location</span>
+                  <div className="font-semibold text-neutral-900">{selectedLead.company || 'Not Specified'}</div>
+                  <div className="text-neutral-600 text-[11px]">{selectedLead.location || 'Location on file'}</div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-1">
-                  <span className="text-[10px] text-stone-500 font-semibold uppercase">Confidence & Qualified</span>
-                  <div className="font-semibold text-stone-900">
+                <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1">
+                  <span className="text-[10px] text-neutral-500 font-semibold uppercase">Confidence & Qualified</span>
+                  <div className="font-semibold text-neutral-900">
                     {selectedLead.ai_confidence ? `${Math.round(parseFloat(String(selectedLead.ai_confidence)) * 100)}% Confidence` : 'Unrated'}
                   </div>
                   <div className="text-emerald-700 text-[11px] font-medium">
@@ -713,22 +713,22 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
               {(selectedLead.call_summary || selectedLead.ai_analysis?.conversation_analysis?.summary || selectedLead.ai_analysis?.summary) ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#292524] text-xs flex items-center gap-1.5">
+                    <span className="font-bold text-[#121214] text-xs flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
                       Call History AI Analysis &amp; Narrative Summary
                     </span>
                     {selectedLead.latest_call_status && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 text-stone-700 font-mono">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700 font-mono">
                         Call: {selectedLead.latest_call_status}
                       </span>
                     )}
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E7E0D5] text-[#292524] leading-relaxed text-[11px] font-sans">
+                  <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E5E7EB] text-[#121214] leading-relaxed text-[11px] font-sans">
                     {selectedLead.call_summary || selectedLead.ai_analysis?.conversation_analysis?.summary || selectedLead.ai_analysis?.summary}
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[11px] text-[#78716C] italic">
+                <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[11px] text-[#71717A] italic">
                   No call transcript analysis available yet for this prospect. Dispatches will generate natural-language qualification summaries.
                 </div>
               )}
@@ -744,7 +744,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                       ))}
                     </ul>
                   ) : (
-                    <span className="text-stone-400 italic text-[11px]">None detected</span>
+                    <span className="text-neutral-400 italic text-[11px]">None detected</span>
                   )}
                 </div>
 
@@ -757,7 +757,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                       ))}
                     </ul>
                   ) : (
-                    <span className="text-stone-400 italic text-[11px]">None detected</span>
+                    <span className="text-neutral-400 italic text-[11px]">None detected</span>
                   )}
                 </div>
               </div>
@@ -768,12 +768,12 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
 
       {/* Module 1: Excel & CSV Drag-and-Drop Contact Import Modal */}
       {importModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between shrink-0">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">
+                <h3 className="text-sm font-bold text-[#121214]">
                   {importStep === 'upload' && 'Import Campaign Contacts (Excel / CSV)'}
                   {importStep === 'preview' && 'Import Validation & Duplicate Preview'}
                   {importStep === 'summary' && 'Import Complete Summary'}
@@ -781,7 +781,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
               </div>
               <button
                 onClick={resetImportModal}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -800,7 +800,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                     className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                       importDragActive
                         ? 'border-[#FF6A00] bg-orange-50/50'
-                        : 'border-[#E7E0D5] hover:border-[#FF6A00] bg-[#F7F5F0]/50'
+                        : 'border-[#E5E7EB] hover:border-[#FF6A00] bg-[#F4F5F7]/50'
                     }`}
                   >
                     <input
@@ -815,16 +815,16 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                       }}
                     />
                     <Upload className="w-8 h-8 text-[#FF6A00] mx-auto mb-2" />
-                    <div className="font-bold text-sm text-[#292524]">
+                    <div className="font-bold text-sm text-[#121214]">
                       Drag and drop your file here, or browse
                     </div>
-                    <p className="text-[11px] text-[#78716C] mt-1">
+                    <p className="text-[11px] text-[#71717A] mt-1">
                       Supports XLSX, XLS, and CSV files
                     </p>
                   </div>
 
-                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 text-[11px] text-stone-600 space-y-1">
-                    <div className="font-semibold text-stone-900">Supported columns:</div>
+                  <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 text-[11px] text-neutral-600 space-y-1">
+                    <div className="font-semibold text-neutral-900">Supported columns:</div>
                     <div>• <strong>Customer Name:</strong> name, full_name, customer_name</div>
                     <div>• <strong>Phone Number:</strong> phone, mobile, contact (normalized to +91XXXXXXXXXX)</div>
                     <div>• <strong>Email, Company, Location:</strong> optional CRM attributes</div>
@@ -832,7 +832,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                   </div>
 
                   {importLoading && (
-                    <div className="flex items-center justify-center gap-2 text-stone-600 py-3">
+                    <div className="flex items-center justify-center gap-2 text-neutral-600 py-3">
                       <RotateCw className="w-4 h-4 animate-spin text-[#FF6A00]" />
                       <span>Parsing workbook and checking duplicate records...</span>
                     </div>
@@ -869,9 +869,9 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                         {importPreviewData.summary?.alreadyInCampaign || 0}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-stone-100 border border-stone-200">
-                      <div className="text-[10px] text-stone-600 font-semibold uppercase">Dup in File</div>
-                      <div className="text-base font-bold text-stone-700">
+                    <div className="p-2.5 rounded-xl bg-neutral-100 border border-neutral-200">
+                      <div className="text-[10px] text-neutral-600 font-semibold uppercase">Dup in File</div>
+                      <div className="text-base font-bold text-neutral-700">
                         {importPreviewData.summary?.duplicateInFile || 0}
                       </div>
                     </div>
@@ -884,9 +884,9 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                   </div>
 
                   {/* Preview Table */}
-                  <div className="border border-[#E7E0D5] rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                  <div className="border border-[#E5E7EB] rounded-xl overflow-hidden max-h-60 overflow-y-auto">
                     <table className="w-full text-left text-[11px]">
-                      <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px] sticky top-0">
+                      <thead className="bg-[#F4F5F7] border-b border-[#E5E7EB] text-[#71717A] uppercase font-semibold text-[10px] sticky top-0">
                         <tr>
                           <th className="p-2">Row</th>
                           <th className="p-2">Name</th>
@@ -895,13 +895,13 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                           <th className="p-2">Detected Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-stone-100">
+                      <tbody className="divide-y divide-neutral-100">
                         {importPreviewData.previewRows?.map((row: any) => (
-                          <tr key={row.row} className="hover:bg-stone-50">
-                            <td className="p-2 text-stone-400 font-mono">{row.row}</td>
-                            <td className="p-2 font-semibold text-stone-900">{row.rawName}</td>
-                            <td className="p-2 font-mono text-stone-600">{row.normalizedPhone || row.rawPhone}</td>
-                            <td className="p-2 text-stone-500">{row.company || '-'}</td>
+                          <tr key={row.row} className="hover:bg-neutral-50">
+                            <td className="p-2 text-neutral-400 font-mono">{row.row}</td>
+                            <td className="p-2 font-semibold text-neutral-900">{row.rawName}</td>
+                            <td className="p-2 font-mono text-neutral-600">{row.normalizedPhone || row.rawPhone}</td>
+                            <td className="p-2 text-neutral-500">{row.company || '-'}</td>
                             <td className="p-2">
                               {row.status === 'NEW_CONTACT' && (
                                 <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
@@ -919,7 +919,7 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                                 </span>
                               )}
                               {row.status === 'DUPLICATE_IN_FILE' && (
-                                <span className="px-2 py-0.5 rounded-md bg-stone-200 text-stone-700 font-semibold text-[10px]">
+                                <span className="px-2 py-0.5 rounded-md bg-neutral-200 text-neutral-700 font-semibold text-[10px]">
                                   Duplicate in Uploaded File
                                 </span>
                               )}
@@ -941,11 +941,11 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2 border-t border-[#E7E0D5]">
+                  <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB]">
                     <button
                       type="button"
                       onClick={() => setImportStep('upload')}
-                      className="px-3.5 py-1.5 rounded-xl border border-[#E7E0D5] bg-white font-semibold text-stone-700 hover:bg-stone-50"
+                      className="px-3.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white font-semibold text-neutral-700 hover:bg-neutral-50"
                     >
                       Choose Different File
                     </button>
@@ -969,8 +969,8 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-base font-bold text-stone-900">Import Processed Successfully</h4>
-                    <p className="text-stone-500 text-xs mt-1">
+                    <h4 className="text-base font-bold text-neutral-900">Import Processed Successfully</h4>
+                    <p className="text-neutral-500 text-xs mt-1">
                       Added {importSummaryResult.importedCount || 0} new contacts, reused {importSummaryResult.reusedCount || 0} existing contacts without duplication.
                     </p>
                   </div>

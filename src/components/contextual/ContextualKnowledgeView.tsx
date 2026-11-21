@@ -130,8 +130,8 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h4 className="text-xs font-bold text-[#292524]">Agent Knowledge Base &amp; Business Rules</h4>
-          <p className="text-[11px] text-[#78716C]">
+          <h4 className="text-xs font-bold text-[#121214]">Agent Knowledge Base &amp; Business Rules</h4>
+          <p className="text-[11px] text-[#71717A]">
             Documents, FAQs, and pricing policies bound to this agent for real-time RAG fact extraction.
           </p>
         </div>
@@ -147,15 +147,15 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
 
       {/* Documents Grid */}
       {loading ? (
-        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#78716C]">
+        <div className="p-12 text-center flex flex-col items-center justify-center gap-2 text-xs text-[#71717A]">
           <RotateCw className="w-6 h-6 animate-spin text-[#FF6A00]" />
           <span>Loading agent knowledge documents...</span>
         </div>
       ) : documents.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E7E0D5] p-12 text-center space-y-2">
-          <BookOpen className="w-8 h-8 text-stone-300 mx-auto" />
-          <div className="text-xs font-semibold text-[#292524]">No knowledge documents bound to this agent</div>
-          <p className="text-[11px] text-[#78716C]">
+        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-2">
+          <BookOpen className="w-8 h-8 text-neutral-300 mx-auto" />
+          <div className="text-xs font-semibold text-[#121214]">No knowledge documents bound to this agent</div>
+          <p className="text-[11px] text-[#71717A]">
             Add product brochures, pricing sheets, or company FAQs so this agent answers customer questions accurately.
           </p>
         </div>
@@ -164,24 +164,24 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
           {documents.map((doc) => (
             <div
               key={doc.id}
-              className="p-4 rounded-2xl bg-white border border-[#E7E0D5] shadow-xs flex flex-col justify-between space-y-3"
+              className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs flex flex-col justify-between space-y-3"
             >
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
                     {doc.status}
                   </span>
-                  <span className="text-[10px] text-[#78716C]">
+                  <span className="text-[10px] text-[#71717A]">
                     {doc.chunk_count} Indexed Chunks
                   </span>
                 </div>
-                <h4 className="text-xs font-bold text-[#292524] pt-1">{doc.title}</h4>
-                <p className="text-[11px] text-[#78716C] line-clamp-2">
+                <h4 className="text-xs font-bold text-[#121214] pt-1">{doc.title}</h4>
+                <p className="text-[11px] text-[#71717A] line-clamp-2">
                   {doc.file_name || 'Policy document'}
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-[#E7E0D5] flex items-center justify-between text-[11px] text-[#78716C]">
+              <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-[11px] text-[#71717A]">
                 <span>Added {new Date(doc.created_at).toLocaleDateString()}</span>
                 <span className="font-semibold text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
@@ -194,10 +194,10 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
       )}
 
       {/* RAG Verification & Semantic Search Box */}
-      <div className="bg-white rounded-2xl border border-[#E7E0D5] p-5 shadow-xs space-y-3">
+      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs space-y-3">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-[#FF6A00]" />
-          <h4 className="text-xs font-bold text-[#292524]">Test Knowledge Retrieval (Agent Sandbox)</h4>
+          <h4 className="text-xs font-bold text-[#121214]">Test Knowledge Retrieval (Agent Sandbox)</h4>
         </div>
 
         <div className="flex gap-2">
@@ -207,7 +207,7 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
             value={testQuery}
             onChange={(e) => setTestQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleTestRetrieval()}
-            className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+            className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
           />
           <button
             onClick={handleTestRetrieval}
@@ -221,7 +221,7 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
 
         {/* Retrieval Output Section - Rendered Directly Below Input */}
         {testing && (
-          <div className="p-4 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] flex items-center justify-center gap-2 text-xs text-[#78716C]">
+          <div className="p-4 bg-[#F4F5F7] rounded-xl border border-[#E5E7EB] flex items-center justify-center gap-2 text-xs text-[#71717A]">
             <RotateCw className="w-4 h-4 animate-spin text-[#FF6A00]" />
             <span>Searching agent knowledge base and retrieving semantic context...</span>
           </div>
@@ -255,16 +255,16 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
         )}
 
         {ragTestExecuted && !testing && !ragError && retrievedChunks.length > 0 && (
-          <div className="p-4 bg-[#F7F5F0] rounded-xl border border-[#E7E0D5] space-y-3 text-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#E7E0D5]">
+          <div className="p-4 bg-[#F4F5F7] rounded-xl border border-[#E5E7EB] space-y-3 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#E5E7EB]">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#292524] text-xs">RAG Retrieval Output</span>
+                  <span className="font-bold text-[#121214] text-xs">RAG Retrieval Output</span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     STATUS: SUCCESS ({retrievedChunks.length} chunk{retrievedChunks.length > 1 ? 's' : ''} retrieved)
                   </span>
                 </div>
-                <div className="text-[11px] text-[#78716C]">
+                <div className="text-[11px] text-[#71717A]">
                   <strong>Original Query:</strong> &ldquo;{ragTestedQuery}&rdquo;
                 </div>
               </div>
@@ -272,14 +272,14 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
 
             <div className="space-y-2.5">
               {retrievedChunks.map((ch, idx) => (
-                <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#E7E0D5] shadow-xs space-y-2">
+                <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#E5E7EB] shadow-xs space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                    <div className="flex items-center gap-1.5 font-semibold text-[#292524]">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#121214]">
                       <FileText className="w-3.5 h-3.5 text-[#FF6A00]" />
                       <span>Source: {ch.documentTitle || 'Untitled Document'}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-stone-500 bg-stone-100 px-2 py-0.5 rounded-md text-[10px]">
+                      <span className="font-mono text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-md text-[10px]">
                         ID: {(ch.chunkId || `chunk-${idx + 1}`).slice(0, 14)}...
                       </span>
                       <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md text-[10px]">
@@ -288,7 +288,7 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E0D5]/70 text-[#292524] leading-relaxed text-[11px] whitespace-pre-wrap font-sans">
+                  <div className="p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E5E7EB]/70 text-[#121214] leading-relaxed text-[11px] whitespace-pre-wrap font-sans">
                     {ch.chunkText}
                   </div>
                 </div>
@@ -300,16 +300,16 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
 
       {/* Upload Document Modal */}
       {uploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E7E0D5] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 bg-[#F7F5F0] border-b border-[#E7E0D5] flex items-center justify-between">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 bg-[#F4F5F7] border-b border-[#E5E7EB] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#FF6A00]" />
-                <h3 className="text-sm font-bold text-[#292524]">Add Knowledge to Agent</h3>
+                <h3 className="text-sm font-bold text-[#121214]">Add Knowledge to Agent</h3>
               </div>
               <button
                 onClick={() => setUploadModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-stone-200 text-stone-500"
+                className="p-1.5 rounded-xl hover:bg-neutral-200 text-neutral-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -317,23 +317,23 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
 
             <form onSubmit={handleUpload} className="p-5 space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold text-[#292524] mb-1">Document Title *</label>
+                <label className="block font-semibold text-[#121214] mb-1">Document Title *</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Project A Pricing &amp; Brochure Facts"
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1">Type</label>
+                <label className="block font-semibold text-[#121214] mb-1">Type</label>
                 <select
                   value={sourceType}
                   onChange={(e) => setSourceType(e.target.value as any)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <option value="policy">Business Policy &amp; Rules</option>
                   <option value="document">Product / Service Facts</option>
@@ -342,14 +342,14 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
               </div>
 
               <div>
-                <label className="block font-semibold text-[#292524] mb-1">Content Text *</label>
+                <label className="block font-semibold text-[#121214] mb-1">Content Text *</label>
                 <textarea
                   rows={6}
                   required
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Paste property details, pricing terms, or FAQs here..."
-                  className="w-full p-3 font-sans text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full p-3 font-sans text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
               </div>
 
@@ -357,7 +357,7 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
                 <button
                   type="button"
                   onClick={() => setUploadModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-[#E7E0D5] bg-white font-semibold"
+                  className="px-4 py-2 rounded-xl border border-[#E5E7EB] bg-white font-semibold"
                 >
                   Cancel
                 </button>

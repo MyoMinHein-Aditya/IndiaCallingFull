@@ -616,12 +616,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       {/* ========================================================= */}
       {/* A. BOLNA-STYLE AGENT STUDIO HEADER TOOLBAR                */}
       {/* ========================================================= */}
-      <div className="bg-white border border-[#E7E0D5] p-4 rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-[#E5E7EB] p-4 rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Left: Back & Title */}
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/dashboard/agents"
-            className="p-2 rounded-xl bg-[#F7F5F0] hover:bg-[#F3F0E9] text-[#292524] border border-[#E7E0D5] transition-colors shrink-0"
+            className="p-2 rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] transition-colors shrink-0"
             title="Back to Agents"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -635,14 +635,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="bg-transparent border-b border-transparent hover:border-[#E7E0D5] focus:border-[#FF6A00] text-base sm:text-lg font-bold text-[#292524] focus:outline-none px-1 py-0.5 truncate max-w-[280px] sm:max-w-md transition-colors"
+                className="bg-transparent border-b border-transparent hover:border-[#E5E7EB] focus:border-[#FF6A00] text-base sm:text-lg font-bold text-[#121214] focus:outline-none px-1 py-0.5 truncate max-w-[280px] sm:max-w-md transition-colors"
               />
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F7F5F0] text-[#292524] border border-[#E7E0D5] shrink-0 uppercase">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F4F5F7] text-[#121214] border border-[#E5E7EB] shrink-0 uppercase">
                 {agentMode}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-[#78716C] mt-0.5 px-1">
+            <div className="flex items-center gap-2 text-[11px] text-[#71717A] mt-0.5 px-1">
               <span>Bolna ID: {initialData?.bolna_agent_id || 'Sync Pending'}</span>
               <span>•</span>
               <span
@@ -659,7 +659,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* Right: Unsaved Indicator & Save Actions */}
         <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
           {/* Unsaved indicator */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F7F5F0] text-[#78716C] border border-[#E7E0D5]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F4F5F7] text-[#71717A] border border-[#E5E7EB]">
             <span
               className={`w-2 h-2 rounded-full ${hasUnsavedChanges ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`}
             />
@@ -671,7 +671,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             type="button"
             onClick={() => handleSave(false)}
             disabled={saving}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F7F5F0] text-[#292524] border border-[#E7E0D5] transition-all shadow-xs disabled:opacity-50"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-[#121214] border border-[#E5E7EB] transition-all shadow-xs disabled:opacity-50"
           >
             Save Draft
           </button>
@@ -715,7 +715,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       {/* ========================================================= */}
       {/* B. 8 BOLNA-STYLE CONFIGURATION TABS                       */}
       {/* ========================================================= */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E7E0D5] pb-2 scrollbar-none text-xs font-semibold">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E5E7EB] pb-2 scrollbar-none text-xs font-semibold">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isSelected = activeTab === tab.id;
@@ -727,7 +727,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl whitespace-nowrap transition-all ${
                 isSelected
                   ? 'bg-[#FF6A00] text-white shadow-xs'
-                  : 'bg-white text-[#78716C] hover:text-[#292524] hover:bg-[#F7F5F0] border border-[#E7E0D5]'
+                  : 'bg-white text-[#71717A] hover:text-[#121214] hover:bg-[#F4F5F7] border border-[#E5E7EB]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -738,32 +738,32 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       </div>
 
       {/* TAB CONTENT CONTAINER */}
-      <div className="bg-white border border-[#E7E0D5] rounded-2xl p-6 shadow-xs">
+      <div className="bg-white border border-[#E5E7EB] rounded-2xl p-6 shadow-xs">
         {/* ========================================================= */}
         {/* TAB 1: AGENT & MASTER PROMPT                              */}
         {/* ========================================================= */}
         {activeTab === 0 && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E0D5] pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-4">
               <div>
-                <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                   <Bot className="w-4 h-4 text-[#FF6A00]" />
                   Master Voice Prompt &amp; Conversational Behavior
                 </h3>
-                <p className="text-xs text-[#78716C] mt-0.5">
+                <p className="text-xs text-[#71717A] mt-0.5">
                   Describe identity, greetings, conversation flow, objection handling, and regional pronunciation in ONE master prompt.
                 </p>
               </div>
 
               {/* Mode Selector */}
-              <div className="flex items-center gap-1 bg-[#F7F5F0] p-1 rounded-xl border border-[#E7E0D5] text-xs font-semibold">
+              <div className="flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-xl border border-[#E5E7EB] text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setAgentMode('OUTBOUND')}
                   className={`px-3 py-1 rounded-lg transition-all ${
                     agentMode === 'OUTBOUND'
                       ? 'bg-[#FF6A00] text-white shadow-xs'
-                      : 'text-[#78716C] hover:text-[#292524]'
+                      : 'text-[#71717A] hover:text-[#121214]'
                   }`}
                 >
                   Outbound Calling
@@ -774,7 +774,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   className={`px-3 py-1 rounded-lg transition-all ${
                     agentMode === 'INBOUND'
                       ? 'bg-[#FF6A00] text-white shadow-xs'
-                      : 'text-[#78716C] hover:text-[#292524]'
+                      : 'text-[#71717A] hover:text-[#121214]'
                   }`}
                 >
                   Inbound Reception
@@ -784,7 +784,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
             {/* Template Presets */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#292524]">
+              <label className="block text-xs font-semibold text-[#121214]">
                 Quick Starter Presets (Click to Load)
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -796,24 +796,24 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       setRawPrompt(tmpl.prompt);
                       toast.info(`Loaded "${tmpl.title}" template`);
                     }}
-                    className="p-2.5 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] hover:border-orange-300 hover:bg-orange-50/50 text-left transition-all"
+                    className="p-2.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] hover:border-orange-300 hover:bg-orange-50/50 text-left transition-all"
                   >
                     <span className="text-[10px] font-bold text-[#FF6A00] block uppercase">{tmpl.badge}</span>
-                    <span className="text-xs font-semibold text-[#292524] line-clamp-1 mt-0.5">{tmpl.title}</span>
+                    <span className="text-xs font-semibold text-[#121214] line-clamp-1 mt-0.5">{tmpl.title}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             {/* FIELD 1: WELCOME / OPENING MESSAGE */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-2">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
                     Field 1 — Welcome / Opening Greeting (Spoken upon Call Connect)
                   </label>
-                  <p className="text-[11px] text-[#78716C] mt-0.5">
+                  <p className="text-[11px] text-[#71717A] mt-0.5">
                     The very first message spoken when the call connects. Passed directly to Bolna&apos;s welcome engine without merging into the system prompt.
                   </p>
                 </div>
@@ -826,7 +826,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 value={welcomeMessage}
                 onChange={(e) => setWelcomeMessage(e.target.value)}
                 placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से। क्या मेरी बात श्रीमान से हो रही है?"
-                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E7E0D5] bg-white text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
+                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
               />
             </div>
 
@@ -834,15 +834,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
                     Field 2 — Master System Prompt / Canvas (Behavior, Rules &amp; Knowledge)
                   </label>
-                  <p className="text-[11px] text-[#78716C] mt-0.5">
+                  <p className="text-[11px] text-[#71717A] mt-0.5">
                     Full multiline behavior, objections, instructions and compliance canvas. Preserves markdown formatting.
                   </p>
                 </div>
-                <div className="text-[11px] text-[#78716C] flex items-center gap-3">
+                <div className="text-[11px] text-[#71717A] flex items-center gap-3">
                   <span>{wordCount} words</span>
                   <span>•</span>
                   <span>~{estimatedTokens} tokens</span>
@@ -854,19 +854,19 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 value={rawPrompt}
                 onChange={(e) => setRawPrompt(e.target.value)}
                 placeholder="You are Monica, calling from Alaska City team in a calm, soothing voice. Talk to the customer about their property enquiry. Use authentic Indore pronunciation ('इन्दौर' / 'Indaur'). Enquire about their budget (around ₹35-45 lakh) and invite for site visit..."
-                className="w-full p-4 font-mono text-xs leading-relaxed rounded-2xl border border-[#E7E0D5] bg-[#F7F5F0] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] focus:bg-white transition-all"
+                className="w-full p-4 font-mono text-xs leading-relaxed rounded-2xl border border-[#E5E7EB] bg-[#F4F5F7] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] focus:bg-white transition-all"
               />
             </div>
 
             {/* FIELD 3: HANGUP / CLOSING MESSAGE */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-2">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
                     Field 3 — Hangup / Closing Message (Final Spoken Message before End)
                   </label>
-                  <p className="text-[11px] text-[#78716C] mt-0.5">
+                  <p className="text-[11px] text-[#71717A] mt-0.5">
                     The final message spoken aloud by the agent before terminating the call. Speaks once before hangup tool execution.
                   </p>
                 </div>
@@ -879,14 +879,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 value={hangupMessage}
                 onChange={(e) => setHangupMessage(e.target.value)}
                 placeholder="धन्यवाद जी, आपका दिन शुभ रहे।"
-                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E7E0D5] bg-white text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
+                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
               />
             </div>
 
             {/* Master Prompt Guidelines Card */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-3">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-[#121214] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
                   What to include in your Master Prompt:
                 </h4>
@@ -901,15 +901,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#57534E]">
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">1. Agent identity &amp; role</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">2. Inbound &amp; outbound opening</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">3. Conversation objectives</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">4. Natural pacing &amp; tone</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">5. Indic pronunciations</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">6. Objection handling</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">7. Human handoff dialogue</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E7E0D5]">8. AI identity disclosure</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#52525B]">
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">1. Agent identity &amp; role</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">2. Inbound &amp; outbound opening</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">3. Conversation objectives</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">4. Natural pacing &amp; tone</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">5. Indic pronunciations</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">6. Objection handling</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">7. Human handoff dialogue</div>
+                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">8. AI identity disclosure</div>
               </div>
             </div>
 
@@ -917,30 +917,30 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             {showConfigPreview && generatedPreviewData && (
               <div className="p-4 rounded-2xl border border-orange-200 bg-orange-50/40 space-y-3 animate-in fade-in">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#292524] flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#FF6A00]" />
                     Engine Parsing Preview (Simulated Runtime Instructions)
                   </h4>
                   <button
                     type="button"
                     onClick={() => setShowConfigPreview(false)}
-                    className="text-xs text-stone-500 hover:text-stone-800"
+                    className="text-xs text-neutral-500 hover:text-neutral-800"
                   >
                     Close Preview
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 bg-white rounded-xl border border-[#E7E0D5]">
-                    <span className="text-[10px] text-[#78716C] block uppercase font-bold">Identified Persona</span>
-                    <span className="font-semibold text-[#292524]">{generatedPreviewData.persona?.name || 'Monica'}</span>
+                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Identified Persona</span>
+                    <span className="font-semibold text-[#121214]">{generatedPreviewData.persona?.name || 'Monica'}</span>
                   </div>
-                  <div className="p-3 bg-white rounded-xl border border-[#E7E0D5]">
-                    <span className="text-[10px] text-[#78716C] block uppercase font-bold">Greeting Line</span>
-                    <span className="text-[#292524] truncate block">{generatedPreviewData.greetings?.outboundWelcome || 'Namaste'}</span>
+                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Greeting Line</span>
+                    <span className="text-[#121214] truncate block">{generatedPreviewData.greetings?.outboundWelcome || 'Namaste'}</span>
                   </div>
-                  <div className="p-3 bg-white rounded-xl border border-[#E7E0D5]">
-                    <span className="text-[10px] text-[#78716C] block uppercase font-bold">Primary Target</span>
-                    <span className="font-semibold text-[#292524]">{generatedPreviewData.businessContext?.productName || 'Site Visit'}</span>
+                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Primary Target</span>
+                    <span className="font-semibold text-[#121214]">{generatedPreviewData.businessContext?.productName || 'Site Visit'}</span>
                   </div>
                 </div>
               </div>
@@ -953,52 +953,52 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 1 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Languages className="w-4 h-4 text-[#FF6A00]" />
                 Linguistic Settings, TTS Voice &amp; Indic Pronunciation
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Configure primary conversation language, speech provider, voice gender, and city pronunciation rules.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">Primary Language</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Primary Language</label>
                 <select
                   value={primaryLanguage}
                   onChange={(e) => setPrimaryLanguage(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <option value="hi-IN">Hindi (Default) - हिन्दी</option>
                   <option value="en-IN">English (Indian English) - English</option>
                 </select>
-                <span className="text-[10px] text-[#78716C] mt-1 block">Language changes preserve your selected voice.</span>
+                <span className="text-[10px] text-[#71717A] mt-1 block">Language changes preserve your selected voice.</span>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5 flex items-center justify-between">
                   <span>TTS Voice Provider &amp; Model</span>
                   <span className="inline-flex items-center gap-1 text-[10px] text-[#FF6A00] font-medium bg-[#FFF7ED] px-2 py-0.5 rounded-full border border-[#FFEDD5]">
                     <Lock className="w-2.5 h-2.5" /> Fixed
                   </span>
                 </label>
-                <div className="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-xs space-y-1">
-                  <div className="flex items-center justify-between text-[#292524]">
-                    <span className="text-[#78716C] text-[11px]">Provider:</span>
+                <div className="p-2.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-xs space-y-1">
+                  <div className="flex items-center justify-between text-[#121214]">
+                    <span className="text-[#71717A] text-[11px]">Provider:</span>
                     <span className="font-semibold text-[#FF6A00]">ElevenLabs</span>
                   </div>
-                  <div className="flex items-center justify-between text-[#292524]">
-                    <span className="text-[#78716C] text-[11px]">Model:</span>
-                    <span className="font-mono text-[11px] font-medium text-[#292524]">Eleven Multilingual v2</span>
+                  <div className="flex items-center justify-between text-[#121214]">
+                    <span className="text-[#71717A] text-[11px]">Model:</span>
+                    <span className="font-mono text-[11px] font-medium text-[#121214]">Eleven Multilingual v2</span>
                   </div>
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-[#292524]">Voice Persona</label>
+                  <label className="block text-xs font-semibold text-[#121214]">Voice Persona</label>
                   <button
                     type="button"
                     onClick={() => {
@@ -1029,7 +1029,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       setPlayingVoiceId(null);
                     }
                   }}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <optgroup label="Female">
                     <option value={APPROVED_ELEVENLABS_VOICES.zara.id}>
@@ -1053,7 +1053,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
             {/* 4 Voice Audition Cards */}
             <div className="space-y-2 pt-2">
-              <label className="block text-xs font-semibold text-[#292524]">
+              <label className="block text-xs font-semibold text-[#121214]">
                 Available ElevenLabs Multilingual Voices (Click card to select or listen to sample)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1069,7 +1069,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       className={`cursor-pointer p-3.5 rounded-xl border transition-all flex items-center justify-between ${
                         isSelected
                           ? 'border-[#FF6A00] bg-[#FFF7ED] ring-1 ring-[#FF6A00]'
-                          : 'border-[#E7E0D5] bg-[#F7F5F0] hover:bg-white hover:border-[#D6CBB8]'
+                          : 'border-[#E5E7EB] bg-[#F4F5F7] hover:bg-white hover:border-[#D6CBB8]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -1077,14 +1077,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center ${
                             isSelected
                               ? 'border-[#FF6A00] bg-[#FF6A00]'
-                              : 'border-[#A8A29E] bg-white'
+                              : 'border-[#A1A1AA] bg-white'
                           }`}
                         >
                           {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#292524]">{v.displayName}</span>
+                            <span className="text-xs font-bold text-[#121214]">{v.displayName}</span>
                             <span
                               className={`text-[10px] font-medium px-1.5 py-0.2 rounded ${
                                 v.gender === 'female'
@@ -1095,7 +1095,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                               {v.gender === 'female' ? 'Female' : 'Male'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#78716C] mt-0.5">{v.description}</p>
+                          <p className="text-[11px] text-[#71717A] mt-0.5">{v.description}</p>
                         </div>
                       </div>
                       <button
@@ -1107,7 +1107,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all ${
                           isAudioPlaying
                             ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
-                            : 'bg-white text-[#292524] border-[#E7E0D5] hover:border-[#FF6A00] hover:text-[#FF6A00]'
+                            : 'bg-white text-[#121214] border-[#E5E7EB] hover:border-[#FF6A00] hover:text-[#FF6A00]'
                         }`}
                         title={isAudioPlaying ? 'Stop Sample' : 'Play Sample'}
                       >
@@ -1132,8 +1132,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             {/* Speaking Rate */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-[#292524]">Speech Speed Rate</span>
-                <span className="font-mono text-[#78716C]">{speakingRate}x</span>
+                <span className="font-semibold text-[#121214]">Speech Speed Rate</span>
+                <span className="font-mono text-[#71717A]">{speakingRate}x</span>
               </div>
               <input
                 type="range"
@@ -1144,7 +1144,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 onChange={(e) => setSpeakingRate(parseFloat(e.target.value))}
                 className="w-full accent-[#FF6A00]"
               />
-              <div className="flex justify-between text-[10px] text-[#78716C] mt-1">
+              <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
                 <span>0.8x (Unhurried, Polite)</span>
                 <span>1.0x (Standard)</span>
                 <span>1.3x (Fast Paced)</span>
@@ -1152,21 +1152,21 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             </div>
 
             {/* Indic Pronunciation Dictionary */}
-            <div className="pt-4 border-t border-[#E7E0D5] space-y-3">
+            <div className="pt-4 border-t border-[#E5E7EB] space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-[#292524] flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-[#FF6A00]" />
                     Indian Pronunciation Engine
                   </h4>
-                  <p className="text-[11px] text-[#78716C]">
+                  <p className="text-[11px] text-[#71717A]">
                     Phonetic replacement dictionary for Indian cities, currency (&quot;₹45 Lakh&quot;), numbers, and local project names.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPronunciationList([...pronunciationList, { term: '', phonetic: '' }])}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F7F5F0] hover:bg-[#F3F0E9] text-[#292524] border border-[#E7E0D5] flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Rule</span>
@@ -1175,7 +1175,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {pronunciationList.map((item, idx) => (
-                  <div key={idx} className="p-2.5 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] flex items-center gap-2">
+                  <div key={idx} className="p-2.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] flex items-center gap-2">
                     <input
                       type="text"
                       placeholder="Word (e.g. Indore)"
@@ -1184,9 +1184,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         const val = e.target.value;
                         setPronunciationList((prev) => prev.map((p, i) => (i === idx ? { ...p, term: val } : p)));
                       }}
-                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E7E0D5] text-[#292524] font-mono focus:outline-none focus:border-[#FF6A00]"
+                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E5E7EB] text-[#121214] font-mono focus:outline-none focus:border-[#FF6A00]"
                     />
-                    <span className="text-[#78716C] text-xs">&rarr;</span>
+                    <span className="text-[#71717A] text-xs">&rarr;</span>
                     <input
                       type="text"
                       placeholder="Phonetic (e.g. इन्दौर)"
@@ -1195,12 +1195,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         const val = e.target.value;
                         setPronunciationList((prev) => prev.map((p, i) => (i === idx ? { ...p, phonetic: val } : p)));
                       }}
-                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E7E0D5] text-[#FF6A00] font-mono focus:outline-none focus:border-[#FF6A00]"
+                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E5E7EB] text-[#FF6A00] font-mono focus:outline-none focus:border-[#FF6A00]"
                     />
                     <button
                       type="button"
                       onClick={() => setPronunciationList(pronunciationList.filter((_, i) => i !== idx))}
-                      className="text-stone-400 hover:text-rose-600 p-1"
+                      className="text-neutral-400 hover:text-rose-600 p-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1216,53 +1216,53 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 2 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Brain className="w-4 h-4 text-[#FF6A00]" />
                 LLM Provider &amp; Model Configuration (Centrally Managed)
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Azure OpenAI with model &ldquo;gpt-4.1-mini cluster&rdquo; is permanently locked as the dedicated reasoning engine for enterprise voice agents.
               </p>
             </div>
 
             {/* Locked Azure LLM Specification */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] relative overflow-hidden">
+              <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] relative overflow-hidden">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#292524]">LLM Provider</span>
+                  <span className="text-xs font-semibold text-[#121214]">LLM Provider</span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-[#FF6A00] border border-orange-200">
                     <Lock className="w-3 h-3 text-[#FF6A00]" />
                     Fixed Platform Standard
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#292524]">Azure</div>
-                <p className="text-[11px] text-[#78716C] mt-1">
+                <div className="text-sm font-bold text-[#121214]">Azure</div>
+                <p className="text-[11px] text-[#71717A] mt-1">
                   Enterprise low-latency dedicated Azure OpenAI infrastructure with secure server-side credential isolation.
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] relative overflow-hidden">
+              <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] relative overflow-hidden">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#292524]">Model &amp; Deployment</span>
+                  <span className="text-xs font-semibold text-[#121214]">Model &amp; Deployment</span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-[#FF6A00] border border-orange-200">
                     <Lock className="w-3 h-3 text-[#FF6A00]" />
                     Fixed Platform Standard
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#292524] font-mono">gpt-4.1-mini cluster</div>
-                <p className="text-[11px] text-[#78716C] mt-1">
+                <div className="text-sm font-bold text-[#121214] font-mono">gpt-4.1-mini cluster</div>
+                <p className="text-[11px] text-[#71717A] mt-1">
                   Optimized for real-time natural turn-taking, prompt instruction following, and multilingual Hindi-English synthesis.
                 </p>
               </div>
             </div>
 
             {/* Model Generation Parameters */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-4">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
               <div>
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-semibold text-[#292524]">Temperature (Creativity vs Adherence)</span>
-                  <span className="font-mono text-[#78716C]">{temperature}</span>
+                  <span className="font-semibold text-[#121214]">Temperature (Creativity vs Adherence)</span>
+                  <span className="font-mono text-[#71717A]">{temperature}</span>
                 </div>
                 <input
                   type="range"
@@ -1273,7 +1273,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   onChange={(e) => setTemperature(parseFloat(e.target.value))}
                   className="w-full accent-[#FF6A00]"
                 />
-                <div className="flex justify-between text-[10px] text-[#78716C] mt-1">
+                <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
                   <span>0.0 (Strict script following)</span>
                   <span className="text-[#FF6A00] font-medium">0.15 (Voice AI Standard)</span>
                   <span>1.0 (Creative conversation)</span>
@@ -1282,8 +1282,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
               <div>
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-semibold text-[#292524]">Maximum Tokens per LLM Output</span>
-                  <span className="font-mono text-[#78716C]">{maxTokens} tokens</span>
+                  <span className="font-semibold text-[#121214]">Maximum Tokens per LLM Output</span>
+                  <span className="font-mono text-[#71717A]">{maxTokens} tokens</span>
                 </div>
                 <input
                   type="range"
@@ -1294,7 +1294,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   onChange={(e) => setMaxTokens(parseInt(e.target.value))}
                   className="w-full accent-[#FF6A00]"
                 />
-                <p className="text-[10px] text-[#78716C] mt-1">
+                <p className="text-[10px] text-[#71717A] mt-1">
                   Standard: 300 tokens. Keeps phone responses concise, conversational, and eliminates caller wait times.
                 </p>
               </div>
@@ -1307,12 +1307,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 3 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#FF6A00]" />
                 Grounding Knowledge Base &amp; Business Documents
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Attach property brochures, company FAQs, and product URLs to ground the voice agent in verified facts.
               </p>
             </div>
@@ -1324,7 +1324,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 placeholder="https://yourcompany.com/faqs or project brochure URL..."
                 value={newUrlInput}
                 onChange={(e) => setNewUrlInput(e.target.value)}
-                className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
               />
               <button
                 type="submit"
@@ -1337,11 +1337,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
             {/* Available knowledge sources */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#292524]">Select Attached Knowledge Documents</h4>
+              <h4 className="text-xs font-bold text-[#121214]">Select Attached Knowledge Documents</h4>
               {loadingKnowledge ? (
-                <div className="p-8 text-center text-xs text-[#78716C]">Loading knowledge library...</div>
+                <div className="p-8 text-center text-xs text-[#71717A]">Loading knowledge library...</div>
               ) : knowledgeSources.length === 0 ? (
-                <div className="p-8 text-center border border-dashed border-[#E7E0D5] rounded-2xl bg-[#F7F5F0] text-xs text-[#78716C]">
+                <div className="p-8 text-center border border-dashed border-[#E5E7EB] rounded-2xl bg-[#F4F5F7] text-xs text-[#71717A]">
                   No knowledge documents uploaded yet. You can add public URLs above or configure documents via workspace knowledge.
                 </div>
               ) : (
@@ -1358,8 +1358,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         }}
                         className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between transition-all ${
                           isAttached
-                            ? 'bg-orange-50/50 border-orange-300 text-[#292524]'
-                            : 'bg-[#F7F5F0] border-[#E7E0D5] text-[#78716C] hover:bg-white'
+                            ? 'bg-orange-50/50 border-orange-300 text-[#121214]'
+                            : 'bg-[#F4F5F7] border-[#E5E7EB] text-[#71717A] hover:bg-white'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -1370,11 +1370,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                             className="w-4 h-4 accent-[#FF6A00] rounded"
                           />
                           <div>
-                            <div className="text-xs font-bold text-[#292524]">{doc.title || doc.name || 'Document'}</div>
-                            <div className="text-[10px] text-[#78716C]">{doc.source_type || 'PDF/WEB'} • Status: {doc.status || 'READY'}</div>
+                            <div className="text-xs font-bold text-[#121214]">{doc.title || doc.name || 'Document'}</div>
+                            <div className="text-[10px] text-[#71717A]">{doc.source_type || 'PDF/WEB'} • Status: {doc.status || 'READY'}</div>
                           </div>
                         </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E7E0D5]">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E5E7EB]">
                           {doc.chunks_count || 12} chunks indexed
                         </span>
                       </div>
@@ -1391,33 +1391,33 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 4 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <PhoneCall className="w-4 h-4 text-[#FF6A00]" />
                 Calling Windows, TRAI Boundaries &amp; Telephony Routing
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Set statutory Indian calling hours (09:00 AM - 07:00 PM IST), permitted days, and automated retry limits.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">Calling Timezone</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Calling Timezone</label>
                 <input
                   type="text"
                   value={callingTimezone}
                   disabled
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[#292524] cursor-not-allowed font-medium"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] cursor-not-allowed font-medium"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">Telephony Carrier Routing</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Telephony Carrier Routing</label>
                 <select
                   value={telephonyProvider}
                   onChange={(e) => setTelephonyProvider(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <option value="bolna_sip">Bolna Enterprise SIP Trunking (India Domestic)</option>
                   <option value="twilio_in">Twilio India Regional Trunk</option>
@@ -1426,29 +1426,29 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">Daily Calling Start (IST)</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Daily Calling Start (IST)</label>
                 <input
                   type="time"
                   value={callingHoursStart}
                   onChange={(e) => setCallingHoursStart(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">Daily Calling End (IST)</label>
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Daily Calling End (IST)</label>
                 <input
                   type="time"
                   value={callingHoursEnd}
                   onChange={(e) => setCallingHoursEnd(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                 />
               </div>
             </div>
 
             {/* Allowed Calling Days */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#292524]">
+              <label className="block text-xs font-semibold text-[#121214]">
                 Permitted Calling Days (TRAI Compliance Enforced)
               </label>
               <div className="flex flex-wrap gap-2 text-xs">
@@ -1468,7 +1468,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                         isChecked
                           ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-xs'
-                          : 'bg-[#F7F5F0] text-[#78716C] border-[#E7E0D5] hover:text-[#292524]'
+                          : 'bg-[#F4F5F7] text-[#71717A] border-[#E5E7EB] hover:text-[#121214]'
                       }`}
                     >
                       {day.substring(0, 3)}
@@ -1479,10 +1479,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             </div>
 
             {/* Voicemail & Answering Machine Detection */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5]">
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB]">
               <div>
-                <div className="text-xs font-semibold text-[#292524]">Answering Machine &amp; IVR Detection</div>
-                <div className="text-[11px] text-[#78716C]">
+                <div className="text-xs font-semibold text-[#121214]">Answering Machine &amp; IVR Detection</div>
+                <div className="text-[11px] text-[#71717A]">
                   Automatically disconnect if voicemail beep or automated telco announcement is detected.
                 </div>
               </div>
@@ -1501,20 +1501,20 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 5 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-[#FF6A00]" />
                 Voice Pipeline Engine, Interruption &amp; Latency Controls
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Enterprise low-latency voice pipeline with locked standard parameters and operational controls.
               </p>
             </div>
 
             {/* Locked Standard Engine Parameters Card */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-3">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#292524] flex items-center gap-2">
+                <span className="text-xs font-bold text-[#121214] flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-[#FF6A00]" />
                   Standard Pipeline Engine Configuration (Fixed)
                 </span>
@@ -1524,42 +1524,42 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Audio Format</div>
-                  <div className="font-semibold text-[#292524]">WAV (PCM 16-bit)</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Audio Format</div>
+                  <div className="font-semibold text-[#121214]">WAV (PCM 16-bit)</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Audio Streaming</div>
-                  <div className="font-semibold text-[#292524]">Enabled (Stream: true)</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Audio Streaming</div>
+                  <div className="font-semibold text-[#121214]">Enabled (Stream: true)</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Buffer Size</div>
-                  <div className="font-semibold text-[#292524]">100 bytes (Ultra low-jitter)</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Buffer Size</div>
+                  <div className="font-semibold text-[#121214]">100 bytes (Ultra low-jitter)</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Latency Optimization</div>
-                  <div className="font-semibold text-[#292524]">Active (optimize_latency: true)</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Latency Optimization</div>
+                  <div className="font-semibold text-[#121214]">Active (optimize_latency: true)</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Incremental Delay</div>
-                  <div className="font-semibold text-[#292524]">900ms</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Incremental Delay</div>
+                  <div className="font-semibold text-[#121214]">900ms</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E7E0D5]">
-                  <div className="text-[10px] text-[#78716C]">Welcome Delay</div>
-                  <div className="font-semibold text-[#292524]">800ms (Carrier click suppress)</div>
+                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
+                  <div className="text-[10px] text-[#71717A]">Welcome Delay</div>
+                  <div className="font-semibold text-[#121214]">800ms (Carrier click suppress)</div>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Interruption Handling Sensitivity
                 </label>
                 <select
                   value={interruptionSensitivity}
                   onChange={(e) => setInterruptionSensitivity(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
                   <option value="low">Low (Agent rarely stops speaking)</option>
                   <option value="medium">Medium (Standard natural conversation)</option>
@@ -1568,7 +1568,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Endpointing Speech Pause (ms)
                 </label>
                 <input
@@ -1578,13 +1578,13 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   step="50"
                   value={endpointingDelayMs}
                   onChange={(e) => setEndpointingDelayMs(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                 />
-                <p className="text-[10px] text-[#78716C] mt-1">Recommended: 250ms - 500ms for Indian cadence.</p>
+                <p className="text-[10px] text-[#71717A] mt-1">Recommended: 250ms - 500ms for Indian cadence.</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Silence Check-in Timeout (ms)
                 </label>
                 <input
@@ -1594,13 +1594,13 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   step="500"
                   value={silenceTimeout}
                   onChange={(e) => setSilenceTimeout(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                 />
-                <p className="text-[10px] text-[#78716C] mt-1">Time to wait before agent prompts &quot;Are you still there?&quot;</p>
+                <p className="text-[10px] text-[#71717A] mt-1">Time to wait before agent prompts &quot;Are you still there?&quot;</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                   Max Call Duration Limit (Seconds)
                 </label>
                 <input
@@ -1610,16 +1610,16 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   step="60"
                   value={maxCallDuration}
                   onChange={(e) => setMaxCallDuration(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                 />
-                <p className="text-[10px] text-[#78716C] mt-1">600s = 10 minutes maximum duration.</p>
+                <p className="text-[10px] text-[#71717A] mt-1">600s = 10 minutes maximum duration.</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5]">
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB]">
               <div>
-                <div className="text-xs font-semibold text-[#292524]">DeepFilterNet Background Noise Suppression</div>
-                <div className="text-[11px] text-[#78716C]">
+                <div className="text-xs font-semibold text-[#121214]">DeepFilterNet Background Noise Suppression</div>
+                <div className="text-[11px] text-[#71717A]">
                   Filter out Indian traffic, horns, and ambient street noise from caller audio.
                 </div>
               </div>
@@ -1638,22 +1638,22 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 6 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-[#FF6A00]" />
                 Call Transfer, Human Handoff &amp; Calendar Booking
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Enable live telephony transfer to human sales executives and automated calendar appointment scheduling.
               </p>
             </div>
 
             {/* Call Transfer (Task 2: Real Bolna Function Tool) */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-4">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-bold text-[#292524] flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
                       <PhoneForwarded className="w-4 h-4 text-[#FF6A00]" />
                       Live Call Transfer to Human Manager
                     </h4>
@@ -1661,7 +1661,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     <span
                       className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                         !enableTransferTool
-                          ? 'bg-stone-100 text-stone-600 border-stone-200'
+                          ? 'bg-neutral-100 text-neutral-600 border-neutral-200'
                           : transferSyncStatus === 'SYNCED'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : transferSyncStatus === 'FAILED'
@@ -1691,7 +1691,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       )}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#78716C] mt-0.5">
+                  <p className="text-[11px] text-[#71717A] mt-0.5">
                     Configures Bolna&apos;s real-time function tool to seamlessly transfer the live call to a human representative or SIP trunk.
                   </p>
                 </div>
@@ -1704,10 +1704,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               </div>
 
               {enableTransferTool && (
-                <div className="space-y-4 pt-2 border-t border-[#E7E0D5]">
+                <div className="space-y-4 pt-2 border-t border-[#E5E7EB]">
                   {/* Quick Preset Buttons */}
                   <div className="flex flex-wrap items-center gap-2 pb-1">
-                    <span className="text-[11px] font-semibold text-[#292524]">Quick Presets:</span>
+                    <span className="text-[11px] font-semibold text-[#121214]">Quick Presets:</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1726,7 +1726,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         setTransferPreToolMessage("जी ज़रूर! मैं आपकी कॉल हमारे मैनेजर से कनेक्ट कर रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।");
                         toast.success("Loaded Manager Escalation (Hindi) preset");
                       }}
-                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-stone-100 hover:bg-stone-200 text-[#292524] border border-[#E7E0D5] transition-colors"
+                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#121214] border border-[#E5E7EB] transition-colors"
                     >
                       👔 Manager Escalation
                     </button>
@@ -1737,7 +1737,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         setTransferPreToolMessage("Sure, I'll transfer the call for you right away. Please wait a moment while I connect you.");
                         toast.success("Loaded Human Specialist (English) preset");
                       }}
-                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-stone-100 hover:bg-stone-200 text-[#292524] border border-[#E7E0D5] transition-colors"
+                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#121214] border border-[#E5E7EB] transition-colors"
                     >
                       🌐 Human Agent (English)
                     </button>
@@ -1746,19 +1746,19 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   {/* B. Description (Prompt) */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <label className="block text-xs font-semibold text-[#292524]">
+                      <label className="block text-xs font-semibold text-[#121214]">
                         Tool Description &amp; LLM Transfer Instructions (Prompt)
                       </label>
-                      <span className="text-[10px] text-[#78716C]">Evaluated by reasoning engine</span>
+                      <span className="text-[10px] text-[#71717A]">Evaluated by reasoning engine</span>
                     </div>
                     <textarea
                       rows={3}
                       value={transferPrompt}
                       onChange={(e) => setTransferPrompt(e.target.value)}
                       placeholder="Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason."
-                      className="w-full p-2.5 font-sans text-xs leading-relaxed rounded-xl border border-[#E7E0D5] bg-white text-[#292524] placeholder-[#78716C] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
+                      className="w-full p-2.5 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
                     />
-                    <p className="text-[10px] text-[#78716C]">
+                    <p className="text-[10px] text-[#71717A]">
                       Explains to the LLM agent exactly when and why to trigger the telephony transfer action during the call.
                     </p>
                   </div>
@@ -1768,17 +1768,17 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     {/* Destination Selection */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="block text-xs font-semibold text-[#292524]">
+                        <label className="block text-xs font-semibold text-[#121214]">
                           Transfer Destination
                         </label>
-                        <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E7E0D5] text-[10px]">
+                        <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E5E7EB] text-[10px]">
                           <button
                             type="button"
                             onClick={() => setTransferDestType('PHONE')}
                             className={`px-2 py-0.5 rounded transition-colors ${
                               transferDestType === 'PHONE'
                                 ? 'bg-[#FF6A00] text-white font-semibold'
-                                : 'text-[#78716C] hover:text-[#292524]'
+                                : 'text-[#71717A] hover:text-[#121214]'
                             }`}
                           >
                             Phone Number
@@ -1789,7 +1789,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                             className={`px-2 py-0.5 rounded transition-colors ${
                               transferDestType === 'SIP'
                                 ? 'bg-[#FF6A00] text-white font-semibold'
-                                : 'text-[#78716C] hover:text-[#292524]'
+                                : 'text-[#71717A] hover:text-[#121214]'
                             }`}
                           >
                             SIP Trunk URI
@@ -1813,11 +1813,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                             className={`w-full px-3 py-2 text-xs rounded-xl bg-white border ${
                               transferDestination && !/^sips?:.+/.test(transferDestination.trim())
                                 ? 'border-amber-400 focus:ring-amber-400'
-                                : 'border-[#E7E0D5] focus:ring-[#FF6A00]'
-                            } text-[#292524] font-mono`}
+                                : 'border-[#E5E7EB] focus:ring-[#FF6A00]'
+                            } text-[#121214] font-mono`}
                           />
                           <div className="flex items-center justify-between text-[10px]">
-                            <span className="text-[#78716C]">Standard SIP trunk URI (sip:user@host)</span>
+                            <span className="text-[#71717A]">Standard SIP trunk URI (sip:user@host)</span>
                             {transferDestination && /^sips?:.+/.test(transferDestination.trim()) ? (
                               <span className="text-emerald-600 font-semibold flex items-center gap-0.5">
                                 <CheckCircle2 className="w-3 h-3" /> Valid SIP URI
@@ -1832,7 +1832,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
                     {/* D. Pre-tool Message */}
                     <div className="space-y-2">
-                      <label className="block text-xs font-semibold text-[#292524]">
+                      <label className="block text-xs font-semibold text-[#121214]">
                         Pre-tool Announcement Message (Spoken before Transfer)
                       </label>
                       <input
@@ -1840,9 +1840,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         value={transferPreToolMessage}
                         onChange={(e) => setTransferPreToolMessage(e.target.value)}
                         placeholder="Sure, I'll transfer the call for you. Please wait a moment."
-                        className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                        className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                       />
-                      <p className="text-[10px] text-[#78716C]">
+                      <p className="text-[10px] text-[#71717A]">
                         Delivered spoken to the customer before the telephony bridging handoff executes.
                       </p>
                     </div>
@@ -1852,14 +1852,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             </div>
 
             {/* Appointment Booking */}
-            <div className="p-4 rounded-2xl bg-[#F7F5F0] border border-[#E7E0D5] space-y-4">
+            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-[#292524] flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-[#FF6A00]" />
                     Calendar Appointment &amp; Site Visit Scheduling
                   </h4>
-                  <p className="text-[11px] text-[#78716C]">
+                  <p className="text-[11px] text-[#71717A]">
                     Allow agent to confirm meeting slots and record appointments directly into your CRM.
                   </p>
                 </div>
@@ -1874,25 +1874,25 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               {enableAppointmentTool && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#292524] mb-1">
+                    <label className="block text-xs font-semibold text-[#121214] mb-1">
                       Working Hours Start
                     </label>
                     <input
                       type="time"
                       value={calendarWorkingHoursStart}
                       onChange={(e) => setCalendarWorkingHoursStart(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#292524] mb-1">
+                    <label className="block text-xs font-semibold text-[#121214] mb-1">
                       Working Hours End
                     </label>
                     <input
                       type="time"
                       value={calendarWorkingHoursEnd}
                       onChange={(e) => setCalendarWorkingHoursEnd(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524]"
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
                     />
                   </div>
                 </div>
@@ -1906,12 +1906,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         {/* ========================================================= */}
         {activeTab === 7 && (
           <div className="space-y-6">
-            <div className="border-b border-[#E7E0D5] pb-4">
-              <h3 className="text-sm font-bold text-[#292524] flex items-center gap-2">
+            <div className="border-b border-[#E5E7EB] pb-4">
+              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-[#FF6A00]" />
                 Lead Data Extraction Schemas &amp; Real-time Webhooks
               </h3>
-              <p className="text-xs text-[#78716C] mt-0.5">
+              <p className="text-xs text-[#71717A] mt-0.5">
                 Define structured parameters extracted from completed call transcripts and configure webhook payload delivery.
               </p>
             </div>
@@ -1920,8 +1920,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-[#292524]">Extracted Lead Schema Fields</h4>
-                  <p className="text-[11px] text-[#78716C]">The AI engine extracts these exact keys from the post-call audio transcript.</p>
+                  <h4 className="text-xs font-bold text-[#121214]">Extracted Lead Schema Fields</h4>
+                  <p className="text-[11px] text-[#71717A]">The AI engine extracts these exact keys from the post-call audio transcript.</p>
                 </div>
                 <button
                   type="button"
@@ -1931,7 +1931,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       { key: `field_${extractions.length + 1}`, description: 'New field description', type: 'string', required: false },
                     ])
                   }
-                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F7F5F0] hover:bg-[#F3F0E9] text-[#292524] border border-[#E7E0D5] flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Field</span>
@@ -1940,7 +1940,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
               <div className="space-y-2">
                 {extractions.map((field, idx) => (
-                  <div key={idx} className="p-3 rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
+                  <div key={idx} className="p-3 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
                     <div className="sm:col-span-4">
                       <input
                         type="text"
@@ -1950,7 +1950,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           const val = e.target.value;
                           setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, key: val } : f)));
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E7E0D5] text-[#292524] font-mono"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214] font-mono"
                       />
                     </div>
                     <div className="sm:col-span-5">
@@ -1962,7 +1962,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           const val = e.target.value;
                           setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, description: val } : f)));
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E7E0D5] text-[#292524]"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214]"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -1972,7 +1972,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           const val = e.target.value;
                           setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, type: val } : f)));
                         }}
-                        className="w-full px-2 py-1.5 rounded-lg bg-white border border-[#E7E0D5] text-[#292524]"
+                        className="w-full px-2 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214]"
                       >
                         <option value="string">String</option>
                         <option value="number">Number</option>
@@ -1983,7 +1983,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       <button
                         type="button"
                         onClick={() => setExtractions(extractions.filter((_, i) => i !== idx))}
-                        className="text-stone-400 hover:text-rose-600 p-1"
+                        className="text-neutral-400 hover:text-rose-600 p-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1994,11 +1994,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             </div>
 
             {/* Webhook Configuration */}
-            <div className="pt-4 border-t border-[#E7E0D5] space-y-4">
-              <h4 className="text-xs font-bold text-[#292524]">Real-time Call Completion Webhook</h4>
+            <div className="pt-4 border-t border-[#E5E7EB] space-y-4">
+              <h4 className="text-xs font-bold text-[#121214]">Real-time Call Completion Webhook</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                     Webhook Destination URL
                   </label>
                   <input
@@ -2006,11 +2006,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     placeholder="https://crm.yourcompany.in/webhooks/call-completed"
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#292524] mb-1.5">
+                  <label className="block text-xs font-semibold text-[#121214] mb-1.5">
                     Webhook Secret Token
                   </label>
                   <input
@@ -2018,12 +2018,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     placeholder="whsec_abc123..."
                     value={webhookSecret}
                     onChange={(e) => setWebhookSecret(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E0D5] text-[#292524] font-mono focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] font-mono focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                   />
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E7E0D5] text-[11px] text-[#78716C] flex items-center gap-2">
+              <div className="p-3.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[11px] text-[#71717A] flex items-center gap-2">
                 <Info className="w-3.5 h-3.5 text-[#FF6A00] shrink-0" />
                 <span>Payload includes call ID, duration, audio recording URL, full transcript, sentiment score, and all extracted schema keys.</span>
               </div>
