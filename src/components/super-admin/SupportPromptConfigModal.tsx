@@ -473,35 +473,90 @@ export function SupportPromptConfigModal({
                 </p>
 
                 {chargeSupport && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#FED7AA]/60">
+                  <div className="space-y-3 pt-2 border-t border-[#FED7AA]/60">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#121214] mb-1">
-                        Support Fee Amount (INR)
+                      <label className="block text-[11px] font-semibold text-[#121214] mb-1.5">
+                        Support Packages
                       </label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-2 text-xs text-neutral-500">₹</span>
-                        <input
-                          type="number"
-                          step="100"
-                          min="0"
-                          value={supportFeeInr}
-                          onChange={(e) => setSupportFeeInr(parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-xl border border-[#E5E7EB] bg-white pl-7 pr-3 py-2 text-xs text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                          placeholder="1500"
-                        />
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSupportFeeInr(500);
+                            setSupportNotes('Quick Setup Support');
+                          }}
+                          className={`rounded-lg p-2 text-left text-xs border transition-all ${
+                            supportFeeInr === 500
+                              ? 'border-[#FF6A00] bg-white ring-1 ring-[#FF6A00]'
+                              : 'border-[#E5E7EB] bg-white/70 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-bold text-[#121214]">Quick Setup</div>
+                          <div className="text-[11px] text-[#FF6A00] font-semibold">₹500</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSupportFeeInr(1500);
+                            setSupportNotes('Standard Support');
+                          }}
+                          className={`rounded-lg p-2 text-left text-xs border transition-all ${
+                            supportFeeInr === 1500
+                              ? 'border-[#FF6A00] bg-white ring-1 ring-[#FF6A00]'
+                              : 'border-[#E5E7EB] bg-white/70 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-bold text-[#121214]">Standard</div>
+                          <div className="text-[11px] text-[#FF6A00] font-semibold">₹1,500</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSupportFeeInr(3000);
+                            setSupportNotes('Special Support');
+                          }}
+                          className={`rounded-lg p-2 text-left text-xs border transition-all ${
+                            supportFeeInr === 3000
+                              ? 'border-[#FF6A00] bg-white ring-1 ring-[#FF6A00]'
+                              : 'border-[#E5E7EB] bg-white/70 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-bold text-[#121214]">Special</div>
+                          <div className="text-[11px] text-[#FF6A00] font-semibold">₹3,000</div>
+                        </button>
                       </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[#121214] mb-1">
-                        Invoice Item / Ledger Description
-                      </label>
-                      <input
-                        type="text"
-                        value={supportNotes}
-                        onChange={(e) => setSupportNotes(e.target.value)}
-                        className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                        placeholder="Professional Prompt Engineering & Voice Agent Support"
-                      />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#121214] mb-1">
+                          Support Fee Amount (INR)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 text-xs text-neutral-500">₹</span>
+                          <input
+                            type="number"
+                            step="100"
+                            min="0"
+                            value={supportFeeInr}
+                            onChange={(e) => setSupportFeeInr(parseFloat(e.target.value) || 0)}
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-white pl-7 pr-3 py-2 text-xs text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                            placeholder="1500"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#121214] mb-1">
+                          Invoice Item / Ledger Description
+                        </label>
+                        <input
+                          type="text"
+                          value={supportNotes}
+                          onChange={(e) => setSupportNotes(e.target.value)}
+                          className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                          placeholder="Professional Prompt Engineering & Voice Agent Support"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}

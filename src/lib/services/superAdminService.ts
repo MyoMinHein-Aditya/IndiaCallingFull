@@ -71,6 +71,8 @@ export interface SuperAdminOrgListItem {
   suspendedAt?: string;
   deactivatedAt?: string;
   deactivationReason?: string;
+  supportCategory?: string | null;
+  supportChargeInr?: number;
   createdAt: string;
   stats: {
     agentsCount: number;
@@ -368,6 +370,7 @@ export class SuperAdminService {
         o.is_active, o.calling_suspended, o.suspension_reason,
         o.suspended_at, o.deactivated_at, o.deactivation_reason,
         o.created_at, o.unbilled_usage_inr,
+        o.support_category, COALESCE(o.support_charge_inr, 0.00) AS support_charge_inr,
         (SELECT COUNT(*)::int FROM public.agents a WHERE a.organization_id = o.id) AS agents_count,
         (SELECT COUNT(*)::int FROM public.campaigns c WHERE c.organization_id = o.id) AS campaigns_count,
         (SELECT COUNT(*)::int FROM public.call_records cr WHERE cr.organization_id = o.id) AS total_calls,
@@ -393,6 +396,8 @@ export class SuperAdminService {
       suspendedAt: row.suspended_at ? new Date(row.suspended_at).toISOString() : undefined,
       deactivatedAt: row.deactivated_at ? new Date(row.deactivated_at).toISOString() : undefined,
       deactivationReason: row.deactivation_reason || undefined,
+      supportCategory: row.support_category || null,
+      supportChargeInr: parseFloat(row.support_charge_inr || '0'),
       createdAt: new Date(row.created_at).toISOString(),
       stats: {
         agentsCount: row.agents_count || 0,
@@ -419,6 +424,7 @@ export class SuperAdminService {
     adminFullName: string;
     telephonyRatePerMin?: number;
     creditLimitInr?: number;
+    supportCategory?: string;
     actorUserId: string;
   }): Promise<{ organizationId: string; userId: string; slug: string; invitationToken: string; invitationUrl: string }> {
     const {
@@ -429,6 +435,7 @@ export class SuperAdminService {
       adminFullName,
       telephonyRatePerMin = 5.00,
       creditLimitInr = 25000,
+      supportCategory,
       actorUserId,
     } = input;
 
@@ -460,13 +467,20 @@ export class SuperAdminService {
 
     const orgId = `org_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
+    let supportChargeInr = 0.00;
+    const cat = supportCategory && supportCategory !== 'NONE' ? supportCategory : null;
+    if (cat === 'QUICK_SETUP') supportChargeInr = 500.00;
+    else if (cat === 'STANDARD') supportChargeInr = 1500.00;
+    else if (cat === 'SPECIAL') supportChargeInr = 3000.00;
+
     // 1. Insert organization
     await db.query(`
       INSERT INTO public.organizations (
         id, name, legal_name, slug, industry, telephony_rate_per_min,
-        balance_inr, reserved_balance_inr, is_active, billing_mode, credit_limit_inr, calling_suspended, created_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, 0, 0, TRUE, 'POSTPAID', $7, FALSE, NOW())
-    `, [orgId, name.trim(), (legalName || name).trim(), slug, industry, telephonyRatePerMin, creditLimitInr]);
+        balance_inr, reserved_balance_inr, is_active, billing_mode, credit_limit_inr, calling_suspended,
+        support_category, support_charge_inr, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, 0, 0, TRUE, 'POSTPAID', $7, FALSE, $8, $9, NOW())
+    `, [orgId, name.trim(), (legalName || name).trim(), slug, industry, telephonyRatePerMin, creditLimitInr, cat, supportChargeInr]);
 
     // 2. Insert or fetch Admin User (initialize with secure unguessable random hash if new)
     let userId: string;
@@ -527,6 +541,7 @@ export class SuperAdminService {
       industry?: string;
       telephonyRatePerMin?: number;
       creditLimitInr?: number;
+      supportCategory?: string;
     },
     actorUserId: string
   ): Promise<any> {
@@ -556,6 +571,18 @@ export class SuperAdminService {
     if (updates.creditLimitInr !== undefined) {
       fields.push(`credit_limit_inr = $${pIdx++}`);
       params.push(updates.creditLimitInr);
+    }
+    if (updates.supportCategory !== undefined) {
+      const cat = updates.supportCategory && updates.supportCategory !== 'NONE' ? updates.supportCategory : null;
+      fields.push(`support_category = $${pIdx++}`);
+      params.push(cat);
+
+      let charge = 0.00;
+      if (cat === 'QUICK_SETUP') charge = 500.00;
+      else if (cat === 'STANDARD') charge = 1500.00;
+      else if (cat === 'SPECIAL') charge = 3000.00;
+      fields.push(`support_charge_inr = $${pIdx++}`);
+      params.push(charge);
     }
 
     if (fields.length === 0) return existing.rows[0];
@@ -1256,10 +1283,14 @@ export class SuperAdminService {
       unbilledUsageInr: number;
       creditLimitInr: number;
       billingCycle: string;
+      supportCategory?: string | null;
+      supportChargeInr?: number;
     };
     unbilledCallsCount: number;
     billableMinutes: number;
     durationSeconds: number;
+    callUsageAmountInr?: number;
+    supportChargesInr?: number;
     subtotalInr: number;
     taxRatePercent: number;
     estimatedTaxInr: number;
@@ -1268,7 +1299,8 @@ export class SuperAdminService {
     periodEnd: string;
   }> {
     const orgRes = await db.query(
-      `SELECT id, name, slug, telephony_rate_per_min, unbilled_usage_inr, credit_limit_inr, billing_cycle
+      `SELECT id, name, slug, telephony_rate_per_min, unbilled_usage_inr, credit_limit_inr, billing_cycle,
+              support_category, COALESCE(support_charge_inr, 0.00) as support_charge_inr
        FROM public.organizations WHERE id = $1`,
       [organizationId]
     );
@@ -1283,7 +1315,8 @@ export class SuperAdminService {
          COALESCE(SUM(
            CASE 
              WHEN call_charge_paise > 0 THEN call_charge_paise / 100.0
-             ELSE COALESCE(billable_amount_inr::numeric, 0)
+             WHEN billable_amount_inr IS NOT NULL AND billable_amount_inr > 0 THEN billable_amount_inr
+             ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * 5.00
            END
          ), 0)::numeric(12, 2) AS calculated_unbilled_inr,
          MIN(start_time) AS earliest_call,
@@ -1291,7 +1324,7 @@ export class SuperAdminService {
        FROM public.call_records
        WHERE organization_id = $1 
          AND billing_status = 'UNBILLED'
-         AND (status = 'COMPLETED' OR duration_seconds > 0)`,
+         AND (status = 'COMPLETED' OR duration_seconds > 0 OR call_charge_paise > 0)`,
       [organizationId]
     );
     const row = callsRes.rows[0] || {};
@@ -1301,8 +1334,40 @@ export class SuperAdminService {
     const calculatedAmount = parseFloat(row.calculated_unbilled_inr || '0');
     const orgUnbilled = parseFloat(org.unbilled_usage_inr || '0');
 
-    // Subtotal: use calculated from actual unbilled calls if calls exist, otherwise org unbilled balance
-    const subtotalInr = callsCount > 0 ? calculatedAmount : orgUnbilled;
+    // Fetch unbilled support charges from billing_ledger
+    const supportRes = await db.query(
+      `SELECT COALESCE(SUM(amount_inr), 0)::numeric(12, 2) AS unbilled_support_inr
+       FROM public.billing_ledger
+       WHERE organization_id = $1
+         AND transaction_type IN ('USAGE_CHARGE', 'SUPPORT_CHARGE', 'SUPPORT_FEE')
+         AND (billing_status = 'UNBILLED' OR billing_status IS NULL)
+         AND invoice_id IS NULL`,
+      [organizationId]
+    );
+    const unbilledSupportInr = parseFloat(supportRes.rows[0]?.unbilled_support_inr || '0');
+
+    let configuredSupportInr = 0;
+    if (org.support_category && unbilledSupportInr === 0) {
+      if (org.support_category === 'QUICK_SETUP') configuredSupportInr = 500;
+      else if (org.support_category === 'STANDARD') configuredSupportInr = 1500;
+      else if (org.support_category === 'SPECIAL') configuredSupportInr = 3000;
+      else if (org.support_charge_inr) configuredSupportInr = parseFloat(org.support_charge_inr);
+
+      const invoicedSupportRes = await db.query(
+        `SELECT id FROM public.invoices
+         WHERE organization_id = $1
+           AND itemized_charges::text ILIKE '%Support%'`,
+        [organizationId]
+      );
+      if ((invoicedSupportRes.rowCount ?? 0) > 0) {
+        configuredSupportInr = 0;
+      }
+    }
+    const totalSupportInr = unbilledSupportInr + configuredSupportInr;
+
+    // Subtotal: sum of call usage + support charges
+    const calculatedSubtotal = Number((calculatedAmount + totalSupportInr).toFixed(2));
+    const subtotalInr = calculatedSubtotal > 0 ? calculatedSubtotal : orgUnbilled;
     const taxRatePercent = 18;
     const estimatedTaxInr = parseFloat(((subtotalInr * taxRatePercent) / 100).toFixed(2));
     const estimatedTotalInr = parseFloat((subtotalInr + estimatedTaxInr).toFixed(2));
@@ -1320,10 +1385,14 @@ export class SuperAdminService {
         unbilledUsageInr: orgUnbilled,
         creditLimitInr: parseFloat(org.credit_limit_inr || '25000'),
         billingCycle: org.billing_cycle || 'MONTHLY',
+        supportCategory: org.support_category || null,
+        supportChargeInr: totalSupportInr,
       },
       unbilledCallsCount: callsCount,
       billableMinutes: billableMins,
       durationSeconds: durationSec,
+      callUsageAmountInr: calculatedAmount,
+      supportChargesInr: totalSupportInr,
       subtotalInr,
       taxRatePercent,
       estimatedTaxInr,
@@ -1436,6 +1505,22 @@ export class SuperAdminService {
         total,
         ref
       ]);
+
+      // Unsuspend calling access if all overdue invoices are settled
+      const overdueCheck = await client.query(
+        `SELECT COUNT(*)::int as count FROM public.invoices WHERE organization_id = $1 AND status = 'OVERDUE'`,
+        [inv.organization_id]
+      );
+      if (parseInt(overdueCheck.rows[0]?.count || '0', 10) === 0) {
+        await client.query(
+          `UPDATE public.organizations
+           SET calling_suspended = FALSE,
+               suspension_reason = NULL,
+               updated_at = NOW()
+           WHERE id = $1 AND calling_suspended = TRUE AND (suspension_reason ILIKE '%overdue%' OR suspension_reason ILIKE '%invoice%')`,
+          [inv.organization_id]
+        );
+      }
     });
 
     await this.logAudit({
@@ -1495,9 +1580,16 @@ export class SuperAdminService {
       throw new Error(`Invoice number ${invoiceNumber} already exists. Please choose or generate a unique invoice number.`);
     }
 
-    const charges = itemizedCharges.length > 0 ? itemizedCharges : [
-      { description: 'Voice AI Telephony Usage', amount: subtotal, rate: 5.00, quantity: Math.round(subtotal / 5.00) }
-    ];
+    const charges = (itemizedCharges.length > 0 ? itemizedCharges : [
+      { description: 'Voice AI Telephony Usage', amount: subtotal, amountInr: subtotal, rate: 5.00, ratePerMinute: 5.00, quantity: Math.round(subtotal / 5.00) }
+    ]).map(c => ({
+      ...c,
+      amount: (c as any).amountInr ?? c.amount ?? 0,
+      amountInr: (c as any).amountInr ?? c.amount ?? 0,
+      rate: (c as any).ratePerMinute ?? c.rate ?? 5.00,
+      ratePerMinute: (c as any).ratePerMinute ?? c.rate ?? 5.00,
+      quantity: c.quantity ?? 1,
+    }));
 
     const taxBreakdown = [
       { taxType: 'CGST (9%)', ratePercent: 9.0, amountInr: Math.round((taxInr / 2) * 100) / 100 },
@@ -1824,11 +1916,12 @@ export class SuperAdminService {
       if (feeApplied > 0) {
         const ledgerId = `led_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const note = params.supportNotes || 'Managed AI Prompt Engineering & Voice Agent Configuration Support';
+        const supportCategory = feeApplied === 500 ? 'QUICK_SETUP' : feeApplied === 1500 ? 'STANDARD' : feeApplied === 3000 ? 'SPECIAL' : 'CUSTOM';
         
         await db.query(
           `INSERT INTO public.billing_ledger (
-            id, organization_id, transaction_type, amount_inr, amount_paise, description, metadata, created_at
-          ) VALUES ($1, $2, 'USAGE_CHARGE', $3, $4, $5, $6, NOW())`,
+            id, organization_id, transaction_type, amount_inr, amount_paise, description, metadata, billing_status, created_at
+          ) VALUES ($1, $2, 'USAGE_CHARGE', $3, $4, $5, $6, 'UNBILLED', NOW())`,
           [
             ledgerId,
             params.organizationId,
@@ -1840,6 +1933,7 @@ export class SuperAdminService {
               agent_id: targetAgentId,
               agent_name: updatedAgent.name,
               configured_by: params.adminEmail,
+              category: supportCategory,
             }),
           ]
         );
@@ -1847,9 +1941,11 @@ export class SuperAdminService {
         await db.query(
           `UPDATE public.organizations
            SET unbilled_usage_inr = COALESCE(unbilled_usage_inr, 0) + $1,
+               support_category = $2,
+               support_charge_inr = $1,
                updated_at = NOW()
-           WHERE id = $2`,
-          [feeApplied, params.organizationId]
+           WHERE id = $3`,
+          [feeApplied, supportCategory, params.organizationId]
         );
       }
     }

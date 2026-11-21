@@ -38,6 +38,8 @@ interface OrgItem {
   suspendedAt?: string;
   deactivatedAt?: string;
   deactivationReason?: string;
+  supportCategory?: string | null;
+  supportChargeInr?: number;
   createdAt: string;
   stats: {
     agentsCount: number;
@@ -74,15 +76,17 @@ export default function SuperAdminOrganizationsPage() {
     adminFullName: '',
     adminEmail: '',
     adminPassword: '',
-    telephonyRatePerMin: 3.50,
+    telephonyRatePerMin: 5.00,
     creditLimitInr: 25000,
+    supportCategory: 'NONE' as string,
   });
   const [editForm, setEditForm] = useState({
     name: '',
     legalName: '',
     industry: '',
-    telephonyRatePerMin: 3.50,
+    telephonyRatePerMin: 5.00,
     creditLimitInr: 25000,
+    supportCategory: 'NONE' as string,
   });
   const [pauseReason, setPauseReason] = useState('');
   const [deactivateReason, setDeactivateReason] = useState('');
@@ -230,8 +234,9 @@ export default function SuperAdminOrganizationsPage() {
         adminFullName: '',
         adminEmail: '',
         adminPassword: '',
-        telephonyRatePerMin: 3.50,
+        telephonyRatePerMin: 5.00,
         creditLimitInr: 25000,
+        supportCategory: 'NONE',
       });
       loadOrganizations();
     } catch (err: any) {
@@ -456,7 +461,14 @@ export default function SuperAdminOrganizationsPage() {
                 return (
                   <tr key={org.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 text-xs">{org.name}</div>
+                      <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                        <span>{org.name}</span>
+                        {org.supportCategory && org.supportCategory !== 'NONE' && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-orange-50 text-[#FF6A00] border border-orange-200">
+                            {org.supportCategory === 'QUICK_SETUP' ? 'Quick Setup' : org.supportCategory === 'STANDARD' ? 'Standard' : 'Special'}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-500 font-mono">/{org.slug}</div>
                       <div className="text-[10px] text-slate-400 font-mono mt-0.5">{org.id}</div>
                     </td>
@@ -552,8 +564,9 @@ export default function SuperAdminOrganizationsPage() {
                               name: org.name,
                               legalName: org.legalName,
                               industry: org.industry,
-                              telephonyRatePerMin: 3.50,
+                              telephonyRatePerMin: 5.00,
                               creditLimitInr: 25000,
+                              supportCategory: org.supportCategory || 'NONE',
                             });
                           }}
                           className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 hover:bg-slate-100 hover:text-[#FF6A00] transition-colors shadow-2xs"
@@ -697,11 +710,28 @@ export default function SuperAdminOrganizationsPage() {
                   <input
                     type="number"
                     step="0.01"
+                    disabled
                     value={createForm.telephonyRatePerMin}
-                    onChange={(e) => setCreateForm({ ...createForm, telephonyRatePerMin: parseFloat(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:bg-white focus:border-[#FF6A00] focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-slate-700 focus:outline-none cursor-not-allowed font-mono text-xs"
+                    title="Platform standard rate: ₹5.00/min across all organizations"
                   />
+                  <span className="text-[10px] text-slate-500">Platform Standard: ₹5.00/min</span>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Support / Setup Category</label>
+                <select
+                  value={createForm.supportCategory}
+                  onChange={(e) => setCreateForm({ ...createForm, supportCategory: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:bg-white focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+                >
+                  <option value="NONE">None (₹0)</option>
+                  <option value="QUICK_SETUP">Quick Setup Support (₹500)</option>
+                  <option value="STANDARD">Standard Support (₹1,500)</option>
+                  <option value="SPECIAL">Special Support (₹3,000)</option>
+                </select>
+                <span className="text-[10px] text-slate-500">Configured setup fee itemized separately on canonical invoice</span>
               </div>
 
               <div className="border-t border-slate-100 pt-3">
@@ -893,6 +923,21 @@ export default function SuperAdminOrganizationsPage() {
                   <option value="Education">Education</option>
                   <option value="Commercial Services">Commercial Services</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Support / Setup Category</label>
+                <select
+                  value={editForm.supportCategory}
+                  onChange={(e) => setEditForm({ ...editForm, supportCategory: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:bg-white focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+                >
+                  <option value="NONE">None (₹0)</option>
+                  <option value="QUICK_SETUP">Quick Setup Support (₹500)</option>
+                  <option value="STANDARD">Standard Support (₹1,500)</option>
+                  <option value="SPECIAL">Special Support (₹3,000)</option>
+                </select>
+                <span className="text-[10px] text-slate-500">Configured setup fee itemized separately on canonical invoice</span>
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">

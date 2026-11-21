@@ -1,7 +1,7 @@
 # INDIA CALLING — POSTPAID PAY-AS-YOU-GO BILLING ARCHITECTURE
-## Definitive Specification: Usage-Based Financial Ledger, Margin Mechanics, Invoicing Cycles & Access Governance
+## Definitive Specification: Canonical Financial Ledger, Global ₹5.00/Min Pricing, Support Charges & Portal Synchronization
 
-**Document Version:** 2.0  
+**Document Version:** 3.0  
 **Date:** November 2026  
 **Target:** India Calling Enterprise SaaS Platform  
 
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Core Principle
 
-India Calling operates on a **True Postpaid, Usage-Based Pay-As-You-Go SaaS Billing Model**.
+India Calling operates on a **True Postpaid, Usage-Based Pay-As-You-Go SaaS Billing Model** governed by a **single canonical source of truth** shared between Organization Billing and Super Admin.
 
 ### 1.1 The Golden Rule
 > **Under NO circumstance may a call be blocked due to a ₹0.00 wallet balance.**  
@@ -24,26 +24,28 @@ Paying the overdue invoice immediately restores calling access in real time with
 
 ---
 
-## 2. Customer Pricing & Decimal-Safe Charge Formula
+## 2. Global Call Pricing & Decimal-Safe Charge Formula
 
-### 2.1 Default Telephony Rate
-- **Standard Postpaid Rate:** **₹3.50 per billable minute**.
-- **Billing Increment:** 60-second commercial increment (calls rounded up to the nearest billable minute) or exact fractional per-second prorated billing based on enterprise contract.
-- Standard Per-Minute Formula:
-  $$\text{Billable Minutes} = \left\lceil \frac{\text{Verified Duration in Seconds}}{60} \right\rceil$$
-  $$\text{Customer Charge (INR)} = \text{Billable Minutes} \times 3.50$$
-- Unanswered, busy, failed, or zero-duration calls incur **₹0.00 charge**.
+### 2.1 Authoritative Standard Platform Rate
+- **Standard Postpaid Rate:** **₹5.00 per billable minute** for all newly accepted billable calls across every organization.
+- **Billing Increment:** Commercial ceiling rounding:
+  $$\text{billable\_minutes} = \max\left(1, \left\lceil \frac{\text{billing\_duration\_seconds}}{60} \right\rceil\right)$$
+  $$\text{call\_usage\_amount} = \text{billable\_minutes} \times \text{applicable\_rate} \quad (\text{applicable\_rate} = ₹5.00)$$
 
-### 2.2 Margin & Cost Analysis (Bolna vs India Calling)
-Bolna's execution runtime incurs variable infrastructure costs per call minute:
-- Platform fee: ~₹1.60 / min
-- Telephony carrier transit (Plivo/Exotel): ~₹0.70 / min
-- Transcriber (Deepgram Nova-3): ~₹0.25 / min
-- LLM inference (GPT-4.1-mini): ~₹0.15 / min
-- TTS synthesis (ElevenLabs Turbo 2.5): ~₹0.20 / min
-- **Total Provider COGS:** ~₹2.90 / minute
-- **India Calling Customer Price:** ₹3.50 / minute
-- **Gross Margin:** **₹0.60 / minute (17.1% baseline gross margin)**. At higher volumes (>50,000 minutes/month), BYOK wholesale provider arrangements reduce COGS to ₹1.80/min, expanding gross margins to **48.5%**.
+### 2.2 Historical Pricing Preservation
+- Historical finalized billing records retain their original rate (**₹3.50/minute** for calls billed prior to the rate effective date).
+- Finalized invoices (such as `INV-202611-4881`) and their original line-item rate snapshots remain immutable.
+
+### 2.3 Support & Setup Charges
+Configured support categories are itemized separately on canonical invoices and billing summaries:
+- **Quick Setup Support:** ₹500.00
+- **Standard Support:** ₹1,500.00
+- **Special Support:** ₹3,000.00
+
+### 2.4 Pre-Tax Subtotal & Statutory 18% GST Computation
+$$\text{Pre-Tax Subtotal} = \text{Call Usage Amount} + \text{Applicable Support Charges} + \text{Configured Platform Fees}$$
+$$\text{GST (18\%)} = \text{Pre-Tax Subtotal} \times 0.18 \quad (\text{CGST 9\%} + \text{SGST 9\% / IGST 18\%})$$
+$$\text{Final Invoice Total} = \text{Pre-Tax Subtotal} + \text{GST}$$
 
 ---
 
@@ -61,18 +63,19 @@ Bolna's execution runtime incurs variable infrastructure costs per call minute:
                ├─► Check duplicate delivery (idempotency by execution_id)
                ├─► If duration == 0 or status != "completed" ──► Charge = ₹0.00
                │
-               ├─► Calculate Billable Amount: ceil(duration/60) * 3.50
+               ├─► Calculate Billable Amount: ceil(duration/60) * 5.00
                │
                ├─► ACID DB Transaction:
                │    1. Update call_records:
-               │       - billable_seconds = duration
+               │       - billable_seconds = billedMinutes * 60
                │       - billable_amount_inr = calculated_charge
+               │       - rate_per_minute = 5.0000
                │       - billing_status = 'UNBILLED'
                │    2. Update organizations:
                │       - unbilled_usage_inr = unbilled_usage_inr + calculated_charge
                │
                ▼
-[ Usage Logged in Unbilled Ledger — ZERO Pre-authorization / Top-up Required ]
+[ Usage Logged in Canonical Ledger — ZERO Pre-authorization / Top-up Required ]
 ```
 
 ---
@@ -80,19 +83,16 @@ Bolna's execution runtime incurs variable infrastructure costs per call minute:
 ## 4. Billing Cycles & Automated Invoicing Engine
 
 ### 4.1 Supported Billing Cycles
-- **Weekly Cycle:** Runs from Monday 00:00:00 IST to Sunday 23:59:59 IST. Invoice generated on Monday morning.
-- **Monthly Cycle (Default):** Runs from the 1st of the calendar month 00:00:00 IST to the last day 23:59:59 IST. Invoice generated on the 1st of the subsequent month.
+- **Weekly Cycle:** Runs from Monday 00:00:00 IST to Sunday 23:59:59 IST.
+- **Monthly Cycle (Default):** Runs from the 1st of the calendar month 00:00:00 IST to the last day 23:59:59 IST.
 
 ### 4.2 Invoice Data Structure & Tax Calculations
 Every invoice includes statutory Indian tax compliance elements:
 1. **Invoice Number:** Sequential, tenant-prefixed format: `INV-YYYYMM-XXXX` (e.g. `INV-202611-0042`).
-2. **Organization Legal Details:** Registered legal name, address, GSTIN (15-digit Goods & Services Tax Identification Number), PAN.
-3. **Usage Summary:** Total calls dispatched, connected calls, total conversation seconds, total billable minutes.
-4. **Itemized Rate:** ₹3.50 per minute.
-5. **Tax Computation:**
-   - **Subtotal:** $\sum \text{Billable Amount}$
-   - **CGST (9%) + SGST (9%)** (for intra-state supplies in Karnataka) OR **IGST (18%)** (for inter-state supplies across India).
-   - **Total Amount Due:** $\text{Subtotal} + 18\%\text{ GST}$.
+2. **Organization Legal Details:** Registered legal name, address, GSTIN, PAN.
+3. **Itemized Telephony Usage:** Total calls dispatched, connected calls, conversation seconds, billable minutes at ₹5.00/min.
+4. **Itemized Support / Setup Service:** Separately identified line item (e.g., Quick Setup Support ₹500.00) if applicable.
+5. **Tax Computation:** CGST 9% + SGST 9% (or IGST 18%) calculated on the combined pre-tax taxable subtotal.
 6. **Payment Terms:** Net-7 Days. `due_date = issue_date + 7 days`.
 
 ### 4.3 Invoice Lifecycle State Machine

@@ -255,8 +255,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Container: Floating Sidebar on Left, Dynamic Content on Right */}
       <div className="flex-1 flex min-w-0 px-4 sm:px-6 pb-6 gap-5 relative z-10">
-        {/* Desktop Floating Pill Sidebar - z-40 ensures floating submenu overlays page content */}
-        <div className="hidden md:flex flex-col shrink-0 sticky top-20 self-start z-40">
+        {/* Desktop Floating Pill Sidebar - z-50 ensures floating submenu overlays page content */}
+        <div className="hidden md:flex flex-col shrink-0 sticky top-20 self-start z-50">
           <Sidebar
             user={user}
             organization={organization}
@@ -324,9 +324,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { amount: 500, label: 'Quick Support' },
-                    { amount: 1500, label: 'Standard Setup' },
-                    { amount: 3000, label: 'Full Overhaul' },
+                    { amount: 500, label: 'Quick Setup Support' },
+                    { amount: 1500, label: 'Standard Support' },
+                    { amount: 3000, label: 'Special Support' },
                   ].map((pkg) => (
                     <button
                       key={pkg.amount}

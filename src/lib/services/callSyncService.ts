@@ -84,8 +84,8 @@ export class CallSyncService {
         `INSERT INTO public.call_records (
            organization_id, agent_id, lead_id, bolna_execution_id,
            direction, call_type, status, sync_status, recipient_phone,
-           caller_phone, start_time
-         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'DIRECT', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW())
+           caller_phone, start_time, rate_per_minute, billing_status
+         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'DIRECT', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), 5.0000, 'UNBILLED')
          RETURNING *`,
         [orgId, agentId, leadId, executionId, phone]
       );
@@ -376,7 +376,10 @@ export class CallSyncService {
       [call.organization_id]
     );
     const org = orgRes.rows[0] || {};
-    const orgRate = parseFloat(org.telephony_rate_per_min || '5.00');
+    // Requirement 1 & 2: Authoritative global rate is ₹5.00/min for all new calls.
+    // Preserve historical rate only for calls created before 2026-11-18T18:00:00+05:30.
+    const isHistorical = call.created_at && new Date(call.created_at) < new Date('2026-11-18T18:00:00+05:30');
+    const applicableRate = isHistorical ? (parseFloat(call.rate_per_minute) || 3.50) : 5.00;
 
     // 9. Lead & Conversation Extraction (TASK 2)
     const extractionResult = extractionService.processExtraction({
@@ -401,7 +404,7 @@ export class CallSyncService {
     const isConnected = normalizedStatus === 'COMPLETED' && durationSeconds > 0;
     const isNoAnswer = normalizedStatus === 'NO_ANSWER';
     const isEligible = isAttempted && (isConnected || isNoAnswer || ['BUSY', 'FAILED', 'CANCELLED'].includes(normalizedStatus));
-    const chargeInfo = telecomCompliance.calculateCustomerCharge(durationSeconds, isEligible, orgRate);
+    const chargeInfo = telecomCompliance.calculateCustomerCharge(durationSeconds, isEligible, applicableRate);
 
     // 11. Determine Sync Completion Status
     let syncStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'SYNCED' = 'PENDING';

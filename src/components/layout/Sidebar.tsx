@@ -1,24 +1,20 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Home,
+  LayoutDashboard,
   Bot,
   Megaphone,
   Database,
-  CreditCard,
-  FileText,
-  PhoneCall,
   Users2,
   CalendarCheck,
-  BarChart3,
-  Clock,
+  PhoneCall,
+  CreditCard,
   Settings2,
   ChevronRight,
   LogOut,
-  X,
 } from 'lucide-react';
 import { UserRole } from '@/lib/auth/rbac';
 
@@ -26,11 +22,13 @@ interface SubmenuItem {
   name: string;
   href: string;
   activePattern?: RegExp;
+  badge?: string;
 }
 
 interface NavItemConfig {
   id: string;
   name: string;
+  subtitle: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   activePattern: RegExp;
@@ -65,141 +63,138 @@ export function Sidebar({
   const [hoveredNavId, setHoveredNavId] = useState<string | null>(null);
   const [mobileExpandedId, setMobileExpandedId] = useState<string | null>(null);
   const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const sidebarRef = useRef<HTMLDivElement | null>(null);
 
-  // Navigation Items matching the screenshot and real routes
+  // Grouped Navigation Structure: 9 Parent Icons matching existing routes
   const navItems: NavItemConfig[] = [
     {
       id: 'dashboard',
       name: 'Dashboard',
+      subtitle: 'Workspace & Overview',
       href: '/dashboard',
-      icon: Home,
-      activePattern: /^\/dashboard(?:\/(?:summary)?)?$/,
+      icon: LayoutDashboard,
+      activePattern: /^\/dashboard(\/(?:reports)?)?$/,
+      submenu: [
+        { name: 'Dashboard Overview', href: '/dashboard', activePattern: /^\/dashboard$/ },
+        { name: 'Reports & Analytics', href: '/dashboard/reports', activePattern: /^\/dashboard\/reports$/ },
+        { name: 'Activity Logs', href: '/dashboard/reports?tab=activity', activePattern: /^\/dashboard\/reports\?tab=activity/ },
+      ],
     },
     {
       id: 'agents',
       name: 'AI Agents',
+      subtitle: 'Voice & Language Engines',
       href: '/dashboard/agents',
       icon: Bot,
       activePattern: /^\/dashboard\/agents/,
       submenu: [
         { name: 'All Agents', href: '/dashboard/agents', activePattern: /^\/dashboard\/agents$/ },
         { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
-        { name: 'Sub Agents', href: '/dashboard/agents?filter=subagents' },
+        { name: 'Sub-Agents', href: '/dashboard/agents?filter=subagents' },
         { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
-        { name: 'Agent Settings', href: '/dashboard/settings' },
+        { name: 'Agent Configuration', href: '/dashboard/agents' },
       ],
     },
     {
       id: 'campaigns',
       name: 'Campaigns',
+      subtitle: 'Outbound Queues & Results',
       href: '/dashboard/campaigns',
       icon: Megaphone,
       activePattern: /^\/dashboard\/campaigns/,
       submenu: [
         { name: 'All Campaigns', href: '/dashboard/campaigns', activePattern: /^\/dashboard\/campaigns$/ },
-        { name: 'Campaign Queue', href: '/dashboard/campaigns/queue', activePattern: /^\/dashboard\/campaigns\/queue/ },
+        { name: 'Queue & Execution', href: '/dashboard/campaigns/queue', activePattern: /^\/dashboard\/campaigns\/queue/ },
         { name: 'Campaign Results', href: '/dashboard/campaigns?tab=results' },
       ],
     },
     {
       id: 'knowledge',
       name: 'Knowledge Base',
+      subtitle: 'Grounding Documents & RAG',
       href: '/dashboard/knowledge',
       icon: Database,
       activePattern: /^\/dashboard\/knowledge/,
       submenu: [
-        { name: 'Documents', href: '/dashboard/knowledge', activePattern: /^\/dashboard\/knowledge$/ },
-        { name: 'Test Grounding (RAG)', href: '/dashboard/knowledge#rag' },
-      ],
-    },
-    {
-      id: 'billing',
-      name: 'Billing & Usage',
-      href: '/dashboard/billing',
-      icon: CreditCard,
-      activePattern: /^\/dashboard\/billing/,
-      submenu: [
-        { name: 'Usage Overview', href: '/dashboard/billing', activePattern: /^\/dashboard\/billing$/ },
-        { name: 'Tax Invoices', href: '/dashboard/billing/invoices', activePattern: /^\/dashboard\/billing\/invoices/ },
-        { name: 'Call-Wise Ledger', href: '/dashboard/billing/usage', activePattern: /^\/dashboard\/billing\/usage/ },
-      ],
-    },
-    {
-      id: 'terms',
-      name: 'Terms & Conditions',
-      href: '/dashboard/terms',
-      icon: FileText,
-      activePattern: /^\/dashboard\/terms/,
-    },
-    {
-      id: 'calls',
-      name: 'Call History',
-      href: '/dashboard/call-history',
-      icon: PhoneCall,
-      activePattern: /^\/dashboard\/(call-history|calls)/,
-      submenu: [
-        { name: 'All Calls', href: '/dashboard/call-history', activePattern: /^\/dashboard\/call-history$/ },
-        { name: 'Audio Recordings', href: '/dashboard/calls/recordings', activePattern: /^\/dashboard\/calls\/recordings/ },
-        { name: 'Transcripts', href: '/dashboard/calls/transcripts', activePattern: /^\/dashboard\/calls\/transcripts/ },
+        { name: 'Knowledge Documents', href: '/dashboard/knowledge', activePattern: /^\/dashboard\/knowledge$/ },
+        { name: 'Retrieval & RAG Grounding', href: '/dashboard/knowledge#rag' },
       ],
     },
     {
       id: 'leads',
-      name: 'Leads Pipeline',
+      name: 'Leads & CRM',
+      subtitle: 'Pipeline & Qualified Prospects',
       href: '/dashboard/leads',
       icon: Users2,
       activePattern: /^\/dashboard\/leads/,
       submenu: [
-        { name: 'All Leads', href: '/dashboard/leads', activePattern: /^\/dashboard\/leads$/ },
-        { name: 'Hot Leads', href: '/dashboard/leads?temp=HOT' },
+        { name: 'Leads Pipeline', href: '/dashboard/leads', activePattern: /^\/dashboard\/leads$/ },
+        { name: 'Hot & Qualified Leads', href: '/dashboard/leads?temp=HOT' },
         { name: 'AI Lead Analysis', href: '/dashboard/leads/analysis', activePattern: /^\/dashboard\/leads\/analysis/ },
       ],
     },
     {
       id: 'appointments',
       name: 'Appointments',
+      subtitle: 'Calendar & Bookings',
       href: '/dashboard/appointments',
       icon: CalendarCheck,
       activePattern: /^\/dashboard\/appointments/,
       submenu: [
         { name: 'Appointment Calendar', href: '/dashboard/appointments', activePattern: /^\/dashboard\/appointments$/ },
         { name: 'Scheduled Visits', href: '/dashboard/appointments?status=SCHEDULED' },
+        { name: "Today's Appointments", href: '/dashboard/appointments?status=TODAY' },
+        { name: 'Past Appointments', href: '/dashboard/appointments?status=COMPLETED' },
       ],
     },
     {
-      id: 'reports',
-      name: 'Reports & Analytics',
-      href: '/dashboard/reports',
-      icon: BarChart3,
-      activePattern: /^\/dashboard\/reports$/,
+      id: 'calls',
+      name: 'Calling Operations',
+      subtitle: 'Call History, Recordings & Audio',
+      href: '/dashboard/call-history',
+      icon: PhoneCall,
+      activePattern: /^\/dashboard\/(call-history|calls)/,
+      submenu: [
+        { name: 'Call History', href: '/dashboard/call-history', activePattern: /^\/dashboard\/call-history$/ },
+        { name: 'Audio Recordings', href: '/dashboard/calls/recordings', activePattern: /^\/dashboard\/calls\/recordings/ },
+        { name: 'Call Transcripts', href: '/dashboard/calls/transcripts', activePattern: /^\/dashboard\/calls\/transcripts/ },
+      ],
     },
     {
-      id: 'activity',
-      name: 'Activity Logs',
-      href: '/dashboard/reports?tab=activity',
-      icon: Clock,
-      activePattern: /^\/dashboard\/reports\?tab=activity/,
+      id: 'billing',
+      name: 'Billing',
+      subtitle: 'Usage, Invoices & Ledger',
+      href: '/dashboard/billing',
+      icon: CreditCard,
+      activePattern: /^\/dashboard\/billing/,
+      submenu: [
+        { name: 'Billing & Usage', href: '/dashboard/billing', activePattern: /^\/dashboard\/billing$/ },
+        { name: 'Tax Invoices', href: '/dashboard/billing/invoices', activePattern: /^\/dashboard\/billing\/invoices/ },
+        { name: 'Call-Wise Ledger', href: '/dashboard/billing/usage', activePattern: /^\/dashboard\/billing\/usage/ },
+      ],
     },
     {
       id: 'settings',
       name: 'Settings',
+      subtitle: 'Profile, Workspace & Legal',
       href: '/dashboard/settings',
       icon: Settings2,
-      activePattern: /^\/dashboard\/settings/,
+      activePattern: /^\/dashboard\/(settings|team|terms)/,
       submenu: [
         { name: 'Profile', href: '/dashboard/settings?tab=profile' },
-        { name: 'Workspace', href: '/dashboard/settings?tab=organization' },
-        { name: 'Compliance', href: '/dashboard/settings/compliance', activePattern: /^\/dashboard\/settings\/compliance/ },
+        { name: 'Organization Settings', href: '/dashboard/settings?tab=organization' },
+        { name: 'Team Members & Roles', href: '/dashboard/team', activePattern: /^\/dashboard\/team/ },
+        { name: 'Telecom Compliance', href: '/dashboard/settings/compliance', activePattern: /^\/dashboard\/settings\/compliance/ },
         { name: 'Integrations', href: '/dashboard/settings/integrations', activePattern: /^\/dashboard\/settings\/integrations/ },
-        { name: 'Notifications', href: '/dashboard/settings/notifications', activePattern: /^\/dashboard\/settings\/notifications/ },
-        { name: 'Team Members', href: '/dashboard/team', activePattern: /^\/dashboard\/team/ },
+        { name: 'Terms & Conditions', href: '/dashboard/terms', activePattern: /^\/dashboard\/terms/ },
       ],
     },
   ];
 
+  // Active route matching
   const isNavActive = (item: NavItemConfig) => {
-    if (item.href === '/dashboard') {
-      return pathname === '/dashboard' || pathname === '/dashboard/';
+    if (item.id === 'dashboard') {
+      return pathname === '/dashboard' || pathname === '/dashboard/' || pathname === '/dashboard/reports';
     }
     return item.activePattern.test(pathname);
   };
@@ -208,10 +203,42 @@ export function Sidebar({
     if (sub.activePattern) {
       return sub.activePattern.test(pathname);
     }
+    if (sub.href.includes('?')) {
+      const [base] = sub.href.split('?');
+      if (pathname !== base) return false;
+      if (typeof window !== 'undefined' && window.location.search) {
+        const query = sub.href.split('?')[1];
+        return window.location.search.includes(query);
+      }
+      return false;
+    }
     return pathname === sub.href;
   };
 
-  // Hover handlers with debounce / anti-flicker grace period
+  // Close flyout on outside click or escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (sidebarRef.current && !sidebarRef.current.contains(event.target as Node)) {
+        setHoveredNavId(null);
+        setMobileExpandedId(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHoveredNavId(null);
+        setMobileExpandedId(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Hover handlers with debounce / anti-flicker grace period (200ms)
   const handleMouseEnterNav = (id: string) => {
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
@@ -224,7 +251,7 @@ export function Sidebar({
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     closeTimeoutRef.current = setTimeout(() => {
       setHoveredNavId(null);
-    }, 180); // 180ms grace window for smooth transition into floating submenu
+    }, 200);
   };
 
   const handleMouseEnterSubmenu = () => {
@@ -238,22 +265,29 @@ export function Sidebar({
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     closeTimeoutRef.current = setTimeout(() => {
       setHoveredNavId(null);
-    }, 180);
+    }, 200);
   };
 
-  // Find currently active or hovered item for submenu display
-  const activeHoveredItem = navItems.find((item) => item.id === (mobileExpandedId || hoveredNavId));
+  // Vertical placement of flyout to stay within viewport bounds
+  const getSubmenuPositionClass = (index: number, total: number) => {
+    if (index <= 1) return 'top-0';
+    if (index >= total - 2) return 'bottom-0';
+    return 'top-1/2 -translate-y-1/2';
+  };
+
+  const activeFlyoutId = mobileExpandedId || hoveredNavId;
 
   return (
-    <div className="relative select-none z-50 my-auto py-2">
-      {/* Floating Vertical Pill Capsule (Light Dominant Clean Minimal Theme) */}
-      <aside className="w-14 bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-3xl py-4 px-2 flex flex-col items-center justify-between shadow-lg shadow-slate-200/60">
-        {/* Navigation Icons Vertical Stack */}
+    <div ref={sidebarRef} className="relative select-none z-50 my-auto py-2">
+      {/* Compact Vertical Icon Rail (Matching Super Admin aesthetic) */}
+      <aside className="w-[72px] bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-3xl py-4 px-2.5 flex flex-col items-center justify-between shadow-lg shadow-slate-200/60">
+        {/* Navigation Items Stack */}
         <div className="flex flex-col items-center gap-2.5 w-full">
-          {navItems.map((item) => {
+          {navItems.map((item, index) => {
             const active = isNavActive(item);
-            const isHovered = hoveredNavId === item.id;
+            const isHovered = activeFlyoutId === item.id;
             const Icon = item.icon;
+            const hasSubmenu = Boolean(item.submenu && item.submenu.length > 0);
 
             return (
               <div
@@ -262,33 +296,102 @@ export function Sidebar({
                 onMouseEnter={() => handleMouseEnterNav(item.id)}
                 onMouseLeave={handleMouseLeaveNav}
               >
+                {/* Compact Icon Button */}
                 <Link
                   href={item.href}
                   onClick={(e) => {
-                    // On touch devices, toggle submenu if item has one
-                    if (window.innerWidth < 768 && item.submenu && item.submenu.length > 0) {
+                    // On touch / small screens, toggle submenu
+                    if (window.innerWidth < 768 && hasSubmenu) {
                       e.preventDefault();
                       setMobileExpandedId(mobileExpandedId === item.id ? null : item.id);
                     } else if (onCloseMobile) {
+                      setHoveredNavId(null);
+                      setMobileExpandedId(null);
                       onCloseMobile();
                     }
                   }}
-                  className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all duration-200 relative group ${
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-200 relative group cursor-pointer ${
                     active
-                      ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] scale-105 shadow-xs font-bold'
+                      ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] scale-105 shadow-2xs font-bold'
                       : isHovered
                       ? 'bg-slate-100 text-slate-900 scale-105'
                       : 'text-slate-400 hover:text-slate-800 hover:bg-slate-50'
                   }`}
                   title={item.name}
                 >
-                  <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+                  <Icon className="w-[18px] h-[18px] shrink-0 transition-transform group-hover:scale-110" />
 
-                  {/* Active dot indicator */}
+                  {/* Active Orange Pill Indicator */}
                   {active && (
-                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-1 h-3 rounded-r-full bg-[#FF6A00]" />
+                    <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1 h-3.5 rounded-r-full bg-[#FF6A00]" />
                   )}
                 </Link>
+
+                {/* Submenu Flyout Menu (Adjacent Pop-Up) */}
+                {isHovered && hasSubmenu && item.submenu && (
+                  <div
+                    className={`absolute left-full ml-3.5 w-64 bg-white border border-slate-200 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150 before:absolute before:-left-3.5 before:top-0 before:w-3.5 before:h-full ${getSubmenuPositionClass(
+                      index,
+                      navItems.length
+                    )}`}
+                    onMouseEnter={handleMouseEnterSubmenu}
+                    onMouseLeave={handleMouseLeaveSubmenu}
+                  >
+                    {/* Header */}
+                    <Link
+                      href={item.href}
+                      onClick={() => {
+                        setHoveredNavId(null);
+                        setMobileExpandedId(null);
+                        if (onCloseMobile) onCloseMobile();
+                      }}
+                      className="block group/head pb-2.5 border-b border-slate-100 mb-2.5"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-xl bg-orange-50 text-[#FF6A00] border border-orange-200/60 flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-slate-900 group-hover/head:text-[#FF6A00] transition-colors truncate">
+                            {item.name}
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-medium truncate">
+                            {item.subtitle}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover/head:text-[#FF6A00] transition-colors shrink-0" />
+                      </div>
+                    </Link>
+
+                    {/* Submenu Items List */}
+                    <div className="space-y-1 text-xs">
+                      {item.submenu.map((sub, idx) => {
+                        const isSubActive = isSubmenuActive(sub);
+                        return (
+                          <Link
+                            key={idx}
+                            href={sub.href}
+                            onClick={() => {
+                              setHoveredNavId(null);
+                              setMobileExpandedId(null);
+                              if (onCloseMobile) onCloseMobile();
+                            }}
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                              isSubActive
+                                ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] font-bold shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="truncate">{sub.name}</span>
+                            {isSubActive && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0" />
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -298,62 +401,20 @@ export function Sidebar({
         <div className="pt-3 border-t border-slate-100 mt-2 w-full flex justify-center">
           <button
             onClick={async () => {
-              await fetch('/api/auth/logout', { method: 'POST' });
+              try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+              } catch {
+                // ignore
+              }
               window.location.href = '/login';
             }}
-            title="Log out"
-            className="w-8 h-8 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-500 flex items-center justify-center transition-colors"
+            title="Sign out of India Calling"
+            className="w-9 h-9 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-500 flex items-center justify-center transition-colors cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </aside>
-
-      {/* FLOATING HOVER SUBMENU PANEL (HIGH Z-INDEX z-[100] OVERLAYS ALL CONTENT) */}
-      {activeHoveredItem && activeHoveredItem.submenu && activeHoveredItem.submenu.length > 0 && (
-        <div
-          className="absolute left-16 top-1/2 -translate-y-1/2 w-48 bg-white/98 backdrop-blur-2xl border border-slate-200/90 rounded-3xl p-3 shadow-2xl z-[60] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150"
-          onMouseEnter={handleMouseEnterSubmenu}
-          onMouseLeave={handleMouseLeaveSubmenu}
-        >
-          {/* Submenu Header */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 mb-2">
-            <div className="flex items-center gap-2 text-slate-900 font-bold text-xs tracking-tight">
-              <activeHoveredItem.icon className="w-3.5 h-3.5 text-[#FF6A00]" />
-              <span>{activeHoveredItem.name}</span>
-            </div>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-          </div>
-
-          {/* Submenu Options List */}
-          <div className="space-y-1 text-xs">
-            {activeHoveredItem.submenu.map((sub, idx) => {
-              const active = isSubmenuActive(sub);
-              return (
-                <Link
-                  key={idx}
-                  href={sub.href}
-                  onClick={() => {
-                    setHoveredNavId(null);
-                    setMobileExpandedId(null);
-                    if (onCloseMobile) onCloseMobile();
-                  }}
-                  className={`block px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                    active
-                      ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] font-bold shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span>{sub.name}</span>
-                    {active && <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00]" />}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

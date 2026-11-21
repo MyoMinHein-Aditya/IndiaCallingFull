@@ -42,6 +42,97 @@ export const DEFAULT_CUSTOMER_RATE_PER_MIN = 5.00;
 export const HISTORICAL_RATE_PER_MIN = 3.50;
 export const RATE_5_EFFECTIVE_DATE = new Date('2026-11-18T18:00:00+05:30');
 
+export const SUPPORT_CATEGORIES = {
+  QUICK_SETUP: {
+    key: 'QUICK_SETUP',
+    name: 'Quick Setup Support',
+    chargeInr: 500.00,
+  },
+  STANDARD: {
+    key: 'STANDARD',
+    name: 'Standard Support',
+    chargeInr: 1500.00,
+  },
+  SPECIAL: {
+    key: 'SPECIAL',
+    name: 'Special Support',
+    chargeInr: 3000.00,
+  },
+} as const;
+
+export type SupportCategoryKey = keyof typeof SUPPORT_CATEGORIES;
+
+export function resolveSupportCharge(category?: string | null): { name: string; chargeInr: number; category: string } | null {
+  if (!category) return null;
+  const upper = String(category).trim().toUpperCase();
+  if (upper === 'QUICK_SETUP' || upper === 'QUICK SETUP' || upper === 'QUICK SETUP SUPPORT' || upper === 'QUICK_SETUP_SUPPORT') {
+    return { name: SUPPORT_CATEGORIES.QUICK_SETUP.name, chargeInr: SUPPORT_CATEGORIES.QUICK_SETUP.chargeInr, category: 'QUICK_SETUP' };
+  }
+  if (upper === 'STANDARD' || upper === 'STANDARD SUPPORT' || upper === 'STANDARD_SUPPORT') {
+    return { name: SUPPORT_CATEGORIES.STANDARD.name, chargeInr: SUPPORT_CATEGORIES.STANDARD.chargeInr, category: 'STANDARD' };
+  }
+  if (upper === 'SPECIAL' || upper === 'SPECIAL SUPPORT' || upper === 'SPECIAL_SUPPORT') {
+    return { name: SUPPORT_CATEGORIES.SPECIAL.name, chargeInr: SUPPORT_CATEGORIES.SPECIAL.chargeInr, category: 'SPECIAL' };
+  }
+  return null;
+}
+
+export const SUPPORT_PACKAGES = {
+  QUICK_SETUP: {
+    category: 'QUICK_SETUP',
+    name: 'Quick Setup Support',
+    description: 'Quick Setup Support (Initial configuration & onboarding)',
+    amountInr: 500.00,
+  },
+  STANDARD: {
+    category: 'STANDARD',
+    name: 'Standard Support',
+    description: 'Standard Support (Managed Prompt Engineering & Agent Tuning)',
+    amountInr: 1500.00,
+  },
+  SPECIAL: {
+    category: 'SPECIAL',
+    name: 'Special Support',
+    description: 'Special Support (Full Custom Voice Workflow & Architecture)',
+    amountInr: 3000.00,
+  },
+} as const;
+
+export type SupportPackageKey = keyof typeof SUPPORT_PACKAGES;
+
+/**
+ * Authoritative Canonical Call Billing Calculation:
+ * billable_minutes = MAX(1, CEIL(billing_duration_seconds / 60))
+ * call_usage_amount = billable_minutes * applicable_rate
+ */
+export function calculateBillableCallUsage(
+  durationSeconds: number,
+  applicableRate: number = GLOBAL_TELEPHONY_RATE_PER_MINUTE
+): {
+  durationSeconds: number;
+  billableMinutes: number;
+  applicableRate: number;
+  callUsageAmountInr: number;
+} {
+  const duration = Math.max(0, Math.floor(durationSeconds || 0));
+  if (duration <= 0) {
+    return {
+      durationSeconds: 0,
+      billableMinutes: 0,
+      applicableRate,
+      callUsageAmountInr: 0,
+    };
+  }
+  const billableMinutes = Math.max(1, Math.ceil(duration / 60));
+  const callUsageAmountInr = Number((billableMinutes * applicableRate).toFixed(2));
+  return {
+    durationSeconds: duration,
+    billableMinutes,
+    applicableRate,
+    callUsageAmountInr,
+  };
+}
+
 export interface FinalizeBillingResult {
   settled: boolean;
   isDuplicate: boolean;
@@ -69,7 +160,12 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS credit_limit_inr NUMERIC(12, 4) DEFAULT 25000.0000,
         ADD COLUMN IF NOT EXISTS unbilled_usage_inr NUMERIC(12, 4) DEFAULT 0.0000,
         ADD COLUMN IF NOT EXISTS calling_suspended BOOLEAN DEFAULT FALSE,
-        ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
+        ADD COLUMN IF NOT EXISTS suspension_reason TEXT,
+        ADD COLUMN IF NOT EXISTS telephony_rate_per_min NUMERIC(10, 2) NOT NULL DEFAULT 5.00,
+        ADD COLUMN IF NOT EXISTS support_category VARCHAR(50),
+        ADD COLUMN IF NOT EXISTS support_charge_inr NUMERIC(10, 2) DEFAULT 0.00;
+
+        ALTER TABLE public.organizations ALTER COLUMN telephony_rate_per_min SET DEFAULT 5.00;
       `);
 
       // 2. Add billing tracking columns to call_records
@@ -104,6 +200,8 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ;
 
+        ALTER TABLE public.call_records ALTER COLUMN rate_per_minute SET DEFAULT 5.0000;
+
         CREATE TABLE IF NOT EXISTS public.billing_ledger (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
@@ -117,7 +215,7 @@ export class BillingService {
           billing_stopped_at TIMESTAMPTZ,
           billable_duration_seconds INT NOT NULL DEFAULT 0,
           billable_minutes INT NOT NULL DEFAULT 0,
-          rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.5000,
+          rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
           amount_paise INT NOT NULL DEFAULT 0,
           amount_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
           call_charge_paise INT NOT NULL DEFAULT 0,
@@ -132,11 +230,31 @@ export class BillingService {
           billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now())
         );
 
+        ALTER TABLE public.billing_ledger 
+        ADD COLUMN IF NOT EXISTS invoice_id VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED';
+
+        ALTER TABLE public.billing_ledger ALTER COLUMN rate_per_minute SET DEFAULT 5.0000;
+
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_org ON public.billing_ledger(organization_id, created_at);
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_exec ON public.billing_ledger(provider_execution_id);
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_call ON public.billing_ledger(call_id);
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_user ON public.billing_ledger(user_id);
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_reversal ON public.billing_ledger(reversal_reference_id);
+        CREATE INDEX IF NOT EXISTS idx_billing_ledger_invoice ON public.billing_ledger(invoice_id);
+      `);
+
+      // 2b. Reconcile non-finalized calls created after RATE_5_EFFECTIVE_DATE to canonical ₹5.00/min
+      await db.query(`
+        UPDATE public.call_records
+        SET rate_per_minute = 5.0000,
+            billable_amount_inr = GREATEST(1, billable_minutes) * 5.0000,
+            call_charge_paise = GREATEST(1, billable_minutes) * 500,
+            customer_charge_paise = GREATEST(1, billable_minutes) * 500,
+            call_usage_fee_paise = GREATEST(1, billable_minutes) * 500
+        WHERE billing_status = 'UNBILLED'
+          AND created_at >= '2026-11-18T18:00:00+05:30'
+          AND (rate_per_minute != 5.0000 OR billable_amount_inr != GREATEST(1, billable_minutes) * 5.0000);
       `);
 
       // 3. Create admin pricing configuration table
@@ -591,9 +709,9 @@ export class BillingService {
 
   /**
    * Generates a tax invoice for an organization from finalized, verified billing records.
-   * Customer billing rate: ₹3.50 per billable minute.
-   * Itemizes: accepted call count, no-answer eligible count, billable duration,
-   * billable minutes, rate ₹3.50, subtotal, applicable GST, total, and call references.
+   * Standard billing rate: ₹5.00 per billable minute.
+   * Preserves historical rate (₹3.50) for calls finalized or created prior to effective change.
+   * Itemizes: Voice AI Telephony Usage, Support/Setup charges (Quick Setup/Standard/Special), GST (18%), and call details.
    */
   public async generateInvoice(params: {
     organizationId: string;
@@ -607,53 +725,126 @@ export class BillingService {
     const cycle = billingCycle || pricing.billingCycle;
 
     // 1. Gather all finalized unbilled call records
-    const unbilledRes = await db.query(
+    const unbilledCallsRes = await db.query(
       `SELECT id, duration_seconds, billable_seconds, billable_amount_inr,
               provider_cost, applied_margin_inr, cost_sync_status, start_time,
               status, recipient_phone, provider_execution_id, bolna_execution_id,
               billing_duration_seconds, actual_call_duration_seconds, billable_minutes,
-              call_charge_paise, customer_charge_paise, rate_per_minute
+              call_charge_paise, customer_charge_paise, rate_per_minute, created_at
        FROM public.call_records
        WHERE organization_id = $1 AND billing_status = 'UNBILLED'
-       ORDER BY start_time ASC`,
+       ORDER BY start_time ASC NULLS LAST, created_at ASC`,
       [organizationId]
     );
+    const calls = unbilledCallsRes.rows;
 
-    const calls = unbilledRes.rows;
-    if (calls.length === 0) {
+    // 2. Gather unbilled ledger entries (support, setup, platform fees)
+    const unbilledLedgerRes = await db.query(
+      `SELECT id, transaction_type, amount_inr, amount_paise, description, metadata
+       FROM public.billing_ledger
+       WHERE organization_id = $1
+         AND transaction_type IN ('USAGE_CHARGE', 'SUPPORT_CHARGE', 'PLATFORM_FEE')
+         AND (billing_status = 'UNBILLED' OR billing_status IS NULL)
+         AND invoice_id IS NULL
+       ORDER BY created_at ASC`,
+      [organizationId]
+    );
+    const unbilledLedgerItems = unbilledLedgerRes.rows;
+
+    // 3. Fetch organization support category & charges
+    const orgRes = await db.query(
+      `SELECT id, name, legal_name, support_category, support_charge_inr, unbilled_usage_inr
+       FROM public.organizations WHERE id = $1`,
+      [organizationId]
+    );
+    const org = orgRes.rows[0];
+
+    // 4. Resolve applicable support charge
+    let supportLineItem: { description: string; units: string; rateInr: number; rate: number; amountInr: number; amount: number; ledgerId?: string; isDirectConfig?: boolean } | null = null;
+
+    const ledgerSupportItem = unbilledLedgerItems.find(
+      (item) => item.transaction_type === 'SUPPORT_CHARGE' ||
+                (item.transaction_type === 'USAGE_CHARGE' && (item.description || '').toLowerCase().includes('support'))
+    );
+
+    if (ledgerSupportItem) {
+      const amt = parseFloat(ledgerSupportItem.amount_inr || '0');
+      supportLineItem = {
+        description: ledgerSupportItem.description || 'Managed Configuration Support',
+        units: '1 setup',
+        rateInr: amt,
+        rate: amt,
+        amountInr: amt,
+        amount: amt,
+        ledgerId: ledgerSupportItem.id,
+      };
+    } else if (org?.support_category) {
+      // Check if this organization's support category has already been invoiced
+      const priorSupportInv = await db.query(
+        `SELECT id FROM public.invoices 
+         WHERE organization_id = $1 
+           AND (itemized_charges::text ILIKE '%Quick Setup%' 
+                OR itemized_charges::text ILIKE '%Standard Support%' 
+                OR itemized_charges::text ILIKE '%Special Support%')
+         LIMIT 1`,
+        [organizationId]
+      );
+      if ((priorSupportInv.rowCount ?? 0) === 0) {
+        const resolved = resolveSupportCharge(org.support_category);
+        if (resolved && resolved.chargeInr > 0) {
+          supportLineItem = {
+            description: resolved.name,
+            units: '1 setup',
+            rateInr: resolved.chargeInr,
+            rate: resolved.chargeInr,
+            amountInr: resolved.chargeInr,
+            amount: resolved.chargeInr,
+            isDirectConfig: true,
+          };
+        }
+      }
+    }
+
+    if (calls.length === 0 && !supportLineItem && unbilledLedgerItems.length === 0) {
       return {
         generated: false,
-        message: 'No unbilled call usage to invoice at this time.',
+        message: 'No unbilled call usage or support charges to invoice at this time.',
       };
     }
 
     const totalCalls = calls.length;
     const noAnswerCalls = calls.filter((c) => (c.status || '').toUpperCase() === 'NO_ANSWER').length;
     const connectedCalls = calls.filter((c) => (c.status || '').toUpperCase() === 'COMPLETED').length;
-    const totalDurationSeconds = calls.reduce(
-      (sum, c) => sum + parseInt(c.billing_duration_seconds || c.duration_seconds || '0', 10),
-      0
-    );
-    const billableSeconds = calls.reduce((sum, c) => sum + (c.billable_seconds || 0), 0);
-    const billableMinutes = calls.reduce(
-      (sum, c) => sum + (c.billable_minutes || (c.duration_seconds > 0 ? Math.max(1, Math.ceil(c.duration_seconds / 60)) : 1)),
-      0
-    );
+    let totalDurationSeconds = 0;
+    let totalBillableSeconds = 0;
+    let totalBillableMinutes = 0;
+    let totalCallUsagePaise = 0;
 
-    // Calculate subtotal from call charges respecting historical ₹3.50 vs new ₹5.00 effective rate
-    let calculatedSubtotalPaise = 0;
     for (const c of calls) {
-      if (c.call_charge_paise && c.call_charge_paise > 0) {
-        calculatedSubtotalPaise += parseInt(c.call_charge_paise, 10);
-      } else {
-        const mins = c.billable_minutes || (c.duration_seconds > 0 ? Math.max(1, Math.ceil(c.duration_seconds / 60)) : 1);
-        const rate = c.rate_per_minute ? parseFloat(c.rate_per_minute) : (new Date(c.start_time || c.created_at) < RATE_5_EFFECTIVE_DATE ? HISTORICAL_RATE_PER_MIN : BASE_CUSTOMER_RATE_PER_MINUTE);
-        calculatedSubtotalPaise += mins * Math.round(rate * 100);
-      }
+      const durSec = parseInt(c.billing_duration_seconds || c.duration_seconds || '0', 10);
+      totalDurationSeconds += durSec;
+      const mins = c.billable_minutes && c.billable_minutes > 0
+        ? parseInt(c.billable_minutes, 10)
+        : (durSec > 0 ? Math.max(1, Math.ceil(durSec / 60)) : (['COMPLETED', 'BUSY', 'NO_ANSWER'].includes((c.status || '').toUpperCase()) ? 1 : 0));
+      totalBillableMinutes += mins;
+      totalBillableSeconds += (c.billable_seconds || mins * 60);
+
+      const isHistorical = Boolean(
+        c.created_at &&
+        new Date(c.created_at) < RATE_5_EFFECTIVE_DATE &&
+        c.rate_per_minute &&
+        parseFloat(c.rate_per_minute) === 3.5
+      );
+      const rate = isHistorical ? HISTORICAL_RATE_PER_MIN : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
+      const ratePaise = Math.round(rate * 100);
+      totalCallUsagePaise += mins * ratePaise;
     }
 
-    const subtotalInr = Number((calculatedSubtotalPaise / 100).toFixed(2));
-    const taxRatePercent = pricing.taxRatePercent;
+    const callUsageInr = Number((totalCallUsagePaise / 100).toFixed(2));
+    const supportChargesInr = supportLineItem ? supportLineItem.amountInr : 0;
+    const subtotalInr = Number((callUsageInr + supportChargesInr).toFixed(2));
+
+    const taxRatePercent = pricing.taxRatePercent || 18.00;
     const taxInr = taxRatePercent > 0 ? Number((subtotalInr * (taxRatePercent / 100)).toFixed(2)) : 0;
     const totalAmountInr = Number((subtotalInr + taxInr).toFixed(2));
 
@@ -661,7 +852,7 @@ export class BillingService {
       (sum, c) => sum + parseFloat(c.provider_cost || '0'),
       0
     );
-    const totalMarginInr = Math.max(0, Number((subtotalInr - totalProviderCostInr).toFixed(2)));
+    const totalMarginInr = Math.max(0, Number((callUsageInr - totalProviderCostInr).toFixed(2)));
 
     const now = new Date();
     const periodStart = params.customPeriod?.start || new Date(now.getTime() - (cycle === 'WEEKLY' ? 7 : 30) * 24 * 60 * 60 * 1000);
@@ -687,24 +878,58 @@ export class BillingService {
       },
     ];
 
-    const itemizedCharges = [
-      {
-        description: 'Call Duration Charges',
-        units: `${billableMinutes} billable mins (${totalCalls} accepted calls, ${noAnswerCalls} no-answer attempts)`,
-        rateInr: Number((subtotalInr / Math.max(1, billableMinutes)).toFixed(2)),
-        amountInr: subtotalInr,
-      },
-      ...calls.map((c) => ({
+    const itemizedCharges: any[] = [];
+    if (calls.length > 0) {
+      itemizedCharges.push({
+        description: 'Voice AI Telephony Usage',
+        units: `${totalBillableMinutes} billable mins (${totalCalls} accepted calls${noAnswerCalls > 0 ? `, ${noAnswerCalls} no-answer attempts` : ''})`,
+        rateInr: Number((callUsageInr / Math.max(1, totalBillableMinutes)).toFixed(2)),
+        rate: Number((callUsageInr / Math.max(1, totalBillableMinutes)).toFixed(2)),
+        amountInr: callUsageInr,
+        amount: callUsageInr,
+        quantity: totalBillableMinutes,
+      });
+    }
+
+    if (supportLineItem) {
+      itemizedCharges.push({
+        description: supportLineItem.description,
+        units: supportLineItem.units,
+        rateInr: supportLineItem.rateInr,
+        rate: supportLineItem.rate,
+        amountInr: supportLineItem.amountInr,
+        amount: supportLineItem.amount,
+        quantity: 1,
+      });
+    }
+
+    // Append call drill-down items
+    for (const c of calls) {
+      const dur = c.billing_duration_seconds || c.duration_seconds || 0;
+      const mins = c.billable_minutes && c.billable_minutes > 0
+        ? c.billable_minutes
+        : (dur > 0 ? Math.max(1, Math.ceil(dur / 60)) : (['COMPLETED', 'BUSY', 'NO_ANSWER'].includes((c.status || '').toUpperCase()) ? 1 : 0));
+      const isHistorical = Boolean(
+        c.created_at &&
+        new Date(c.created_at) < RATE_5_EFFECTIVE_DATE &&
+        c.rate_per_minute &&
+        parseFloat(c.rate_per_minute) === 3.5
+      );
+      const rate = isHistorical ? HISTORICAL_RATE_PER_MIN : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
+      const amt = Number(((mins * Math.round(rate * 100)) / 100).toFixed(2));
+      itemizedCharges.push({
         callId: c.id,
         executionId: c.provider_execution_id || c.bolna_execution_id,
         recipientPhone: c.recipient_phone,
         status: c.status,
-        durationSeconds: c.billing_duration_seconds || c.duration_seconds || 0,
-        billableMinutes: c.billable_minutes || 1,
-        rateInr: c.rate_per_minute ? parseFloat(c.rate_per_minute) : BASE_CUSTOMER_RATE_PER_MINUTE,
-        amountInr: parseFloat(c.billable_amount_inr || String(c.call_charge_paise ? c.call_charge_paise / 100 : BASE_CUSTOMER_RATE_PER_MINUTE)),
-      })),
-    ];
+        durationSeconds: dur,
+        billableMinutes: mins,
+        rateInr: rate,
+        rate,
+        amountInr: amt,
+        amount: amt,
+      });
+    }
 
     const pricingSnapshot = {
       marginPerMinuteInr: pricing.marginPerMinuteInr,
@@ -713,12 +938,14 @@ export class BillingService {
       billingCycle: cycle,
       paymentTermsDays: pricing.paymentTermsDays,
       gracePeriodDays: pricing.gracePeriodDays,
-      ratePerMinute: Number((subtotalInr / Math.max(1, billableMinutes)).toFixed(2)),
+      ratePerMinute: calls.length > 0 ? Number((callUsageInr / Math.max(1, totalBillableMinutes)).toFixed(2)) : GLOBAL_TELEPHONY_RATE_PER_MINUTE,
       acceptedCallCount: totalCalls,
       noAnswerCallCount: noAnswerCalls,
       connectedCallCount: connectedCalls,
       billableDurationSeconds: totalDurationSeconds,
-      billableMinutes,
+      billableMinutes: totalBillableMinutes,
+      supportCategory: org?.support_category || null,
+      supportChargeInr: supportChargesInr,
     };
 
     let createdInvoice: any;
@@ -748,8 +975,8 @@ export class BillingService {
           periodEnd,
           totalCalls,
           connectedCalls,
-          billableSeconds,
-          billableMinutes,
+          totalBillableSeconds,
+          totalBillableMinutes,
           totalProviderCostInr,
           totalMarginInr,
           subtotalInr,
@@ -767,16 +994,53 @@ export class BillingService {
       createdInvoice = invRes.rows[0];
 
       // 2. Mark calls as INVOICED
+      if (calls.length > 0) {
+        await client.query(
+          `UPDATE public.call_records 
+           SET billing_status = 'INVOICED',
+               invoice_id = $1,
+               updated_at = NOW()
+           WHERE organization_id = $2 AND billing_status = 'UNBILLED'`,
+          [newInvoiceId, organizationId]
+        );
+      }
+
+      // 3. Mark unbilled ledger entries as INVOICED
       await client.query(
-        `UPDATE public.call_records 
+        `UPDATE public.billing_ledger
          SET billing_status = 'INVOICED',
-             invoice_id = $1,
-             updated_at = NOW()
-         WHERE organization_id = $2 AND billing_status = 'UNBILLED'`,
+             invoice_id = $1
+         WHERE organization_id = $2
+           AND transaction_type IN ('USAGE_CHARGE', 'SUPPORT_CHARGE', 'PLATFORM_FEE')
+           AND (billing_status = 'UNBILLED' OR billing_status IS NULL)
+           AND invoice_id IS NULL`,
         [newInvoiceId, organizationId]
       );
 
-      // 3. Deduct invoiced amount from organization unbilled usage
+      // 4. If support charge came directly from organization config (not previously in ledger), insert invoiced ledger entry
+      if (supportLineItem && supportLineItem.isDirectConfig) {
+        await client.query(
+          `INSERT INTO public.billing_ledger (
+             organization_id, transaction_type, amount_inr, amount_paise,
+             billing_status, invoice_id, description, currency, idempotency_key,
+             created_at, billing_finalized_at
+           ) VALUES (
+             $1, 'SUPPORT_CHARGE', $2, $3,
+             'INVOICED', $4, $5, 'INR', $6,
+             NOW(), NOW()
+           ) ON CONFLICT DO NOTHING`,
+          [
+            organizationId,
+            supportChargesInr,
+            Math.round(supportChargesInr * 100),
+            newInvoiceId,
+            supportLineItem.description,
+            `support_${newInvoiceId}`,
+          ]
+        );
+      }
+
+      // 5. Deduct invoiced amount from organization unbilled usage
       await client.query(
         `UPDATE public.organizations 
          SET unbilled_usage_inr = GREATEST(0, COALESCE(unbilled_usage_inr, 0) - $1),
@@ -956,7 +1220,7 @@ export class BillingService {
   public async getBillingOverview(organizationId: string) {
     await this.ensureSchema();
 
-    const [orgRes, usageRes, invoicesRes, paymentsRes, ledgerRes, callCountsRes] = await Promise.all([
+    const [orgRes, usageRes, invoicesRes, paymentsRes, ledgerRes, callCountsRes, unbilledCallsRes, unbilledSupportRes] = await Promise.all([
       db.query(
         `SELECT id, name, telephony_rate_per_min, balance_inr, 
                 COALESCE(unbilled_usage_inr, 0) as unbilled_usage_inr,
@@ -964,7 +1228,9 @@ export class BillingService {
                 COALESCE(billing_mode, 'POSTPAID') as billing_mode,
                 COALESCE(billing_cycle, 'MONTHLY') as billing_cycle,
                 COALESCE(calling_suspended, FALSE) as calling_suspended,
-                suspension_reason
+                suspension_reason,
+                support_category,
+                COALESCE(support_charge_inr, 0.00) as support_charge_inr
          FROM public.organizations
          WHERE id = $1`,
         [organizationId]
@@ -1017,6 +1283,36 @@ export class BillingService {
          WHERE organization_id = $1`,
         [organizationId]
       ),
+      db.query(
+        `SELECT 
+           COALESCE(SUM(
+             CASE 
+               WHEN billable_minutes > 0 THEN billable_minutes
+               WHEN duration_seconds > 0 THEN GREATEST(1, CEIL(duration_seconds / 60.0))
+               ELSE 1
+             END
+           ), 0)::int as unbilled_billable_minutes,
+           COALESCE(SUM(
+             CASE 
+               WHEN call_charge_paise > 0 THEN call_charge_paise / 100.0
+               WHEN billable_amount_inr IS NOT NULL AND billable_amount_inr > 0 THEN billable_amount_inr
+               ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * 5.00
+             END
+           ), 0)::numeric(12, 2) as unbilled_call_usage_inr
+         FROM public.call_records
+         WHERE organization_id = $1 AND billing_status = 'UNBILLED'
+           AND (status = 'COMPLETED' OR duration_seconds > 0 OR call_charge_paise > 0)`,
+        [organizationId]
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(amount_inr), 0)::numeric(12, 2) as unbilled_support_inr
+         FROM public.billing_ledger
+         WHERE organization_id = $1
+           AND transaction_type IN ('USAGE_CHARGE', 'SUPPORT_CHARGE', 'SUPPORT_FEE')
+           AND (billing_status = 'UNBILLED' OR billing_status IS NULL)
+           AND invoice_id IS NULL`,
+        [organizationId]
+      ),
     ]);
 
     if ((orgRes.rowCount ?? 0) === 0) {
@@ -1030,15 +1326,33 @@ export class BillingService {
     const ledger = ledgerRes.rows[0] || {};
     const callCounts = callCountsRes.rows[0] || {};
 
-    const totalBillableMinutes = parseInt(ledger.net_billable_minutes || '0', 10);
+    const unbilledCallMins = parseInt(unbilledCallsRes.rows[0]?.unbilled_billable_minutes || '0', 10);
+    const unbilledCallAmount = parseFloat(unbilledCallsRes.rows[0]?.unbilled_call_usage_inr || '0');
+    const unbilledSupportAmount = parseFloat(unbilledSupportRes.rows[0]?.unbilled_support_inr || '0');
+
+    // Resolve Support Category and configured Support Charge
+    const supportCategory = org.support_category || null;
+    const resolvedSupport = resolveSupportCharge(supportCategory);
+    const configuredSupportCharge = resolvedSupport ? resolvedSupport.chargeInr : (org.support_charge_inr ? parseFloat(org.support_charge_inr) : 0);
+    let effectiveUnbilledSupport = unbilledSupportAmount;
+    if (effectiveUnbilledSupport === 0 && configuredSupportCharge > 0) {
+      const invoicedSupport = invoices.some((i) => JSON.stringify(i).toLowerCase().includes('support'));
+      if (!invoicedSupport) {
+        effectiveUnbilledSupport = configuredSupportCharge;
+      }
+    }
+
+    const orgUnbilled = parseFloat(org.unbilled_usage_inr || '0');
+    const currentPeriodUsage = Number((unbilledCallAmount + effectiveUnbilledSupport).toFixed(2));
+    const currentPeriodMinutes = unbilledCallMins;
+
+    const totalBillableMinutes = unbilledCallMins;
     const finalizedBillingInr = parseFloat(ledger.net_ledger_inr || '0');
     const finalizedCalls = callCounts.finalized_calls || 0;
     const pendingTranscriptCalls = callCounts.pending_transcript_calls || 0;
     const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * GLOBAL_TELEPHONY_RATE_PER_MINUTE).toFixed(2));
     const inProgressCalls = callCounts.in_progress_calls || 0;
     const callsProcessed = usage.total_calls || 0;
-    const currentPeriodUsage = parseFloat(org.unbilled_usage_inr || '0');
-    const currentPeriodMinutes = totalBillableMinutes;
 
     // Calculate total outstanding balance across unpaid invoices
     const unpaidInvoices = invoices.filter((i) => i.status !== 'PAID' && i.status !== 'VOID');
@@ -1076,6 +1390,11 @@ export class BillingService {
       billingMode: org.billing_mode,
       billingCycle: org.billing_cycle,
       telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(GLOBAL_TELEPHONY_RATE_PER_MINUTE)),
+      telephonyBillableMinutes: unbilledCallMins,
+      callUsageAmountInr: unbilledCallAmount,
+      supportCategory,
+      supportChargesInr: effectiveUnbilledSupport,
+      supportChargeInr: configuredSupportCharge,
       currentPeriodUsage,
       currentPeriodMinutes,
       unbilledUsage: currentPeriodUsage,

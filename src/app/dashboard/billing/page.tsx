@@ -17,12 +17,18 @@ import {
   History,
   AlertTriangle,
   Info,
+  IndianRupee,
+  Headphones,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
 interface BillingSummary {
   billingMode: string;
   billingCycle: string;
+  telephonyBillableMinutes?: number;
+  callUsageAmountInr?: number;
+  supportCategory?: string | null;
+  supportChargesInr?: number;
   currentPeriodUsage: number;
   currentPeriodMinutes: number;
   totalBillableMinutes: number;
@@ -254,91 +260,108 @@ export default function BillingPage() {
             </span>
           </div>
 
-          {/* 6 Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Card 1: Current Period Usage */}
-            <div className="p-5 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs">
-              <div className="flex items-center justify-between text-xs text-[#71717A]">
-                <span>Current Period Usage</span>
-                <TrendingUp className="w-4 h-4 text-[#FF6A00]" />
+          {/* Primary Telephony Usage — TWO PRIMARY FIGURES */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-[#121214]">Telephony Usage Summary</h2>
+                <p className="text-xs text-[#71717A] mt-0.5">Canonical unbilled call usage at platform standard rate of ₹5.00/min</p>
               </div>
-              <div className="text-2xl font-bold text-[#121214] mt-2">
-                ₹{currentUsage.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <span className="px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-[#FF6A00] text-[11px] font-semibold">
+                Standard Platform Rate: ₹5.00/min
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Figure 1: Billable Minutes */}
+              <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs hover:border-[#FF6A00]/50 transition-all">
+                <div className="flex items-center justify-between text-xs text-[#71717A]">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-[#52525B]">1. Billable Minutes</span>
+                  <div className="p-2.5 rounded-xl bg-orange-50 text-[#FF6A00]">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl font-extrabold text-[#121214] mt-3 tracking-tight">
+                  {summary?.telephonyBillableMinutes ?? summary?.currentPeriodMinutes ?? 0} <span className="text-base font-semibold text-[#71717A]">mins</span>
+                </div>
+                <div className="text-xs text-[#71717A] mt-2.5 flex items-center gap-1.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#FF6A00]" />
+                  <span>Ceiling rounded: <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-800">MAX(1, CEIL(sec / 60))</code></span>
+                </div>
               </div>
-              <div className="text-[11px] text-[#71717A] mt-1">
-                {summary?.currentPeriodMinutes || 0} billable minutes accumulated
+
+              {/* Figure 2: Call Usage Amount */}
+              <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs hover:border-[#FF6A00]/50 transition-all">
+                <div className="flex items-center justify-between text-xs text-[#71717A]">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-[#52525B]">2. Call Usage Amount (₹)</span>
+                  <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+                    <IndianRupee className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="text-3xl font-extrabold text-[#121214] mt-3 tracking-tight">
+                  ₹{((summary?.callUsageAmountInr ?? summary?.currentPeriodUsage ?? 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-xs text-[#71717A] mt-2.5 flex items-center gap-1.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>Calculated at canonical platform rate ₹5.00 / billable minute</span>
+                </div>
               </div>
             </div>
 
-            {/* Card 2: Total Outstanding Amount */}
-            <div className="p-5 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs">
-              <div className="flex items-center justify-between text-xs text-[#71717A]">
-                <span>Total Outstanding Amount</span>
-                <Receipt className="w-4 h-4 text-emerald-600" />
+            {/* Optional Support / Setup Fee Card (when present) */}
+            {(summary?.supportChargesInr || 0) > 0 && (
+              <div className="p-5 rounded-2xl border border-[#FED7AA] bg-[#FFF7ED]/50 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-orange-100 text-[#FF6A00]">
+                    <Headphones className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-[#121214] flex items-center gap-2">
+                      <span>Managed Support &amp; Configuration Service</span>
+                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-[#FF6A00] text-[10px] font-semibold">Unbilled Service Charge</span>
+                    </div>
+                    <p className="text-xs text-[#71717A] mt-0.5">
+                      Itemized prompt engineering and workspace setup fee will be invoiced with this cycle.
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[11px] text-neutral-500 font-medium">Service Charge</div>
+                  <div className="text-xl font-bold text-[#121214]">
+                    ₹{(summary?.supportChargesInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
               </div>
-              <div className="text-2xl font-bold text-[#121214] mt-2">
-                ₹{outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-[#71717A] mt-1">
-                {outstanding > 0 ? 'Pending invoice settlement' : 'All prior invoices settled'}
-              </div>
-            </div>
+            )}
 
-            {/* Card 3: Total Billable Minutes */}
-            <div className="p-5 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs">
-              <div className="flex items-center justify-between text-xs text-[#71717A]">
-                <span>Total Billable Minutes</span>
-                <Clock className="w-4 h-4 text-sky-600" />
+            {/* Account Financial Status Overview */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white shadow-xs">
+                <span className="text-[11px] font-medium text-[#71717A]">Total Outstanding</span>
+                <div className="text-lg font-bold text-[#121214] mt-1">
+                  ₹{outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-[10px] text-[#71717A] mt-0.5">
+                  {outstanding > 0 ? 'Pending invoice settlement' : 'All prior invoices settled'}
+                </div>
               </div>
-              <div className="text-2xl font-bold text-[#121214] mt-2">
-                {summary?.totalBillableMinutes || 0} mins
+              <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white shadow-xs">
+                <span className="text-[11px] font-medium text-[#71717A]">Completed Calls</span>
+                <div className="text-lg font-bold text-[#121214] mt-1">
+                  {summary?.completedCalls || 0}
+                </div>
+                <div className="text-[10px] text-[#71717A] mt-0.5">
+                  Out of {summary?.callsProcessed ?? summary?.totalCalls ?? 0} total calls
+                </div>
               </div>
-              <div className="text-[11px] text-[#71717A] mt-1">
-                Ceiling rounding: MAX(1, CEIL(sec/60))
-              </div>
-            </div>
-
-            {/* Card 4: Calls Processed */}
-            <div className="p-5 rounded-2xl border border-[#E5E7EB] bg-white shadow-xs">
-              <div className="flex items-center justify-between text-xs text-[#71717A]">
-                <span>Calls Processed</span>
-                <History className="w-4 h-4 text-purple-600" />
-              </div>
-              <div className="text-2xl font-bold text-[#121214] mt-2">
-                {summary?.callsProcessed ?? summary?.totalCalls ?? 0}
-              </div>
-              <div className="text-[11px] text-[#71717A] mt-1">
-                {summary?.completedCalls || 0} completed calls
-              </div>
-            </div>
-
-            {/* Card 5: Finalized Billing */}
-            <div className="p-5 rounded-2xl border border-emerald-200 bg-emerald-50/50 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-emerald-800">
-                <span className="font-semibold">Finalized Billing</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="text-2xl font-bold text-emerald-900 mt-2">
-                ₹{(summary?.finalizedBillingInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-emerald-700 mt-1 flex items-center justify-between">
-                <span>{summary?.finalizedCalls || 0} calls finalized</span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-[10px] font-semibold text-emerald-800">Verified Ledger</span>
-              </div>
-            </div>
-
-            {/* Card 6: Pending Transcript Billing */}
-            <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50/50 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-amber-800">
-                <span className="font-semibold">Pending Transcript Billing</span>
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-              </div>
-              <div className="text-2xl font-bold text-amber-900 mt-2">
-                ₹{(summary?.pendingTranscriptBillingInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="text-[11px] text-amber-700 mt-1 flex items-center justify-between">
-                <span>{summary?.pendingTranscriptCalls || 0} call(s) waiting transcript</span>
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-semibold text-amber-800">Pending Reconciliation</span>
+              <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white shadow-xs">
+                <span className="text-[11px] font-medium text-[#71717A]">Settled Invoices</span>
+                <div className="text-lg font-bold text-[#121214] mt-1">
+                  ₹{(summary?.finalizedBillingInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-[10px] text-emerald-600 mt-0.5 font-medium">
+                  Verified Historical Ledger
+                </div>
               </div>
             </div>
           </div>

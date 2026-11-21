@@ -92,10 +92,14 @@ interface UnbilledUsagePreview {
     unbilledUsageInr: number;
     creditLimitInr: number;
     billingCycle: string;
+    supportCategory?: string | null;
+    supportChargeInr?: number;
   };
   unbilledCallsCount: number;
   billableMinutes: number;
   durationSeconds: number;
+  callUsageAmountInr?: number;
+  supportChargesInr?: number;
   subtotalInr: number;
   taxRatePercent: number;
   estimatedTaxInr: number;
@@ -274,9 +278,10 @@ export default function SuperAdminBillingPage() {
       setSubmitting(true);
 
       if (invoiceMode === 'USAGE') {
-        // Auto-generate invoice directly from actual unbilled calls
-        if (!unbilledPreview || unbilledPreview.unbilledCallsCount === 0) {
-          throw new Error('No unbilled call usage found for this organization. Choose "Custom Platform Charge" mode to issue a custom service invoice.');
+        // Auto-generate invoice directly from actual unbilled usage
+        const hasUnbilled = unbilledPreview && (unbilledPreview.unbilledCallsCount > 0 || (unbilledPreview.supportChargesInr || 0) > 0);
+        if (!hasUnbilled) {
+          throw new Error('No unbilled call usage or support charges found for this organization. Choose "Custom Platform Charge" mode to issue a custom service invoice.');
         }
 
         const res = await fetch('/api/super-admin/billing', {
@@ -318,8 +323,8 @@ export default function SuperAdminBillingPage() {
               {
                 description: createForm.description || 'Voice AI Telephony & Platform Usage',
                 amount: subtotal,
-                rate: 3.50,
-                quantity: Math.max(1, Math.round(subtotal / 3.50)),
+                rate: 5.00,
+                quantity: Math.max(1, Math.round(subtotal / 5.00)),
               },
             ],
           }),
@@ -940,7 +945,9 @@ export default function SuperAdminBillingPage() {
                       <tr>
                         <td className="py-2.5 px-3 font-medium text-[#292524]">Voice AI Telephony Usage</td>
                         <td className="py-2.5 px-3 text-right text-[#78716C]">{viewInvoice.billableMinutes} min</td>
-                        <td className="py-2.5 px-3 text-right text-[#78716C]">₹3.50/min</td>
+                        <td className="py-2.5 px-3 text-right text-[#78716C]">
+                          ₹{(viewInvoice.billableMinutes > 0 ? (viewInvoice.subtotalInr / viewInvoice.billableMinutes) : 5.00).toFixed(2)}/min
+                        </td>
                         <td className="py-2.5 px-3 text-right font-semibold text-[#292524]">
                           ₹{viewInvoice.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </td>
@@ -1059,7 +1066,7 @@ export default function SuperAdminBillingPage() {
               {loadingPreview ? (
                 <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] flex items-center justify-center gap-2 text-[#78716C]">
                   <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" />
-                  <span>Checking database for unbilled call records...</span>
+                  <span>Checking database for unbilled call records &amp; support fees...</span>
                 </div>
               ) : unbilledPreview ? (
                 <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] space-y-2">
@@ -1069,9 +1076,15 @@ export default function SuperAdminBillingPage() {
                       Unbilled Call Telephony:
                     </span>
                     <span className="font-bold text-[#FF6A00]">
-                      {unbilledPreview.unbilledCallsCount} unbilled call{unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} ({unbilledPreview.billableMinutes} min)
+                      {unbilledPreview.unbilledCallsCount} unbilled call{unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} ({unbilledPreview.billableMinutes} min @ ₹5.00/min)
                     </span>
                   </div>
+                  {(unbilledPreview.supportChargesInr || 0) > 0 && (
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E7E0D5]/60">
+                      <span className="text-[#57534E]">Support Charge ({unbilledPreview.organization.supportCategory || 'Custom'}):</span>
+                      <span className="font-semibold text-[#292524]">₹{(unbilledPreview.supportChargesInr || 0).toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#E7E0D5] text-[11px] text-[#78716C]">
                     <div>
                       <span>Pre-Tax Subtotal:</span>
@@ -1086,9 +1099,9 @@ export default function SuperAdminBillingPage() {
                       <p className="font-bold text-emerald-700">₹{unbilledPreview.estimatedTotalInr.toFixed(2)}</p>
                     </div>
                   </div>
-                  {unbilledPreview.unbilledCallsCount === 0 && (
+                  {unbilledPreview.unbilledCallsCount === 0 && (unbilledPreview.supportChargesInr || 0) === 0 && (
                     <p className="text-[10px] text-amber-700 font-medium">
-                      Notice: Zero unbilled calls found for this organization. To issue a custom subscription or setup invoice, switch to &quot;Custom Platform Charge&quot;.
+                      Notice: Zero unbilled calls or support fees found for this organization. To issue a custom subscription or setup invoice, switch to &quot;Custom Platform Charge&quot;.
                     </p>
                   )}
                 </div>
@@ -1181,13 +1194,13 @@ export default function SuperAdminBillingPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || (invoiceMode === 'USAGE' && (!unbilledPreview || unbilledPreview.unbilledCallsCount === 0))}
+                  disabled={submitting || (invoiceMode === 'USAGE' && (!unbilledPreview || (unbilledPreview.unbilledCallsCount === 0 && (unbilledPreview.supportChargesInr || 0) === 0)))}
                   className="rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-5 py-2 text-xs font-bold text-white transition-colors shadow-md shadow-[#FF6A00]/20 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting
                     ? 'Processing...'
                     : invoiceMode === 'USAGE'
-                    ? 'Generate from Unbilled Calls'
+                    ? 'Generate from Unbilled Usage'
                     : 'Issue Custom Invoice'}
                 </button>
               </div>

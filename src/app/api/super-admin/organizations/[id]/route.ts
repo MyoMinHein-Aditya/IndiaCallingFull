@@ -19,6 +19,7 @@ export async function PUT(
         industry: body.industry,
         telephonyRatePerMin: body.telephonyRatePerMin !== undefined ? parseFloat(body.telephonyRatePerMin) : undefined,
         creditLimitInr: body.creditLimitInr !== undefined ? parseFloat(body.creditLimitInr) : undefined,
+        supportCategory: body.supportCategory !== undefined ? body.supportCategory : undefined,
       },
       session.userId
     );

@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
       adminPassword,
       telephonyRatePerMin,
       creditLimitInr,
+      supportCategory,
     } = body;
 
     if (!name || !adminEmail || !adminFullName) {
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
       adminFullName,
       telephonyRatePerMin: telephonyRatePerMin ? parseFloat(telephonyRatePerMin) : 5.00,
       creditLimitInr: creditLimitInr ? parseFloat(creditLimitInr) : 25000,
+      supportCategory: supportCategory || undefined,
       actorUserId: session.userId,
     });
 
