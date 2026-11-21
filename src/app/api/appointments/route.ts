@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const session = await requireSession(request);
     const { searchParams } = new URL(request.url);
 
-    const filter = (searchParams.get('filter') || 'all') as 'all' | 'upcoming' | 'past';
+    const filter = (searchParams.get('filter') || 'all') as 'all' | 'upcoming' | 'today' | 'past' | 'calendar';
     const status = searchParams.get('status') || undefined;
     const leadId = searchParams.get('leadId') || undefined;
     const agentId = searchParams.get('agentId') || undefined;
@@ -75,6 +75,10 @@ export async function POST(request: NextRequest) {
       leadId,
       callRecordId,
       agentId,
+      campaignId,
+      salespersonId,
+      appointmentType,
+      location,
       status,
     } = body;
 
@@ -93,6 +97,10 @@ export async function POST(request: NextRequest) {
       leadId,
       callRecordId,
       agentId,
+      campaignId,
+      salespersonId,
+      appointmentType,
+      location,
       status,
     });
 

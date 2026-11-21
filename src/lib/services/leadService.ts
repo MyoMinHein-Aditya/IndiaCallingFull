@@ -60,6 +60,7 @@ export interface ListLeadsFilter {
   organizationId: string;
   status?: string | null;
   qualificationStatus?: string | null;
+  temperature?: string | null;
   campaignId?: string | null;
   agentId?: string | null;
   consentStatus?: string | null;
@@ -500,7 +501,7 @@ export class LeadService {
     const callsRes = await db.query(
       `SELECT cr.id, cr.agent_id, cr.direction, cr.call_type, cr.status,
               cr.duration_seconds, cr.billable_amount_inr, cr.recording_url,
-              cr.summary, cr.qualification_status, cr.sentiment, cr.created_at,
+              cr.transcript_text as transcript, cr.summary, cr.qualification_status, cr.sentiment, cr.created_at,
               a.name as agent_name
        FROM public.call_records cr
        LEFT JOIN public.agents a ON cr.agent_id = a.id
@@ -513,11 +514,20 @@ export class LeadService {
     // Fetch linked appointments
     const appointmentsRes = await db.query(
       `SELECT app.id, app.title, app.description, app.start_time, app.end_time,
-              app.status, app.meeting_link, app.created_at
+              app.status, app.meeting_link, app.appointment_type, app.location,
+              app.salesperson_id, app.salesperson_name, app.salesperson_phone, app.created_at
        FROM public.appointments app
        WHERE app.lead_id = $1 AND app.organization_id = $2
        ORDER BY app.start_time DESC
        LIMIT 20`,
+      [leadId, organizationId]
+    );
+
+    // Fetch salesperson assignments (handoff history)
+    const assignmentsRes = await db.query(
+      `SELECT * FROM public.salesperson_assignments
+       WHERE lead_id = $1 AND organization_id = $2
+       ORDER BY created_at DESC`,
       [leadId, organizationId]
     );
 
@@ -552,6 +562,7 @@ export class LeadService {
         billableAmountInr: parseFloat(c.billable_amount_inr || '0'),
       })),
       appointments: appointmentsRes.rows,
+      assignments: assignmentsRes.rows,
       notesList: notesRes.rows,
       activities: activitiesRes.rows,
     };
@@ -560,11 +571,12 @@ export class LeadService {
   /**
    * List and filter leads with multi-tenant isolation, pagination, search, and qualification filters
    */
-  async listLeads(filter: ListLeadsFilter): Promise<{ leads: any[]; total: number }> {
+  async listLeads(filter: ListLeadsFilter): Promise<{ leads: any[]; total: number; counts?: Record<string, number> }> {
     const {
       organizationId,
       status,
       qualificationStatus,
+      temperature,
       campaignId,
       agentId,
       consentStatus,
@@ -588,6 +600,11 @@ export class LeadService {
     if (qualificationStatus) {
       params.push(qualificationStatus);
       baseQuery += ` AND l.qualification_status = $${params.length}`;
+    }
+
+    if (temperature && temperature.toUpperCase() !== 'ALL') {
+      params.push(temperature.toUpperCase());
+      baseQuery += ` AND (UPPER(l.lead_temperature) = $${params.length} OR UPPER(l.qualification_status) = $${params.length})`;
     }
 
     if (campaignId) {
@@ -619,14 +636,37 @@ export class LeadService {
               l.email, l.status, l.qualification_status, l.consent_status, l.source,
               l.notes, l.custom_message, l.call_attempts, l.last_dispatched_at,
               l.dynamic_variables, l.metadata, l.created_at, l.updated_at,
+              l.assigned_salesperson_id, l.assigned_sales_rep, l.salesperson_phone,
+              l.handoff_status, l.handoff_date, l.handoff_notes,
+              l.lead_temperature, l.ai_analysis, l.score, l.location, l.company,
               c.name as campaign_name ` +
       baseQuery +
       ` ORDER BY l.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
 
     const listRes = await db.query(selectQuery, [...params, limit, offset]);
 
+    // Compute qualification bucket counts for the organization
+    const countsRes = await db.query(
+      `SELECT 
+        COUNT(*)::int as all_count,
+        COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'HOT' OR UPPER(qualification_status) = 'HOT')::int as hot_count,
+        COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'WARM' OR UPPER(qualification_status) = 'WARM')::int as warm_count,
+        COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'COLD' OR UPPER(qualification_status) = 'COLD')::int as cold_count,
+        COUNT(*) FILTER (WHERE UPPER(qualification_status) = 'UNQUALIFIED' OR (lead_temperature IS NULL AND qualification_status IS NULL))::int as unqualified_count
+       FROM public.leads
+       WHERE organization_id = $1`,
+      [organizationId]
+    );
+
     return {
       total,
+      counts: countsRes.rows[0] || {
+        all_count: total,
+        hot_count: 0,
+        warm_count: 0,
+        cold_count: 0,
+        unqualified_count: 0,
+      },
       leads: listRes.rows.map((row) => ({
         ...row,
         maskedPhone: telecomCompliance.maskPhone(row.phone_e164),

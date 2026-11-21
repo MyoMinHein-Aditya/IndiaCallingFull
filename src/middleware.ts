@@ -6,6 +6,13 @@ interface TokenPayload {
   organizationId?: string;
   role?: string;
   isSuperAdmin?: boolean;
+  impersonation?: {
+    isImpersonating?: boolean;
+    superAdminUserId?: string;
+    superAdminEmail?: string;
+    targetOrganizationId?: string;
+    targetOrganizationName?: string;
+  };
   exp?: number;
 }
 
@@ -36,12 +43,20 @@ export function middleware(request: NextRequest) {
   let isValidSession = false;
   let isSuperAdmin = false;
   let isOrgUser = false;
+  let isImpersonating = false;
 
   if (sessionCookie) {
     const payload = parseJwtPayload(sessionCookie);
     if (payload && payload.userId && payload.exp && payload.exp * 1000 > Date.now()) {
       isValidSession = true;
-      if (payload.isSuperAdmin === true || payload.role === 'SUPER_ADMIN') {
+      isImpersonating = payload.impersonation?.isImpersonating === true;
+
+      if (isImpersonating) {
+        // While impersonating an organization, user acts as organization user in /dashboard
+        isOrgUser = true;
+        // Still has super admin privilege so they can return to /super-admin
+        isSuperAdmin = true;
+      } else if (payload.isSuperAdmin === true || payload.role === 'SUPER_ADMIN') {
         isSuperAdmin = true;
       } else if (payload.organizationId) {
         isOrgUser = true;
@@ -70,7 +85,7 @@ export function middleware(request: NextRequest) {
   }
 
   // =========================================================================
-  // 2. Guard /dashboard routes (Organization Users Only)
+  // 2. Guard /dashboard routes (Organization Users + Super Admin Impersonation)
   // =========================================================================
   if (pathname.startsWith('/dashboard')) {
     if (!isValidSession) {
@@ -81,8 +96,8 @@ export function middleware(request: NextRequest) {
       return res;
     }
 
-    // Super Admin accounts cannot enter customer portal as an organization user
-    if (isSuperAdmin) {
+    // Pure Super Admin without active impersonation cannot enter customer portal directly
+    if (isSuperAdmin && !isImpersonating) {
       return NextResponse.redirect(new URL('/super-admin', request.url));
     }
 
@@ -101,7 +116,9 @@ export function middleware(request: NextRequest) {
   // =========================================================================
   if (pathname === '/login' || pathname === '/register') {
     if (isValidSession) {
-      if (isSuperAdmin) {
+      if (isImpersonating) {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      } else if (isSuperAdmin) {
         return NextResponse.redirect(new URL('/super-admin', request.url));
       } else if (isOrgUser) {
         return NextResponse.redirect(new URL('/dashboard', request.url));

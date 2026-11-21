@@ -21,7 +21,8 @@ import {
   Check,
   ShieldAlert,
   Sparkles,
-  ChevronRight
+  ChevronRight,
+  ExternalLink
 } from 'lucide-react';
 import { SupportPromptConfigModal } from '@/components/super-admin/SupportPromptConfigModal';
 
@@ -93,6 +94,26 @@ export default function SuperAdminOrganizationsPage() {
   const [showTerminateModal, setShowTerminateModal] = useState<OrgItem | null>(null);
   const [terminateReason, setTerminateReason] = useState('');
   const [copied, setCopied] = useState(false);
+  const [impersonatingOrgId, setImpersonatingOrgId] = useState<string | null>(null);
+
+  async function handleAccessOrganization(org: OrgItem) {
+    try {
+      setImpersonatingOrgId(org.id);
+      const res = await fetch('/api/super-admin/impersonate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId: org.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || data.error || 'Failed to access organization');
+      }
+      window.location.href = data.redirectUrl || '/dashboard';
+    } catch (err: any) {
+      setNotification({ type: 'error', message: err.message || 'Failed to access organization' });
+      setImpersonatingOrgId(null);
+    }
+  }
 
   async function handleCopyInvite(url: string) {
     try {
@@ -498,6 +519,21 @@ export default function SuperAdminOrganizationsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {/* Direct Organization Access / Controlled Impersonation */}
+                        <button
+                          onClick={() => handleAccessOrganization(org)}
+                          disabled={impersonatingOrgId === org.id}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 px-3 py-1.5 text-xs font-bold text-white transition-all shadow-xs disabled:opacity-50"
+                          title="Access Organization Portal as Super Admin"
+                        >
+                          {impersonatingOrgId === org.id ? (
+                            <RefreshCw className="h-3.5 w-3.5 animate-spin text-orange-400" />
+                          ) : (
+                            <ExternalLink className="h-3.5 w-3.5 text-orange-400" />
+                          )}
+                          <span>Access Org</span>
+                        </button>
+
                         {/* Chargeable Prompt & Agent Support Button */}
                         <button
                           onClick={() => setSupportOrg({ id: org.id, name: org.name })}

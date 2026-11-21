@@ -35,13 +35,19 @@ interface DashboardMetrics {
   noAnswer: number;
   recentCalls: Array<{
     id: string;
-    call_sid: string;
+    call_sid?: string;
     status: string;
     duration_seconds: number;
-    started_at: string | null;
+    started_at?: string | null;
+    call_started_at?: string | null;
     created_at: string;
     agent_name: string;
     project_name: string;
+    contact_name?: string;
+    recipient_phone?: string;
+    has_transcript?: boolean;
+    has_recording?: boolean;
+    has_ai_analysis?: boolean;
   }>;
 }
 
@@ -77,7 +83,14 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchMetrics();
-  }, [dateRange]);
+  }, [dateRange, organization?.id]);
+
+  const maskPhone = (phone?: string) => {
+    if (!phone) return '—';
+    const clean = phone.trim();
+    if (clean.length < 8) return clean;
+    return clean.slice(0, 5) + '••••' + clean.slice(-2);
+  };
 
   const formatDuration = (seconds: number) => {
     if (!seconds || seconds <= 0) return '0s';
@@ -362,9 +375,9 @@ export default function DashboardPage() {
         {(!metrics?.recentCalls || metrics.recentCalls.length === 0) ? (
           <div className="p-8 text-center border border-dashed border-[#E7E0D5] rounded-xl bg-[#F7F5F0]">
             <PhoneCall className="w-8 h-8 text-stone-300 mx-auto mb-2" />
-            <div className="text-xs font-semibold text-[#292524]">No recent calls recorded</div>
+            <div className="text-xs font-semibold text-[#292524]">No records found</div>
             <div className="text-[11px] text-[#78716C] mt-1">
-              Initiate an outbound campaign or run a single test call from the AI Agents studio to see live calls here.
+              No recent call records exist for this organization in the selected period.
             </div>
           </div>
         ) : (
@@ -372,24 +385,37 @@ export default function DashboardPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F7F5F0] border-b border-[#E7E0D5] text-[#78716C] uppercase font-semibold text-[10px] tracking-wider">
                 <tr>
+                  <th className="py-2.5 px-4">Contact / Phone</th>
                   <th className="py-2.5 px-4">Agent Name</th>
-                  <th className="py-2.5 px-4">Project</th>
-                  <th className="py-2.5 px-4">Call Status</th>
+                  <th className="py-2.5 px-4">Campaign / Project</th>
+                  <th className="py-2.5 px-4">Status</th>
                   <th className="py-2.5 px-4">Duration</th>
-                  <th className="py-2.5 px-4">Timestamp</th>
+                  <th className="py-2.5 px-4">Intelligence</th>
+                  <th className="py-2.5 px-4">Started At</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E0D5]">
                 {metrics.recentCalls.map((call) => (
                   <tr key={call.id} className="hover:bg-[#F7F5F0]/50 transition-colors">
-                    <td className="py-3 px-4 font-semibold text-[#292524] flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-lg bg-orange-100 text-[#FF6A00] flex items-center justify-center text-[10px]">
-                        <Bot className="w-3.5 h-3.5" />
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-[#292524] truncate max-w-[150px]">
+                        {call.contact_name || 'Direct Contact'}
                       </div>
-                      <span className="truncate max-w-[160px]">{call.agent_name}</span>
+                      <div className="font-mono text-[10px] text-[#78716C]">
+                        {maskPhone(call.recipient_phone)}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-medium text-[#292524]">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-5 h-5 rounded-md bg-orange-100 text-[#FF6A00] flex items-center justify-center text-[10px]">
+                          <Bot className="w-3 h-3" />
+                        </div>
+                        <span className="truncate max-w-[130px]">{call.agent_name}</span>
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-[#78716C]">
-                      <span className="px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[11px] font-medium text-[#292524]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#F7F5F0] border border-[#E7E0D5] text-[10px] font-medium text-[#292524]">
                         {call.project_name}
                       </span>
                     </td>
@@ -397,13 +423,53 @@ export default function DashboardPage() {
                     <td className="py-3 px-4 font-mono text-[11px] text-[#292524]">
                       {formatDuration(call.duration_seconds)}
                     </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-1.5 text-[10px]">
+                        {call.has_ai_analysis ? (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold" title="AI Analysis Available">
+                            AI
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-400 font-medium" title="No AI Analysis">
+                            AI
+                          </span>
+                        )}
+                        {call.has_transcript ? (
+                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold" title="Transcript Available">
+                            TXT
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-400 font-medium" title="No Transcript">
+                            TXT
+                          </span>
+                        )}
+                        {call.has_recording ? (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold" title="Audio Recording Available">
+                            REC
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-400 font-medium" title="No Recording">
+                            REC
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="py-3 px-4 text-[#78716C] whitespace-nowrap text-[11px]">
-                      {new Date(call.created_at).toLocaleString('en-IN', {
+                      {new Date(call.call_started_at || call.created_at).toLocaleString('en-IN', {
                         day: '2-digit',
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <Link
+                        href={`/dashboard/call-history?callId=${call.id}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF6A00] hover:text-[#E85D00] hover:underline"
+                      >
+                        <span>Details</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </Link>
                     </td>
                   </tr>
                 ))}

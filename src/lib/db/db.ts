@@ -237,6 +237,11 @@ async function ensureSchemaOnce(): Promise<void> {
           ALTER TABLE public.call_records ADD CONSTRAINT call_records_sync_status_check CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'SYNCED'));
         EXCEPTION WHEN OTHERS THEN NULL;
         END $$;`,
+        `DO $$ BEGIN
+          ALTER TABLE public.leads DROP CONSTRAINT IF EXISTS leads_status_check;
+          ALTER TABLE public.leads ADD CONSTRAINT leads_status_check CHECK (status IN ('NEW', 'QUEUED', 'CONTACTED', 'INTERESTED', 'QUALIFIED', 'HANDOFF', 'WON', 'LOST', 'NOT_INTERESTED', 'NEEDS_REVIEW', 'DNC'));
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END $$;`,
         `CREATE TABLE IF NOT EXISTS public.demo_invoices (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           invoice_number VARCHAR(100) NOT NULL UNIQUE,

@@ -15,6 +15,8 @@ import {
   Building2,
   LogOut,
   X,
+  Users2,
+  CalendarCheck,
 } from 'lucide-react';
 import { UserRole } from '@/lib/auth/rbac';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
@@ -67,6 +69,20 @@ export function Sidebar({
       icon: Megaphone,
       activePattern: /^\/dashboard\/campaigns/,
       description: 'Outbound campaigns & call queue',
+    },
+    {
+      name: 'Leads',
+      href: '/dashboard/leads',
+      icon: Users2,
+      activePattern: /^\/dashboard\/leads/,
+      description: 'Qualified leads pipeline and handoff',
+    },
+    {
+      name: 'Appointments',
+      href: '/dashboard/appointments',
+      icon: CalendarCheck,
+      activePattern: /^\/dashboard\/appointments/,
+      description: 'Scheduled visits and general meetings',
     },
     {
       name: 'Knowledge Base',

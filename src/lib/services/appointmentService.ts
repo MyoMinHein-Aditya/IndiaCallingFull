@@ -49,6 +49,10 @@ export interface CreateAppointmentInput {
   leadId?: string | null;
   callRecordId?: string | null;
   agentId?: string | null;
+  campaignId?: string | null;
+  salespersonId?: string | null;
+  appointmentType?: 'GENERAL' | 'SITE_VISIT';
+  location?: string | null;
   status?: AppointmentStatus;
   meetingLink?: string | null;
 }
@@ -204,8 +208,9 @@ export class AppointmentService {
     startTime: Date;
     endTime: Date;
     excludeAppointmentId?: string;
+    salespersonId?: string | null;
   }): Promise<{ available: boolean; reason?: string }> {
-    const { organizationId, startTime, endTime, excludeAppointmentId } = params;
+    const { organizationId, startTime, endTime, excludeAppointmentId, salespersonId } = params;
 
     if (isNaN(startTime.getTime()) || isNaN(endTime.getTime())) {
       return { available: false, reason: 'Invalid start time or end time provided.' };
@@ -316,6 +321,34 @@ export class AppointmentService {
       };
     }
 
+    // Check Overlapping Conflicts for the specific Salesperson
+    if (salespersonId) {
+      let spConflictQuery = `
+        SELECT id, title, start_time, end_time, attendee_name, status, salesperson_name
+        FROM public.appointments
+        WHERE organization_id = $1
+          AND (salesperson_id = $2 OR sales_rep_id = $2)
+          AND status IN ('CONFIRMED', 'REQUESTED', 'RESCHEDULED', 'SCHEDULED')
+          AND start_time < $4
+          AND end_time > $3
+      `;
+      const spParams: any[] = [organizationId, String(salespersonId), startTime.toISOString(), endTime.toISOString()];
+      if (excludeAppointmentId) {
+        spConflictQuery += ` AND id != $5`;
+        spParams.push(excludeAppointmentId);
+      }
+      spConflictQuery += ` LIMIT 1`;
+
+      const spRes = await db.query(spConflictQuery, spParams);
+      if (spRes.rowCount && spRes.rowCount > 0) {
+        const conf = spRes.rows[0];
+        return {
+          available: false,
+          reason: `Salesperson conflict: The assigned salesperson already has an appointment "${conf.title}" scheduled during this time slot.`,
+        };
+      }
+    }
+
     return { available: true };
   }
 
@@ -337,6 +370,10 @@ export class AppointmentService {
       leadId,
       callRecordId,
       agentId,
+      campaignId: rawCampaignId,
+      salespersonId,
+      appointmentType = 'GENERAL',
+      location,
       status = 'CONFIRMED',
       meetingLink,
     } = input;
@@ -349,6 +386,11 @@ export class AppointmentService {
     }
     if (!attendeePhone || !attendeePhone.trim()) {
       throw new Error('Attendee phone number is required.');
+    }
+
+    // Site visit requires location
+    if (appointmentType === 'SITE_VISIT' && (!location || !location.trim())) {
+      throw new Error('Location / Address is mandatory for Site Visit appointments.');
     }
 
     // Normalize phone number
@@ -372,6 +414,32 @@ export class AppointmentService {
       }
     } else {
       endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
+    }
+
+    // Auto-link campaign from lead if not explicitly given
+    let campaignId = rawCampaignId || null;
+    if (leadId && !campaignId) {
+      const leadRow = await db.query(
+        `SELECT campaign_id FROM public.leads WHERE id = $1 AND organization_id = $2`,
+        [leadId, organizationId]
+      );
+      if (leadRow.rowCount && leadRow.rowCount > 0) {
+        campaignId = leadRow.rows[0].campaign_id;
+      }
+    }
+
+    // Auto-populate salesperson name & phone
+    let salespersonName: string | null = null;
+    let salespersonPhone: string | null = null;
+    if (salespersonId) {
+      const spRow = await db.query(
+        `SELECT name, phone_e164 FROM public.salespeople WHERE id::text = $1 AND organization_id = $2`,
+        [String(salespersonId), organizationId]
+      );
+      if (spRow.rowCount && spRow.rowCount > 0) {
+        salespersonName = spRow.rows[0].name;
+        salespersonPhone = spRow.rows[0].phone_e164;
+      }
     }
 
     // Verify entity ownership if leadId, callRecordId, or agentId provided
@@ -419,11 +487,12 @@ export class AppointmentService {
       throw new Error(`Duplicate booking: Attendee ${normalizedPhone} already has an appointment booked for this exact slot.`);
     }
 
-    // Validate slot availability against business hours, holidays, and overlapping conflicts
+    // Validate slot availability against business hours, holidays, overlapping conflicts, and salesperson availability
     const slotCheck = await this.validateSlotAvailability({
       organizationId,
       startTime: startDate,
       endTime: endDate,
+      salespersonId,
     });
 
     if (!slotCheck.available) {
@@ -437,7 +506,6 @@ export class AppointmentService {
     let calendarSyncedAt: string | null = null;
 
     if (calSettings.googleCalendarConnected && calSettings.googleCalendarId) {
-      // If configured, simulate/generate integrated calendar event
       calendarEventId = `gcal_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
       calendarSyncStatus = 'SYNCED';
       calendarSyncedAt = new Date().toISOString();
@@ -450,18 +518,20 @@ export class AppointmentService {
 
     const insertRes = await db.query(
       `INSERT INTO public.appointments (
-         organization_id, lead_id, call_record_id, agent_id,
+         organization_id, lead_id, call_record_id, agent_id, campaign_id,
          title, description, start_time, end_time, timezone,
          duration_minutes, status, meeting_link, calendar_event_id,
          calendar_sync_status, calendar_synced_at,
-         attendee_name, attendee_email, attendee_phone
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         attendee_name, attendee_email, attendee_phone,
+         appointment_type, location, salesperson_id, salesperson_name, salesperson_phone
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
        RETURNING *`,
       [
         organizationId,
         leadId || null,
         callRecordId || null,
         agentId || null,
+        campaignId || null,
         title.trim(),
         description || null,
         startDate.toISOString(),
@@ -476,6 +546,11 @@ export class AppointmentService {
         attendeeName.trim(),
         attendeeEmail ? attendeeEmail.trim().toLowerCase() : null,
         normalizedPhone,
+        appointmentType,
+        location ? location.trim() : null,
+        salespersonId ? String(salespersonId) : null,
+        salespersonName,
+        salespersonPhone,
       ]
     );
 
@@ -936,7 +1011,7 @@ export class AppointmentService {
    */
   async listAppointments(params: {
     organizationId: string;
-    filter?: 'all' | 'upcoming' | 'past';
+    filter?: 'all' | 'upcoming' | 'today' | 'past' | 'calendar';
     status?: string;
     leadId?: string;
     agentId?: string;
@@ -966,6 +1041,8 @@ export class AppointmentService {
 
     if (filter === 'upcoming') {
       whereClause += ` AND a.start_time >= NOW() AND a.status IN ('CONFIRMED', 'REQUESTED', 'RESCHEDULED', 'SCHEDULED')`;
+    } else if (filter === 'today') {
+      whereClause += ` AND DATE(a.start_time AT TIME ZONE 'Asia/Kolkata') = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')`;
     } else if (filter === 'past') {
       whereClause += ` AND (a.end_time < NOW() OR a.status IN ('COMPLETED', 'NO_SHOW', 'CANCELLED'))`;
     }

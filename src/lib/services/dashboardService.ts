@@ -37,14 +37,14 @@ async function queryDashboardMetricsFromDb(
   organizationId: string,
   dateRange: 'today' | '7d' | '30d' | 'all' = '30d'
 ): Promise<DashboardMetrics> {
-  // Determine date filter clause
+  // Determine date filter clause in Asia/Kolkata timezone
   let dateClause = '';
   if (dateRange === 'today') {
-    dateClause = "AND c.created_at >= date_trunc('day', timezone('utc', now()))";
+    dateClause = "AND (c.created_at AT TIME ZONE 'Asia/Kolkata') >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata')";
   } else if (dateRange === '7d') {
-    dateClause = "AND c.created_at >= timezone('utc', now()) - INTERVAL '7 days'";
+    dateClause = "AND c.created_at >= (now() - INTERVAL '7 days')";
   } else if (dateRange === '30d') {
-    dateClause = "AND c.created_at >= timezone('utc', now()) - INTERVAL '30 days'";
+    dateClause = "AND c.created_at >= (now() - INTERVAL '30 days')";
   }
 
   // Execute analytical queries concurrently in parallel
@@ -66,18 +66,24 @@ async function queryDashboardMetricsFromDb(
       `
       SELECT
         COUNT(*)::int AS total_calls,
-        COUNT(CASE WHEN c.status = 'COMPLETED' THEN 1 END)::int AS successful_calls,
-        COUNT(CASE WHEN c.status = 'FAILED' THEN 1 END)::int AS failed_calls,
+        COUNT(CASE WHEN c.status IN ('COMPLETED', 'SUCCESS') THEN 1 END)::int AS successful_calls,
+        COUNT(CASE WHEN c.status IN ('FAILED', 'ERROR') THEN 1 END)::int AS failed_calls,
         COUNT(CASE WHEN c.status = 'CANCELLED' THEN 1 END)::int AS cancelled_calls,
         COUNT(CASE WHEN c.status = 'REJECTED' THEN 1 END)::int AS rejected_calls,
-        COUNT(CASE WHEN c.status = 'NO_ANSWER' THEN 1 END)::int AS no_answer_calls,
-        COUNT(CASE WHEN c.status IN ('INITIATED', 'RINGING') THEN 1 END)::int AS queued_calls,
+        COUNT(CASE WHEN c.status IN ('NO_ANSWER', 'UNANSWERED', 'BUSY', 'CANCELLED', 'REJECTED') THEN 1 END)::int AS no_answer_calls,
+        COUNT(CASE WHEN c.status IN ('INITIATED', 'QUEUED') THEN 1 END)::int AS queued_calls,
         COUNT(CASE WHEN c.status IN ('IN_PROGRESS', 'CONNECTED', 'RINGING') THEN 1 END)::int AS active_calls,
         COUNT(CASE WHEN c.call_type = 'TEST' THEN 1 END)::int AS test_calls,
         COUNT(CASE WHEN c.call_type = 'CAMPAIGN' OR c.call_type = 'OUTBOUND' OR c.call_type IS NULL THEN 1 END)::int AS campaign_calls,
-        COALESCE(SUM(c.duration_seconds), 0)::int AS total_duration,
+        COALESCE(SUM(CASE WHEN c.status IN ('COMPLETED', 'SUCCESS', 'IN_PROGRESS', 'CONNECTED') THEN COALESCE(c.duration_seconds, 0) ELSE 0 END), 0)::int AS total_duration,
         COALESCE(SUM(COALESCE(c.billable_seconds, c.duration_seconds)), 0)::int AS total_billable_duration,
-        COALESCE(SUM(c.billable_amount_inr), 0)::numeric AS estimated_charges,
+        COALESCE(SUM(
+          CASE 
+            WHEN c.billable_amount_inr IS NOT NULL AND c.billable_amount_inr > 0 THEN c.billable_amount_inr
+            WHEN c.status IN ('COMPLETED', 'SUCCESS') AND c.duration_seconds > 0 THEN CEIL(c.duration_seconds / 60.0) * COALESCE(c.rate_per_minute, 5.00)
+            ELSE 0
+          END
+        ), 0)::numeric AS estimated_charges,
         COALESCE(SUM(c.provider_cost), 0)::numeric AS total_provider_cost
       FROM public.call_records c
       WHERE c.organization_id = $1 ${dateClause};
@@ -114,8 +120,8 @@ async function queryDashboardMetricsFromDb(
       SELECT
         COUNT(*)::int AS total_agents,
         COUNT(CASE WHEN is_active = TRUE THEN 1 END)::int AS active_agents,
-        COUNT(CASE WHEN is_subagent = FALSE OR parent_agent_id IS NULL THEN 1 END)::int AS total_main_agents,
-        COUNT(CASE WHEN is_subagent = TRUE AND is_active = TRUE THEN 1 END)::int AS active_sub_agents
+        COUNT(CASE WHEN (is_subagent = FALSE OR is_subagent IS NULL) AND parent_agent_id IS NULL AND is_active = TRUE THEN 1 END)::int AS total_main_agents,
+        COUNT(CASE WHEN is_subagent = TRUE AND parent_agent_id IS NOT NULL AND is_active = TRUE THEN 1 END)::int AS active_sub_agents
       FROM public.agents
       WHERE organization_id = $1;
       `,
@@ -235,13 +241,19 @@ async function queryDashboardMetricsFromDb(
         c.transcript_text,
         c.summary,
         c.extraction_data,
+        COALESCE(c.call_started_at, c.start_time, c.created_at) AS call_started_at,
         c.created_at,
         COALESCE(a.name, 'Default Voice Agent') AS agent_name,
-        COALESCE(p.name, cp.name, 'Direct Outbound') AS project_name
+        COALESCE(cp.name, p.name, 'Direct Outbound') AS project_name,
+        COALESCE(l.full_name, c.extraction_data->>'customer_name', 'Direct Contact') AS contact_name,
+        (c.transcript_text IS NOT NULL AND LENGTH(c.transcript_text) > 0) AS has_transcript,
+        (c.recording_url IS NOT NULL AND LENGTH(c.recording_url) > 0) AS has_recording,
+        (c.summary IS NOT NULL OR c.extraction_data IS NOT NULL) AS has_ai_analysis
       FROM public.call_records c
       LEFT JOIN public.agents a ON a.id = c.agent_id
       LEFT JOIN public.campaigns cp ON cp.id = c.campaign_id
       LEFT JOIN public.projects p ON p.id = c.project_id OR p.id = cp.project_id
+      LEFT JOIN public.leads l ON (l.id = c.lead_id OR (l.phone_e164 = c.recipient_phone AND l.organization_id = c.organization_id))
       WHERE c.organization_id = $1
       ORDER BY c.created_at DESC
       LIMIT 12;

@@ -11,11 +11,24 @@ const SESSION_SECRET =
   process.env.JWT_SECRET ||
   'e7bf6329d47913cf58bb033501a34316fa9c84e1b8b21c43d7890b3aef192b45';
 
+export interface ImpersonationContext {
+  isImpersonating: boolean;
+  superAdminUserId: string;
+  superAdminEmail: string;
+  targetOrganizationId: string;
+  targetOrganizationName: string;
+  targetUserId?: string;
+  targetUserEmail?: string;
+  targetUserFullName?: string;
+  startedAt: string;
+}
+
 export interface SessionTokenPayload {
   userId: string;
   organizationId?: string;
   role: UserRole | 'SUPER_ADMIN';
   isSuperAdmin?: boolean;
+  impersonation?: ImpersonationContext;
   iat?: number;
   exp?: number;
 }
@@ -29,6 +42,7 @@ export interface AuthContext {
     createdAt?: string;
     isActive?: boolean;
     isSuperAdmin?: boolean;
+    impersonation?: ImpersonationContext;
   };
   organization: {
     id: string;
@@ -51,6 +65,7 @@ export interface AuthContext {
     role: UserRole;
     permissions: string[];
     joinedAt?: string;
+    impersonation?: ImpersonationContext;
   };
 }
 
@@ -88,6 +103,120 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
 
   if (!decoded || !decoded.userId) {
     return { success: false, reason: 'INVALID_TOKEN' };
+  }
+
+  // Handle Super Admin Impersonation of an Organization
+  if (decoded.impersonation?.isImpersonating && decoded.organizationId) {
+    try {
+      // 1. Verify super admin caller is an active platform super admin
+      let superRes;
+      try {
+        superRes = await query(
+          `SELECT id, email, full_name, phone, is_active, 
+                  COALESCE(is_super_admin, FALSE) as is_super_admin,
+                  (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin,
+                  created_at
+           FROM public.users WHERE id = $1 LIMIT 1;`,
+          [decoded.impersonation.superAdminUserId || decoded.userId]
+        );
+      } catch {
+        superRes = await query(
+          `SELECT id, email, full_name, phone, is_active, created_at FROM public.users WHERE id = $1 LIMIT 1;`,
+          [decoded.impersonation.superAdminUserId || decoded.userId]
+        );
+      }
+
+      if (superRes.rowCount === 0) {
+        return { success: false, reason: 'NOT_FOUND' };
+      }
+
+      const superRow = superRes.rows[0];
+      const isSuper = Boolean(superRow.is_super_admin) || (Number(superRow.is_platform_admin) > 0);
+      if (!superRow.is_active || (!isSuper && ('is_super_admin' in superRow || 'is_platform_admin' in superRow))) {
+        return { success: false, reason: 'INACTIVE' };
+      }
+
+      // 2. Fetch target organization
+      const orgRes = await query(
+        `SELECT id, name, legal_name, slug, industry, display_name, logo_url,
+                telephony_rate_per_min, balance_inr, reserved_balance_inr, business_profile,
+                is_active, calling_suspended, suspension_reason, created_at
+         FROM public.organizations WHERE id = $1 LIMIT 1;`,
+        [decoded.organizationId]
+      );
+
+      if (orgRes.rowCount === 0) {
+        return { success: false, reason: 'NOT_FOUND' };
+      }
+
+      const orgRow = orgRes.rows[0];
+
+      // 3. Resolve organization user identity
+      let activeUser = superRow;
+      const targetUserId = decoded.impersonation?.targetUserId || (decoded.userId !== superRow.id ? decoded.userId : null);
+      if (targetUserId) {
+        const uRes = await query(
+          `SELECT id, email, full_name, phone, created_at, is_active FROM public.users WHERE id = $1 LIMIT 1;`,
+          [targetUserId]
+        );
+        if (uRes.rows && uRes.rows.length > 0) {
+          activeUser = uRes.rows[0];
+        }
+      } else {
+        const uRes = await query(
+          `SELECT u.id, u.email, u.full_name, u.phone, u.created_at, u.is_active, om.role
+           FROM public.organization_members om
+           JOIN public.users u ON om.user_id = u.id
+           WHERE om.organization_id = $1 AND om.is_active = TRUE
+           ORDER BY CASE WHEN om.role = 'ORGANIZATION_OWNER' THEN 1 WHEN om.role = 'ORGANIZATION_ADMIN' THEN 2 ELSE 3 END ASC
+           LIMIT 1;`,
+          [decoded.organizationId]
+        );
+        if (uRes.rows && uRes.rows.length > 0) {
+          activeUser = uRes.rows[0];
+        }
+      }
+
+      return {
+        success: true,
+        auth: {
+          user: {
+            id: activeUser.id,
+            email: activeUser.email,
+            fullName: activeUser.full_name,
+            phone: activeUser.phone,
+            createdAt: activeUser.created_at ? new Date(activeUser.created_at).toISOString() : undefined,
+            isActive: true,
+            isSuperAdmin: false,
+            impersonation: decoded.impersonation,
+          },
+          organization: {
+            id: orgRow.id,
+            name: orgRow.name,
+            legalName: orgRow.legal_name || orgRow.name,
+            slug: orgRow.slug,
+            industry: orgRow.industry,
+            displayName: orgRow.display_name,
+            logoUrl: orgRow.logo_url || undefined,
+            telephonyRatePerMin: parseFloat(orgRow.telephony_rate_per_min || '3.50'),
+            balanceInr: parseFloat(orgRow.balance_inr || '0'),
+            reservedBalanceInr: parseFloat(orgRow.reserved_balance_inr || '0'),
+            businessProfile: orgRow.business_profile || {},
+            createdAt: orgRow.created_at ? new Date(orgRow.created_at).toISOString() : undefined,
+            isActive: Boolean(orgRow.is_active),
+            callingSuspended: Boolean(orgRow.calling_suspended),
+            suspensionReason: orgRow.suspension_reason || undefined,
+          },
+          membership: {
+            role: 'ORGANIZATION_OWNER' as UserRole,
+            permissions: ['*'],
+            impersonation: decoded.impersonation,
+          },
+        },
+      };
+    } catch (err: any) {
+      return { success: false, reason: 'DB_ERROR', error: err.message };
+    }
   }
 
   // Handle platform Super Admin identity (platform-level owner, not bound to a single tenant organization)
@@ -454,6 +583,7 @@ export async function requireSession(
     organization: auth.organization,
     user: auth.user,
     membership: auth.membership,
+    impersonation: auth.user.impersonation,
   };
 }
 

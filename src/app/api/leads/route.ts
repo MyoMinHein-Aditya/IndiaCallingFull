@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
 
     const status = searchParams.get('status');
     const qualificationStatus = searchParams.get('qualification') || searchParams.get('qualificationStatus');
+    const temperature = searchParams.get('temperature');
     const campaignId = searchParams.get('campaignId');
     const agentId = searchParams.get('agentId');
     const consentStatus = searchParams.get('consentStatus');
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       organizationId: session.organizationId,
       status,
       qualificationStatus,
+      temperature,
       campaignId,
       agentId,
       consentStatus,
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       total: result.total,
+      counts: result.counts,
       leads: result.leads,
     });
   } catch (error: any) {

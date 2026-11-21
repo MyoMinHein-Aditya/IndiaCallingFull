@@ -96,7 +96,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const data = await inFlightAuthPromise;
-      if (data.user?.isSuperAdmin || data.membership?.role === 'SUPER_ADMIN') {
+      const isImpersonating = Boolean(
+        data.user?.impersonation?.isImpersonating || 
+        data.membership?.impersonation?.isImpersonating
+      );
+
+      // Only redirect pure Super Admins away from /dashboard
+      if (!isImpersonating && (data.user?.isSuperAdmin || data.membership?.role === 'SUPER_ADMIN')) {
         router.replace('/super-admin');
         return;
       }
