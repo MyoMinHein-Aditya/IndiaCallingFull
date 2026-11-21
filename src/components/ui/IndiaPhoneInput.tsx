@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 export interface IndiaPhoneInputProps {
   value: string;
@@ -21,13 +21,32 @@ export interface IndiaPhoneInputProps {
  */
 export function extract10Digits(input: string): string {
   if (!input) return '';
-  let digits = input.replace(/\D/g, '');
+  let str = input.trim();
+
+  // If input starts with +91, +, or leading 0, cleanly strip the international prefix
+  while (str.startsWith('+91') || str.startsWith('+') || str.startsWith('0')) {
+    if (str.startsWith('+91')) {
+      str = str.slice(3).trim();
+    } else if (str.startsWith('+')) {
+      str = str.slice(1).trim();
+    } else if (str.startsWith('0')) {
+      str = str.slice(1).trim();
+    }
+  }
+
+  // Extract all digit characters
+  let digits = str.replace(/\D/g, '');
+
+  // Strip leading trunk zeros
   while (digits.startsWith('0')) {
     digits = digits.slice(1);
   }
-  while (digits.startsWith('91') && digits.length > 10) {
+
+  // If user pasted or provided 12 digits starting with 91 (e.g. 919876543210)
+  if (digits.length === 12 && digits.startsWith('91')) {
     digits = digits.slice(2);
   }
+
   return digits.slice(0, 10);
 }
 
@@ -102,13 +121,23 @@ export function IndiaPhoneInput({
           value={current10Digits}
           onChange={handleChange}
           onPaste={handlePaste}
-          maxLength={10}
+          maxLength={14}
           placeholder={placeholder}
           className="flex-1 px-3 py-2 text-xs bg-transparent text-[#121214] placeholder-neutral-400 font-mono tracking-wider focus:outline-none disabled:bg-neutral-100 disabled:cursor-not-allowed"
         />
 
-        {/* Status Indicator */}
-        <div className="pr-3 flex items-center shrink-0">
+        {/* Status Indicator & Clear Button */}
+        <div className="pr-3 flex items-center gap-1.5 shrink-0">
+          {current10Digits.length > 0 && !disabled && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="p-1 rounded-full text-neutral-400 hover:text-neutral-600 hover:bg-neutral-100 transition-colors"
+              aria-label="Clear phone number"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
           {isValid ? (
             <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
