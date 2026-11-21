@@ -4,9 +4,9 @@ import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#F4F5F7] text-neutral-900 flex flex-col justify-between selection:bg-neutral-900 selection:text-white">
+    <div className="min-h-screen bg-transparent text-slate-900 flex flex-col justify-between selection:bg-[#FF6A00]/20 selection:text-slate-900 overflow-x-hidden">
       {/* Navbar */}
-      <header className="border-b border-neutral-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-50">
+      <header className="border-b border-[#EFEAE2]/80 bg-white/70 backdrop-blur-xl sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between w-full">
           <div className="flex items-center gap-3">
             <IndiaCallingLogo size="md" showBadge badgeText="ENTERPRISE" />

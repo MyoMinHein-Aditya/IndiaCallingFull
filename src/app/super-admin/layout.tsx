@@ -17,6 +17,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import { SilkWaveBackground } from '@/components/layout/SilkWaveBackground';
 
 export default function SuperAdminLayout({
   children,
@@ -119,8 +120,9 @@ export default function SuperAdminLayout({
 
   if (loading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#F8FAFC] text-slate-900">
-        <div className="flex flex-col items-center gap-4">
+      <div className="flex h-screen w-full items-center justify-center bg-[#FAF6F0] text-slate-900">
+        <SilkWaveBackground />
+        <div className="flex flex-col items-center gap-4 relative z-10">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
           <p className="text-sm text-slate-500 font-medium tracking-wide">
             Verifying Super Admin Authorization...
@@ -132,8 +134,9 @@ export default function SuperAdminLayout({
 
   if (!authorized) {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center bg-[#F8FAFC] p-6 text-slate-900">
-        <div className="max-w-md w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+      <div className="flex h-screen w-full flex-col items-center justify-center bg-[#FAF6F0] p-6 text-slate-900 relative">
+        <SilkWaveBackground />
+        <div className="max-w-md w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl relative z-10">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 border border-rose-200">
             <AlertTriangle className="h-7 w-7" />
           </div>
@@ -165,9 +168,12 @@ export default function SuperAdminLayout({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col selection:bg-[#FF6A00]/20 selection:text-slate-900">
+    <div className="min-h-screen bg-[#FAF6F0] text-slate-900 flex flex-col selection:bg-[#FF6A00]/20 selection:text-slate-900 relative overflow-x-hidden">
+      {/* Warm Ambient Silk Wave Ribbon Background Matching Theme */}
+      <SilkWaveBackground />
+
       {/* Top Header: Responsive flex layout with Logo, Badges, Status, and Controls */}
-      <header className="h-16 px-4 sm:px-6 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between shrink-0 z-30 w-full">
+      <header className="h-16 px-4 sm:px-6 bg-white/70 backdrop-blur-xl border-b border-[#EFEAE2]/80 flex items-center justify-between shrink-0 z-30 w-full">
         {/* Left: IndiaCallingLogo, SUPER ADMIN badge, PRO badge */}
         <div className="flex items-center gap-3 sm:gap-4 shrink-0 min-w-0">
           <Link href="/super-admin" className="flex items-center shrink-0 transition-transform active:scale-95">

@@ -88,7 +88,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F7] flex flex-col justify-center py-10 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white">
+    <div className="min-h-screen bg-transparent flex flex-col justify-center py-10 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white overflow-x-hidden">
       {/* Brand Logo Header */}
       <div className="sm:mx-auto sm:w-full sm:max-w-xl relative z-10 flex flex-col items-center">
         <Link href="/" className="mb-4 transition-transform duration-200 hover:scale-105">
@@ -98,7 +98,7 @@ export default function RegisterPage() {
 
       {/* Card Container */}
       <div className="mt-2 sm:mx-auto sm:w-full sm:max-w-xl relative z-10 px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-10 border border-neutral-200/90 rounded-3xl shadow-sm">
+        <div className="bg-white/95 backdrop-blur-xl py-8 px-6 sm:px-10 border border-slate-200/90 rounded-3xl shadow-xl">
           {/* Header */}
           <div className="flex flex-col items-center text-center mb-6">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">

@@ -83,8 +83,8 @@ export function Sidebar({
       activePattern: /^\/dashboard\/agents/,
       submenu: [
         { name: 'All Agents', href: '/dashboard/agents', activePattern: /^\/dashboard\/agents$/ },
+        { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
         { name: 'Sub Agents', href: '/dashboard/agents?filter=subagents' },
-        { name: 'Agent Templates', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
         { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
         { name: 'Agent Settings', href: '/dashboard/settings' },
       ],

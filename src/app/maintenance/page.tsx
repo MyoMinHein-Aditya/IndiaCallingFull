@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Wrench, RotateCw, Clock, CheckCircle2 } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 import { useToast } from '@/components/ui/Toast';
+import { SilkWaveBackground } from '@/components/layout/SilkWaveBackground';
 
 export default function MaintenancePage() {
   const { toast } = useToast();
@@ -44,30 +45,9 @@ export default function MaintenancePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col items-center justify-center p-4 selection:bg-[#FF6A00]/20 selection:text-slate-900 relative">
-      {/* Background ambient subtle glowing waves */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <svg
-          className="absolute inset-0 w-full h-full opacity-40"
-          viewBox="0 0 1440 900"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          preserveAspectRatio="none"
-        >
-          <path
-            d="M -100 250 C 300 120, 600 480, 1100 200 C 1300 80, 1500 220, 1600 260"
-            stroke="#FF6A00"
-            strokeWidth="1.5"
-            strokeOpacity="0.2"
-          />
-          <path
-            d="M -50 480 C 400 350, 750 680, 1200 400 C 1400 300, 1550 420, 1650 450"
-            stroke="#F59E0B"
-            strokeWidth="1.2"
-            strokeOpacity="0.15"
-          />
-        </svg>
-      </div>
+    <div className="min-h-screen bg-[#FAF6F0] text-slate-900 flex flex-col items-center justify-center p-4 selection:bg-[#FF6A00]/20 selection:text-slate-900 relative overflow-x-hidden">
+      {/* Background ambient silk waves */}
+      <SilkWaveBackground />
 
       <div className="w-full max-w-lg bg-white border border-slate-200/90 rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-200/50 text-center space-y-6 relative z-10 animate-in fade-in zoom-in-95 duration-200">
         {/* Official IndiaCalling Logo */}

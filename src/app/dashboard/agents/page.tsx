@@ -318,11 +318,15 @@ export default function AgentsPage() {
   };
 
   const filteredAgents = agents.filter((a) => {
+    if (!a) return false;
+    const agentName = a.name || '';
+    const agentObj = a.objective || '';
+    const bolnaId = a.bolna_agent_id || '';
     const matchSearch =
       !searchQuery ||
-      a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (a.objective && a.objective.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (a.bolna_agent_id && a.bolna_agent_id.toLowerCase().includes(searchQuery.toLowerCase()));
+      agentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      agentObj.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bolnaId.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchStatus =
       statusFilter === 'ALL' ||

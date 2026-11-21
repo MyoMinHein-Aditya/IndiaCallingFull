@@ -43,7 +43,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F7] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white">
+    <div className="min-h-screen bg-transparent flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white overflow-x-hidden">
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 flex flex-col items-center">
         <Link href="/" className="mb-4 transition-transform duration-200 hover:scale-105">
           <IndiaCallingLogo size="lg" />
@@ -57,7 +57,7 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 shadow-sm rounded-3xl sm:px-10 border border-neutral-200/90">
+        <div className="bg-white/95 backdrop-blur-xl py-8 px-6 shadow-xl rounded-3xl sm:px-10 border border-slate-200/90">
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
