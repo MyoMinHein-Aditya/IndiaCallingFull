@@ -9,7 +9,6 @@ import { RotateCw, AlertTriangle, IndianRupee, X, Sparkles, Wrench, Clock } from
 import { UserRole } from '@/lib/auth/rbac';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
-import { SilkWaveBackground } from './SilkWaveBackground';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, organization, membership, loading } = useAuth();
@@ -57,7 +56,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    checkMaintenanceStatus(false);
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = (window as any).requestIdleCallback(() => checkMaintenanceStatus(false), { timeout: 3000 });
+      return () => (window as any).cancelIdleCallback(idleId);
+    } else {
+      const timer = setTimeout(() => checkMaintenanceStatus(false), 1000);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
   const handleExitImpersonation = async () => {
@@ -183,9 +188,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] text-slate-900 relative overflow-x-hidden flex flex-col selection:bg-[#FF6A00]/20 selection:text-slate-900">
-      {/* Warm Ambient Silk Wave Ribbon Background Matching Theme */}
-      <SilkWaveBackground />
-
       {/* Super Admin Controlled Impersonation Sticky Banner */}
       {impersonation?.isImpersonating && (
         <div className="bg-[#0F172A] text-white px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-40 border-b border-orange-500/30">

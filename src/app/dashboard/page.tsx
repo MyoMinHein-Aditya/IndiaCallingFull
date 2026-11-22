@@ -48,6 +48,8 @@ interface DashboardMetrics {
   noAnswer: number;
   callVolumeTrends?: Array<{ date: string; calls: number; duration: number }>;
   campaignSummaries?: Array<any>;
+  sourcesCount?: number;
+  campaignsCount?: number;
   recentCalls: Array<{
     id: string;
     call_sid?: string;
@@ -103,29 +105,26 @@ export default function DashboardPage() {
       else setLoading(true);
       setError(null);
 
-      // Fetch metrics, knowledge documents, campaigns, and billing in parallel
-      const [metricsRes, knowledgeRes, campaignsRes, billingRes] = await Promise.allSettled([
+      // Fetch summary and billing in parallel — summary provides cached core metrics, campaigns count, and sources count
+      const [metricsRes, billingRes] = await Promise.allSettled([
         fetch(`/api/dashboard/summary?range=30d&refresh=${refresh}`),
-        fetch('/api/knowledge'),
-        fetch('/api/campaigns'),
         fetch('/api/billing'),
       ]);
 
       if (metricsRes.status === 'fulfilled' && metricsRes.value.ok) {
         const data = await metricsRes.value.json();
         setMetrics(data.metrics);
+
+        if (typeof data.metrics?.sourcesCount === 'number') {
+          setSourcesCount(data.metrics.sourcesCount);
+        }
+        if (typeof data.metrics?.campaignsCount === 'number') {
+          setCampaignsCount(data.metrics.campaignsCount);
+        } else if (data.metrics?.campaignSummaries) {
+          setCampaignsCount(data.metrics.campaignSummaries.length);
+        }
       } else {
         throw new Error('Failed to load core dashboard metrics');
-      }
-
-      if (knowledgeRes.status === 'fulfilled' && knowledgeRes.value.ok) {
-        const kData = await knowledgeRes.value.json();
-        setSourcesCount(kData.documents?.length || 0);
-      }
-
-      if (campaignsRes.status === 'fulfilled' && campaignsRes.value.ok) {
-        const cData = await campaignsRes.value.json();
-        setCampaignsCount(cData.campaigns?.length || 0);
       }
 
       if (billingRes.status === 'fulfilled' && billingRes.value.ok) {
@@ -147,7 +146,10 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    // Only trigger once organization is known to prevent duplicate waterfall fetches
+    if (organization?.id) {
+      fetchDashboardData();
+    }
   }, [organization?.id]);
 
   const userFirstName = useMemo(() => {

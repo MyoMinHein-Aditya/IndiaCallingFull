@@ -31,6 +31,8 @@ export interface DashboardMetrics {
   recentActivity: any[];
   campaignSummaries: any[];
   recentCalls: any[];
+  sourcesCount?: number;
+  campaignsCount?: number;
 }
 
 async function queryDashboardMetricsFromDb(
@@ -60,6 +62,8 @@ async function queryDashboardMetricsFromDb(
     recentActRes,
     campaignRes,
     recentCallsRes,
+    sourcesRes,
+    campaignsCountRes,
   ] = await Promise.all([
     // 1. Call aggregates
     query(
@@ -260,6 +264,26 @@ async function queryDashboardMetricsFromDb(
       `,
       [organizationId]
     ),
+
+    // 12. Knowledge documents count
+    query(
+      `
+      SELECT COUNT(*)::int AS count
+      FROM public.knowledge_documents
+      WHERE organization_id = $1;
+      `,
+      [organizationId]
+    ).catch(() => ({ rows: [{ count: 0 }] } as any)),
+
+    // 13. Total campaigns count
+    query(
+      `
+      SELECT COUNT(*)::int AS count
+      FROM public.campaigns
+      WHERE organization_id = $1;
+      `,
+      [organizationId]
+    ).catch(() => ({ rows: [{ count: 0 }] } as any)),
   ]);
 
   const callStats = callAggRes.rows[0] || {
@@ -324,6 +348,8 @@ async function queryDashboardMetricsFromDb(
     recentActivity: recentActRes.rows,
     campaignSummaries: campaignRes.rows,
     recentCalls: recentCallsRes.rows,
+    sourcesCount: sourcesRes.rows[0]?.count ?? 0,
+    campaignsCount: campaignsCountRes.rows[0]?.count ?? campaignRes.rows.length ?? 0,
   };
 }
 

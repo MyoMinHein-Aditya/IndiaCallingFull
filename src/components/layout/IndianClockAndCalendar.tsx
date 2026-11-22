@@ -3,13 +3,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Clock, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 
+// Pre-instantiated formatters to avoid expensive Intl object allocations on every tick
+const IST_PARTS_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+const IST_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Kolkata',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: true,
+});
+
+const IST_DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+
 function getIstDateParts(date: Date = new Date()): { year: number; month: number; day: number } {
-  const parts = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(date);
+  const parts = IST_PARTS_FORMATTER.formatToParts(date);
 
   let year = date.getUTCFullYear();
   let month = date.getUTCMonth();
@@ -25,32 +43,11 @@ function getIstDateParts(date: Date = new Date()): { year: number; month: number
 }
 
 function formatIstTime(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  }).format(date);
+  return IST_TIME_FORMATTER.format(date);
 }
 
 function formatIstDate(date: Date = new Date()): string {
-  const day = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-  }).format(date);
-
-  const month = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    month: 'short',
-  }).format(date);
-
-  const year = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-  }).format(date);
-
-  return `${day} ${month} ${year}`;
+  return IST_DATE_FORMATTER.format(date);
 }
 
 export function IndianClockAndCalendar() {
@@ -72,11 +69,26 @@ export function IndianClockAndCalendar() {
     setViewMonth(istParts.month);
     setMounted(true);
 
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
+    let intervalId: any = null;
+    const startTicker = () => {
+      intervalId = setInterval(() => {
+        setNow(new Date());
+      }, 1000);
+    };
 
-    return () => clearInterval(timer);
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = (window as any).requestIdleCallback(startTicker, { timeout: 2000 });
+      return () => {
+        (window as any).cancelIdleCallback(idleId);
+        if (intervalId) clearInterval(intervalId);
+      };
+    } else {
+      const timerId = setTimeout(startTicker, 1000);
+      return () => {
+        clearTimeout(timerId);
+        if (intervalId) clearInterval(intervalId);
+      };
+    }
   }, []);
 
   useEffect(() => {

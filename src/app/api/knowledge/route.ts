@@ -17,6 +17,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get('agentId');
     const status = searchParams.get('status');
+    const countOnly = searchParams.get('countOnly') === 'true';
+
+    if (countOnly) {
+      const cRes = await query(
+        `SELECT COUNT(*)::int AS count FROM public.knowledge_documents WHERE organization_id = $1`,
+        [session.organizationId]
+      );
+      const count = cRes.rows[0]?.count ?? 0;
+      return NextResponse.json({
+        success: true,
+        count,
+        total: count,
+        documents: new Array(count),
+      });
+    }
 
     let sql = `
       SELECT 

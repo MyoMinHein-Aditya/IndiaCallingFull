@@ -1,8 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, ReactNode } from 'react';
-import { toast as toastify, ToastContainer, ToastOptions } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import dynamic from 'next/dynamic';
+import { toast as toastify, ToastOptions } from 'react-toastify';
+
+const ToastContainer = dynamic(
+  () => import('./ToastContainerWrapper'),
+  { ssr: false }
+);
 
 export interface ToastContextType {
   toast: {

@@ -53,6 +53,132 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
+// Grouped Navigation Structure: 9 Parent Icons matching existing routes (hoisted for performance)
+const NAV_ITEMS: NavItemConfig[] = [
+  {
+    id: 'dashboard',
+    name: 'Dashboard',
+    subtitle: 'Workspace & Overview',
+    href: '/dashboard',
+    icon: LayoutDashboard,
+    activePattern: /^\/dashboard(\/(?:reports)?)?$/,
+    submenu: [
+      { name: 'Dashboard Overview', href: '/dashboard', activePattern: /^\/dashboard$/ },
+      { name: 'Reports & Analytics', href: '/dashboard/reports', activePattern: /^\/dashboard\/reports$/ },
+      { name: 'Activity Logs', href: '/dashboard/reports?tab=activity', activePattern: /^\/dashboard\/reports\?tab=activity/ },
+    ],
+  },
+  {
+    id: 'agents',
+    name: 'AI Agents',
+    subtitle: 'Voice & Language Engines',
+    href: '/dashboard/agents',
+    icon: Bot,
+    activePattern: /^\/dashboard\/agents/,
+    submenu: [
+      { name: 'All Agents', href: '/dashboard/agents', activePattern: /^\/dashboard\/agents$/ },
+      { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
+      { name: 'Sub-Agents', href: '/dashboard/agents?filter=subagents' },
+      { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
+      { name: 'Agent Configuration', href: '/dashboard/agents' },
+    ],
+  },
+  {
+    id: 'campaigns',
+    name: 'Campaigns',
+    subtitle: 'Outbound Queues & Results',
+    href: '/dashboard/campaigns',
+    icon: Megaphone,
+    activePattern: /^\/dashboard\/campaigns/,
+    submenu: [
+      { name: 'All Campaigns', href: '/dashboard/campaigns', activePattern: /^\/dashboard\/campaigns$/ },
+      { name: 'Queue & Execution', href: '/dashboard/campaigns/queue', activePattern: /^\/dashboard\/campaigns\/queue/ },
+      { name: 'Campaign Results', href: '/dashboard/campaigns?tab=results' },
+    ],
+  },
+  {
+    id: 'knowledge',
+    name: 'Knowledge Base',
+    subtitle: 'Grounding Documents & RAG',
+    href: '/dashboard/knowledge',
+    icon: Database,
+    activePattern: /^\/dashboard\/knowledge/,
+    submenu: [
+      { name: 'Knowledge Documents', href: '/dashboard/knowledge', activePattern: /^\/dashboard\/knowledge$/ },
+      { name: 'Retrieval & RAG Grounding', href: '/dashboard/knowledge#rag' },
+    ],
+  },
+  {
+    id: 'leads',
+    name: 'Leads & CRM',
+    subtitle: 'Pipeline & Qualified Prospects',
+    href: '/dashboard/leads',
+    icon: Users2,
+    activePattern: /^\/dashboard\/leads/,
+    submenu: [
+      { name: 'Leads Pipeline', href: '/dashboard/leads', activePattern: /^\/dashboard\/leads$/ },
+      { name: 'Hot & Qualified Leads', href: '/dashboard/leads?temp=HOT' },
+      { name: 'AI Lead Analysis', href: '/dashboard/leads/analysis', activePattern: /^\/dashboard\/leads\/analysis/ },
+    ],
+  },
+  {
+    id: 'appointments',
+    name: 'Appointments',
+    subtitle: 'Calendar & Bookings',
+    href: '/dashboard/appointments',
+    icon: CalendarCheck,
+    activePattern: /^\/dashboard\/appointments/,
+    submenu: [
+      { name: 'Appointment Calendar', href: '/dashboard/appointments', activePattern: /^\/dashboard\/appointments$/ },
+      { name: 'Scheduled Visits', href: '/dashboard/appointments?status=SCHEDULED' },
+      { name: "Today's Appointments", href: '/dashboard/appointments?status=TODAY' },
+      { name: 'Past Appointments', href: '/dashboard/appointments?status=COMPLETED' },
+    ],
+  },
+  {
+    id: 'calls',
+    name: 'Calling Operations',
+    subtitle: 'Call History, Recordings & Audio',
+    href: '/dashboard/call-history',
+    icon: PhoneCall,
+    activePattern: /^\/dashboard\/(call-history|calls)/,
+    submenu: [
+      { name: 'Call History', href: '/dashboard/call-history', activePattern: /^\/dashboard\/call-history$/ },
+      { name: 'Audio Recordings', href: '/dashboard/calls/recordings', activePattern: /^\/dashboard\/calls\/recordings/ },
+      { name: 'Call Transcripts', href: '/dashboard/calls/transcripts', activePattern: /^\/dashboard\/calls\/transcripts/ },
+    ],
+  },
+  {
+    id: 'billing',
+    name: 'Billing',
+    subtitle: 'Usage, Invoices & Ledger',
+    href: '/dashboard/billing',
+    icon: CreditCard,
+    activePattern: /^\/dashboard\/billing/,
+    submenu: [
+      { name: 'Billing & Usage', href: '/dashboard/billing', activePattern: /^\/dashboard\/billing$/ },
+      { name: 'Tax Invoices', href: '/dashboard/billing/invoices', activePattern: /^\/dashboard\/billing\/invoices/ },
+      { name: 'Call-Wise Ledger', href: '/dashboard/billing/usage', activePattern: /^\/dashboard\/billing\/usage/ },
+    ],
+  },
+  {
+    id: 'settings',
+    name: 'Settings',
+    subtitle: 'Profile, Workspace & Legal',
+    href: '/dashboard/settings',
+    icon: Settings2,
+    activePattern: /^\/dashboard\/(settings|team|terms)/,
+    submenu: [
+      { name: 'Profile', href: '/dashboard/settings?tab=profile' },
+      { name: 'Organization Settings', href: '/dashboard/settings?tab=organization' },
+      { name: 'Team Members & Roles', href: '/dashboard/team', activePattern: /^\/dashboard\/team/ },
+      { name: 'Telecom Compliance', href: '/dashboard/settings/compliance', activePattern: /^\/dashboard\/settings\/compliance/ },
+      { name: 'Integrations', href: '/dashboard/settings/integrations', activePattern: /^\/dashboard\/settings\/integrations/ },
+      { name: 'Terms & Conditions', href: '/dashboard/terms', activePattern: /^\/dashboard\/terms/ },
+    ],
+  },
+];
+
 export function Sidebar({
   user,
   organization,
@@ -64,132 +190,6 @@ export function Sidebar({
   const [mobileExpandedId, setMobileExpandedId] = useState<string | null>(null);
   const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
-
-  // Grouped Navigation Structure: 9 Parent Icons matching existing routes
-  const navItems: NavItemConfig[] = [
-    {
-      id: 'dashboard',
-      name: 'Dashboard',
-      subtitle: 'Workspace & Overview',
-      href: '/dashboard',
-      icon: LayoutDashboard,
-      activePattern: /^\/dashboard(\/(?:reports)?)?$/,
-      submenu: [
-        { name: 'Dashboard Overview', href: '/dashboard', activePattern: /^\/dashboard$/ },
-        { name: 'Reports & Analytics', href: '/dashboard/reports', activePattern: /^\/dashboard\/reports$/ },
-        { name: 'Activity Logs', href: '/dashboard/reports?tab=activity', activePattern: /^\/dashboard\/reports\?tab=activity/ },
-      ],
-    },
-    {
-      id: 'agents',
-      name: 'AI Agents',
-      subtitle: 'Voice & Language Engines',
-      href: '/dashboard/agents',
-      icon: Bot,
-      activePattern: /^\/dashboard\/agents/,
-      submenu: [
-        { name: 'All Agents', href: '/dashboard/agents', activePattern: /^\/dashboard\/agents$/ },
-        { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
-        { name: 'Sub-Agents', href: '/dashboard/agents?filter=subagents' },
-        { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
-        { name: 'Agent Configuration', href: '/dashboard/agents' },
-      ],
-    },
-    {
-      id: 'campaigns',
-      name: 'Campaigns',
-      subtitle: 'Outbound Queues & Results',
-      href: '/dashboard/campaigns',
-      icon: Megaphone,
-      activePattern: /^\/dashboard\/campaigns/,
-      submenu: [
-        { name: 'All Campaigns', href: '/dashboard/campaigns', activePattern: /^\/dashboard\/campaigns$/ },
-        { name: 'Queue & Execution', href: '/dashboard/campaigns/queue', activePattern: /^\/dashboard\/campaigns\/queue/ },
-        { name: 'Campaign Results', href: '/dashboard/campaigns?tab=results' },
-      ],
-    },
-    {
-      id: 'knowledge',
-      name: 'Knowledge Base',
-      subtitle: 'Grounding Documents & RAG',
-      href: '/dashboard/knowledge',
-      icon: Database,
-      activePattern: /^\/dashboard\/knowledge/,
-      submenu: [
-        { name: 'Knowledge Documents', href: '/dashboard/knowledge', activePattern: /^\/dashboard\/knowledge$/ },
-        { name: 'Retrieval & RAG Grounding', href: '/dashboard/knowledge#rag' },
-      ],
-    },
-    {
-      id: 'leads',
-      name: 'Leads & CRM',
-      subtitle: 'Pipeline & Qualified Prospects',
-      href: '/dashboard/leads',
-      icon: Users2,
-      activePattern: /^\/dashboard\/leads/,
-      submenu: [
-        { name: 'Leads Pipeline', href: '/dashboard/leads', activePattern: /^\/dashboard\/leads$/ },
-        { name: 'Hot & Qualified Leads', href: '/dashboard/leads?temp=HOT' },
-        { name: 'AI Lead Analysis', href: '/dashboard/leads/analysis', activePattern: /^\/dashboard\/leads\/analysis/ },
-      ],
-    },
-    {
-      id: 'appointments',
-      name: 'Appointments',
-      subtitle: 'Calendar & Bookings',
-      href: '/dashboard/appointments',
-      icon: CalendarCheck,
-      activePattern: /^\/dashboard\/appointments/,
-      submenu: [
-        { name: 'Appointment Calendar', href: '/dashboard/appointments', activePattern: /^\/dashboard\/appointments$/ },
-        { name: 'Scheduled Visits', href: '/dashboard/appointments?status=SCHEDULED' },
-        { name: "Today's Appointments", href: '/dashboard/appointments?status=TODAY' },
-        { name: 'Past Appointments', href: '/dashboard/appointments?status=COMPLETED' },
-      ],
-    },
-    {
-      id: 'calls',
-      name: 'Calling Operations',
-      subtitle: 'Call History, Recordings & Audio',
-      href: '/dashboard/call-history',
-      icon: PhoneCall,
-      activePattern: /^\/dashboard\/(call-history|calls)/,
-      submenu: [
-        { name: 'Call History', href: '/dashboard/call-history', activePattern: /^\/dashboard\/call-history$/ },
-        { name: 'Audio Recordings', href: '/dashboard/calls/recordings', activePattern: /^\/dashboard\/calls\/recordings/ },
-        { name: 'Call Transcripts', href: '/dashboard/calls/transcripts', activePattern: /^\/dashboard\/calls\/transcripts/ },
-      ],
-    },
-    {
-      id: 'billing',
-      name: 'Billing',
-      subtitle: 'Usage, Invoices & Ledger',
-      href: '/dashboard/billing',
-      icon: CreditCard,
-      activePattern: /^\/dashboard\/billing/,
-      submenu: [
-        { name: 'Billing & Usage', href: '/dashboard/billing', activePattern: /^\/dashboard\/billing$/ },
-        { name: 'Tax Invoices', href: '/dashboard/billing/invoices', activePattern: /^\/dashboard\/billing\/invoices/ },
-        { name: 'Call-Wise Ledger', href: '/dashboard/billing/usage', activePattern: /^\/dashboard\/billing\/usage/ },
-      ],
-    },
-    {
-      id: 'settings',
-      name: 'Settings',
-      subtitle: 'Profile, Workspace & Legal',
-      href: '/dashboard/settings',
-      icon: Settings2,
-      activePattern: /^\/dashboard\/(settings|team|terms)/,
-      submenu: [
-        { name: 'Profile', href: '/dashboard/settings?tab=profile' },
-        { name: 'Organization Settings', href: '/dashboard/settings?tab=organization' },
-        { name: 'Team Members & Roles', href: '/dashboard/team', activePattern: /^\/dashboard\/team/ },
-        { name: 'Telecom Compliance', href: '/dashboard/settings/compliance', activePattern: /^\/dashboard\/settings\/compliance/ },
-        { name: 'Integrations', href: '/dashboard/settings/integrations', activePattern: /^\/dashboard\/settings\/integrations/ },
-        { name: 'Terms & Conditions', href: '/dashboard/terms', activePattern: /^\/dashboard\/terms/ },
-      ],
-    },
-  ];
 
   // Active route matching
   const isNavActive = (item: NavItemConfig) => {
@@ -283,7 +283,7 @@ export function Sidebar({
       <aside className="w-[72px] bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-3xl py-4 px-2.5 flex flex-col items-center justify-between shadow-lg shadow-slate-200/60">
         {/* Navigation Items Stack */}
         <div className="flex flex-col items-center gap-2.5 w-full">
-          {navItems.map((item, index) => {
+          {NAV_ITEMS.map((item, index) => {
             const active = isNavActive(item);
             const isHovered = activeFlyoutId === item.id;
             const Icon = item.icon;
@@ -332,7 +332,7 @@ export function Sidebar({
                   <div
                     className={`absolute left-full ml-3.5 w-64 bg-white border border-slate-200 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150 before:absolute before:-left-3.5 before:top-0 before:w-3.5 before:h-full ${getSubmenuPositionClass(
                       index,
-                      navItems.length
+                      NAV_ITEMS.length
                     )}`}
                     onMouseEnter={handleMouseEnterSubmenu}
                     onMouseLeave={handleMouseLeaveSubmenu}

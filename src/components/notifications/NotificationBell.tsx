@@ -61,9 +61,25 @@ export function NotificationBell() {
   };
 
   useEffect(() => {
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
-    return () => clearInterval(interval);
+    let interval: any = null;
+    const init = () => {
+      fetchUnreadCount();
+      interval = setInterval(fetchUnreadCount, 30000);
+    };
+
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = (window as any).requestIdleCallback(init, { timeout: 3000 });
+      return () => {
+        (window as any).cancelIdleCallback(idleId);
+        if (interval) clearInterval(interval);
+      };
+    } else {
+      const timeout = setTimeout(init, 1500);
+      return () => {
+        clearTimeout(timeout);
+        if (interval) clearInterval(interval);
+      };
+    }
   }, []);
 
   const fetchNotifications = async () => {
