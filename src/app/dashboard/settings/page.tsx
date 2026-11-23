@@ -643,7 +643,7 @@ export default function SettingsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-2xl border border-[#E5E7EB] bg-[#F4F5F7] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#121214]">Bolna Voice AI Engine</span>
+                <span className="text-xs font-bold text-[#121214]">Voice AI Telephony Gateway</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
                   CONNECTED
                 </span>
@@ -821,7 +821,7 @@ export default function SettingsPage() {
                   <li>User accounts, emails &amp; password hashes</li>
                   <li>Organization identity &amp; business profile</li>
                   <li>Workspace roles, memberships &amp; permissions</li>
-                  <li>Bolna &amp; Groq integration credentials &amp; API keys</li>
+                  <li>Voice Gateway &amp; Groq integration credentials &amp; API keys</li>
                   <li>Paid invoices &amp; legally required billing records</li>
                   <li>Credit wallet balance ledger records</li>
                   <li>Database structure, schema &amp; system tables</li>
@@ -879,7 +879,7 @@ export default function SettingsPage() {
 
               <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-200 text-[11px] text-rose-900 space-y-1">
                 <div>• All campaigns, leads, calls, transcripts, and appointments will be removed.</div>
-                <div>• Your user login, password, organization settings, and Bolna credentials will remain safe.</div>
+                <div>• Your user login, password, organization settings, and voice gateway credentials will remain safe.</div>
               </div>
 
               <div>

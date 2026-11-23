@@ -139,7 +139,7 @@ export function SinglePromptBuilder({
               </span>
             </div>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Describe your AI calling agent in natural Hindi, English, or Hinglish. We extract personality, flow, extractions, and Bolna synchronization automatically.
+              Describe your AI calling agent in natural Hindi, English, or Hinglish. We extract personality, flow, extractions, and Voice Gateway synchronization automatically.
             </p>
           </div>
         </div>
@@ -337,7 +337,7 @@ export function SinglePromptBuilder({
                 }`}
               >
                 <Cloud className="w-3.5 h-3.5" />
-                Bolna Parity Plan
+                Voice Engine Sync Plan
               </button>
             </div>
 
@@ -527,7 +527,7 @@ export function SinglePromptBuilder({
                   <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-2">
                     <div className="flex items-center gap-2 text-blue-800 font-semibold text-xs uppercase tracking-wide">
                       <Cloud className="w-4 h-4 text-blue-600" />
-                      Bolna Cloud Voice AI Synchronization Plan
+                      Voice AI Gateway Synchronization Plan
                     </div>
                     <p className="text-xs text-neutral-700 leading-relaxed">
                       {generatedConfig.bolnaSyncPlan.syncSummary}
@@ -538,7 +538,7 @@ export function SinglePromptBuilder({
                     <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
                       <span className="text-xs font-bold text-emerald-800 uppercase flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#00B853]" />
-                        Settings Synchronized with Bolna
+                        Settings Synchronized with Voice Engine
                       </span>
                       <ul className="text-xs text-neutral-700 space-y-1">
                         <li>• Agent Name & Mode</li>

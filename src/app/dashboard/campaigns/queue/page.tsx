@@ -68,7 +68,7 @@ export default function CallQueuePage() {
             Live Telephony Calling Queue
           </h1>
           <p className="text-sm text-neutral-500 mt-1">
-            Real-time monitoring of active Bolna call executions, telephony channels, and scheduled queue items.
+            Real-time monitoring of active call executions, telephony channels, and scheduled queue items.
           </p>
         </div>
 

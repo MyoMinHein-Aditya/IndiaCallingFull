@@ -49,7 +49,7 @@ export default function RolesPage() {
       permissions: [
         { code: 'agent:view', label: 'View AI Voice Agents' },
         { code: 'agent:create', label: 'Create New Voice Agents' },
-        { code: 'agent:edit', label: 'Edit & Sync to Bolna Cloud' },
+        { code: 'agent:edit', label: 'Edit & Sync to Voice Cloud' },
         { code: 'agent:delete', label: 'Delete Agents' },
         { code: 'agent:test', label: 'Dispatch Outbound Test Calls' },
       ],
@@ -84,7 +84,7 @@ export default function RolesPage() {
     {
       category: 'Billing & Wallet',
       permissions: [
-        { code: 'billing:view', label: 'View Balance & ₹3.50 Ledger' },
+        { code: 'billing:view', label: 'View Balance & Telephony Ledger' },
         { code: 'billing:manage', label: 'Top Up Credit Wallet' },
       ],
     },

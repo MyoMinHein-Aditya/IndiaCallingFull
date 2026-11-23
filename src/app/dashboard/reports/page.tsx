@@ -103,7 +103,7 @@ export default function ReportsPage() {
                 {summary.billableMinutes || 0} min
               </div>
               <div className="text-[11px] text-neutral-400 mt-1">
-                At statutory ₹3.50/min rate
+                At standard ₹5.00/min rate
               </div>
             </div>
 
@@ -130,7 +130,7 @@ export default function ReportsPage() {
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-[#E5E7EB]/60">
                   <span className="text-neutral-500">Telephony Cost Per Minute</span>
-                  <span className="text-neutral-900 font-mono font-semibold">₹3.50 INR</span>
+                  <span className="text-neutral-900 font-mono font-semibold">₹5.00 INR</span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-[#E5E7EB]/60">
                   <span className="text-neutral-500">AI Speech-to-Text Accuracy</span>

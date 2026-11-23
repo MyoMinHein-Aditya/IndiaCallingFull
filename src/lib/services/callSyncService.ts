@@ -15,6 +15,7 @@ import { bolnaService } from './bolnaService';
 import { extractionService } from './extractionService';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { billingService } from '../billing/billingService';
+import { leadScoringService } from './leadScoringService';
 
 export interface SyncExecutionResult {
   success: boolean;
@@ -507,8 +508,12 @@ export class CallSyncService {
 
         if (leadLookup.rowCount && leadLookup.rowCount > 0) {
           leadId = leadLookup.rows[0].id;
-        } else if (extractedName && extractedName !== 'Prospect') {
-          // Create new lead without duplicates
+        } else {
+          // Create new lead without duplicates - ensure prospect always has a friendly identifier
+          const prospectName = (extractedName && extractedName !== 'Prospect')
+            ? extractedName
+            : (call.recipient_name || `Prospect (${extractedPhone.slice(-4)})`);
+
           const newLead = await client.query(
             `INSERT INTO public.leads (
                organization_id, full_name, phone_e164, status, metadata
@@ -516,7 +521,7 @@ export class CallSyncService {
              RETURNING id`,
             [
               call.organization_id,
-              extractedName,
+              prospectName,
               extractedPhone,
               qualificationStatus === 'HOT' ? 'QUALIFIED' : 'CONTACTED',
               JSON.stringify({
@@ -537,32 +542,63 @@ export class CallSyncService {
         }
       }
 
-      // Update lead status and last call metadata
+      // Update lead status, dynamic score, and last call metadata
       if (leadId) {
         let newLeadStatus = 'CONTACTED';
         if (qualificationStatus === 'HOT') newLeadStatus = 'QUALIFIED';
         else if (qualificationStatus === 'WARM') newLeadStatus = 'INTERESTED';
         else if (qualificationStatus === 'NOT_INTERESTED') newLeadStatus = 'NOT_INTERESTED';
 
+        let evaluatedScore = qualificationStatus === 'HOT' ? 85 : qualificationStatus === 'WARM' ? 50 : 20;
+        let scoreBreakdown: any[] = [];
+        let scoreReasoning = '';
+
+        try {
+          const scoringConfig = await leadScoringService.getConfig(call.organization_id);
+          const evalResult = leadScoringService.evaluateScore({
+            config: scoringConfig,
+            transcript: transcriptText || '',
+            bolnaExtraction: extractionData,
+            sentiment: sentiment || extractionData.sentiment,
+            durationSeconds,
+            summary,
+          });
+          evaluatedScore = evalResult.score;
+          scoreBreakdown = evalResult.matchedCriteria;
+          scoreReasoning = evalResult.reasoning;
+        } catch (scoreErr) {
+          // Graceful fallback to default heuristic
+        }
+
         await client.query(
           `UPDATE public.leads
            SET status = $1,
+               score = COALESCE($2, score, 0),
+               lead_temperature = COALESCE($3, lead_temperature),
                metadata = jsonb_set(
-                 COALESCE(metadata, '{}'::jsonb),
-                 '{lastCall}',
-                 $2::jsonb
+                 jsonb_set(
+                   COALESCE(metadata, '{}'::jsonb),
+                   '{lastCall}',
+                   $4::jsonb
+                 ),
+                 '{score_breakdown}',
+                 $5::jsonb
                ),
                updated_at = NOW()
-           WHERE id = $3`,
+           WHERE id = $6`,
           [
             newLeadStatus,
+            evaluatedScore,
+            qualificationStatus || (evaluatedScore >= 70 ? 'HOT' : evaluatedScore >= 40 ? 'WARM' : 'COLD'),
             JSON.stringify({
               callId: call.id,
               executionId,
               qualification: qualificationStatus,
               durationSeconds,
               summary,
+              scoreReasoning,
             }),
+            JSON.stringify(scoreBreakdown),
             leadId,
           ]
         );
@@ -675,15 +711,14 @@ export class CallSyncService {
       }
     }
 
-    // 16. Downstream AI Lead Generation (Module 2) - Non-blocking
+    // 16. Downstream AI Lead Generation (Module 2) - Durable Execution
     if (transcriptText) {
-      import('./aiLeadAnalysisService')
-        .then(({ aiLeadAnalysisService }) => {
-          aiLeadAnalysisService.analyzeCallTranscript(call.id).catch((err) => {
-            console.warn('[CallSyncService] Downstream AI Lead Analysis notice:', err.message);
-          });
-        })
-        .catch(() => {});
+      try {
+        const { aiLeadAnalysisService } = await import('./aiLeadAnalysisService');
+        await aiLeadAnalysisService.analyzeCallTranscript(call.id);
+      } catch (analysisErr: any) {
+        console.warn('[CallSyncService] Downstream AI Lead Analysis warning:', analysisErr?.message);
+      }
     }
 
     // 17. Strict Sequential Campaign Queue Continuation (One Call at a Time)

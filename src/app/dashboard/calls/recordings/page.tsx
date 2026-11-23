@@ -56,7 +56,7 @@ export default function RecordingsPage() {
             Audio Call Recordings
           </h1>
           <p className="text-sm text-neutral-500 mt-1">
-            Listen to recorded Bolna audio streams, verify voice tone, and review customer interactions.
+            Listen to recorded voice audio streams, verify voice tone, and review customer interactions.
           </p>
         </div>
 
@@ -87,7 +87,7 @@ export default function RecordingsPage() {
           <Volume2 className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
           <h3 className="text-base font-medium text-neutral-700">No recordings available</h3>
           <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
-            Audio URLs captured from completed Bolna phone calls will appear here.
+            Audio URLs captured from completed voice phone calls will appear here.
           </p>
         </div>
       ) : (

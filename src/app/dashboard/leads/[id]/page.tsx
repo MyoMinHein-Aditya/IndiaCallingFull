@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
+import { DetailSkeleton } from '@/components/ui/Skeleton';
 
 interface SalespersonOption {
   id: string;
@@ -206,9 +207,8 @@ export default function LeadDetailPage() {
 
   if (loading) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3">
-        <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs font-semibold text-[#71717A]">Loading lead profile & intelligence...</p>
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <DetailSkeleton />
       </div>
     );
   }
@@ -608,37 +608,53 @@ export default function LeadDetailPage() {
               Evaluation against scoring ruleset
             </p>
 
-            {/* Rules Breakdown List matching Screenshot 2 */}
+            {/* Dynamic Rules Breakdown List */}
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#121214]">Budget confirmed</span>
-                <span className="font-bold text-[#FF6A00]">+30</span>
-              </div>
+              {(() => {
+                const breakdown = Array.isArray(lead.metadata?.score_breakdown)
+                  ? lead.metadata.score_breakdown
+                  : [
+                      { name: 'Budget confirmed', points: 30, matched: Boolean(signals.budget_confirmed), isNegative: false },
+                      { name: 'Decision maker', points: 25, matched: Boolean(signals.decision_maker), isNegative: false },
+                      { name: 'Callback requested', points: 20, matched: Boolean(signals.callback_requested), isNegative: false },
+                      { name: 'Positive sentiment', points: 15, matched: Boolean(signals.positive_sentiment), isNegative: false },
+                      { name: 'Call duration > 120s', points: 10, matched: Boolean(signals.duration_gt_120s), isNegative: false },
+                      { name: 'Negative sentiment', points: -10, matched: Boolean(signals.negative_sentiment), isNegative: true },
+                    ];
 
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#121214]">Decision maker</span>
-                <span className="font-bold text-[#FF6A00]">+25</span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#121214]">Callback requested</span>
-                <span className="font-bold text-[#FF6A00]">+20</span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#121214]">Positive sentiment</span>
-                <span className="font-bold text-[#FF6A00]">+15</span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs">
-                <span className="font-semibold text-[#121214]">Call duration &gt; 120s</span>
-                <span className="font-bold text-[#FF6A00]">+10</span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs">
-                <span className="font-semibold text-neutral-500">Negative sentiment</span>
-                <span className="font-bold text-neutral-400">0</span>
-              </div>
+                return breakdown.map((item: any, idx: number) => {
+                  const isMatched = item.matched !== undefined ? item.matched : (item.points !== 0);
+                  const isNeg = Boolean(item.isNegative || item.points < 0);
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition-colors ${
+                        isMatched
+                          ? isNeg
+                            ? 'bg-rose-50 border-rose-200 text-rose-900'
+                            : 'bg-[#FFF8F2] border-[#FFE0CC] text-[#121214]'
+                          : 'bg-neutral-50 border-neutral-200 text-neutral-400'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className={`w-1.5 h-1.5 rounded-full ${isMatched ? (isNeg ? 'bg-rose-500' : 'bg-[#FF6A00]') : 'bg-neutral-300'}`} />
+                        <span className={`font-semibold ${isMatched ? (isNeg ? 'text-rose-900' : 'text-[#121214]') : 'text-neutral-500'}`}>
+                          {item.name || item.criterion_name}
+                        </span>
+                      </div>
+                      <span className={`font-bold ${
+                        isMatched
+                          ? isNeg
+                            ? 'text-rose-600 font-extrabold'
+                            : 'text-[#FF6A00]'
+                          : 'text-neutral-400'
+                      }`}>
+                        {isMatched ? (item.points > 0 ? `+${item.points}` : `${item.points}`) : '0'}
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
             </div>
 
             <div className="mt-4 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs">

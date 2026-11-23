@@ -593,7 +593,7 @@ export default function IntegrationsPage() {
                 <Bot className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-neutral-900 text-base">Bolna Voice AI Telephony Engine</h3>
+                <h3 className="font-semibold text-neutral-900 text-base">Voice AI Telephony Engine</h3>
                 <p className="text-xs text-neutral-500">Outbound voice carrier & speech intelligence provider</p>
               </div>
             </div>
@@ -606,7 +606,7 @@ export default function IntegrationsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-[#E5E7EB]">
             <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between">
               <div>
-                <div className="text-neutral-400 text-[10px] uppercase font-semibold">Active Bolna API Key</div>
+                <div className="text-neutral-400 text-[10px] uppercase font-semibold">Active Telephony Gateway API Key</div>
                 <div className="font-mono text-neutral-800 mt-1">{maskedKey}</div>
               </div>
               <button
@@ -632,7 +632,7 @@ export default function IntegrationsPage() {
             <form onSubmit={handleSaveApiKey} className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
               <div className="text-xs font-semibold text-neutral-900 flex items-center gap-2">
                 <Key className="w-3.5 h-3.5 text-[#FF6A00]" />
-                Enter New Bolna API Key
+                Enter New Gateway API Key
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -684,9 +684,9 @@ export default function IntegrationsPage() {
                 <Webhook className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-neutral-900 text-base">Inbound Bolna Receiver Endpoint</h3>
+                <h3 className="font-semibold text-neutral-900 text-base">Inbound Telephony Webhook Endpoint</h3>
                 <p className="text-xs text-neutral-500">
-                  Receives call completion executions, audio recordings, and computes ₹3.50/min telephony billing
+                  Receives call completion executions, audio recordings, and computes standard ₹5.00/min telephony billing
                 </p>
               </div>
             </div>

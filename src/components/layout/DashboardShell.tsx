@@ -255,16 +255,18 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Container: Floating Sidebar on Left, Dynamic Content on Right */}
+      {/* Main Container: Fixed Sidebar on Left, Dynamic Content on Right */}
       <div className="flex-1 flex min-w-0 px-4 sm:px-6 pb-6 gap-5 relative z-10">
-        {/* Desktop Floating Pill Sidebar - z-50 ensures floating submenu overlays page content */}
-        <div className="hidden md:flex flex-col shrink-0 sticky top-20 self-start z-50">
-          <Sidebar
-            user={user}
-            organization={organization}
-            role={role}
-            permissions={permissions}
-          />
+        {/* Desktop Floating Pill Sidebar - Viewport Vertically Centered (Fixed) */}
+        <div className="hidden md:flex shrink-0 w-[72px]">
+          <div className="fixed top-1/2 -translate-y-1/2 left-4 sm:left-6 z-50">
+            <Sidebar
+              user={user}
+              organization={organization}
+              role={role}
+              permissions={permissions}
+            />
+          </div>
         </div>
 
         {/* Mobile Drawer Overlay */}

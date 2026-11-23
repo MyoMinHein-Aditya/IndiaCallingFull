@@ -186,6 +186,18 @@ async function ensureSchemaOnce(): Promise<void> {
         `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS deletion_reason TEXT;`,
         `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS calling_suspended BOOLEAN DEFAULT FALSE;`,
         `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS suspension_reason TEXT;`,
+        `CREATE TABLE IF NOT EXISTS public.organization_lead_scoring_configs (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          criteria JSONB NOT NULL DEFAULT '[]'::jsonb,
+          hot_threshold INT NOT NULL DEFAULT 70,
+          warm_threshold INT NOT NULL DEFAULT 40,
+          cold_threshold INT NOT NULL DEFAULT 10,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          UNIQUE(organization_id)
+        );`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS score INT DEFAULT 0;`,
       ];
 
       for (const stmt of coreGuaranteedDdl) {

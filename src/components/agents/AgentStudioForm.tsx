@@ -538,7 +538,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       setHasUnsavedChanges(false);
       setSaveSuccess(
         shouldSync
-          ? 'Agent successfully saved and synchronized with Bolna Voice Cloud!'
+          ? 'Agent successfully saved and synchronized with Voice AI Cloud!'
           : 'Agent configuration draft saved successfully.'
       );
       toast.success(shouldSync ? 'Agent Saved & Synchronized!' : 'Agent Draft Saved!');
@@ -643,7 +643,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             </div>
 
             <div className="flex items-center gap-2 text-[11px] text-[#71717A] mt-0.5 px-1">
-              <span>Bolna ID: {initialData?.bolna_agent_id || 'Sync Pending'}</span>
+              <span>Gateway ID: {initialData?.bolna_agent_id || 'Sync Pending'}</span>
               <span>•</span>
               <span
                 className={`font-semibold ${
@@ -814,7 +814,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     Field 1 — Welcome / Opening Greeting (Spoken upon Call Connect)
                   </label>
                   <p className="text-[11px] text-[#71717A] mt-0.5">
-                    The very first message spoken when the call connects. Passed directly to Bolna&apos;s welcome engine without merging into the system prompt.
+                    The very first message spoken when the call connects. Passed directly to the voice welcome engine without merging into the system prompt.
                   </p>
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -1419,7 +1419,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   onChange={(e) => setTelephonyProvider(e.target.value)}
                   className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 >
-                  <option value="bolna_sip">Bolna Enterprise SIP Trunking (India Domestic)</option>
+                  <option value="bolna_sip">Enterprise SIP Trunking (India Domestic)</option>
                   <option value="twilio_in">Twilio India Regional Trunk</option>
                   <option value="tatatele">Tata Teleservices Direct DLT</option>
                 </select>
@@ -1673,7 +1673,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         transferSyncStatus === 'SYNCED' ? (
                           <>
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Bolna Tool Synced
+                            Transfer Tool Synced
                           </>
                         ) : transferSyncStatus === 'FAILED' ? (
                           <>
@@ -1692,7 +1692,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     </span>
                   </div>
                   <p className="text-[11px] text-[#71717A] mt-0.5">
-                    Configures Bolna&apos;s real-time function tool to seamlessly transfer the live call to a human representative or SIP trunk.
+                    Configures the voice engine&apos;s real-time function tool to seamlessly transfer the live call to a human representative or SIP trunk.
                   </p>
                 </div>
                 <input

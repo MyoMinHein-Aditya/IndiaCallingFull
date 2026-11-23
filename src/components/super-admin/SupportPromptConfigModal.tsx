@@ -325,7 +325,7 @@ export function SupportPromptConfigModal({
                       <span>{ag.name}</span>
                       {ag.bolnaAgentId && (
                         <span className="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.2 rounded">
-                          Bolna Synced
+                          Cloud Synced
                         </span>
                       )}
                     </button>

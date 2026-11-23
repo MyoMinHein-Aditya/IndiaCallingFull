@@ -222,14 +222,16 @@ export default function SuperAdminLayout({
 
       {/* Main Container: Compact Sidebar on Left, Content Canvas on Right */}
       <div className="flex-1 flex min-w-0 relative z-10 px-4 sm:px-6 py-5 gap-5">
-        {/* Desktop Compact Icon Sidebar with Hover Floating Submenu (z-50) */}
-        <div className="hidden md:flex flex-col shrink-0 sticky top-20 self-start z-50">
-          <SuperAdminCompactSidebar
-            pathname={pathname}
-            navItems={navItems}
-            user={user}
-            onLogout={handleLogout}
-          />
+        {/* Desktop Compact Icon Sidebar Fixed Vertically Centered (z-50) */}
+        <div className="hidden md:flex shrink-0 w-14">
+          <div className="fixed top-1/2 -translate-y-1/2 left-4 sm:left-6 z-50">
+            <SuperAdminCompactSidebar
+              pathname={pathname}
+              navItems={navItems}
+              user={user}
+              onLogout={handleLogout}
+            />
+          </div>
         </div>
 
         {/* Dynamic Super Admin Page Content */}

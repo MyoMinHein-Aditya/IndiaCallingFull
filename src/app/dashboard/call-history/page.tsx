@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 import {
   PhoneCall,
   RotateCw,
@@ -343,7 +344,7 @@ export default function CallHistoryPage() {
       const res = await fetch(`/api/calls/${callId}/sync`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to synchronize with Bolna');
+        throw new Error(data.error || 'Failed to synchronize with voice gateway');
       }
 
       toast.success('Call synchronized successfully with provider');
@@ -859,10 +860,8 @@ export default function CallHistoryPage() {
       {/* Calls Table Card */}
       <div className="bg-white rounded-xl border border-[#E5E7EB] shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-center">
-            <RotateCw className="w-8 h-8 text-[#084835] animate-spin mb-3" />
-            <p className="text-sm font-medium text-[#121214]">Loading call records...</p>
-            <p className="text-xs text-[#71717A]">Querying database with tenant isolation</p>
+          <div className="p-4">
+            <TableSkeleton rows={8} cols={7} />
           </div>
         ) : calls.length === 0 ? (
           <div className="py-16 text-center px-4">
@@ -1411,7 +1410,7 @@ export default function CallHistoryPage() {
                             Call completed — provider data processing pending
                           </h4>
                           <p className="text-[11px] text-amber-700 max-w-sm mx-auto">
-                            Bolna voice gateway is compiling the transcript audio chunks. Click Sync below to re-check.
+                            Voice AI gateway is compiling the transcript audio chunks. Click Sync below to re-check.
                           </p>
                           <button
                             onClick={() => handleSyncCall(selectedCall.id)}

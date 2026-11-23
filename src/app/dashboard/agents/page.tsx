@@ -37,6 +37,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
+import { CardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface SubAgent {
   id: string;
@@ -228,7 +229,7 @@ export default function AgentsPage() {
   const handleDeleteAgent = async (agentId: string, agentName: string) => {
     const ok = await confirm({
       title: 'Delete AI Voice Agent',
-      message: `Are you sure you want to delete agent "${agentName}"? This action permanently removes local configuration and unlinks the Bolna voice runner.`,
+      message: `Are you sure you want to delete agent "${agentName}"? This action permanently removes local configuration and unlinks the voice runner.`,
       confirmText: 'Delete Agent',
       variant: 'danger',
     });
@@ -253,9 +254,9 @@ export default function AgentsPage() {
       const res = await fetch(`/api/agents/${agent.id}/sync`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to sync agent with Bolna');
+        throw new Error(data.error || 'Failed to sync agent with voice cloud');
       }
-      toast.success(data.message || 'Agent synchronized successfully with Bolna Voice AI!');
+      toast.success(data.message || 'Agent synchronized successfully with Voice AI Cloud!');
       setAgents((prev) =>
         prev.map((a) =>
           a.id === agent.id
@@ -313,7 +314,7 @@ export default function AgentsPage() {
   const copyBolnaId = (id: string) => {
     navigator.clipboard.writeText(id);
     setCopiedId(id);
-    toast.success('Bolna Agent ID copied to clipboard');
+    toast.success('Gateway Agent ID copied to clipboard');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -412,7 +413,7 @@ export default function AgentsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <input
           type="text"
-          placeholder="Search Main Agents by name, voice, or Bolna ID..."
+          placeholder="Search Main Agents by name, voice, or Gateway ID..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full sm:max-w-md px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
@@ -469,10 +470,15 @@ export default function AgentsPage() {
 
       {/* AGENTS LIST */}
       {loading ? (
-        <div className="p-16 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-xs text-[#71717A]">Loading Main Voice Agents...</p>
-        </div>
+        viewMode === 'table' ? (
+          <TableSkeleton rows={5} cols={5} />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <CardSkeleton key={i} />
+            ))}
+          </div>
+        )
       ) : filteredAgents.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-3 shadow-xs">
           <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF6A00] mx-auto flex items-center justify-center">
@@ -568,12 +574,12 @@ export default function AgentsPage() {
                   {agent.bolna_agent_id && (
                     <div className="mt-3 flex items-center justify-between px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] text-[11px] text-[#71717A]">
                       <span className="font-mono text-[10px] truncate max-w-[200px]">
-                        Bolna ID: {agent.bolna_agent_id}
+                        Gateway ID: {agent.bolna_agent_id}
                       </span>
                       <button
                         onClick={() => copyBolnaId(agent.bolna_agent_id!)}
                         className="text-neutral-400 hover:text-[#121214] transition-colors p-1"
-                        title="Copy Bolna ID"
+                        title="Copy Gateway ID"
                       >
                         {copiedId === agent.bolna_agent_id ? (
                           <Check className="w-3 h-3 text-emerald-600" />
@@ -634,10 +640,10 @@ export default function AgentsPage() {
                         onClick={() => handleSyncAgent(agent)}
                         disabled={syncingAgentId === agent.id}
                         className="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800 flex items-center gap-1 shadow-xs transition-colors"
-                        title="Sync agent to Bolna Voice AI Cloud"
+                        title="Sync agent to Voice AI Cloud"
                       >
                         <RotateCw className={`w-3 h-3 text-amber-600 ${syncingAgentId === agent.id ? 'animate-spin' : ''}`} />
-                        <span>{syncingAgentId === agent.id ? 'Syncing...' : 'Sync to Bolna'}</span>
+                        <span>{syncingAgentId === agent.id ? 'Syncing...' : 'Sync Cloud'}</span>
                       </button>
                     )}
 
@@ -669,7 +675,7 @@ export default function AgentsPage() {
                     <Link
                       href={`/dashboard/agents/${agent.id}`}
                       className="p-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#121214] transition-colors"
-                      title="Open Bolna-Inspired Agent Studio"
+                      title="Open Voice Agent Studio"
                     >
                       <Edit className="w-3.5 h-3.5" />
                     </Link>
@@ -958,7 +964,7 @@ export default function AgentsPage() {
                   className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
                 <span className="text-[10px] text-[#71717A]">
-                  Voice provider, Indic language, and Bolna runner are inherited from the parent.
+                  Voice provider, Indic language, and voice runner are inherited from the parent.
                 </span>
               </div>
 
@@ -1011,7 +1017,7 @@ export default function AgentsPage() {
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Agent is in Draft mode. Placing a call will auto-sync to Bolna Cloud.</span>
+                    <span>Agent is in Draft mode. Placing a call will auto-sync to Voice Cloud.</span>
                   </div>
                   <button
                     type="button"

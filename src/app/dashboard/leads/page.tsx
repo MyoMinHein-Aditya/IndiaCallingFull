@@ -29,9 +29,12 @@ import {
   Check,
   AlertCircle,
   X,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
+import { LeadScoringConfigModal } from '@/components/leads/LeadScoringConfigModal';
+import { CardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface LeadItem {
   id: string;
@@ -113,6 +116,7 @@ export default function QualifiedLeadsPipelinePage() {
   // Add Lead Modal & CSV Modal
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
+  const [showScoringModal, setShowScoringModal] = useState(false);
   const [newLeadName, setNewLeadName] = useState('');
   const [newLeadPhone, setNewLeadPhone] = useState('');
   const [newLeadEmail, setNewLeadEmail] = useState('');
@@ -334,6 +338,15 @@ export default function QualifiedLeadsPipelinePage() {
           {/* Quick Actions */}
           <button
             type="button"
+            onClick={() => setShowScoringModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white text-[#121214] hover:bg-[#F4F5F7] text-xs font-semibold shadow-xs transition-all"
+            title="Configure qualification criteria, thresholds & recalculate leads"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#FF6A00]" />
+            <span>Scoring Rules</span>
+          </button>
+          <button
+            type="button"
             onClick={fetchLeads}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white text-[#121214] hover:bg-[#F4F5F7] text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
@@ -428,10 +441,15 @@ export default function QualifiedLeadsPipelinePage() {
 
       {/* Main Content Area */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3">
-          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-xs font-semibold text-[#71717A]">Loading qualified leads pipeline...</p>
-        </div>
+        viewMode === 'table' ? (
+          <TableSkeleton rows={8} cols={6} />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <CardSkeleton key={i} />
+            ))}
+          </div>
+        )
       ) : leads.length === 0 ? (
         <div className="bg-white rounded-3xl border border-[#E5E7EB] p-12 text-center max-w-md mx-auto space-y-3 shadow-xs">
           <Users2 className="w-12 h-12 text-neutral-300 mx-auto" />
@@ -824,6 +842,13 @@ export default function QualifiedLeadsPipelinePage() {
           </div>
         </div>
       )}
+
+      {/* Lead Scoring Configuration Modal */}
+      <LeadScoringConfigModal
+        isOpen={showScoringModal}
+        onClose={() => setShowScoringModal(false)}
+        onSaved={fetchLeads}
+      />
     </div>
   );
 }

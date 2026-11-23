@@ -132,7 +132,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
           <Volume2 className="w-8 h-8 text-neutral-300 mx-auto" />
           <div className="text-xs font-semibold text-[#121214]">No audio recordings available yet</div>
           <p className="text-[11px] text-[#71717A]">
-            Audio recordings captured by Bolna telephony for this {agentId ? 'agent' : 'campaign'} will be available here with speaker turns.
+            Audio recordings captured by voice telephony for this {agentId ? 'agent' : 'campaign'} will be available here with speaker turns.
           </p>
         </div>
       ) : (
