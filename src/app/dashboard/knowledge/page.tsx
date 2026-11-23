@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { DocumentListSkeleton } from '@/components/ui/Skeleton';
 
 interface KnowledgeDoc {
   id: string;
@@ -544,10 +545,7 @@ export default function KnowledgePage() {
 
       {/* Document Grid */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-sm text-neutral-500">Loading knowledge base...</p>
-        </div>
+        <DocumentListSkeleton count={6} />
       ) : filteredDocs.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-xl bg-white space-y-3 shadow-xs">
           <Database className="w-12 h-12 text-neutral-400 mx-auto" />

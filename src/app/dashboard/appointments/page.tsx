@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { CalendarSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface Appointment {
   id: string;
@@ -604,10 +605,7 @@ export default function AppointmentsPage() {
 
       {/* Appointment Grid / Calendar View */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-sm text-neutral-500">Loading verified consultation slots...</p>
-        </div>
+        activeTab === 'calendar' ? <CalendarSkeleton /> : <TableSkeleton rows={6} cols={6} />
       ) : activeTab === 'calendar' ? (
         <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">

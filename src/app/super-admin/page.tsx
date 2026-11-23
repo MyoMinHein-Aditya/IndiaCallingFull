@@ -22,6 +22,7 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import { SupportPromptConfigModal } from '@/components/super-admin/SupportPromptConfigModal';
+import { MetricCardSkeleton, ChartSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface OrganizationPricingItem {
   id: string;
@@ -114,11 +115,15 @@ export default function SuperAdminMonitoringPage() {
 
   if (loading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-xs text-neutral-400">Loading Platform Telemetry...</p>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
         </div>
+        <ChartSkeleton />
+        <TableSkeleton rows={5} cols={5} />
       </div>
     );
   }

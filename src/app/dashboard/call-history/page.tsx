@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
-import { TableSkeleton } from '@/components/ui/Skeleton';
+import { TableSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton';
 import {
   PhoneCall,
   RotateCw,
@@ -1192,10 +1192,7 @@ export default function CallHistoryPage() {
             {/* Drawer Body Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {detailLoading ? (
-                <div className="py-20 flex flex-col items-center justify-center text-center">
-                  <RotateCw className="w-7 h-7 text-[#084835] animate-spin mb-3" />
-                  <p className="text-xs text-[#71717A]">Loading call details...</p>
-                </div>
+                <DetailPanelSkeleton />
               ) : !selectedCall ? (
                 <div className="text-center py-10 text-neutral-500 text-xs">Call details not found</div>
               ) : (

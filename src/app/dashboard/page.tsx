@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
+import { DashboardSkeleton } from '@/components/ui/Skeleton';
 
 interface DashboardMetrics {
   totalCalls: number;
@@ -241,12 +242,7 @@ export default function DashboardPage() {
   };
 
   if (loading && !metrics) {
-    return (
-      <div className="p-16 flex flex-col items-center justify-center space-y-3">
-        <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs font-semibold text-slate-500">Loading India Calling dashboard overview...</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   const pendingFailedCalls = metrics?.failedCalls || 0;

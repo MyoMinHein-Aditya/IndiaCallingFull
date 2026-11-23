@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { SectionSkeleton } from '@/components/ui/Skeleton';
 
 export default function NotificationPreferencesPage() {
   const { user, organization, membership, loading: authLoading } = useAuth();
@@ -112,8 +113,9 @@ export default function NotificationPreferencesPage() {
 
   if (authLoading || !user || !organization || !membership || loading) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+      <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
+        <SectionSkeleton />
+        <SectionSkeleton />
       </div>
     );
   }

@@ -15,6 +15,7 @@ import {
 import { AgentStudioForm } from '@/components/agents/AgentStudioForm';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
 import { ContextualKnowledgeView } from '@/components/contextual/ContextualKnowledgeView';
+import { DetailPanelSkeleton } from '@/components/ui/Skeleton';
 
 type AgentDetailTab = 'studio' | 'calls' | 'knowledge';
 
@@ -52,9 +53,8 @@ export default function EditAgentPage() {
 
   if (loading) {
     return (
-      <div className="p-16 flex flex-col items-center justify-center space-y-3">
-        <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs text-[#71717A]">Loading agent configuration...</p>
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <DetailPanelSkeleton />
       </div>
     );
   }

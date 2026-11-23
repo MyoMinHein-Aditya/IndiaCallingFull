@@ -14,6 +14,7 @@ import {
   Clock,
   ShieldCheck
 } from 'lucide-react';
+import { ListSkeleton } from '@/components/ui/Skeleton';
 
 interface ActivityData {
   summary: {
@@ -69,11 +70,8 @@ export default function SuperAdminActivityPage() {
 
   if (loading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-xs text-neutral-400">Loading Activity Telemetry...</p>
-        </div>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <ListSkeleton count={8} />
       </div>
     );
   }

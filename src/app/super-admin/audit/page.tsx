@@ -13,6 +13,7 @@ import {
   FileText,
   Sparkles
 } from 'lucide-react';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 interface AuditLogItem {
   id: string;
@@ -51,6 +52,14 @@ export default function SuperAdminAuditPage() {
   useEffect(() => {
     loadAuditLogs();
   }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <TableSkeleton rows={8} cols={5} />
+      </div>
+    );
+  }
 
   function renderActionBadge(action: string) {
     if (action === 'MANAGED_PROMPT_SUPPORT_CONFIGURED') {

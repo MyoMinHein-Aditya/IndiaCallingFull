@@ -16,6 +16,7 @@ import {
   CreditCard,
   Bot
 } from 'lucide-react';
+import { MetricCardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface OrgMatrixItem {
   organizationId: string;
@@ -109,11 +110,13 @@ export default function SuperAdminServiceControlPage() {
 
   if (loading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-xs text-[#78716C]">Loading Service Control Matrix...</p>
+      <div className="space-y-6 max-w-7xl mx-auto">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <MetricCardSkeleton key={i} />
+          ))}
         </div>
+        <TableSkeleton rows={8} cols={6} />
       </div>
     );
   }

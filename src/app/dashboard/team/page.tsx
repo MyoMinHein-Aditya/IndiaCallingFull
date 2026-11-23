@@ -5,6 +5,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { UserRole } from '@/lib/auth/rbac';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 const ROLES_LIST: UserRole[] = [
   'ORGANIZATION_OWNER',
@@ -68,8 +69,8 @@ export default function TeamPage() {
 
   if (authLoading || !user || !organization || !membership || loading) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
+      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+        <TableSkeleton rows={5} cols={5} />
       </div>
     );
   }

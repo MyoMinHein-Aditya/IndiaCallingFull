@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Users,
 } from 'lucide-react';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 export default function CallQueuePage() {
   const [activeCalls, setActiveCalls] = useState<any[]>([]);
@@ -110,18 +111,22 @@ export default function CallQueuePage() {
         </div>
       </div>
 
-      {/* Active Executions */}
-      <div className="space-y-3">
-        <h3 className="text-base font-semibold text-neutral-900 flex items-center gap-2">
-          <PhoneCall className="w-4 h-4 text-emerald-400" />
-          Active In-Flight Calls
-        </h3>
-        {activeCalls.length === 0 ? (
-          <div className="p-8 text-center border border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/30 text-xs text-neutral-400">
-            No active calls at this moment. Start a campaign or dispatch a test call to see live channels.
-          </div>
-        ) : (
-          <div className="space-y-2">
+      {/* Active Executions & Queued Leads */}
+      {loading ? (
+        <TableSkeleton rows={6} cols={5} />
+      ) : (
+        <>
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold text-neutral-900 flex items-center gap-2">
+              <PhoneCall className="w-4 h-4 text-emerald-400" />
+              Active In-Flight Calls
+            </h3>
+            {activeCalls.length === 0 ? (
+              <div className="p-8 text-center border border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/30 text-xs text-neutral-400">
+                No active calls at this moment. Start a campaign or dispatch a test call to see live channels.
+              </div>
+            ) : (
+              <div className="space-y-2">
             {activeCalls.map((call) => (
               <div
                 key={call.id}
@@ -189,6 +194,8 @@ export default function CallQueuePage() {
           </div>
         )}
       </div>
-    </div>
+    </>
+  )}
+</div>
   );
 }

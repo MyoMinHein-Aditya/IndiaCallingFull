@@ -25,6 +25,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { SupportPromptConfigModal } from '@/components/super-admin/SupportPromptConfigModal';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 interface OrgItem {
   id: string;
@@ -439,7 +440,10 @@ export default function SuperAdminOrganizationsPage() {
       </div>
 
       {/* Organizations Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
+      {loading ? (
+        <TableSkeleton rows={8} cols={6} />
+      ) : (
+        <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
@@ -654,6 +658,7 @@ export default function SuperAdminOrganizationsPage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* CREATE ORGANIZATION MODAL */}
       {showCreateModal && (

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 import { SilkWaveBackground } from '@/components/layout/SilkWaveBackground';
+import { PageSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 export default function SuperAdminLayout({
   children,
@@ -120,14 +121,10 @@ export default function SuperAdminLayout({
 
   if (loading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#FAF6F0] text-slate-900">
-        <SilkWaveBackground />
-        <div className="flex flex-col items-center gap-4 relative z-10">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#FF6A00] border-t-transparent" />
-          <p className="text-sm text-slate-500 font-medium tracking-wide">
-            Verifying Super Admin Authorization...
-          </p>
-        </div>
+      <div className="min-h-screen w-full bg-[#FAF6F0] p-6">
+        <PageSkeleton titleWidth="w-64" subtitleWidth="w-96">
+          <TableSkeleton rows={8} cols={6} />
+        </PageSkeleton>
       </div>
     );
   }

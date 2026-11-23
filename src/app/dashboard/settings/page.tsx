@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { FormSkeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PERMISSIONS, hasPermission } from '@/lib/auth/rbac';
 
@@ -292,9 +293,8 @@ export default function SettingsPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="p-16 flex flex-col items-center justify-center space-y-3">
-        <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-        <p className="text-xs text-[#71717A]">Loading account settings...</p>
+      <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
+        <FormSkeleton fields={5} />
       </div>
     );
   }

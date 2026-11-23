@@ -30,6 +30,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { ListSkeleton } from '@/components/ui/Skeleton';
 
 interface CrmWebhookConfig {
   id?: string;
@@ -748,10 +749,7 @@ export default function IntegrationsPage() {
             {/* Content List */}
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
               {loadingDeliveries ? (
-                <div className="py-20 flex flex-col items-center justify-center space-y-2">
-                  <RotateCw className="w-6 h-6 text-[#FF6A00] animate-spin" />
-                  <p className="text-xs text-neutral-500">Loading delivery records...</p>
-                </div>
+                <ListSkeleton count={5} />
               ) : deliveries.length === 0 ? (
                 <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-2xl bg-[#F4F5F7] text-xs text-neutral-500">
                   <Webhook className="w-8 h-8 text-neutral-400 mx-auto mb-2" />

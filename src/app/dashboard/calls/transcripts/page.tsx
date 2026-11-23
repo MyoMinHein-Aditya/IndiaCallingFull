@@ -14,6 +14,7 @@ import {
   Clock,
   AlertCircle,
 } from 'lucide-react';
+import { TranscriptSkeleton } from '@/components/ui/Skeleton';
 
 export default function TranscriptsPage() {
   const [calls, setCalls] = useState<any[]>([]);
@@ -92,9 +93,16 @@ export default function TranscriptsPage() {
       )}
 
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-neutral-500">Loading call transcripts...</p>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+          <div className="border border-[#E5E7EB] rounded-2xl bg-white p-4 space-y-3 shadow-xs">
+            <div className="h-10 bg-neutral-200/80 rounded-xl animate-pulse" />
+            <div className="h-16 bg-neutral-200/80 rounded-xl animate-pulse" />
+            <div className="h-16 bg-neutral-200/80 rounded-xl animate-pulse" />
+            <div className="h-16 bg-neutral-200/80 rounded-xl animate-pulse" />
+          </div>
+          <div className="lg:col-span-2">
+            <TranscriptSkeleton />
+          </div>
         </div>
       ) : calls.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/20">

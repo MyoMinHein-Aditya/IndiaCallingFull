@@ -12,6 +12,7 @@ import {
   AlertCircle,
   TrendingUp,
 } from 'lucide-react';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 interface CallUsageItem {
   id: string;
@@ -128,10 +129,7 @@ export default function UsageHistoryPage() {
 
       {/* Detailed Call Table */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-neutral-500">Loading call usage history from server...</p>
-        </div>
+        <TableSkeleton rows={6} cols={5} />
       ) : calls.length === 0 ? (
         <div className="py-16 text-center border border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/20 text-xs text-neutral-400">
           No telephony usage recorded yet. Calls will appear here once connected.

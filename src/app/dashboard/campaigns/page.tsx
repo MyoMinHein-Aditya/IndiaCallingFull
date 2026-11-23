@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 interface Campaign {
   id: string;
@@ -461,7 +462,9 @@ export default function CampaignsPage() {
             </div>
           </div>
 
-          {filteredCampaigns.length === 0 ? (
+          {loading ? (
+            <TableSkeleton rows={5} cols={5} />
+          ) : filteredCampaigns.length === 0 ? (
             <div className="bg-white rounded-2xl border border-[#E5E7EB] p-12 text-center space-y-2">
               <Megaphone className="w-8 h-8 text-neutral-300 mx-auto" />
               <div className="text-xs font-semibold text-[#121214]">No campaigns found</div>

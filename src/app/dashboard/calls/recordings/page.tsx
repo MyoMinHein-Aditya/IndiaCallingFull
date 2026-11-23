@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Play,
 } from 'lucide-react';
+import { CardSkeleton } from '@/components/ui/Skeleton';
 
 export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<any[]>([]);
@@ -78,9 +79,11 @@ export default function RecordingsPage() {
       )}
 
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-neutral-500">Loading call recordings...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
         </div>
       ) : recordings.length === 0 ? (
         <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/20">
