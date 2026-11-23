@@ -14,7 +14,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const conversationId = searchParams.get('conversationId') || undefined;
 
-    const data = await aiManagerService.getHistory(auth.organization.id, conversationId);
+    const data = await aiManagerService.getHistory({
+      organizationId: auth.organization.id,
+      userId: auth.user.id,
+      conversationId,
+    });
 
     return NextResponse.json({
       success: true,

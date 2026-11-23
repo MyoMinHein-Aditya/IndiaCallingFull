@@ -16,6 +16,7 @@ import { groqService, ChatMessage, ProviderErrorDetail } from '@/lib/services/gr
 import { aiToolsService, AI_TOOL_DEFINITIONS, ToolExecutionResult } from '@/lib/services/aiToolsService';
 import { logAudit } from '@/lib/services/auditService';
 import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
+import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
 
 export interface ProcessMessageInput {
   organizationId: string;
@@ -57,27 +58,42 @@ export class AiManagerService {
       throw new Error('Message cannot be empty.');
     }
 
-    // 1. Resolve or create persistent conversation session with tenant scoping
+    // 1. Resolve or create persistent conversation session with tenant and user scoping
     let conversationId: string = input.conversationId || '';
-    if (!conversationId) {
+    if (!conversationId || conversationId === 'new') {
       const convRes = await query(
         `
         INSERT INTO public.ai_conversations (
-          organization_id, user_id, title, status, context
-        ) VALUES ($1, $2, $3, 'ACTIVE', '{}'::jsonb)
+          organization_id, user_id, title, status, context, created_at, updated_at
+        ) VALUES ($1, $2, $3, 'ACTIVE', '{}'::jsonb, NOW(), NOW())
         RETURNING id;
         `,
-        [organizationId, userId, cleanMsg.substring(0, 50)]
+        [organizationId, userId, cleanMsg.length > 40 ? cleanMsg.substring(0, 37) + '...' : cleanMsg]
       );
       conversationId = convRes.rows[0].id;
     } else {
-      // Anti-IDOR: Verify conversation belongs strictly to caller's organization
+      // Anti-IDOR: Verify conversation belongs strictly to caller's organization and user
       const checkRes = await query(
-        `SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2;`,
-        [conversationId, organizationId]
+        `SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2 AND user_id = $3;`,
+        [conversationId, organizationId, userId]
       );
       if (checkRes.rowCount === 0) {
-        throw new Error('Conversation not found in your organization.');
+        // Fall back to creating a new conversation
+        const convRes = await query(
+          `
+          INSERT INTO public.ai_conversations (
+            organization_id, user_id, title, status, context, created_at, updated_at
+          ) VALUES ($1, $2, $3, 'ACTIVE', '{}'::jsonb, NOW(), NOW())
+          RETURNING id;
+          `,
+          [organizationId, userId, cleanMsg.length > 40 ? cleanMsg.substring(0, 37) + '...' : cleanMsg]
+        );
+        conversationId = convRes.rows[0].id;
+      } else {
+        await query(
+          `UPDATE public.ai_conversations SET updated_at = NOW() WHERE id = $1;`,
+          [conversationId]
+        );
       }
     }
 
@@ -319,7 +335,11 @@ GUIDELINES:
 
       if (!finalReply) {
         const lastExecution = toolExecutions[toolExecutions.length - 1];
-        finalReply = `Operation ${lastExecution?.name || ''} completed successfully. Details:\n${JSON.stringify(lastExecution?.result || {}, null, 2)}`;
+        finalReply = aiResponseFormatter.formatToolResult(
+          lastExecution?.name || 'operation',
+          lastExecution?.result || {},
+          lastExecution?.arguments || {}
+        );
       }
 
       // Persist final assistant reply
@@ -478,34 +498,72 @@ GUIDELINES:
   }
 
   /**
-   * Retrieves conversation history.
+   * Retrieves conversation history with tenant isolation and active session restoration.
    */
-  public async getHistory(organizationId: string, conversationId?: string) {
-    if (conversationId) {
+  public async getHistory(params: {
+    organizationId: string;
+    userId: string;
+    conversationId?: string;
+  }) {
+    const { organizationId, userId, conversationId } = params;
+
+    // 1. If explicit conversationId is requested, verify tenant and user ownership
+    if (conversationId && conversationId !== 'latest' && conversationId !== 'new') {
+      const convCheck = await query(
+        `SELECT id, title, status, context, created_at, updated_at
+         FROM public.ai_conversations
+         WHERE id = $1 AND organization_id = $2 AND user_id = $3`,
+        [conversationId, organizationId, userId]
+      );
+
+      if (convCheck.rowCount === 0) {
+        return { conversation: null, messages: [] };
+      }
+
       const messagesRes = await query(
-        `
-        SELECT id, role, content, tool_calls, metadata, created_at
-        FROM public.ai_messages
-        WHERE conversation_id = $1 AND organization_id = $2
-        ORDER BY created_at ASC;
-        `,
+        `SELECT id, role, content, tool_calls, metadata, created_at
+         FROM public.ai_messages
+         WHERE conversation_id = $1 AND organization_id = $2
+         ORDER BY created_at ASC`,
         [conversationId, organizationId]
       );
-      return { messages: messagesRes.rows };
+
+      return {
+        conversation: convCheck.rows[0],
+        messages: messagesRes.rows,
+      };
     }
 
+    // 2. Return recent conversations for this user, plus latest active conversation messages
     const convsRes = await query(
-      `
-      SELECT id, title, status, updated_at, created_at
-      FROM public.ai_conversations
-      WHERE organization_id = $1
-      ORDER BY updated_at DESC
-      LIMIT 10;
-      `,
-      [organizationId]
+      `SELECT id, title, status, context, created_at, updated_at
+       FROM public.ai_conversations
+       WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'
+       ORDER BY updated_at DESC
+       LIMIT 15`,
+      [organizationId, userId]
     );
 
-    return { conversations: convsRes.rows };
+    const conversations = convsRes.rows;
+    const activeConversation = conversations[0] || null;
+    let activeMessages: any[] = [];
+
+    if (activeConversation) {
+      const messagesRes = await query(
+        `SELECT id, role, content, tool_calls, metadata, created_at
+         FROM public.ai_messages
+         WHERE conversation_id = $1 AND organization_id = $2
+         ORDER BY created_at ASC`,
+        [activeConversation.id, organizationId]
+      );
+      activeMessages = messagesRes.rows;
+    }
+
+    return {
+      conversations,
+      activeConversation,
+      messages: activeMessages,
+    };
   }
 }
 

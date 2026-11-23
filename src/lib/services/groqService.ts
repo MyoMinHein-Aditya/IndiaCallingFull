@@ -16,6 +16,7 @@
  */
 
 import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
+import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -410,8 +411,9 @@ export class GroqService {
     if (lastMessage?.role === 'tool') {
       try {
         const toolResult = JSON.parse(lastMessage.content);
+        const formatted = aiResponseFormatter.formatToolResult(lastMessage.name || 'operation', toolResult);
         return {
-          content: `The requested operation was processed. Summary of results:\n${JSON.stringify(toolResult, null, 2)}`,
+          content: formatted,
           model: 'local-deterministic-engine',
           isFallback: true,
           engine: 'local',
@@ -419,7 +421,7 @@ export class GroqService {
         };
       } catch {
         return {
-          content: `The requested action has been completed. Details: ${lastMessage.content}`,
+          content: `The requested action has been completed.\n\n${lastMessage.content}`,
           model: 'local-deterministic-engine',
           isFallback: true,
           engine: 'local',

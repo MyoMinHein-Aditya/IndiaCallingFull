@@ -448,13 +448,14 @@ ${processedTranscript}`;
 
       if (!leadId) {
         leadId = `lead_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const qualStatus = ['HOT', 'WARM', 'COLD'].includes(analysis.classification) ? analysis.classification : 'UNQUALIFIED';
         await db.query(
           `INSERT INTO public.leads (
             id, organization_id, campaign_id, full_name, phone_e164, email,
-            status, lead_temperature, ai_confidence, company, location,
+            status, qualification_status, lead_temperature, ai_confidence, company, location,
             recommended_next_action, follow_up_required, follow_up_status,
             ai_analysis, last_analyzed_call_id, ai_analysis_status, created_at, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'PENDING', $14, $15, 'COMPLETED', NOW(), NOW())`,
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'PENDING', $15, $16, 'COMPLETED', NOW(), NOW())`,
           [
             leadId,
             call.organization_id,
@@ -463,6 +464,7 @@ ${processedTranscript}`;
             phone,
             analysis.customer.email,
             analysis.lead_qualified ? 'QUALIFIED' : (analysis.classification === 'COLD' ? 'NOT_INTERESTED' : 'CONTACTED'),
+            qualStatus,
             analysis.classification,
             analysis.confidence,
             analysis.customer.company,
@@ -472,6 +474,13 @@ ${processedTranscript}`;
             JSON.stringify(analysis),
             call.id,
           ]
+        );
+      }
+
+      if (leadId) {
+        await db.query(
+          `UPDATE public.call_records SET lead_id = $1 WHERE id = $2 AND (lead_id IS NULL OR lead_id <> $1)`,
+          [leadId, call.id]
         );
       }
     }

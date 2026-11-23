@@ -9,6 +9,7 @@ import { RotateCw, AlertTriangle, IndianRupee, X, Sparkles, Wrench, Clock } from
 import { UserRole } from '@/lib/auth/rbac';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import { DashboardSkeleton } from '@/components/ui/Skeleton';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, organization, membership, loading } = useAuth();
@@ -103,12 +104,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#F8FAFC]">
-        <div className="flex flex-col items-center gap-3">
-          <RotateCw className="w-8 h-8 text-[#FF6A00] animate-spin" />
-          <p className="text-xs font-semibold text-slate-500 tracking-wider uppercase">
-            Loading India Calling...
-          </p>
+      <div className="min-h-screen bg-[#FDFCFB] flex flex-col">
+        {/* Skeleton Top Header */}
+        <div className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-[#EFEAE2]/80 bg-white/70 backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-orange-100 flex items-center justify-center">
+              <span className="w-3.5 h-3.5 rounded-full bg-[#FF6A00]" />
+            </div>
+            <div className="h-5 w-32 bg-slate-200/80 rounded-lg animate-pulse" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-24 bg-slate-100 rounded-full animate-pulse hidden sm:block" />
+            <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
+            <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
+          </div>
+        </div>
+
+        {/* Skeleton Dashboard Body */}
+        <div className="flex-1 w-full">
+          <DashboardSkeleton />
         </div>
       </div>
     );

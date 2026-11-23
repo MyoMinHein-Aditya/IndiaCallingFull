@@ -417,22 +417,52 @@ export async function POST(
       );
     }
 
-    // 6. Record call in database with call_type (TEST), billing clock, and sync_status
+    // 5b. Resolve or provision lead record for this test call recipient
+    let testLeadId: string | null = null;
+    try {
+      const existingLead = await db.query(
+        `SELECT id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
+        [session.organizationId, normalizedPhone]
+      );
+      if (existingLead.rowCount && existingLead.rowCount > 0) {
+        testLeadId = existingLead.rows[0].id;
+      } else {
+        const prospectName = `Test Contact (${normalizedPhone.slice(-4)})`;
+        const newLead = await db.query(
+          `INSERT INTO public.leads (
+             organization_id, full_name, phone_e164, status, qualification_status, source, metadata
+           ) VALUES ($1, $2, $3, 'CONTACTED', 'UNQUALIFIED', 'TEST_CALL', $4)
+           RETURNING id`,
+          [
+            session.organizationId,
+            prospectName,
+            normalizedPhone,
+            JSON.stringify({ agentId, executionId: dispatchRes.executionId, createdVia: 'TEST_CALL_DISPATCH' }),
+          ]
+        );
+        testLeadId = newLead.rows[0]?.id || null;
+      }
+    } catch {
+      // Non-blocking lead provision
+    }
+
+    // 6. Record call in database with call_type (TEST), billing clock, sync_status, and linked lead_id
     const initialTransferDest = agent.transfer_enabled && agent.transfer_destination ? agent.transfer_destination : null;
     const initialTransferStatus = agent.transfer_enabled ? 'NOT_REQUESTED' : null;
 
     const callRes = await db.query(
       `INSERT INTO public.call_records (
-        organization_id, user_id, agent_id, provider_execution_id, bolna_execution_id, direction,
+        organization_id, user_id, agent_id, lead_id, provider_execution_id, bolna_execution_id, direction,
         call_type, status, sync_status, recipient_phone, caller_phone,
         start_time, dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute,
         transfer_destination, transfer_status
-      ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000, $6, $7)
+      ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000, $7, $8)
       RETURNING *`,
       [
         session.organizationId,
         session.userId,
         agentId,
+        testLeadId,
         dispatchRes.executionId,
         normalizedPhone,
         initialTransferDest,

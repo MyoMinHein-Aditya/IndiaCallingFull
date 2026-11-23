@@ -130,6 +130,37 @@ export async function POST(request: NextRequest) {
       Math.round((providerResponseReceivedAt.getTime() - dispatchRequestedAt.getTime()) / 1000)
     );
 
+    // 4b. Resolve or provision lead record if not supplied
+    let resolvedLeadId = leadId || null;
+    if (!resolvedLeadId && normalizedPhone) {
+      try {
+        const existingLead = await db.query(
+          `SELECT id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
+          [session.organizationId, normalizedPhone]
+        );
+        if (existingLead.rowCount && existingLead.rowCount > 0) {
+          resolvedLeadId = existingLead.rows[0].id;
+        } else {
+          const prospectName = leadName || `Prospect (${normalizedPhone.slice(-4)})`;
+          const newLead = await db.query(
+            `INSERT INTO public.leads (
+               organization_id, full_name, phone_e164, status, qualification_status, source, metadata
+             ) VALUES ($1, $2, $3, 'CONTACTED', 'UNQUALIFIED', 'DIRECT_DISPATCH', $4)
+             RETURNING id`,
+            [
+              session.organizationId,
+              prospectName,
+              normalizedPhone,
+              JSON.stringify({ agentId, executionId: dispatchRes.executionId, createdVia: 'DIRECT_DISPATCH' }),
+            ]
+          );
+          resolvedLeadId = newLead.rows[0]?.id || null;
+        }
+      } catch {
+        // Non-blocking
+      }
+    }
+
     // 5. Insert call record with call_type, billing clock, and sync_status
     const initialTransferDest = agent.transfer_enabled && agent.transfer_destination ? agent.transfer_destination : null;
     const initialTransferStatus = agent.transfer_enabled ? 'NOT_REQUESTED' : null;
@@ -147,7 +178,7 @@ export async function POST(request: NextRequest) {
         session.organizationId,
         session.userId,
         agentId,
-        leadId || null,
+        resolvedLeadId,
         dispatchRes.executionId,
         normalizedPhone,
         dispatchRequestedAt,

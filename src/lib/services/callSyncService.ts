@@ -494,7 +494,13 @@ export class CallSyncService {
       );
 
       // Lead Management & Deduplication
-      const extractedPhone = extractionData.phone_number || call.recipient_phone;
+      let rawPhone = extractionData.phone_number || call.recipient_phone;
+      let extractedPhone = rawPhone;
+      try {
+        if (rawPhone) extractedPhone = telecomCompliance.normalizeIndiaPhone(rawPhone);
+      } catch {
+        extractedPhone = (rawPhone || '').trim();
+      }
       const extractedName = extractionData.customer_name || 'Prospect';
 
       let leadId = call.lead_id;
@@ -502,28 +508,42 @@ export class CallSyncService {
       if (!leadId && extractedPhone) {
         // Check if lead already exists for this tenant
         const leadLookup = await client.query(
-          `SELECT id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2`,
+          `SELECT id, campaign_id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
           [call.organization_id, extractedPhone]
         );
 
         if (leadLookup.rowCount && leadLookup.rowCount > 0) {
           leadId = leadLookup.rows[0].id;
+          if (!leadLookup.rows[0].campaign_id && call.campaign_id) {
+            await client.query(
+              `UPDATE public.leads SET campaign_id = $1, updated_at = NOW() WHERE id = $2`,
+              [call.campaign_id, leadId]
+            );
+          }
         } else {
           // Create new lead without duplicates - ensure prospect always has a friendly identifier
           const prospectName = (extractedName && extractedName !== 'Prospect')
             ? extractedName
             : (call.recipient_name || `Prospect (${extractedPhone.slice(-4)})`);
 
+          const resolvedQualStatus = ['HOT', 'WARM', 'COLD', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'NOT_INTERESTED', 'NEEDS_REVIEW'].includes(qualificationStatus)
+            ? qualificationStatus
+            : 'UNQUALIFIED';
+
           const newLead = await client.query(
             `INSERT INTO public.leads (
-               organization_id, full_name, phone_e164, status, metadata
-             ) VALUES ($1, $2, $3, $4, $5)
+               organization_id, campaign_id, full_name, phone_e164, status, qualification_status, lead_temperature, score, metadata
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              RETURNING id`,
             [
               call.organization_id,
+              call.campaign_id || null,
               prospectName,
               extractedPhone,
-              qualificationStatus === 'HOT' ? 'QUALIFIED' : 'CONTACTED',
+              resolvedQualStatus === 'HOT' ? 'QUALIFIED' : resolvedQualStatus === 'WARM' ? 'INTERESTED' : resolvedQualStatus === 'NOT_INTERESTED' ? 'NOT_INTERESTED' : 'CONTACTED',
+              resolvedQualStatus,
+              resolvedQualStatus === 'HOT' ? 'HOT' : resolvedQualStatus === 'WARM' ? 'WARM' : resolvedQualStatus === 'COLD' ? 'COLD' : 'UNCLASSIFIED',
+              resolvedQualStatus === 'HOT' ? 85 : resolvedQualStatus === 'WARM' ? 50 : 20,
               JSON.stringify({
                 source: 'VOICE_CALL_EXTRACTION',
                 callId: call.id,
@@ -570,26 +590,35 @@ export class CallSyncService {
           // Graceful fallback to default heuristic
         }
 
+        const resolvedTemp = qualificationStatus || (evaluatedScore >= 70 ? 'HOT' : evaluatedScore >= 40 ? 'WARM' : 'COLD');
+        const resolvedQual = ['HOT', 'WARM', 'COLD', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'NOT_INTERESTED', 'NEEDS_REVIEW'].includes(resolvedTemp)
+          ? resolvedTemp
+          : 'UNQUALIFIED';
+
         await client.query(
           `UPDATE public.leads
            SET status = $1,
                score = COALESCE($2, score, 0),
                lead_temperature = COALESCE($3, lead_temperature),
+               qualification_status = COALESCE($4, qualification_status, 'UNQUALIFIED'),
+               campaign_id = COALESCE(campaign_id, $5),
                metadata = jsonb_set(
                  jsonb_set(
                    COALESCE(metadata, '{}'::jsonb),
                    '{lastCall}',
-                   $4::jsonb
+                   $6::jsonb
                  ),
                  '{score_breakdown}',
-                 $5::jsonb
+                 $7::jsonb
                ),
                updated_at = NOW()
-           WHERE id = $6`,
+           WHERE id = $8`,
           [
             newLeadStatus,
             evaluatedScore,
-            qualificationStatus || (evaluatedScore >= 70 ? 'HOT' : evaluatedScore >= 40 ? 'WARM' : 'COLD'),
+            resolvedTemp,
+            resolvedQual,
+            call.campaign_id || null,
             JSON.stringify({
               callId: call.id,
               executionId,
@@ -601,6 +630,12 @@ export class CallSyncService {
             JSON.stringify(scoreBreakdown),
             leadId,
           ]
+        );
+
+        // Ensure call_records.lead_id is strictly in sync
+        await client.query(
+          `UPDATE public.call_records SET lead_id = $1 WHERE id = $2 AND (lead_id IS NULL OR lead_id <> $1)`,
+          [leadId, call.id]
         );
       }
     });
@@ -862,6 +897,7 @@ export class CallSyncService {
         AND (
           sync_status IN ('PENDING', 'IN_PROGRESS')
           OR transcript_text IS NULL
+          OR lead_id IS NULL
           OR (status NOT IN ('COMPLETED', 'FAILED', 'BUSY', 'NO_ANSWER', 'CANCELLED', 'REJECTED') AND created_at < NOW() - INTERVAL '1 minute')
         )
     `;
