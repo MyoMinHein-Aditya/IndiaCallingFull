@@ -62,25 +62,38 @@ export function NotificationBell() {
   };
 
   useEffect(() => {
-    let interval: any = null;
-    const init = () => {
+    let interval: NodeJS.Timeout | null = null;
+
+    const startPolling = () => {
+      if (interval) clearInterval(interval);
       fetchUnreadCount();
-      interval = setInterval(fetchUnreadCount, 30000);
+      interval = setInterval(() => {
+        if (typeof document !== 'undefined' && !document.hidden) {
+          fetchUnreadCount();
+        }
+      }, 60000);
     };
 
-    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const idleId = (window as any).requestIdleCallback(init, { timeout: 3000 });
-      return () => {
-        (window as any).cancelIdleCallback(idleId);
-        if (interval) clearInterval(interval);
-      };
-    } else {
-      const timeout = setTimeout(init, 1500);
-      return () => {
-        clearTimeout(timeout);
-        if (interval) clearInterval(interval);
-      };
-    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (interval) {
+          clearInterval(interval);
+          interval = null;
+        }
+      } else {
+        // Tab visible again: immediately fetch once and restart polling
+        startPolling();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const timeout = setTimeout(startPolling, 1500);
+    return () => {
+      clearTimeout(timeout);
+      if (interval) clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const fetchNotifications = async () => {
@@ -224,7 +237,7 @@ export function NotificationBell() {
             style={{ backgroundColor: '#ffffff', opacity: 1 }}
           >
             {/* Header */}
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50" style={{ backgroundColor: '#f8fafc' }}>
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-bold text-slate-900">Notifications</h3>
                 {unreadCount > 0 && (
@@ -307,7 +320,7 @@ export function NotificationBell() {
             </div>
 
             {/* Notification Items List */}
-            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 bg-white">
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 bg-white" style={{ backgroundColor: '#ffffff' }}>
               {loading && notifications.length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2 bg-white">
                   <div className="w-4 h-4 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
@@ -384,7 +397,7 @@ export function NotificationBell() {
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs">
+            <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs" style={{ backgroundColor: '#f8fafc' }}>
               <Link
                 href="/dashboard/settings/notifications"
                 onClick={() => setIsOpen(false)}

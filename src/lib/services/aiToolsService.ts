@@ -1107,6 +1107,23 @@ export class AiToolsService {
           const voiceId = args.voiceId || config.voiceId || 'swara';
           const voiceGender = args.voiceGender || config.voiceGender || 'Female';
 
+          // Idempotency guard: prevent duplicate agent creations within 20 seconds
+          const existingAgent = await query(
+            `SELECT * FROM public.agents WHERE organization_id = $1 AND name = $2 AND created_at > NOW() - INTERVAL '20 seconds' LIMIT 1;`,
+            [organizationId, agentName]
+          );
+          if (existingAgent.rowCount && existingAgent.rowCount > 0) {
+            return {
+              success: true,
+              toolName: name,
+              data: {
+                agent: existingAgent.rows[0],
+                idempotent: true,
+                message: `Reused agent "${agentName}" from recent duplicate request.`,
+              },
+            };
+          }
+
           // 3. Insert agent into PostgreSQL with strict tenant scoping
           // Conversational LLM is configured for Bolna voice execution (NOT Groq AI Manager)
           const insertRes = await query(
@@ -2176,10 +2193,35 @@ export class AiToolsService {
             }
           }
 
+          const campaignName = (args.name || 'AI Outbound Campaign').trim();
+
+          // Idempotency guard: prevent duplicate campaign creations within 20 seconds
+          const existingCampaign = await query(
+            `SELECT id, name, agent_id, status, daily_start_time, daily_end_time, concurrency_limit FROM public.campaigns WHERE organization_id = $1 AND name = $2 AND created_at > NOW() - INTERVAL '20 seconds' LIMIT 1;`,
+            [organizationId, campaignName]
+          );
+          if (existingCampaign.rowCount && existingCampaign.rowCount > 0) {
+            const camp = existingCampaign.rows[0];
+            return {
+              success: true,
+              toolName: name,
+              data: {
+                campaignId: camp.id,
+                name: camp.name,
+                agentId: camp.agent_id,
+                status: camp.status,
+                schedule: `${camp.daily_start_time} - ${camp.daily_end_time} IST`,
+                concurrencyLimit: camp.concurrency_limit,
+                message: `Reused campaign "${camp.name}" from recent duplicate request.`,
+                idempotent: true,
+              },
+            };
+          }
+
           const campaign = await campaignService.createCampaign({
             organizationId,
             agentId,
-            name: args.name || 'AI Outbound Campaign',
+            name: campaignName,
             scheduleType: args.scheduleType || 'IMMEDIATE',
             dailyStartTime: args.dailyStartTime || '09:30',
             dailyEndTime: args.dailyEndTime || '18:30',

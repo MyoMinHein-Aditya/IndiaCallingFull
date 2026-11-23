@@ -12,7 +12,7 @@
  */
 
 import { query, withTransaction } from '@/lib/db/db';
-import { groqService, ChatMessage, ProviderErrorDetail } from '@/lib/services/groqService';
+import { groqService, ChatMessage, ProviderErrorDetail, ToolDefinition } from '@/lib/services/groqService';
 import { aiToolsService, AI_TOOL_DEFINITIONS, ToolExecutionResult } from '@/lib/services/aiToolsService';
 import { logAudit } from '@/lib/services/auditService';
 import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
@@ -44,6 +44,74 @@ export interface ProcessMessageResponse {
   requiresApproval?: boolean;
   pendingActionId?: string;
   previewSummary?: string;
+}
+
+function condenseToolResultForPrompt(data: any): any {
+  if (!data || typeof data !== 'object') return data;
+  if (Array.isArray(data)) {
+    if (data.length > 5) {
+      return {
+        items: data.slice(0, 5),
+        totalCount: data.length,
+        note: `Showing first 5 of ${data.length} records to conserve token budget.`,
+      };
+    }
+    return data;
+  }
+  const condensed: Record<string, any> = {};
+  for (const [key, val] of Object.entries(data)) {
+    if (Array.isArray(val) && val.length > 5) {
+      condensed[key] = {
+        items: val.slice(0, 5),
+        totalCount: val.length,
+        note: `Showing first 5 of ${val.length} records to conserve token budget`,
+      };
+    } else if (typeof val === 'string' && val.length > 1000) {
+      condensed[key] = val.substring(0, 950) + '... [truncated for token budget]';
+    } else {
+      condensed[key] = val;
+    }
+  }
+  return condensed;
+}
+
+function selectRelevantTools(userMessage: string): ToolDefinition[] {
+  const lower = userMessage.toLowerCase();
+  const selected = new Set<string>();
+
+  const isBilling = /bill|invoice|wallet|balance|pricing|payment|rate|cost|usage|subscription/i.test(lower);
+  const isAgent = /agent|voice|bot|prompt|greet|welcome|hangup|temperature|transfer|stt|tts|speech/i.test(lower);
+  const isCampaign = /campaign|lead|dispatch|audience|contact|blast|batch/i.test(lower);
+  const isCall = /call|transcript|analytic|insight|recording|outcome|qualification|score/i.test(lower);
+  const isAppointment = /appointment|calendar|slot|schedule|booking|meet/i.test(lower);
+  const isKnowledge = /knowledge|doc|document|chunk|file|rag|faq/i.test(lower);
+
+  // If specific domain detected, select matching tools
+  if (isBilling) {
+    ['get_organization_settings', 'get_billing_summary', 'get_billing_details', 'get_usage_details', 'generate_invoice_preview'].forEach((t) => selected.add(t));
+  }
+  if (isAgent) {
+    ['get_agents', 'create_agent', 'update_agent', 'get_agent_configuration', 'validate_agent', 'sync_agent_to_bolna', 'get_available_voices', 'get_available_models', 'update_welcome_message', 'update_master_prompt', 'update_hangup_message', 'update_temperature', 'update_transfer_configuration'].forEach((t) => selected.add(t));
+  }
+  if (isCampaign) {
+    ['get_campaigns', 'get_campaign_details', 'create_campaign', 'upload_leads', 'validate_leads', 'preview_campaign', 'dispatch_campaign', 'pause_campaign', 'resume_campaign', 'get_agents'].forEach((t) => selected.add(t));
+  }
+  if (isCall) {
+    ['get_call_analytics', 'get_call_results', 'get_campaign_summary', 'analyze_campaign', 'get_call_transcript', 'get_call_analysis', 'extract_lead_insights'].forEach((t) => selected.add(t));
+  }
+  if (isAppointment) {
+    ['get_calendar_availability', 'create_appointment', 'update_appointment'].forEach((t) => selected.add(t));
+  }
+  if (isKnowledge) {
+    ['get_knowledge_base_references', 'upload_knowledge_document', 'process_knowledge_document', 'associate_knowledge_with_agent', 'manage_knowledge_base'].forEach((t) => selected.add(t));
+  }
+
+  // If no specific domain matched or general prompt, provide essential core tools
+  if (selected.size === 0) {
+    ['get_agents', 'create_agent', 'get_campaigns', 'create_campaign', 'get_call_analytics', 'get_billing_summary'].forEach((t) => selected.add(t));
+  }
+
+  return AI_TOOL_DEFINITIONS.filter((tool) => selected.has(tool.function.name));
 }
 
 export class AiManagerService {
@@ -97,14 +165,14 @@ export class AiManagerService {
       }
     }
 
-    // 2. Fetch recent conversation message history (last 12 messages)
+    // 2. Fetch recent conversation message history (last 6 messages to stay well within TPM limit)
     const historyRes = await query(
       `
       SELECT role, content, tool_calls, tool_call_id, name
       FROM public.ai_messages
       WHERE conversation_id = $1 AND organization_id = $2
       ORDER BY created_at ASC
-      LIMIT 12;
+      LIMIT 6;
       `,
       [conversationId, organizationId]
     );
@@ -163,9 +231,15 @@ GUIDELINES:
     ];
 
     for (const row of historyRes.rows) {
+      // Truncate overly verbose historical payloads (e.g. large JSON dumps) to conserve tokens
+      let content = row.content || '';
+      if (content.length > 800) {
+        content = content.substring(0, 750) + '... [truncated]';
+      }
+
       const msg: ChatMessage = {
         role: row.role as any,
-        content: row.content || '',
+        content,
       };
       if (row.role === 'assistant' && Array.isArray(row.tool_calls) && row.tool_calls.length > 0) {
         msg.tool_calls = row.tool_calls;
@@ -190,12 +264,15 @@ GUIDELINES:
       [conversationId, organizationId, cleanMsg]
     );
 
-    // 6. Request Groq Completion using dedicated AI Manager config
+    // 6. Request Groq Completion using dynamic tool selection and token budget
+    const relevantTools = selectRelevantTools(cleanMsg);
     const completion = await groqService.chatCompletion({
       messages: chatMessages,
-      tools: AI_TOOL_DEFINITIONS,
+      tools: relevantTools,
       toolChoice: 'auto',
+      maxTokens: 512,
       disableFallback,
+      organizationId,
     });
 
     const isFallback = completion.isFallback;
@@ -282,14 +359,17 @@ GUIDELINES:
           ],
         });
 
+        // Condense tool result before sending to prompt to avoid 429 TPM overage
+        const condensedForPrompt = condenseToolResultForPrompt(result.data || { error: result.error });
+
         chatMessages.push({
           role: 'tool',
           name: tc.name,
           tool_call_id: tc.id,
-          content: JSON.stringify(result.data || { error: result.error }),
+          content: JSON.stringify(condensedForPrompt),
         });
 
-        // Persist tool result message
+        // Persist full tool result message to database
         await query(
           `
           INSERT INTO public.ai_messages (
@@ -307,7 +387,7 @@ GUIDELINES:
         );
       }
 
-      // Re-invoke Groq to produce final conversational explanation
+      // Re-invoke Groq to produce final conversational explanation with reduced maxTokens
       let finalReply = '';
       let finalEngine = engine;
       let finalModel = currentModel;
@@ -318,7 +398,10 @@ GUIDELINES:
         try {
           const followUp = await groqService.chatCompletion({
             messages: chatMessages,
+            maxTokens: 512,
+            temperature: 0.2,
             disableFallback: false,
+            organizationId,
           });
 
           finalReply = followUp.content || '';
@@ -327,9 +410,11 @@ GUIDELINES:
           finalFallback = followUp.isFallback;
           if (followUp.providerError) finalError = followUp.providerError;
         } catch (followUpErr: any) {
+          console.warn('[AiManagerService] Groq follow-up synthesis failed, falling back to local formatter:', followUpErr.message);
           finalFallback = true;
           finalEngine = 'local';
           finalModel = 'local-deterministic-engine';
+          finalError = groqService.diagnoseError(followUpErr);
         }
       }
 

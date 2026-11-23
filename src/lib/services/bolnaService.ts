@@ -379,6 +379,63 @@ Step 3: Transfer Failure Fallback
   return interpolate(parts.join('\n'));
 }
 
+/**
+ * Resolves the authoritative webhook URL for Bolna agent dispatch.
+ * 
+ * Rules:
+ * 1. BOLNA_WEBHOOK_URL env takes precedence (must be valid HTTPS).
+ * 2. In Production (or Vercel), defaults to authoritative production URL:
+ *    https://indiacallingv2.vercel.app/api/webhooks/bolna (or VERCEL_PROJECT_PRODUCTION_URL).
+ * 3. In Local Development without a tunnel: Bolna Cloud cannot reach loopback (localhost/127.0.0.1).
+ *    Returns null to prevent connection failures, and logs a clear diagnostic warning.
+ */
+export function resolveBolnaWebhookUrl(): string | null {
+  // 1. Explicit override
+  if (process.env.BOLNA_WEBHOOK_URL && process.env.BOLNA_WEBHOOK_URL.trim()) {
+    const trimmed = process.env.BOLNA_WEBHOOK_URL.trim();
+    if (trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+  }
+
+  // 2. Production environment detection
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL) || Boolean(process.env.VERCEL_ENV);
+  if (isProd) {
+    if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+      return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}/api/webhooks/bolna`;
+    }
+    if (
+      process.env.NEXT_PUBLIC_APP_URL &&
+      process.env.NEXT_PUBLIC_APP_URL.startsWith('https://') &&
+      !process.env.NEXT_PUBLIC_APP_URL.includes('localhost') &&
+      !process.env.NEXT_PUBLIC_APP_URL.includes('127.0.0.1')
+    ) {
+      return `${process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/api/webhooks/bolna`;
+    }
+    // Authoritative default production webhook endpoint
+    return 'https://indiacallingv2.vercel.app/api/webhooks/bolna';
+  }
+
+  // 3. Local Development
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+  if (
+    appUrl.startsWith('https://') &&
+    !appUrl.includes('localhost') &&
+    !appUrl.includes('127.0.0.1') &&
+    !appUrl.includes('::1')
+  ) {
+    return `${appUrl.replace(/\/+$/, '')}/api/webhooks/bolna`;
+  }
+
+  // Loopback without public tunnel: Bolna Cloud cannot reach loopback interfaces.
+  console.warn(
+    `[Bolna Webhook Guard] Localhost URL detected (${appUrl || 'http://localhost:3000'}). ` +
+    `Bolna Cloud cannot reach loopback interfaces. Omitting webhook_url to prevent remote connection failures. ` +
+    `To receive real-time webhooks locally, set BOLNA_WEBHOOK_URL in .env.local to a public HTTPS tunnel (e.g. ngrok / cloudflare).`
+  );
+  return null;
+}
+
 export function buildBolnaAgentPayload(agentData: any = {}, organization: any = {}) {
   const orgName = organization?.name || organization?.displayName || 'Our Business';
   
@@ -757,32 +814,9 @@ Step 3: Transfer Failure Fallback
   // Resolve Webhook URL:
   // Bolna Cloud is remote and cannot reach loopback interfaces (localhost/127.0.0.1).
   // If BOLNA_WEBHOOK_URL is set or a public HTTPS URL is detected, use it.
-  // Otherwise, set webhook_url to null to prevent connection failures.
-  const resolvedWebhookUrl = (() => {
-    if (process.env.BOLNA_WEBHOOK_URL && process.env.BOLNA_WEBHOOK_URL.trim()) {
-      return process.env.BOLNA_WEBHOOK_URL.trim();
-    }
-    const envUrl = process.env.NEXT_PUBLIC_APP_URL || '';
-    const isLocalUrl = !envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1') || envUrl.includes('::1');
-
-    if (isLocalUrl) {
-      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-        return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}/api/webhooks/bolna`;
-      }
-      if (process.env.VERCEL_URL) {
-        return `https://${process.env.VERCEL_URL}/api/webhooks/bolna`;
-      }
-      // Local development without tunnel: Bolna Cloud cannot reach localhost.
-      console.warn(
-        `[Bolna Webhook Guard] Localhost URL detected (${envUrl || 'http://localhost:3000'}). ` +
-        `Bolna Cloud cannot reach loopback interfaces. Omitting webhook_url to prevent remote connection failures. ` +
-        `To receive real-time webhooks, set BOLNA_WEBHOOK_URL in .env.local to a public HTTPS tunnel (e.g. ngrok / cloudflare).`
-      );
-      return null;
-    }
-
-    return `${envUrl.replace(/\/+$/, '')}/api/webhooks/bolna`;
-  })();
+  // In production, defaults to authoritative production webhook URL.
+  // Otherwise, set webhook_url to null to prevent remote connection failures.
+  const resolvedWebhookUrl = resolveBolnaWebhookUrl();
 
   // Resolve structured extractions
   let extractionDetails: Record<string, any> | undefined = undefined;
@@ -1063,7 +1097,8 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     notes: hangupMatched ? 'Closing/hangup protocol provisioned' : 'Hangup protocol missing on remote agent'
   });
 
-  const isLocalDevNoTunnel = !process.env.BOLNA_WEBHOOK_URL && (!process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL.includes('localhost') || process.env.NEXT_PUBLIC_APP_URL.includes('127.0.0.1'));
+  const expectedWebhook = resolveBolnaWebhookUrl();
+  const isLocalDevNoTunnel = !expectedWebhook;
   fields.push({
     name: 'webhook_url',
     category: '1. Agent & Flow',

@@ -82,6 +82,7 @@ export default function AgentsPage() {
   const { confirm } = useConfirm();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [subAgentsMap, setSubAgentsMap] = useState<Record<string, SubAgent[]>>({});
+  const [loadingSubagents, setLoadingSubagents] = useState<Record<string, boolean>>({});
   const [expandedMainAgents, setExpandedMainAgents] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,23 +138,6 @@ export default function AgentsPage() {
         setDistSimSelectedAgents(mainAgents.slice(0, 2).map((a) => a.id));
       }
 
-      // Fetch subagents for each main agent asynchronously
-      mainAgents.forEach(async (main) => {
-        try {
-          const subRes = await fetch(`/api/agents/${main.id}/subagents`);
-          if (subRes.ok) {
-            const subData = await subRes.json();
-            if (subData.subAgents) {
-              setSubAgentsMap((prev) => ({
-                ...prev,
-                [main.id]: subData.subAgents,
-              }));
-            }
-          }
-        } catch {
-          // Non-blocking
-        }
-      });
     } catch (err: any) {
       setError(err.message || 'Error fetching agents');
       toast.error('Failed to load agents');
@@ -166,11 +150,33 @@ export default function AgentsPage() {
     fetchAgents();
   }, []);
 
-  const toggleExpand = (agentId: string) => {
+  const toggleExpand = async (agentId: string) => {
+    const nextState = !expandedMainAgents[agentId];
     setExpandedMainAgents((prev) => ({
       ...prev,
-      [agentId]: !prev[agentId],
+      [agentId]: nextState,
     }));
+
+    // Lazy-load subagents only upon expanding if not already fetched
+    if (nextState && !subAgentsMap[agentId] && !loadingSubagents[agentId]) {
+      try {
+        setLoadingSubagents((prev) => ({ ...prev, [agentId]: true }));
+        const subRes = await fetch(`/api/agents/${agentId}/subagents`);
+        if (subRes.ok) {
+          const subData = await subRes.json();
+          if (subData.subAgents) {
+            setSubAgentsMap((prev) => ({
+              ...prev,
+              [agentId]: subData.subAgents,
+            }));
+          }
+        }
+      } catch {
+        // Non-blocking
+      } finally {
+        setLoadingSubagents((prev) => ({ ...prev, [agentId]: false }));
+      }
+    }
   };
 
   const handleOpenAddSubAgent = (agent: Agent) => {

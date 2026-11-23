@@ -17,6 +17,7 @@
 
 import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
 import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
+import { groqRateLimiter } from '@/lib/services/groqRateLimiter';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -57,6 +58,7 @@ export interface GroqCompletionOptions {
   jsonMode?: boolean;
   timeoutMs?: number;
   disableFallback?: boolean;
+  organizationId?: string;
 }
 
 export interface ProviderErrorDetail {
@@ -230,10 +232,11 @@ export class GroqService {
       toolChoice = 'auto',
       model = config.model || SUPPORTED_AI_MANAGER_MODEL,
       temperature = 0.2,
-      maxTokens = 2048,
+      maxTokens = 768, // Sensible default token budget (was 2048)
       jsonMode = false,
       timeoutMs = 30000,
       disableFallback = false,
+      organizationId = 'global',
     } = options;
 
     // Fail early if no live Groq API key is present
@@ -264,120 +267,160 @@ export class GroqService {
       payload.tool_choice = toolChoice;
     }
 
+    // Token-aware capacity management (Groq 8000 TPM model limit)
+    const promptTokensEstimate = groqRateLimiter.estimateTokens(payload);
+    const totalEstimatedTokens = promptTokensEstimate + maxTokens;
+
+    const capacityDecision = await groqRateLimiter.acquireCapacity({
+      estimatedTokens: totalEstimatedTokens,
+      organizationId,
+      timeoutMs: 4000,
+    });
+
+    if (!capacityDecision.allowed) {
+      const rateLimitError: ProviderErrorDetail = {
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: `Groq capacity reached (${capacityDecision.reason || 'TPM Limit 8000'}). Current TPM: ${capacityDecision.currentTpm}/6500. Retry in ${Math.ceil((capacityDecision.retryAfterMs || 3000) / 1000)}s.`,
+      };
+
+      console.warn(`[GroqService] Rate limiter engaged before dispatch: ${rateLimitError.message}`);
+
+      if (disableFallback) {
+        throw new Error(rateLimitError.message);
+      }
+      return this.localDeterministicFallback(messages, tools, rateLimitError);
+    }
+
     let lastErrorDiagnostic: ProviderErrorDetail | null = null;
-    const maxRetries = 2; // Bounded retry: maximum 2 retry attempts for transient errors only
+    const maxRetries = 2; // Strict bounded retry: maximum 2 retry attempts for transient errors only
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-        const response = await fetch(`${config.baseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${config.apiKey}`,
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
+          const response = await fetch(`${config.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${config.apiKey}`,
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
 
-        clearTimeout(timeoutId);
+          clearTimeout(timeoutId);
 
-        if (!response.ok) {
-          const status = response.status;
-          let errorBody = '';
-          try {
-            errorBody = await response.text();
-          } catch {
-            errorBody = response.statusText;
+          if (!response.ok) {
+            const status = response.status;
+            let errorBody = '';
+            try {
+              errorBody = await response.text();
+            } catch {
+              errorBody = response.statusText;
+            }
+
+            const diagnostic = this.diagnoseError(null, status, errorBody);
+            lastErrorDiagnostic = diagnostic;
+
+            // PERMANENT FAILURES: Do NOT retry 400, 401, 403, 404
+            if (status === 400 || status === 401 || status === 403 || status === 404) {
+              console.error(`[GroqService] Permanent failure HTTP ${status} (${diagnostic.code}):`, errorBody);
+              if (disableFallback) {
+                throw new Error(`Groq permanent failure HTTP ${status} [${diagnostic.code}]: ${errorBody}`);
+              }
+              return this.localDeterministicFallback(messages, tools, diagnostic);
+            }
+
+            // TRANSIENT FAILURE 1: 429 Rate Limits (parse retry-after header and error message)
+            if (status === 429) {
+              const retryDelayMs = groqRateLimiter.parseRetryDelay(errorBody, response.headers);
+              groqRateLimiter.recordRateLimitHit(retryDelayMs);
+
+              if (attempt < maxRetries && retryDelayMs <= 5000) {
+                console.warn(`[GroqService] Rate limit (429) received. Waiting ${retryDelayMs}ms per Groq instructions (attempt ${attempt + 1}/${maxRetries})...`);
+                await new Promise((r) => setTimeout(r, retryDelayMs));
+                continue;
+              } else {
+                console.warn(`[GroqService] Rate limit (429) wait of ${retryDelayMs}ms exceeds threshold or retries exhausted. Yielding to local fallback.`);
+                break;
+              }
+            }
+
+            // TRANSIENT FAILURE 2: 5xx Upstream Server Errors (retry with backoff)
+            if (status >= 500 && attempt < maxRetries) {
+              const backoffMs = Math.pow(2, attempt) * 1000 + Math.random() * 300;
+              console.warn(`[GroqService] Server error (${status}). Bounded retry ${attempt + 1}/${maxRetries} in ${backoffMs.toFixed(0)}ms...`);
+              await new Promise((r) => setTimeout(r, backoffMs));
+              continue;
+            }
+
+            // If retries exhausted for 429 or 5xx, break out to fallback
+            break;
           }
 
-          const diagnostic = this.diagnoseError(null, status, errorBody);
+          const data = await response.json();
+          const choice = data.choices?.[0];
+          if (!choice) {
+            throw new Error('Groq returned empty choices in completion response.');
+          }
+
+          // Record token usage in telemetry
+          const totalTokens = data.usage?.total_tokens || (promptTokensEstimate + 100);
+          await groqRateLimiter.recordTokenUsage(totalTokens);
+
+          const assistantMsg = choice.message;
+          let parsedToolCalls: Array<{ id: string; name: string; arguments: Record<string, any> }> | undefined = undefined;
+
+          if (assistantMsg.tool_calls && Array.isArray(assistantMsg.tool_calls)) {
+            parsedToolCalls = assistantMsg.tool_calls.map((tc: any) => {
+              let parsedArgs: Record<string, any> = {};
+              try {
+                parsedArgs = typeof tc.function?.arguments === 'string'
+                  ? JSON.parse(tc.function.arguments)
+                  : (tc.function?.arguments || {});
+              } catch {
+                parsedArgs = { raw: tc.function?.arguments };
+              }
+              return {
+                id: tc.id,
+                name: tc.function?.name,
+                arguments: parsedArgs,
+              };
+            });
+          }
+
+          return {
+            content: assistantMsg.content || null,
+            toolCalls: parsedToolCalls,
+            model: data.model || model,
+            usage: data.usage
+              ? {
+                  promptTokens: data.usage.prompt_tokens,
+                  completionTokens: data.usage.completion_tokens,
+                  totalTokens: data.usage.total_tokens,
+                }
+              : undefined,
+            isFallback: false,
+            engine: 'groq',
+          };
+        } catch (err: any) {
+          const diagnostic = this.diagnoseError(err);
           lastErrorDiagnostic = diagnostic;
 
-          // PERMANENT FAILURES: Do NOT retry 400, 401, 403, 404
-          if (status === 400 || status === 401 || status === 403 || status === 404) {
-            console.error(`[GroqService] Permanent failure HTTP ${status} (${diagnostic.code}):`, errorBody);
-            if (disableFallback) {
-              throw new Error(`Groq permanent failure HTTP ${status} [${diagnostic.code}]: ${errorBody}`);
-            }
-            return this.localDeterministicFallback(messages, tools, diagnostic);
+          console.warn(`[GroqService] Network error on attempt ${attempt + 1}/${maxRetries + 1} (${diagnostic.code}):`, err.message);
+
+          // Transient network retry
+          if (attempt < maxRetries) {
+            const backoff = 1000 * (attempt + 1);
+            await new Promise((r) => setTimeout(r, backoff));
           }
-
-          // TRANSIENT FAILURE 1: 429 Rate Limits (retry with exponential backoff)
-          if (status === 429 && attempt < maxRetries) {
-            const backoffMs = Math.pow(2, attempt) * 1000 + Math.random() * 500;
-            console.warn(`[GroqService] Rate limit (429) hit. Bounded retry ${attempt + 1}/${maxRetries} in ${backoffMs.toFixed(0)}ms...`);
-            await new Promise((r) => setTimeout(r, backoffMs));
-            continue;
-          }
-
-          // TRANSIENT FAILURE 2: 5xx Upstream Server Errors (retry with backoff)
-          if (status >= 500 && attempt < maxRetries) {
-            const backoffMs = Math.pow(2, attempt) * 1000;
-            console.warn(`[GroqService] Server error (${status}). Bounded retry ${attempt + 1}/${maxRetries} in ${backoffMs}ms...`);
-            await new Promise((r) => setTimeout(r, backoffMs));
-            continue;
-          }
-
-          // If retries exhausted for 429 or 5xx, break out to fallback
-          break;
-        }
-
-        const data = await response.json();
-        const choice = data.choices?.[0];
-        if (!choice) {
-          throw new Error('Groq returned empty choices in completion response.');
-        }
-
-        const assistantMsg = choice.message;
-        let parsedToolCalls: Array<{ id: string; name: string; arguments: Record<string, any> }> | undefined = undefined;
-
-        if (assistantMsg.tool_calls && Array.isArray(assistantMsg.tool_calls)) {
-          parsedToolCalls = assistantMsg.tool_calls.map((tc: any) => {
-            let parsedArgs: Record<string, any> = {};
-            try {
-              parsedArgs = typeof tc.function?.arguments === 'string'
-                ? JSON.parse(tc.function.arguments)
-                : (tc.function?.arguments || {});
-            } catch {
-              parsedArgs = { raw: tc.function?.arguments };
-            }
-            return {
-              id: tc.id,
-              name: tc.function?.name,
-              arguments: parsedArgs,
-            };
-          });
-        }
-
-        return {
-          content: assistantMsg.content || null,
-          toolCalls: parsedToolCalls,
-          model: data.model || model,
-          usage: data.usage
-            ? {
-                promptTokens: data.usage.prompt_tokens,
-                completionTokens: data.usage.completion_tokens,
-                totalTokens: data.usage.total_tokens,
-              }
-            : undefined,
-          isFallback: false,
-          engine: 'groq',
-        };
-      } catch (err: any) {
-        const diagnostic = this.diagnoseError(err);
-        lastErrorDiagnostic = diagnostic;
-
-        console.warn(`[GroqService] Network error on attempt ${attempt + 1}/${maxRetries + 1} (${diagnostic.code}):`, err.message);
-
-        // Transient network retry
-        if (attempt < maxRetries) {
-          const backoff = 1000 * (attempt + 1);
-          await new Promise((r) => setTimeout(r, backoff));
         }
       }
+    } finally {
+      // Always release concurrency slot
+      groqRateLimiter.releaseCapacity(organizationId);
     }
 
     // All retries failed or permanent error encountered

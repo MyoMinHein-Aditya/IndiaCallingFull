@@ -4,6 +4,15 @@ import { PERMISSIONS } from '@/lib/auth/rbac';
 import { aiManagerService } from '@/lib/services/aiManagerService';
 import { logServerError } from '@/lib/utils/structuredLogger';
 
+// In-flight request deduplication map to prevent double-clicks & rapid repeats
+declare global {
+  // eslint-disable-next-line no-var
+  var __aiManagerInFlight: Map<string, Promise<any>> | undefined;
+}
+
+const inFlightRequests = global.__aiManagerInFlight || new Map<string, Promise<any>>();
+global.__aiManagerInFlight = inFlightRequests;
+
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.AGENT_VIEW);
   if (authResult.error) return authResult.error;
@@ -27,16 +36,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const response = await aiManagerService.processMessage({
+    const cleanMsg = message.trim();
+    const dedupKey = `${auth.organization.id}:${auth.user.id}:${cleanMsg.toLowerCase()}`;
+
+    // Deduplicate in-flight requests for the exact same message
+    if (inFlightRequests.has(dedupKey)) {
+      console.log(`[AiManager Chat] In-flight deduplication hit for key: ${dedupKey}`);
+      const existingPromise = inFlightRequests.get(dedupKey)!;
+      const response = await existingPromise;
+      return NextResponse.json(response);
+    }
+
+    const processPromise = aiManagerService.processMessage({
       organizationId: auth.organization.id,
       userId: auth.user.id,
-      message: message.trim(),
+      message: cleanMsg,
       conversationId: conversationId || undefined,
       userRole: auth.membership.role,
       disableFallback: Boolean(disableFallback),
     });
 
-    return NextResponse.json(response);
+    inFlightRequests.set(dedupKey, processPromise);
+
+    try {
+      const response = await processPromise;
+      return NextResponse.json(response);
+    } finally {
+      inFlightRequests.delete(dedupKey);
+    }
   } catch (err: any) {
     const correlationId = logServerError(
       {
