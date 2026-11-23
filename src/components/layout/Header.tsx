@@ -45,7 +45,7 @@ export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
     : 'KD';
 
   return (
-    <header className="h-16 px-4 sm:px-6 flex items-center justify-between z-30 shrink-0 w-full bg-white/70 backdrop-blur-xl border-b border-[#EFEAE2]/80 text-slate-800">
+    <header className="h-16 px-4 sm:px-6 flex items-center justify-between z-40 shrink-0 w-full bg-white/70 backdrop-blur-xl border-b border-[#EFEAE2]/80 text-slate-800">
       {/* Left: Logo & Workspace Pill */}
       <div className="flex items-center gap-3 sm:gap-4">
         {onOpenMobileMenu && (
@@ -96,7 +96,7 @@ export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
                 className="fixed inset-0 z-[69]"
                 onClick={() => setCreateMenuOpen(false)}
               />
-              <div className="absolute right-0 mt-2 w-48 bg-white/98 backdrop-blur-2xl border border-slate-200 rounded-2xl shadow-xl p-1.5 z-[70] text-xs text-slate-800 animate-in fade-in zoom-in-95">
+              <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-[100] text-xs text-slate-800 animate-in fade-in zoom-in-95">
                 <Link
                   href="/dashboard/agents/create"
                   onClick={() => setCreateMenuOpen(false)}

@@ -14,6 +14,7 @@ import {
   CreditCard,
   Network,
   Info,
+  RotateCw,
 } from 'lucide-react';
 
 interface NotificationItem {
@@ -105,27 +106,40 @@ export function NotificationBell() {
     setIsOpen(!isOpen);
   };
 
-  const handleMarkAsRead = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleMarkAsRead = async (id: string, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    // Optimistic UI update
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+    );
+    setUnreadCount((prev) => Math.max(0, prev - 1));
+
     try {
-      const res = await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
-      if (res.ok) {
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-        );
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+      const res = await fetch(`/api/notifications/${id}`, { method: 'PATCH' });
+      if (!res.ok) {
+        // Fallback to legacy path if any
+        await fetch(`/api/notifications/${id}/read`, { method: 'POST' });
       }
     } catch {
       // ignore
     }
   };
 
-  const handleMarkAllAsRead = async () => {
+  const handleMarkAllAsRead = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    // Optimistic UI update
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+
     try {
-      const res = await fetch('/api/notifications/mark-all-read', { method: 'POST' });
-      if (res.ok) {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-        setUnreadCount(0);
+      const res = await fetch('/api/notifications', { method: 'PATCH' });
+      if (!res.ok) {
+        // Fallback to legacy path if any
+        await fetch('/api/notifications/mark-all-read', { method: 'POST' });
       }
     } catch {
       // ignore
@@ -134,11 +148,7 @@ export function NotificationBell() {
 
   const handleNotificationClick = (item: NotificationItem) => {
     if (!item.isRead) {
-      fetch(`/api/notifications/${item.id}/read`, { method: 'POST' }).catch(() => {});
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      handleMarkAsRead(item.id);
     }
     if (item.link) {
       setIsOpen(false);
@@ -185,8 +195,9 @@ export function NotificationBell() {
     <div className="relative" ref={dropdownRef}>
       {/* Bell Button (Clean Light Pill) */}
       <button
+        type="button"
         onClick={handleToggle}
-        className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors relative"
+        className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors relative cursor-pointer"
         title="Notifications"
         aria-label="View notifications"
       >
@@ -198,11 +209,11 @@ export function NotificationBell() {
         )}
       </button>
 
-      {/* Light Clean Dropdown */}
+      {/* Light Clean Dropdown with Solid Opaque Background */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white/98 backdrop-blur-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-[70] text-slate-900 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden z-[100] text-slate-900 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-bold text-slate-900">Notifications</h3>
               {unreadCount > 0 && (
@@ -214,18 +225,29 @@ export function NotificationBell() {
             <div className="flex items-center gap-1.5">
               {unreadCount > 0 && (
                 <button
+                  type="button"
                   onClick={handleMarkAllAsRead}
-                  className="text-[11px] font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2 py-1 rounded-xl hover:bg-slate-100 transition-colors"
+                  className="text-[11px] font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2 py-1 rounded-xl hover:bg-slate-200/60 transition-colors cursor-pointer"
                   title="Mark all as read"
                 >
                   <CheckCheck className="w-3.5 h-3.5 text-[#FF6A00]" />
                   <span>Mark all read</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => fetchNotifications()}
+                disabled={loading}
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-200/60 transition-colors cursor-pointer disabled:opacity-50"
+                title="Refresh notifications"
+                aria-label="Refresh notifications"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              </button>
               <Link
                 href="/dashboard/settings/notifications"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition-colors"
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-200/60 transition-colors cursor-pointer"
                 title="Notification Preferences"
               >
                 <Settings className="w-3.5 h-3.5" />
@@ -234,10 +256,11 @@ export function NotificationBell() {
           </div>
 
           {/* Quick Filters */}
-          <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-2 text-xs">
+          <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-2 text-xs bg-white">
             <button
+              type="button"
               onClick={() => setFilter('ALL')}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 filter === 'ALL'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -246,8 +269,9 @@ export function NotificationBell() {
               All ({notifications.length})
             </button>
             <button
+              type="button"
               onClick={() => setFilter('UNREAD')}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 filter === 'UNREAD'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -258,14 +282,14 @@ export function NotificationBell() {
           </div>
 
           {/* Notification Items List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-            {loading ? (
-              <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 bg-white">
+            {loading && notifications.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2 bg-white">
                 <div className="w-4 h-4 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
                 <span>Loading notifications...</span>
               </div>
             ) : filteredNotifications.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-slate-500 bg-white">
                 <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
                   <Bell className="w-5 h-5 text-slate-400" />
                 </div>
@@ -282,7 +306,7 @@ export function NotificationBell() {
                   key={item.id}
                   onClick={() => handleNotificationClick(item)}
                   className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer group ${
-                    !item.isRead ? 'bg-orange-50/70 hover:bg-orange-50' : 'hover:bg-slate-50'
+                    !item.isRead ? 'bg-orange-50/70 hover:bg-orange-100/60' : 'bg-white hover:bg-slate-50'
                   }`}
                 >
                   {/* Category Icon */}
@@ -306,15 +330,21 @@ export function NotificationBell() {
                   </div>
 
                   {/* Read Indicator */}
-                  <div className="shrink-0 flex items-center gap-1">
+                  <div className="shrink-0 flex items-center pt-0.5">
                     {!item.isRead ? (
                       <button
+                        type="button"
                         onClick={(e) => handleMarkAsRead(item.id, e)}
-                        className="w-2.5 h-2.5 rounded-full bg-[#FF6A00] shadow-xs"
+                        className="p-1 rounded-full hover:bg-orange-200/60 transition-colors group/btn cursor-pointer"
                         title="Mark as read"
-                      />
+                        aria-label="Mark as read"
+                      >
+                        <span className="block w-2.5 h-2.5 rounded-full bg-[#FF6A00] ring-2 ring-orange-200 group-hover/btn:scale-110 transition-transform" />
+                      </button>
                     ) : (
-                      <Check className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="p-1 text-slate-400" title="Read">
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
                     )}
                   </div>
                 </div>
@@ -323,11 +353,11 @@ export function NotificationBell() {
           </div>
 
           {/* Footer */}
-          <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs">
+          <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs">
             <Link
               href="/dashboard/settings/notifications"
               onClick={() => setIsOpen(false)}
-              className="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors"
+              className="text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5 text-slate-500" />
               <span>Preferences</span>

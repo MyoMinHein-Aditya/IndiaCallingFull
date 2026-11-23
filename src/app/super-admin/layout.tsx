@@ -348,7 +348,7 @@ function SuperAdminCompactSidebar({
       {/* Floating Hover Submenu / Tooltip Card (z-[100] overlays all content) */}
       {activeHoveredItem && (
         <div
-          className="absolute left-16 top-1/2 -translate-y-1/2 w-56 bg-white/98 backdrop-blur-2xl border border-slate-200/90 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150"
+          className="absolute left-16 top-1/2 -translate-y-1/2 w-56 bg-white border border-slate-200/90 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150"
           onMouseEnter={handleMouseEnterSubmenu}
           onMouseLeave={handleMouseLeaveSubmenu}
         >

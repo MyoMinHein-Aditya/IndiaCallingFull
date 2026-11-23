@@ -211,7 +211,7 @@ export function IndianClockAndCalendar() {
         {calendarOpen && (
           <div
             ref={popoverRef}
-            className="absolute right-0 top-full mt-2 z-[70] w-72 rounded-3xl bg-white/98 backdrop-blur-2xl border border-slate-200 shadow-2xl p-4 text-slate-900 animate-in fade-in zoom-in-95 duration-150"
+            className="absolute right-0 top-full mt-2 z-[100] w-72 rounded-3xl bg-white border border-slate-200 shadow-2xl p-4 text-slate-900 animate-in fade-in zoom-in-95 duration-150"
             role="dialog"
             aria-label="Indian Standard Calendar"
           >
