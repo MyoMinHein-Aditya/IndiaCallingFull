@@ -45,7 +45,7 @@ export function Header({ organization, onOpenMobileMenu }: HeaderProps) {
     : 'KD';
 
   return (
-    <header className="h-16 px-4 sm:px-6 flex items-center justify-between z-40 shrink-0 w-full bg-white/70 backdrop-blur-xl border-b border-[#EFEAE2]/80 text-slate-800">
+    <header className="h-16 px-4 sm:px-6 flex items-center justify-between z-50 shrink-0 w-full bg-white/70 backdrop-blur-xl border-b border-[#EFEAE2]/80 text-slate-800">
       {/* Left: Logo & Workspace Pill */}
       <div className="flex items-center gap-3 sm:gap-4">
         {onOpenMobileMenu && (

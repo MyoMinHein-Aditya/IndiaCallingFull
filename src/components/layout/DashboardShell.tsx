@@ -232,7 +232,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Top Header */}
-      <div className="relative z-40">
+      <div className="relative z-50">
         <Header
           organization={organization}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
