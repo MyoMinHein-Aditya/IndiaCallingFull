@@ -135,12 +135,12 @@ export class CallbackScheduler {
     const existingCheck = await db.query(
       `SELECT id, start_time FROM public.appointments
        WHERE organization_id = $1
-         AND attendee_phone = $2
-         AND status IN ('SCHEDULED', 'CONFIRMED', 'REQUESTED')
-         AND start_time > NOW()
-         AND start_time < NOW() + interval '48 hours'
+         AND (
+           (call_record_id = $3 AND appointment_type = 'CALLBACK')
+           OR (attendee_phone = $2 AND status IN ('SCHEDULED', 'CONFIRMED', 'REQUESTED', 'PENDING_CONFIRMATION', 'TENTATIVE') AND start_time > NOW() AND start_time < NOW() + interval '48 hours')
+         )
        LIMIT 1`,
-      [organizationId, normalizedPhone]
+      [organizationId, normalizedPhone, callRecordId || '']
     );
 
     if (existingCheck.rowCount && existingCheck.rowCount > 0) {

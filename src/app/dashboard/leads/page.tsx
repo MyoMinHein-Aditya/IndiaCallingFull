@@ -45,6 +45,7 @@ interface LeadItem {
   phone_e164: string;
   maskedPhone?: string;
   email: string | null;
+  source?: string | null;
   status: string;
   qualification_status: string;
   lead_temperature?: string | null;
@@ -246,13 +247,9 @@ export default function QualifiedLeadsPipelinePage() {
     };
   };
 
-  // Helper for computed score
+  // Helper for persisted score - configured scoring engine is the single authority
   const getScore = (lead: LeadItem): number => {
-    if (lead.score && lead.score > 0) return lead.score;
-    const temp = (lead.lead_temperature || lead.qualification_status || '').toUpperCase();
-    if (temp === 'HOT') return 100;
-    if (temp === 'WARM') return 40;
-    if (temp === 'COLD') return 30;
+    if (typeof lead.score === 'number' && !isNaN(lead.score)) return lead.score;
     return 0;
   };
 
@@ -501,12 +498,23 @@ export default function QualifiedLeadsPipelinePage() {
                             {initial}
                           </div>
                           <div>
-                            <Link
-                              href={`/dashboard/leads/${lead.id}`}
-                              className="font-bold text-xs text-[#121214] hover:text-[#FF6A00] transition-colors line-clamp-1"
-                            >
-                              {lead.full_name}
-                            </Link>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Link
+                                href={`/dashboard/leads/${lead.id}`}
+                                className="font-bold text-xs text-[#121214] hover:text-[#FF6A00] transition-colors line-clamp-1"
+                              >
+                                {lead.full_name}
+                              </Link>
+                              {lead.source === 'TEST' ? (
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                                  TEST
+                                </span>
+                              ) : lead.source ? (
+                                <span className="text-[9px] font-medium px-1.5 py-0.2 rounded-md bg-neutral-100 text-neutral-600">
+                                  {lead.source}
+                                </span>
+                              ) : null}
+                            </div>
                             <div className="text-[11px] font-mono text-[#71717A]">
                               {lead.phone_e164}
                             </div>
@@ -545,6 +553,27 @@ export default function QualifiedLeadsPipelinePage() {
                           </div>
                         </div>
                       </div>
+
+                      {/* Extracted Project, Budget & Location Tags */}
+                      {(lead.metadata?.project_name || (lead.ai_analysis as any)?.project_name || lead.metadata?.budget || (lead.ai_analysis as any)?.budget || lead.location) && (
+                        <div className="mt-3 flex items-center gap-1.5 flex-wrap text-[10px]">
+                          {(lead.metadata?.project_name || (lead.ai_analysis as any)?.project_name) && (
+                            <span className="font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-800 border border-neutral-200">
+                              🏢 {lead.metadata?.project_name || (lead.ai_analysis as any)?.project_name}
+                            </span>
+                          )}
+                          {(lead.metadata?.budget || (lead.ai_analysis as any)?.budget) && (
+                            <span className="font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              💰 {lead.metadata?.budget || (lead.ai_analysis as any)?.budget}
+                            </span>
+                          )}
+                          {(lead.location || lead.metadata?.location || (lead.ai_analysis as any)?.location) && (
+                            <span className="font-medium px-2 py-0.5 rounded-md bg-neutral-50 text-neutral-600 border border-neutral-200">
+                              📍 {lead.location || lead.metadata?.location || (lead.ai_analysis as any)?.location}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
                       {/* Signals Checklist matching Screenshot 1 */}
                       <div className="mt-4 pt-3 border-t border-neutral-100 space-y-1.5 text-xs">
@@ -723,6 +752,7 @@ export default function QualifiedLeadsPipelinePage() {
                       <th className="py-3 px-4">Pipeline Status</th>
                       <th className="py-3 px-4">Assigned Salesperson</th>
                       <th className="py-3 px-4">Campaign</th>
+                      <th className="py-3 px-4">Source</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -758,6 +788,17 @@ export default function QualifiedLeadsPipelinePage() {
                             {lead.assigned_sales_rep || <span className="text-neutral-400 italic">Unassigned</span>}
                           </td>
                           <td className="py-3 px-4 text-[#71717A]">{lead.campaign_name || 'Direct'}</td>
+                          <td className="py-3 px-4">
+                            {lead.source === 'TEST' ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                                TEST
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium text-neutral-600">
+                                {lead.source || 'DIRECT'}
+                              </span>
+                            )}
+                          </td>
                           <td className="py-3 px-4 text-right">
                             <Link
                               href={`/dashboard/leads/${lead.id}`}

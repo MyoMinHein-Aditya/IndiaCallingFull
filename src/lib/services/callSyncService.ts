@@ -15,7 +15,6 @@ import { bolnaService } from './bolnaService';
 import { extractionService } from './extractionService';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { billingService } from '../billing/billingService';
-import { leadScoringService } from './leadScoringService';
 
 export interface SyncExecutionResult {
   success: boolean;
@@ -395,9 +394,9 @@ export class CallSyncService {
       summary,
     };
 
-    const qualificationStatus = extractionResult.classification;
+    const qualificationStatus = 'UNKNOWN';
     const evidenceCitations = extractionResult.classificationEvidence;
-    const sentiment = fullExecution.sentiment || (qualificationStatus === 'HOT' ? 'POSITIVE' : 'NEUTRAL');
+    const sentiment = fullExecution.sentiment || 'NEUTRAL';
     const intent = fullExecution.intent || extractionResult.fields.product_or_service_requirement || 'INQUIRY';
 
     // 10. Billing Calculation (Part 8 & Task 1 Idempotency Rules)
@@ -526,10 +525,6 @@ export class CallSyncService {
             ? extractedName
             : (call.recipient_name || `Prospect (${extractedPhone.slice(-4)})`);
 
-          const resolvedQualStatus = ['HOT', 'WARM', 'COLD', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'NOT_INTERESTED', 'NEEDS_REVIEW'].includes(qualificationStatus)
-            ? qualificationStatus
-            : 'UNQUALIFIED';
-
           const newLead = await client.query(
             `INSERT INTO public.leads (
                organization_id, campaign_id, full_name, phone_e164, status, qualification_status, lead_temperature, score, metadata
@@ -540,10 +535,10 @@ export class CallSyncService {
               call.campaign_id || null,
               prospectName,
               extractedPhone,
-              resolvedQualStatus === 'HOT' ? 'QUALIFIED' : resolvedQualStatus === 'WARM' ? 'INTERESTED' : resolvedQualStatus === 'NOT_INTERESTED' ? 'NOT_INTERESTED' : 'CONTACTED',
-              resolvedQualStatus,
-              resolvedQualStatus === 'HOT' ? 'HOT' : resolvedQualStatus === 'WARM' ? 'WARM' : resolvedQualStatus === 'COLD' ? 'COLD' : 'UNCLASSIFIED',
-              resolvedQualStatus === 'HOT' ? 85 : resolvedQualStatus === 'WARM' ? 50 : 20,
+              'CONTACTED',
+              'UNQUALIFIED',
+              'UNCLASSIFIED',
+              0,
               JSON.stringify({
                 source: 'VOICE_CALL_EXTRACTION',
                 callId: call.id,
@@ -562,72 +557,25 @@ export class CallSyncService {
         }
       }
 
-      // Update lead status, dynamic score, and last call metadata
+      // Link lead metadata and associate with call
       if (leadId) {
-        let newLeadStatus = 'CONTACTED';
-        if (qualificationStatus === 'HOT') newLeadStatus = 'QUALIFIED';
-        else if (qualificationStatus === 'WARM') newLeadStatus = 'INTERESTED';
-        else if (qualificationStatus === 'NOT_INTERESTED') newLeadStatus = 'NOT_INTERESTED';
-
-        let evaluatedScore = qualificationStatus === 'HOT' ? 85 : qualificationStatus === 'WARM' ? 50 : 20;
-        let scoreBreakdown: any[] = [];
-        let scoreReasoning = '';
-
-        try {
-          const scoringConfig = await leadScoringService.getConfig(call.organization_id);
-          const evalResult = leadScoringService.evaluateScore({
-            config: scoringConfig,
-            transcript: transcriptText || '',
-            bolnaExtraction: extractionData,
-            sentiment: sentiment || extractionData.sentiment,
-            durationSeconds,
-            summary,
-          });
-          evaluatedScore = evalResult.score;
-          scoreBreakdown = evalResult.matchedCriteria;
-          scoreReasoning = evalResult.reasoning;
-        } catch (scoreErr) {
-          // Graceful fallback to default heuristic
-        }
-
-        const resolvedTemp = qualificationStatus || (evaluatedScore >= 70 ? 'HOT' : evaluatedScore >= 40 ? 'WARM' : 'COLD');
-        const resolvedQual = ['HOT', 'WARM', 'COLD', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'NOT_INTERESTED', 'NEEDS_REVIEW'].includes(resolvedTemp)
-          ? resolvedTemp
-          : 'UNQUALIFIED';
-
         await client.query(
           `UPDATE public.leads
-           SET status = $1,
-               score = COALESCE($2, score, 0),
-               lead_temperature = COALESCE($3, lead_temperature),
-               qualification_status = COALESCE($4, qualification_status, 'UNQUALIFIED'),
-               campaign_id = COALESCE(campaign_id, $5),
+           SET campaign_id = COALESCE(campaign_id, $1),
                metadata = jsonb_set(
-                 jsonb_set(
-                   COALESCE(metadata, '{}'::jsonb),
-                   '{lastCall}',
-                   $6::jsonb
-                 ),
-                 '{score_breakdown}',
-                 $7::jsonb
+                 COALESCE(metadata, '{}'::jsonb),
+                 '{lastCall}',
+                 $2::jsonb
                ),
                updated_at = NOW()
-           WHERE id = $8`,
+           WHERE id = $3`,
           [
-            newLeadStatus,
-            evaluatedScore,
-            resolvedTemp,
-            resolvedQual,
             call.campaign_id || null,
             JSON.stringify({
               callId: call.id,
               executionId,
-              qualification: qualificationStatus,
               durationSeconds,
-              summary,
-              scoreReasoning,
             }),
-            JSON.stringify(scoreBreakdown),
             leadId,
           ]
         );
@@ -718,20 +666,17 @@ export class CallSyncService {
         })
         .catch(() => {});
 
-      // 15. In-App Notification (CALL_COMPLETED / CALL_QUALIFIED)
-      if (durationSeconds > 0 || qualificationStatus === 'HOT' || qualificationStatus === 'WARM') {
-        const isQualified = qualificationStatus === 'HOT' || qualificationStatus === 'WARM';
+      // 15. In-App Notification (CALL_COMPLETED)
+      if (durationSeconds > 0) {
         import('./notificationService')
           .then(({ notificationService }) => {
             notificationService.createNotification({
               organizationId: call.organization_id,
               category: 'CALL',
-              type: isQualified ? 'CALL_QUALIFIED' : 'CALL_COMPLETED',
-              title: isQualified
-                ? `Qualified Lead: ${(extractionData as any)?.customer_name || 'Prospect'} (${qualificationStatus})`
-                : `Call Completed: ${call.recipient_phone}`,
+              type: 'CALL_COMPLETED',
+              title: `Call Completed: ${call.recipient_phone}`,
               message: summary || `Call duration: ${durationSeconds}s. Outcome: ${normalizedStatus}.`,
-              priority: isQualified ? 'SUCCESS' : 'INFO',
+              priority: 'INFO',
               link: `/dashboard/calls`,
               metadata: {
                 callId: call.id,
@@ -747,7 +692,8 @@ export class CallSyncService {
     }
 
     // 16. Downstream AI Lead Generation (Module 2) - Durable Execution
-    if (transcriptText) {
+    // Unconditional lead capture: every completed/terminal call or call with transcript generates/updates a lead
+    if (transcriptText || isTerminal || call.recipient_phone) {
       try {
         const { aiLeadAnalysisService } = await import('./aiLeadAnalysisService');
         await aiLeadAnalysisService.analyzeCallTranscript(call.id);

@@ -115,20 +115,6 @@ interface CallDetailView {
   summary?: string | null;
   sentiment?: string | null;
   intent?: string | null;
-  qualificationStatus: string;
-  extractionData: Record<string, any>;
-  missingFields: string[];
-  aiAnalysis?: {
-    comprehensiveParagraph: string;
-    classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION';
-    classificationReasoning: string;
-    sentiment: string;
-    sentimentReasoning: string;
-    detectedIntent: string;
-    recommendedNextAction: string;
-    analyzedAt?: string;
-    status: string;
-  } | null;
   safeProviderMetadata: {
     provider: string;
     carrier?: string | null;
@@ -208,7 +194,7 @@ export default function CallHistoryPage() {
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<CallDetailView | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTab, setDetailTab] = useState<'info' | 'transcript' | 'recording' | 'extraction'>('info');
+  const [detailTab, setDetailTab] = useState<'info' | 'transcript' | 'recording'>('info');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -228,11 +214,9 @@ export default function CallHistoryPage() {
 
   // Sync state
   const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [bulkSyncing, setBulkSyncing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
-  const [copiedParagraph, setCopiedParagraph] = useState(false);
 
   // Load filter metadata
   useEffect(() => {
@@ -378,28 +362,6 @@ export default function CallHistoryPage() {
     }
   };
 
-  const handleReanalyzeCall = async (callId: string) => {
-    if (!callId) return;
-    try {
-      setAnalyzingId(callId);
-      const res = await fetch(`/api/calls/${callId}/analyze`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to analyze transcript');
-      }
-
-      toast.success('Transcript analyzed with Groq AI successfully');
-
-      if (data.call) {
-        setSelectedCall(data.call);
-      }
-      fetchCalls();
-    } catch (err: any) {
-      toast.error(err.message || 'Analysis failed');
-    } finally {
-      setAnalyzingId(null);
-    }
-  };
 
   const handleBulkSyncEligible = async () => {
     const eligibleCalls = calls.filter(
@@ -643,7 +605,7 @@ export default function CallHistoryPage() {
             <div>
               <h1 className="text-2xl font-bold text-[#121214] tracking-tight">Call History</h1>
               <p className="text-sm text-[#71717A] mt-0.5">
-                Full relational logs, transcripts, recordings, and AI extractions across all Main Agents and Sub-Agents.
+                Full relational logs, transcripts, and recordings across all Main Agents and Sub-Agents.
               </p>
             </div>
           </div>
@@ -1193,17 +1155,6 @@ export default function CallHistoryPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 )}
               </button>
-              <button
-                onClick={() => setDetailTab('extraction')}
-                className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-1.5 ${
-                  detailTab === 'extraction'
-                    ? 'border-[#084835] text-[#084835] font-semibold'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-800'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                AI Analysis & Extraction
-              </button>
             </div>
 
             {/* Drawer Body Content */}
@@ -1570,127 +1521,6 @@ export default function CallHistoryPage() {
                           </p>
                         </div>
                       )}
-                    </div>
-                  )}
-
-                  {/* TAB D: AI EXTRACTION & ANALYSIS */}
-                  {detailTab === 'extraction' && (
-                    <div className="space-y-4">
-                      {/* Top Action Bar */}
-                      <div className="flex items-center justify-between pb-1">
-                        <div className="flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-amber-500" />
-                          <h4 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
-                            Comprehensive Call Intelligence
-                          </h4>
-                        </div>
-                        <button
-                          onClick={() => handleReanalyzeCall(selectedCall.id)}
-                          disabled={analyzingId === selectedCall.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 disabled:opacity-50 transition shadow-sm"
-                        >
-                          <RefreshCw className={`w-3.5 h-3.5 ${analyzingId === selectedCall.id ? 'animate-spin' : ''}`} />
-                          {analyzingId === selectedCall.id ? 'Analyzing with Groq...' : 'Re-analyze Transcript'}
-                        </button>
-                      </div>
-
-                      {/* Card A: Complete Conversation Analysis Narrative */}
-                      <div className="bg-[#FAF8F5] rounded-xl p-4 border border-[#E5E7EB] space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-                            <FileText className="w-3.5 h-3.5 text-amber-600" /> Complete Conversation Analysis
-                          </span>
-                          {(selectedCall.aiAnalysis?.comprehensiveParagraph || selectedCall.summary) && (
-                            <button
-                              onClick={() => {
-                                const textToCopy = selectedCall.aiAnalysis?.comprehensiveParagraph || selectedCall.summary || '';
-                                navigator.clipboard.writeText(textToCopy);
-                                setCopiedParagraph(true);
-                                setTimeout(() => setCopiedParagraph(false), 2000);
-                              }}
-                              className="text-[11px] text-neutral-500 hover:text-neutral-900 flex items-center gap-1 font-medium transition"
-                            >
-                              {copiedParagraph ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                              {copiedParagraph ? 'Copied' : 'Copy'}
-                            </button>
-                          )}
-                        </div>
-                        <p className="text-xs text-neutral-800 leading-relaxed font-normal whitespace-pre-line">
-                          {selectedCall.aiAnalysis?.comprehensiveParagraph ||
-                           selectedCall.summary ||
-                           'No comprehensive narrative analysis generated yet. Click "Re-analyze Transcript" above to evaluate with Groq.'}
-                        </p>
-                      </div>
-
-                      {/* Card B: Lead Qualification & Classification */}
-                      <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            Lead Qualification & Classification
-                          </span>
-                          <span className={`px-2.5 py-1 text-xs font-bold rounded-md border ${
-                            (selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus) === 'HOT'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : (selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus) === 'WARM'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : (selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus) === 'COLD'
-                              ? 'bg-slate-100 text-slate-800 border-slate-300'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                          }`}>
-                            {selectedCall.aiAnalysis?.classification || selectedCall.qualificationStatus || 'INSUFFICIENT INFORMATION'}
-                          </span>
-                        </div>
-                        <div className="text-xs text-neutral-600 bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
-                          <span className="font-semibold text-neutral-700">Classification Reasoning: </span>
-                          {selectedCall.aiAnalysis?.classificationReasoning ||
-                           'Evaluated based on customer verbal responses and expressed sales intent.'}
-                        </div>
-                      </div>
-
-                      {/* Card C: Customer Sentiment & Detected Intent */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="p-3.5 bg-white border border-[#E5E7EB] rounded-xl text-xs space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-neutral-500 text-[11px] font-semibold uppercase">Customer Sentiment</span>
-                            <span className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
-                              (selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment) === 'POSITIVE'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : (selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment) === 'NEGATIVE'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : (selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment) === 'MIXED'
-                                ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                : 'bg-neutral-50 text-neutral-700 border-neutral-200'
-                            }`}>
-                              {selectedCall.aiAnalysis?.sentiment || selectedCall.sentiment || 'NEUTRAL'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-neutral-600 line-clamp-2">
-                            {selectedCall.aiAnalysis?.sentimentReasoning || 'Assessed through tonal inflection and customer responses.'}
-                          </p>
-                        </div>
-
-                        <div className="p-3.5 bg-white border border-[#E5E7EB] rounded-xl text-xs space-y-1.5">
-                          <span className="text-neutral-500 text-[11px] font-semibold uppercase">Detected Intent</span>
-                          <div className="font-bold text-neutral-900 text-xs">
-                            {selectedCall.aiAnalysis?.detectedIntent || selectedCall.intent || 'General Inquiry'}
-                          </div>
-                          <p className="text-[11px] text-neutral-500">
-                            Primary customer objective identified from transcript turns.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Card D: Recommended Next Action */}
-                      <div className="p-4 bg-white border border-[#E5E7EB] rounded-xl space-y-1.5">
-                        <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-neutral-700" /> Recommended Next Action
-                        </span>
-                        <p className="text-xs text-neutral-800 font-medium">
-                          {selectedCall.aiAnalysis?.recommendedNextAction ||
-                           selectedCall.extractionData?.recommended_next_action ||
-                           'Review call details and coordinate follow-up with the account owner.'}
-                        </p>
-                      </div>
                     </div>
                   )}
                 </>

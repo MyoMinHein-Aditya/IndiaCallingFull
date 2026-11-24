@@ -425,30 +425,6 @@ export function ContextualLeadsView({ agentId, campaignId }: ContextualLeadsView
         <div className="flex items-center gap-2 shrink-0">
           {campaignId && (
             <>
-              {/* Export JSON (Module 4) */}
-              <a
-                href={`/api/campaigns/${campaignId}/leads/export/json`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-neutral-50 text-[#121214] text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
-                title="Download JSON Lead Intelligence export conforming to schema"
-              >
-                <Download className="w-3.5 h-3.5 text-neutral-500" />
-                <span>JSON Export</span>
-              </a>
-
-              {/* Export Excel (Module 5) */}
-              <a
-                href={`/api/campaigns/${campaignId}/leads/export/xlsx`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 shadow-xs whitespace-nowrap"
-                title="Download multi-sheet Sales Excel report (All, Hot, Warm, Cold, Summary)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Sales Excel</span>
-              </a>
-
               {/* Import Contacts Modal Trigger (Module 1) */}
               <button
                 onClick={() => {

@@ -11,17 +11,15 @@ import {
   Play,
   Pause,
   PhoneCall,
-  Users2,
   TrendingUp,
   Clock,
   ShieldCheck,
   CheckCircle2,
 } from 'lucide-react';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
-import { ContextualLeadsView } from '@/components/contextual/ContextualLeadsView';
 import { DetailPanelSkeleton } from '@/components/ui/Skeleton';
 
-type CampaignTab = 'overview' | 'leads' | 'calls';
+type CampaignTab = 'overview' | 'calls';
 
 export default function CampaignDetailPage() {
   const params = useParams();
@@ -247,18 +245,6 @@ export default function CampaignDetailPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('leads')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'leads'
-              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
-              : 'text-[#71717A] hover:text-[#121214]'
-          }`}
-        >
-          <Users2 className={`w-3.5 h-3.5 ${activeTab === 'leads' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Target Leads ({campaign.total_leads || 0})</span>
-        </button>
-
-        <button
           onClick={() => setActiveTab('calls')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
             activeTab === 'calls'
@@ -408,10 +394,6 @@ export default function CampaignDetailPage() {
             <ContextualCallLogs campaignId={campaignId} />
           </div>
         </div>
-      )}
-
-      {activeTab === 'leads' && (
-        <ContextualLeadsView campaignId={campaignId} />
       )}
 
       {activeTab === 'calls' && (

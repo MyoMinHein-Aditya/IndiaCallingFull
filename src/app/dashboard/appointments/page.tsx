@@ -406,6 +406,13 @@ export default function AppointmentsPage() {
             <CheckCircle2 className="w-3 h-3 text-emerald-500" /> CONFIRMED
           </span>
         );
+      case 'PENDING_CONFIRMATION':
+      case 'TENTATIVE':
+        return (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+            <Clock className="w-3 h-3 text-amber-600" /> {status === 'PENDING_CONFIRMATION' ? 'PENDING CONFIRMATION' : 'TENTATIVE'}
+          </span>
+        );
       case 'REQUESTED':
       case 'SCHEDULED':
         return (
@@ -557,6 +564,8 @@ export default function AppointmentsPage() {
           >
             <option value="">All Statuses</option>
             <option value="CONFIRMED">Confirmed</option>
+            <option value="PENDING_CONFIRMATION">Pending Confirmation</option>
+            <option value="TENTATIVE">Tentative</option>
             <option value="REQUESTED">Requested</option>
             <option value="RESCHEDULED">Rescheduled</option>
             <option value="COMPLETED">Completed</option>
@@ -749,8 +758,8 @@ export default function AppointmentsPage() {
                     </span>
                     {apt.lead_id && (
                       <Link
-                        href={`/dashboard/leads?search=${encodeURIComponent(apt.attendee_phone || '')}`}
-                        className="text-[10px] text-blue-600 hover:underline ml-auto"
+                        href={`/dashboard/leads/${apt.lead_id}`}
+                        className="text-[10px] text-[#FF6A00] hover:underline font-bold ml-auto"
                       >
                         View Lead &rarr;
                       </Link>

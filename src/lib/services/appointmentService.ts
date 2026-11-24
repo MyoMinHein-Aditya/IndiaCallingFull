@@ -1040,7 +1040,7 @@ export class AppointmentService {
     const sqlParams: any[] = [organizationId];
 
     if (filter === 'upcoming') {
-      whereClause += ` AND a.start_time >= NOW() AND a.status IN ('CONFIRMED', 'REQUESTED', 'RESCHEDULED', 'SCHEDULED')`;
+      whereClause += ` AND a.start_time >= NOW() AND a.status IN ('CONFIRMED', 'REQUESTED', 'RESCHEDULED', 'SCHEDULED', 'TENTATIVE', 'PENDING_CONFIRMATION')`;
     } else if (filter === 'today') {
       whereClause += ` AND DATE(a.start_time AT TIME ZONE 'Asia/Kolkata') = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')`;
     } else if (filter === 'past') {

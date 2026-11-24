@@ -230,14 +230,14 @@ export default function LeadDetailPage() {
   }
 
   const initial = (lead.full_name || 'U').charAt(0).toUpperCase();
-  const temp = (lead.lead_temperature || lead.qualification_status || 'HOT').toUpperCase();
-  const score = lead.score && lead.score > 0 ? lead.score : (temp === 'HOT' ? 100 : temp === 'WARM' ? 40 : 25);
+  const temp = (lead.lead_temperature || lead.qualification_status || 'UNCLASSIFIED').toUpperCase();
+  const score = typeof lead.score === 'number' ? lead.score : 0;
   const aiAnalysis = lead.ai_analysis || {};
   const signals = aiAnalysis.signals || {
-    budget_confirmed: temp === 'HOT' || Boolean(aiAnalysis.budget),
-    decision_maker: temp === 'HOT',
-    callback_requested: temp === 'HOT' || (lead.status || '').toLowerCase().includes('callback'),
-    duration_gt_120s: true,
+    budget_confirmed: Boolean(aiAnalysis.budget),
+    decision_maker: false,
+    callback_requested: (lead.status || '').toLowerCase().includes('callback'),
+    duration_gt_120s: false,
     positive_sentiment: temp === 'HOT' || temp === 'WARM',
     negative_sentiment: temp === 'COLD',
   };
@@ -342,7 +342,7 @@ export default function LeadDetailPage() {
                 <h3 className="text-sm font-bold text-[#121214]">Call intelligence</h3>
               </div>
               <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-200">
-                ● {aiAnalysis.customer_intent || 'Asked for a callback'}
+                ● {aiAnalysis.customer_intent || 'Direct Call'}
               </span>
             </div>
             <p className="text-[11px] text-[#71717A]">
@@ -353,43 +353,50 @@ export default function LeadDetailPage() {
             <div className="p-4 rounded-2xl bg-[#FFF8F2] border border-[#FFE0CC] text-xs text-[#121214] leading-relaxed font-medium">
               {aiAnalysis.summary ||
                 lead.custom_message ||
-                `Hot lead: budget confirmed at ${aiAnalysis.budget || '1.2cr'}, sole decision maker, asked follow-up questions, requested callback with floor plans.`}
+                'No conversation summary available for this lead yet.'}
             </div>
 
-            {/* 5 Extracted Attribute Boxes matching Screenshot 2 */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
+            {/* 6 Extracted Attribute Boxes */}
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pt-2">
+              <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Project</span>
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.project_name || aiAnalysis.project || lead.metadata?.project_name || 'Not specified'}>
+                  {aiAnalysis.project_name || aiAnalysis.project || lead.metadata?.project_name || 'Not specified'}
+                </div>
+              </div>
+
               <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Budget</span>
-                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
-                  {aiAnalysis.budget || '1.2 Cr'}
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.budget || lead.metadata?.budget || lead.dynamic_variables?.budget || 'Not specified'}>
+                  {aiAnalysis.budget || lead.metadata?.budget || lead.dynamic_variables?.budget || 'Not specified'}
                 </div>
               </div>
 
               <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Location</span>
-                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
-                  {aiAnalysis.location || lead.location || 'Sector 62, Noida'}
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.location || lead.location || lead.metadata?.location || lead.dynamic_variables?.location || 'Not specified'}>
+                  {aiAnalysis.location || lead.location || lead.metadata?.location || lead.dynamic_variables?.location || 'Not specified'}
                 </div>
               </div>
 
               <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Configuration</span>
-                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
-                  {aiAnalysis.configuration || '3 BHK'}
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.configuration || aiAnalysis.plot_size || lead.metadata?.plot_size || lead.dynamic_variables?.configuration || 'Not specified'}>
+                  {aiAnalysis.configuration || aiAnalysis.plot_size || lead.metadata?.plot_size || lead.dynamic_variables?.configuration || 'Not specified'}
                 </div>
               </div>
 
               <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Timeline</span>
-                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
-                  {aiAnalysis.timeline || '1-3 months'}
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.timeline || lead.metadata?.purchase_timeline || lead.dynamic_variables?.timeline || 'Not specified'}>
+                  {aiAnalysis.timeline || lead.metadata?.purchase_timeline || lead.dynamic_variables?.timeline || 'Not specified'}
                 </div>
               </div>
 
               <div className="bg-neutral-50 rounded-xl border border-[#E5E7EB] p-2.5 text-center">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A]">Site Visit</span>
-                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1">
-                  {aiAnalysis.site_visit || 'Scheduled Saturday'}
+                <div className="text-xs font-bold text-[#121214] mt-1 line-clamp-1" title={aiAnalysis.site_visit || (lead.appointments?.length ? 'Requested' : 'Not requested')}>
+                  {aiAnalysis.site_visit || (lead.appointments?.length ? 'Requested' : 'Not requested')}
                 </div>
               </div>
             </div>
@@ -611,20 +618,30 @@ export default function LeadDetailPage() {
             {/* Dynamic Rules Breakdown List */}
             <div className="space-y-2.5 pt-1">
               {(() => {
-                const breakdown = Array.isArray(lead.metadata?.score_breakdown)
+                const breakdown = Array.isArray(lead.metadata?.score_breakdown) && lead.metadata.score_breakdown.length > 0
                   ? lead.metadata.score_breakdown
-                  : [
-                      { name: 'Budget confirmed', points: 30, matched: Boolean(signals.budget_confirmed), isNegative: false },
-                      { name: 'Decision maker', points: 25, matched: Boolean(signals.decision_maker), isNegative: false },
-                      { name: 'Callback requested', points: 20, matched: Boolean(signals.callback_requested), isNegative: false },
-                      { name: 'Positive sentiment', points: 15, matched: Boolean(signals.positive_sentiment), isNegative: false },
-                      { name: 'Call duration > 120s', points: 10, matched: Boolean(signals.duration_gt_120s), isNegative: false },
-                      { name: 'Negative sentiment', points: -10, matched: Boolean(signals.negative_sentiment), isNegative: true },
-                    ];
+                  : null;
 
-                return breakdown.map((item: any, idx: number) => {
-                  const isMatched = item.matched !== undefined ? item.matched : (item.points !== 0);
-                  const isNeg = Boolean(item.isNegative || item.points < 0);
+                const unmatched = Array.isArray(lead.metadata?.unmatched_criteria)
+                  ? lead.metadata.unmatched_criteria
+                  : [];
+
+                if (!breakdown && unmatched.length === 0) {
+                  return (
+                    <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-500 italic text-center">
+                      Scoring evaluation pending or no configured criteria evaluated yet.
+                    </div>
+                  );
+                }
+
+                const allItems = [
+                  ...(breakdown || []),
+                  ...unmatched.map((u: any) => ({ ...u, matched: false, points: 0, weight: u.points }))
+                ];
+
+                return allItems.map((item: any, idx: number) => {
+                  const isMatched = item.matched !== undefined ? Boolean(item.matched) : (item.points !== 0);
+                  const isNeg = Boolean(item.isNegative || (item.points && item.points < 0));
                   return (
                     <div
                       key={idx}
@@ -638,9 +655,14 @@ export default function LeadDetailPage() {
                     >
                       <div className="flex items-center gap-2">
                         <span className={`w-1.5 h-1.5 rounded-full ${isMatched ? (isNeg ? 'bg-rose-500' : 'bg-[#FF6A00]') : 'bg-neutral-300'}`} />
-                        <span className={`font-semibold ${isMatched ? (isNeg ? 'text-rose-900' : 'text-[#121214]') : 'text-neutral-500'}`}>
-                          {item.name || item.criterion_name}
-                        </span>
+                        <div>
+                          <span className={`font-semibold ${isMatched ? (isNeg ? 'text-rose-900' : 'text-[#121214]') : 'text-neutral-500'}`}>
+                            {item.name || item.criterion_name}
+                          </span>
+                          {item.evidence && (
+                            <div className="text-[10px] text-neutral-500 line-clamp-1">{item.evidence}</div>
+                          )}
+                        </div>
                       </div>
                       <span className={`font-bold ${
                         isMatched

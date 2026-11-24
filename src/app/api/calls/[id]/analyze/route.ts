@@ -40,8 +40,12 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: 'Call transcript analyzed successfully',
-      analysis: result.analysis,
+      message: 'Call transcript processed via Leads module pipeline',
+      leadId: result.leadId,
+      score: result.score,
+      leadTemperature: result.leadTemperature,
+      extraction: result.extraction,
+      evaluation: result.evaluation,
       call: updatedCall,
     });
   } catch (error: any) {

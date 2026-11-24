@@ -102,20 +102,6 @@ export interface CallDetailView {
   summary?: string | null;
   sentiment?: string | null;
   intent?: string | null;
-  qualificationStatus: string;
-  extractionData: Record<string, any>;
-  missingFields: string[];
-  aiAnalysis?: {
-    comprehensiveParagraph: string;
-    classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION';
-    classificationReasoning: string;
-    sentiment: string;
-    sentimentReasoning: string;
-    detectedIntent: string;
-    recommendedNextAction: string;
-    analyzedAt?: string;
-    status: string;
-  } | null;
   safeProviderMetadata: {
     provider: string;
     carrier?: string | null;
@@ -479,90 +465,6 @@ export class CallHistoryService {
       transcriptStatus = 'PENDING';
     }
 
-    // Fetch latest transcript lead analysis if present
-    const analysisRes = await db.query(
-      `SELECT * FROM public.transcript_lead_analyses WHERE call_id = $1 ORDER BY updated_at DESC LIMIT 1`,
-      [callId]
-    );
-
-    let aiAnalysis: CallDetailView['aiAnalysis'] = null;
-    if (analysisRes.rowCount && analysisRes.rowCount > 0) {
-      const anRow = analysisRes.rows[0];
-      const structured = anRow.structured_output || {};
-      const conv = anRow.conversation_analysis || {};
-      const sales = anRow.sales || {};
-
-      aiAnalysis = {
-        comprehensiveParagraph:
-          structured.comprehensive_paragraph ||
-          conv.comprehensive_paragraph ||
-          conv.summary ||
-          row.summary ||
-          'Analysis pending for this call session.',
-        classification:
-          (structured.classification ||
-          anRow.lead_temperature ||
-          row.qualification_status ||
-          'INSUFFICIENT INFORMATION').toUpperCase() as any,
-        classificationReasoning:
-          structured.classification_reasoning ||
-          conv.classification_reasoning ||
-          'Classification determined from conversation evaluation.',
-        sentiment:
-          structured.customer_sentiment ||
-          conv.customer_sentiment ||
-          row.sentiment ||
-          'NEUTRAL',
-        sentimentReasoning:
-          structured.sentiment_reasoning ||
-          conv.sentiment_reasoning ||
-          'Sentiment determined from customer responses.',
-        detectedIntent:
-          structured.detected_intent ||
-          row.intent ||
-          'General Inquiry',
-        recommendedNextAction:
-          structured.sales?.recommended_next_action ||
-          sales.recommended_next_action ||
-          'Review call transcript and follow up with lead.',
-        analyzedAt: anRow.analyzed_at ? new Date(anRow.analyzed_at).toISOString() : undefined,
-        status: anRow.status || 'COMPLETED',
-      };
-    } else if (row.summary || (row.extraction_data && row.extraction_data.comprehensive_paragraph) || row.transcript_text || row.qualification_status) {
-      const ext = row.extraction_data || {};
-      const isQualified = row.is_qualified || row.qualification_status === 'HOT';
-      const defaultTemp = ext.classification || row.qualification_status || (isQualified ? 'HOT' : 'WARM');
-      aiAnalysis = {
-        comprehensiveParagraph: ext.comprehensive_paragraph || row.summary || (row.transcript_text ? 'Conversation recorded and analyzed for sales intent.' : 'Call session completed.'),
-        classification: (defaultTemp || 'INSUFFICIENT INFORMATION').toUpperCase() as any,
-        classificationReasoning: ext.classification_reasoning || (row.summary ? `Summary: ${row.summary}` : 'Automated sales qualification check.'),
-        sentiment: ext.customer_sentiment || row.sentiment || 'NEUTRAL',
-        sentimentReasoning: ext.sentiment_reasoning || 'Derived from customer response tone.',
-        detectedIntent: ext.detected_intent || row.intent || (isQualified ? 'Property / Product Inquiry' : 'General Inquiry'),
-        recommendedNextAction: ext.recommended_next_action || (isQualified ? 'Priority callback by assigned agent.' : 'Review call transcript and follow up with lead.'),
-        status: 'COMPLETED',
-      };
-
-      // Ensure full Groq analysis is triggered in background if transcript exists
-      if (row.transcript_text && row.transcript_text.trim().length > 10) {
-        import('./aiLeadAnalysisService').then(({ aiLeadAnalysisService }) => {
-          aiLeadAnalysisService.analyzeCallTranscript(callId).catch(() => {});
-        }).catch(() => {});
-      }
-    }
-
-    // Extract structured AI extraction & missing fields
-    const extractionData = row.extraction_data || {};
-    const expectedKeys = [
-      'customer_intent',
-      'qualification',
-      'interest_level',
-      'budget',
-      'timeline',
-      'preferred_language',
-    ];
-    const missingFields: string[] = expectedKeys.filter((k) => !extractionData[k]);
-
     // Sanitize provider metadata
     const rawMeta = row.provider_metadata || {};
     const safeProviderMetadata = {
@@ -606,10 +508,6 @@ export class CallHistoryService {
       summary: row.summary || null,
       sentiment: row.sentiment || null,
       intent: row.intent || null,
-      qualificationStatus: row.qualification_status || 'UNKNOWN',
-      extractionData,
-      missingFields,
-      aiAnalysis,
       safeProviderMetadata,
       agent: row.agent_name
         ? {
