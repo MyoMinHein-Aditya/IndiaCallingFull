@@ -715,7 +715,7 @@ export default function IntegrationsPage() {
       {/* DELIVERY HISTORY DRAWER / INSPECTOR MODAL                      */}
       {/* ============================================================== */}
       {historyDrawerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end">
+        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex justify-end">
           <div className="bg-white border-l border-[#E5E7EB] w-full max-w-2xl h-full flex flex-col shadow-2xl relative animate-in slide-in-from-right duration-200">
             {/* Header */}
             <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F4F5F7]">
@@ -840,7 +840,7 @@ export default function IntegrationsPage() {
 
       {/* INSPECT DELIVERY MODAL */}
       {inspectingDelivery && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-xl w-full p-6 shadow-2xl relative max-h-[85vh] overflow-y-auto text-xs space-y-4">
             <button
               onClick={() => setInspectingDelivery(null)}

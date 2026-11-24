@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
 import { TableSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton';
@@ -208,6 +209,22 @@ export default function CallHistoryPage() {
   const [selectedCall, setSelectedCall] = useState<CallDetailView | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailTab, setDetailTab] = useState<'info' | 'transcript' | 'recording' | 'extraction'>('info');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (selectedCallId) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [selectedCallId]);
 
   // Sync state
   const [syncingId, setSyncingId] = useState<string | null>(null);
@@ -1085,9 +1102,9 @@ export default function CallHistoryPage() {
         </div>
       </div>
 
-      {/* CALL DETAILS DRAWER / MODAL */}
-      {selectedCallId && (
-        <div className="fixed inset-0 z-[100] overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end transition-opacity">
+      {/* CALL DETAILS DRAWER / MODAL - Rendered above navbar via Portal */}
+      {selectedCallId && mounted && createPortal(
+        <div className="fixed inset-0 z-[9999] overflow-hidden bg-black/50 backdrop-blur-xs flex justify-end transition-opacity">
           <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-[#E5E7EB] animate-in slide-in-from-right duration-200">
             {/* Drawer Header */}
             <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FAF8F5]">
@@ -1680,7 +1697,8 @@ export default function CallHistoryPage() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

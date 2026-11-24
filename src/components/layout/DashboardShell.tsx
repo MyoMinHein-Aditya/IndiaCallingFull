@@ -246,7 +246,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Top Header */}
-      <div className="relative z-50">
+      <div className="relative z-30">
         <Header
           organization={organization}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -270,10 +270,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Container: Fixed Sidebar on Left, Dynamic Content on Right */}
-      <div className="flex-1 flex min-w-0 px-4 sm:px-6 pb-6 gap-5 relative z-10">
+      <div className="flex-1 flex min-w-0 px-4 sm:px-6 pb-6 gap-5">
         {/* Desktop Floating Pill Sidebar - Viewport Vertically Centered (Fixed) */}
         <div className="hidden md:flex shrink-0 w-[72px]">
-          <div className="fixed top-1/2 -translate-y-1/2 left-4 sm:left-6 z-50">
+          <div className="fixed top-1/2 -translate-y-1/2 left-4 sm:left-6 z-30">
             <Sidebar
               user={user}
               organization={organization}
@@ -303,7 +303,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Dynamic Nested Page Content Canvas */}
-        <main className="flex-1 min-w-0 overflow-y-auto relative z-10">
+        <main className="flex-1 min-w-0 overflow-y-auto">
           {children}
         </main>
       </div>
