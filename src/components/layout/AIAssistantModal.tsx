@@ -375,10 +375,10 @@ export default function AIAssistantModal({ onClose }: AIAssistantModalProps) {
     <div
       style={
         isMaximized
-          ? { width: '95vw', height: '90vh' }
+          ? { width: 'min(95vw, 920px)', height: 'min(82vh, 760px)' }
           : { width: `${dimensions.width}px`, height: `${dimensions.height}px` }
       }
-      className="fixed bottom-20 right-4 sm:right-6 z-[80] max-w-[95vw] max-h-[90vh] bg-white rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 select-none"
+      className="fixed bottom-20 right-4 sm:right-6 z-[80] max-w-[95vw] max-h-[calc(100vh-6rem)] bg-white rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 select-none"
     >
       {/* Resizing Drag Handles (Desktop Only) */}
       {!isMaximized && (
