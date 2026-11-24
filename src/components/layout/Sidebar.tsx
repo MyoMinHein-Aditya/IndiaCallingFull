@@ -80,7 +80,7 @@ const NAV_ITEMS: NavItemConfig[] = [
       { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
       { name: 'Sub-Agents', href: '/dashboard/agents?filter=subagents' },
       { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
-      { name: 'Agent Configuration', href: '/dashboard/agents' },
+      { name: 'Agent Configuration', href: '/dashboard/agents?tab=config' },
     ],
   },
   {
@@ -200,19 +200,21 @@ export function Sidebar({
   };
 
   const isSubmenuActive = (sub: SubmenuItem) => {
+    const search = typeof window !== 'undefined' ? window.location.search : '';
     if (sub.activePattern) {
-      return sub.activePattern.test(pathname);
+      if (!sub.activePattern.test(pathname)) return false;
+      if (sub.href.includes('?')) {
+        const query = sub.href.split('?')[1];
+        return search.includes(query);
+      }
+      return !search || search === '';
     }
     if (sub.href.includes('?')) {
-      const [base] = sub.href.split('?');
+      const [base, query] = sub.href.split('?');
       if (pathname !== base) return false;
-      if (typeof window !== 'undefined' && window.location.search) {
-        const query = sub.href.split('?')[1];
-        return window.location.search.includes(query);
-      }
-      return false;
+      return search.includes(query);
     }
-    return pathname === sub.href;
+    return pathname === sub.href && (!search || search === '');
   };
 
   // Close flyout on outside click or escape
