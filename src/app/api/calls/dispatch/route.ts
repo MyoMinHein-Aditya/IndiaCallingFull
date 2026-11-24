@@ -22,7 +22,19 @@ export async function POST(request: NextRequest) {
       leadName = 'Direct Contact',
       dynamicVariables = {},
       leadId,
+      // Single Customer / Manual Outbound fields
+      customerName,
+      company,
+      location,
+      projectName,
+      requirement,
+      notes,
+      preferredLanguage,
+      callType = 'DIRECT',
+      saveOnly = false,
     } = body;
+
+    const customerFullName = customerName || leadName || 'Direct Contact';
 
     if (!agentId || !recipientPhone) {
       return NextResponse.json(
@@ -44,6 +56,105 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
     }
     const agent = agentRes.rows[0];
+
+    // 2b. If saveOnly is true, save contact to leads pipeline without dispatching call
+    if (saveOnly) {
+      const existingLead = await db.query(
+        `SELECT id, metadata, dynamic_variables FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
+        [session.organizationId, normalizedPhone]
+      );
+
+      const leadMeta = {
+        company,
+        location,
+        projectName,
+        requirement,
+        notes,
+        preferredLanguage,
+        agentId,
+        agentName: agent.name,
+        createdVia: 'SINGLE_CUSTOMER_MANUAL',
+      };
+
+      const dynVars = {
+        ...dynamicVariables,
+        company,
+        location,
+        projectName,
+        requirement,
+        preferredLanguage,
+      };
+
+      let leadRecord;
+      if (existingLead.rowCount && existingLead.rowCount > 0) {
+        const existingId = existingLead.rows[0].id;
+        const updateRes = await db.query(
+          `UPDATE public.leads SET
+             full_name = CASE WHEN $1 != 'Direct Contact' THEN $1 ELSE full_name END,
+             company = COALESCE($2, company),
+             location = COALESCE($3, location),
+             notes = COALESCE($4, notes),
+             metadata = COALESCE(metadata, '{}'::jsonb) || $5::jsonb,
+             dynamic_variables = COALESCE(dynamic_variables, '{}'::jsonb) || $6::jsonb,
+             updated_at = NOW()
+           WHERE id = $7
+           RETURNING *`,
+          [
+            customerFullName,
+            company,
+            location,
+            notes,
+            JSON.stringify(leadMeta),
+            JSON.stringify(dynVars),
+            existingId,
+          ]
+        );
+        leadRecord = updateRes.rows[0];
+      } else {
+        const insertRes = await db.query(
+          `INSERT INTO public.leads (
+             organization_id, full_name, phone_e164, status, qualification_status, lead_temperature,
+             company, location, notes, source, dynamic_variables, metadata
+           ) VALUES ($1, $2, $3, 'NEW', 'UNQUALIFIED', 'UNCLASSIFIED', $4, $5, $6, 'SINGLE_CUSTOMER', $7::jsonb, $8::jsonb)
+           RETURNING *`,
+          [
+            session.organizationId,
+            customerFullName,
+            normalizedPhone,
+            company,
+            location,
+            notes,
+            JSON.stringify(dynVars),
+            JSON.stringify(leadMeta),
+          ]
+        );
+        leadRecord = insertRes.rows[0];
+      }
+
+      await db.query(
+        `INSERT INTO public.audit_logs (
+           organization_id, user_id, action, resource_type, resource_id, details
+         ) VALUES ($1, $2, 'LEAD_SAVED_MANUAL', 'LEAD', $3, $4)`,
+        [
+          session.organizationId,
+          session.userId,
+          leadRecord.id,
+          JSON.stringify({
+            customerName: customerFullName,
+            phone: telecomCompliance.maskPhone(normalizedPhone),
+            agentId,
+            saveOnly: true,
+          }),
+        ]
+      );
+
+      return NextResponse.json({
+        success: true,
+        savedOnly: true,
+        message: 'Customer contact saved to pipeline successfully without dispatching a call.',
+        lead: leadRecord,
+      });
+    }
 
     // 3. Postpaid Calling Access Verification (₹0 balance NEVER blocks calling)
     const access = await billingService.verifyCallingAccess(session.organizationId);
@@ -113,10 +224,17 @@ export async function POST(request: NextRequest) {
     const dispatchRes = await bolnaService.dispatchCall({
       agentId: bolnaAgentId,
       recipientPhone: normalizedPhone,
-      leadName,
+      leadName: customerFullName,
       userData: {
         lead_id: leadId,
-        lead_name: leadName,
+        lead_name: customerFullName,
+        customer_name: customerFullName,
+        company,
+        location,
+        project_name: projectName,
+        requirement,
+        notes,
+        preferred_language: preferredLanguage,
         ...dynamicVariables,
       },
       organizationId: session.organizationId,
@@ -132,26 +250,75 @@ export async function POST(request: NextRequest) {
 
     // 4b. Resolve or provision lead record if not supplied
     let resolvedLeadId = leadId || null;
-    if (!resolvedLeadId && normalizedPhone) {
+    if (normalizedPhone) {
       try {
         const existingLead = await db.query(
           `SELECT id FROM public.leads WHERE organization_id = $1 AND phone_e164 = $2 LIMIT 1`,
           [session.organizationId, normalizedPhone]
         );
+        const leadMeta = {
+          company,
+          location,
+          projectName,
+          requirement,
+          notes,
+          preferredLanguage,
+          agentId,
+          agentName: agent.name,
+          executionId: dispatchRes.executionId,
+          createdVia: callType === 'CAMPAIGN' ? 'CAMPAIGN_DISPATCH' : 'SINGLE_CUSTOMER_DISPATCH',
+        };
+        const dynVars = {
+          ...dynamicVariables,
+          company,
+          location,
+          projectName,
+          requirement,
+          preferredLanguage,
+        };
+
         if (existingLead.rowCount && existingLead.rowCount > 0) {
           resolvedLeadId = existingLead.rows[0].id;
+          await db.query(
+            `UPDATE public.leads SET
+               full_name = CASE WHEN $1 != 'Direct Contact' THEN $1 ELSE full_name END,
+               company = COALESCE($2, company),
+               location = COALESCE($3, location),
+               notes = COALESCE($4, notes),
+               status = 'CONTACTED',
+               call_attempts = call_attempts + 1,
+               last_dispatched_at = NOW(),
+               metadata = COALESCE(metadata, '{}'::jsonb) || $5::jsonb,
+               dynamic_variables = COALESCE(dynamic_variables, '{}'::jsonb) || $6::jsonb,
+               updated_at = NOW()
+             WHERE id = $7`,
+            [
+              customerFullName,
+              company,
+              location,
+              notes,
+              JSON.stringify(leadMeta),
+              JSON.stringify(dynVars),
+              resolvedLeadId,
+            ]
+          );
         } else {
-          const prospectName = leadName || `Prospect (${normalizedPhone.slice(-4)})`;
           const newLead = await db.query(
             `INSERT INTO public.leads (
-               organization_id, full_name, phone_e164, status, qualification_status, source, metadata
-             ) VALUES ($1, $2, $3, 'CONTACTED', 'UNQUALIFIED', 'DIRECT_DISPATCH', $4)
+               organization_id, full_name, phone_e164, status, qualification_status, lead_temperature,
+               company, location, notes, source, call_attempts, last_dispatched_at, dynamic_variables, metadata
+             ) VALUES ($1, $2, $3, 'CONTACTED', 'UNQUALIFIED', 'UNCLASSIFIED', $4, $5, $6, $7, 1, NOW(), $8::jsonb, $9::jsonb)
              RETURNING id`,
             [
               session.organizationId,
-              prospectName,
+              customerFullName,
               normalizedPhone,
-              JSON.stringify({ agentId, executionId: dispatchRes.executionId, createdVia: 'DIRECT_DISPATCH' }),
+              company,
+              location,
+              notes,
+              callType === 'CAMPAIGN' ? 'CAMPAIGN' : 'SINGLE_CUSTOMER',
+              JSON.stringify(dynVars),
+              JSON.stringify(leadMeta),
             ]
           );
           resolvedLeadId = newLead.rows[0]?.id || null;
@@ -172,7 +339,7 @@ export async function POST(request: NextRequest) {
          start_time, dispatch_requested_at, provider_request_started_at,
          provider_response_received_at, dispatch_accepted_at, processing_duration_seconds,
          billing_status, rate_per_minute, transfer_destination, transfer_status
-       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 5.0000, $12, $13)
+       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', $14, 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 5.0000, $12, $13)
        RETURNING *`,
       [
         session.organizationId,
@@ -188,6 +355,7 @@ export async function POST(request: NextRequest) {
         processingDurationSeconds,
         initialTransferDest,
         initialTransferStatus,
+        callType || 'DIRECT',
       ]
     );
 
@@ -204,7 +372,7 @@ export async function POST(request: NextRequest) {
           agentId,
           executionId: dispatchRes.executionId,
           recipientPhone: telecomCompliance.maskPhone(normalizedPhone),
-          callType: 'CAMPAIGN',
+          callType: callType || 'DIRECT',
           status: 'INITIATED',
         }),
       ]

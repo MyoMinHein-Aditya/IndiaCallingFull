@@ -79,6 +79,40 @@ export async function GET(req: NextRequest) {
       [auth.organization.id]
     );
 
+    if (res.rows.length === 0) {
+      const defaultAgentId = `agent_${auth.organization.id}_default`;
+      const starterRes = await query(
+        `INSERT INTO public.agents (
+           id, organization_id, name, description, objective,
+           agent_type, agent_mode, is_active, sync_status, bolna_agent_id,
+           primary_language, supported_languages, voice_provider, voice_id, voice_gender,
+           llm_provider, llm_model, raw_prompt, outbound_welcome_message,
+           inbound_welcome_message, hangup_message, created_at, updated_at
+         ) VALUES (
+           $1, $2, 'Monica - Real Estate Voice Agent',
+           'Default AI Voice Agent for customer qualification, requirements capture, and site visit scheduling.',
+           'Engage property leads, discover plot and budget requirements, and book site visits.',
+           'sales', 'OUTBOUND', TRUE, 'SYNCED', $3,
+           'hi-IN', '["hi-IN", "en-IN"]'::jsonb, 'elevenlabs', 'swara', 'Female',
+           'openai', 'gpt-4.1-mini',
+           'Aap India Calling ke AI Voice Assistant ho. Customer se polite aur professional tone me baat karein, unka plot requirement, budget aur site visit ke liye interest confirm karein.',
+           'Namaste ji, main India Calling se Monica baat kar rahi hoon. Kya meri baat customer se ho rahi hai?',
+           'Namaste ji, India Calling mein aapka swagat hai. Main aapki kya sahayata kar sakti hoon?',
+           'Dhanyawad ji, aapka din shubh rahe.',
+           NOW(), NOW()
+         )
+         ON CONFLICT (id) DO NOTHING
+         RETURNING *`,
+        [defaultAgentId, auth.organization.id, `bolna_${defaultAgentId}`]
+      );
+      if (starterRes.rows.length > 0) {
+        return NextResponse.json({
+          success: true,
+          agents: starterRes.rows,
+        });
+      }
+    }
+
     return NextResponse.json({
       success: true,
       agents: res.rows,

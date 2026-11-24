@@ -25,6 +25,8 @@ export interface CreateLeadInput {
   fullName: string;
   phone: string;
   email?: string | null;
+  company?: string | null;
+  location?: string | null;
   campaignId?: string | null;
   status?: string;
   qualificationStatus?: QualificationStatus;
@@ -188,17 +190,21 @@ export class LeadService {
                  status = CASE WHEN $1 IS NOT NULL AND status = 'NEW' THEN 'QUEUED' ELSE status END,
                  notes = COALESCE($2, notes),
                  custom_message = COALESCE($3, custom_message),
+                 company = COALESCE($4, company),
+                 location = COALESCE($5, location),
                  dynamic_variables = CASE 
-                   WHEN $4::jsonb <> '{}'::jsonb THEN dynamic_variables || $4::jsonb 
+                   WHEN $6::jsonb <> '{}'::jsonb THEN dynamic_variables || $6::jsonb 
                    ELSE dynamic_variables 
                  END,
                  updated_at = NOW() 
-             WHERE id = $5 AND organization_id = $6
+             WHERE id = $7 AND organization_id = $8
              RETURNING *`,
             [
               input.campaignId || null,
               input.notes ? input.notes.trim() : null,
               input.customMessage ? input.customMessage.trim() : null,
+              input.company ? input.company.trim() : null,
+              input.location ? input.location.trim() : null,
               dynamicVarsJson,
               duplicate.id,
               input.organizationId,
@@ -248,9 +254,10 @@ export class LeadService {
     const res = await db.query(
       `INSERT INTO public.leads (
          organization_id, campaign_id, full_name, phone_e164, email,
+         company, location,
          status, qualification_status, consent_status, consent_recorded_at, consent_source,
          source, notes, custom_message, dynamic_variables, metadata
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING *`,
       [
         input.organizationId,
@@ -258,6 +265,8 @@ export class LeadService {
         input.fullName.trim(),
         normalizedPhone,
         input.email ? input.email.trim() : null,
+        input.company ? input.company.trim() : null,
+        input.location ? input.location.trim() : null,
         input.status || (input.campaignId ? 'QUEUED' : 'NEW'),
         input.qualificationStatus || 'UNQUALIFIED',
         consentStatus,
@@ -801,23 +810,25 @@ export class LeadService {
 
     // Parse header
     const rawHeaders = parseCsvRow(lines[0]).map((h) => h.replace(/^["']|["']$/g, '').trim());
-    const lowerHeaders = rawHeaders.map((h) => h.toLowerCase());
+    const lowerHeaders = rawHeaders.map((h) => h.toLowerCase().replace(/[\s_-]+/g, ''));
 
     const nameIdx = lowerHeaders.findIndex((h) =>
-      ['fullname', 'full_name', 'name', 'contact_name', 'customer_name', 'prospect', 'customer'].includes(h)
+      ['fullname', 'name', 'contactname', 'customername', 'prospect', 'customer', 'leadname', 'client', 'person', 'caller', 'party'].includes(h)
     );
     const phoneIdx = lowerHeaders.findIndex((h) =>
-      ['phone', 'mobile', 'phone_number', 'contact_number', 'cell', 'tele', 'contact'].includes(h)
+      ['phone', 'mobile', 'phonenumber', 'contactnumber', 'cell', 'tele', 'contact', 'mobilenumber', 'phonee164', 'telephone', 'number', 'whatsapp'].includes(h)
     );
-    const emailIdx = lowerHeaders.findIndex((h) => ['email', 'mail', 'email_address'].includes(h));
+    const emailIdx = lowerHeaders.findIndex((h) => ['email', 'mail', 'emailaddress', 'emailid'].includes(h));
+    const companyIdx = lowerHeaders.findIndex((h) => ['company', 'organization', 'org', 'firm', 'business', 'companyname'].includes(h));
+    const locationIdx = lowerHeaders.findIndex((h) => ['location', 'city', 'address', 'state', 'town'].includes(h));
     const qualificationIdx = lowerHeaders.findIndex((h) =>
-      ['qualification', 'qualification_status', 'priority', 'lead_quality'].includes(h)
+      ['qualification', 'qualificationstatus', 'priority', 'leadquality'].includes(h)
     );
     const notesIdx = lowerHeaders.findIndex((h) =>
-      ['notes', 'note', 'comment', 'remarks', 'description'].includes(h)
+      ['notes', 'note', 'comment', 'remarks', 'description', 'requirement', 'requirements'].includes(h)
     );
     const messageIdx = lowerHeaders.findIndex((h) =>
-      ['message', 'msg', 'custom_message', 'lead_message', 'sms_message', 'text', 'personalized_message', 'prompt', 'instructions'].includes(h)
+      ['message', 'msg', 'custommessage', 'leadmessage', 'smsmessage', 'text', 'personalizedmessage', 'prompt', 'instructions'].includes(h)
     );
 
     if (phoneIdx === -1) {
@@ -847,6 +858,8 @@ export class LeadService {
       const rawPhone = cols[phoneIdx];
       const rawName = nameIdx >= 0 && cols[nameIdx] ? cols[nameIdx] : 'Prospect';
       const rawEmail = emailIdx >= 0 && cols[emailIdx] ? cols[emailIdx] : null;
+      const rawCompany = companyIdx >= 0 && cols[companyIdx] ? cols[companyIdx] : null;
+      const rawLocation = locationIdx >= 0 && cols[locationIdx] ? cols[locationIdx] : null;
       const rawQualification =
         qualificationIdx >= 0 && cols[qualificationIdx]
           ? (cols[qualificationIdx].toUpperCase().replace(/\s+/g, '_') as QualificationStatus)
@@ -961,6 +974,8 @@ export class LeadService {
           fullName: rawName,
           phone: normalizedPhone,
           email: rawEmail,
+          company: rawCompany,
+          location: rawLocation,
           campaignId: options.campaignId || null,
           status: options.campaignId ? 'QUEUED' : 'NEW',
           qualificationStatus: [

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
+import { SingleCustomerCallModal } from '@/components/calling/SingleCustomerCallModal';
 import { TableSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton';
 import {
   PhoneCall,
@@ -217,6 +218,7 @@ export default function CallHistoryPage() {
   const [bulkSyncing, setBulkSyncing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const [singleCallModalOpen, setSingleCallModalOpen] = useState(false);
 
   // Load filter metadata
   useEffect(() => {
@@ -612,6 +614,14 @@ export default function CallHistoryPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setSingleCallModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#FF6A00] hover:bg-[#E85D00] rounded-lg transition-colors shadow-sm"
+          >
+            <PhoneCall className="w-3.5 h-3.5" />
+            Single Customer Call
+          </button>
+
           <button
             onClick={() => fetchCalls()}
             disabled={loading}
@@ -1530,6 +1540,13 @@ export default function CallHistoryPage() {
         </div>,
         document.body
       )}
+
+      {/* SINGLE CUSTOMER CALL MODAL */}
+      <SingleCustomerCallModal
+        isOpen={singleCallModalOpen}
+        onClose={() => setSingleCallModalOpen(false)}
+        onSuccess={() => fetchCalls()}
+      />
     </div>
   );
 }

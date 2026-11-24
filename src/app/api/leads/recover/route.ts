@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Lead recovery completed: ${report.leadsRecovered} calls linked/recovered out of ${report.missingLeadsIdentified} missing leads identified.`,
+      message: `Lead reconciliation completed: ${report.leadsCreated} leads created, ${report.leadsUpdated} leads updated, ${report.callsLinked} calls linked across ${report.uniqueCustomersIdentified} unique customers (${report.duplicatesPrevented} duplicate cards prevented).`,
       report,
     });
   } catch (error: any) {

@@ -9,6 +9,7 @@ import {
   Plus,
   Upload,
   RotateCw,
+  RefreshCw,
   PhoneCall,
   CalendarCheck,
   CheckCircle2,
@@ -34,6 +35,7 @@ import {
 import { useToast } from '@/components/ui/Toast';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 import { LeadScoringConfigModal } from '@/components/leads/LeadScoringConfigModal';
+import { SingleCustomerCallModal } from '@/components/calling/SingleCustomerCallModal';
 import { CardSkeleton, TableSkeleton, KanbanSkeleton } from '@/components/ui/Skeleton';
 
 interface LeadItem {
@@ -116,12 +118,29 @@ export default function QualifiedLeadsPipelinePage() {
 
   // Add Lead Modal & CSV Modal
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showSingleCallModal, setShowSingleCallModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [showScoringModal, setShowScoringModal] = useState(false);
   const [newLeadName, setNewLeadName] = useState('');
   const [newLeadPhone, setNewLeadPhone] = useState('');
   const [newLeadEmail, setNewLeadEmail] = useState('');
   const [addingLead, setAddingLead] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
+
+  const handleReconcileCalls = async () => {
+    try {
+      setReconciling(true);
+      const res = await fetch('/api/leads/recover', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to reconcile leads');
+      toast.success(data.message || 'Call history reconciled to Leads pipeline');
+      await fetchLeads();
+    } catch (err: any) {
+      toast.error(err.message || 'Error reconciling calls');
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   // Fetch leads
   const fetchLeads = async () => {
@@ -351,6 +370,25 @@ export default function QualifiedLeadsPipelinePage() {
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : 'text-neutral-500'}`} />
             <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReconcileCalls}
+            disabled={reconciling || loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5E7EB] bg-white text-[#121214] hover:bg-[#F4F5F7] text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
+            title="Reconcile and link call history to Leads pipeline"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${reconciling ? 'animate-spin text-[#FF6A00]' : 'text-neutral-500'}`} />
+            <span>Reconcile Calls</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSingleCallModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F5F7] text-[#121214] text-xs font-bold shadow-xs transition-all"
+            title="Direct single customer outbound call"
+          >
+            <PhoneCall className="w-3.5 h-3.5 text-[#FF6A00]" />
+            <span>Single Call</span>
           </button>
           <button
             onClick={() => setShowAddModal(true)}
@@ -821,8 +859,16 @@ export default function QualifiedLeadsPipelinePage() {
 
       {/* Single Add Lead Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 top-0 right-0 bottom-0 left-0 z-[9999] bg-black/50 flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl border border-[#E5E7EB] p-6 max-w-md w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150 relative z-10"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
               <h3 className="text-sm font-bold text-[#121214]">Add New Lead to Pipeline</h3>
               <button onClick={() => setShowAddModal(false)} className="text-neutral-400 hover:text-neutral-600">
@@ -885,6 +931,13 @@ export default function QualifiedLeadsPipelinePage() {
           </div>
         </div>
       )}
+
+      {/* Single Customer Call Modal */}
+      <SingleCustomerCallModal
+        isOpen={showSingleCallModal}
+        onClose={() => setShowSingleCallModal(false)}
+        onSuccess={fetchLeads}
+      />
 
       {/* Lead Scoring Configuration Modal */}
       <LeadScoringConfigModal
