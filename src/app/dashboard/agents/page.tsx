@@ -317,7 +317,7 @@ export default function AgentsPage() {
     }
   };
 
-  const copyBolnaId = (id: string) => {
+  const copyGatewayId = (id: string) => {
     navigator.clipboard.writeText(id);
     setCopiedId(id);
     toast.success('Gateway Agent ID copied to clipboard');
@@ -583,7 +583,7 @@ export default function AgentsPage() {
                         Gateway ID: {agent.bolna_agent_id}
                       </span>
                       <button
-                        onClick={() => copyBolnaId(agent.bolna_agent_id!)}
+                        onClick={() => copyGatewayId(agent.bolna_agent_id!)}
                         className="text-neutral-400 hover:text-[#121214] transition-colors p-1"
                         title="Copy Gateway ID"
                       >

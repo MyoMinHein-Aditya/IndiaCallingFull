@@ -1185,10 +1185,10 @@ export class LeadService {
       );
     }
 
-    // 6. Bolna agent check
+    // 6. Voice agent check
     const bolnaAgentId = agent.bolna_agent_id;
     if (!bolnaAgentId) {
-      throw new Error('Selected agent is not synchronized with Bolna yet');
+      throw new Error('Selected agent is not synchronized with the voice calling engine yet');
     }
 
     // 7. Dispatch call via Bolna

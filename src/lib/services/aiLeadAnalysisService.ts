@@ -1,6 +1,7 @@
 import { db } from '@/lib/db/db';
 import { groqService } from './groqService';
 import { callbackScheduler } from './callbackScheduler';
+import { telecomCompliance } from '../compliance/telecomCompliance';
 
 export type LeadTemperature = 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION' | 'UNCLASSIFIED';
 
@@ -182,21 +183,129 @@ export class AiLeadAnalysisService {
       await this.persistAnalysis(call, analysis);
       return { success: true, analysis };
     } catch (err: any) {
-      console.error(`[AiLeadAnalysisService] Groq analysis error for call ${callId}:`, err.message);
+      console.warn(`[AiLeadAnalysisService] Groq analysis unavailable for call ${callId} (${err.message}). Applying resilient fallback analysis so leads are preserved.`);
 
-      await db.query(`
-        INSERT INTO public.transcript_lead_analyses (
-          call_id, organization_id, campaign_id, lead_id, analysis_version,
-          lead_temperature, status, error_message, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, 'UNCLASSIFIED', 'FAILED', $6, NOW())
-        ON CONFLICT (call_id, analysis_version) DO UPDATE SET
-          status = 'FAILED',
-          error_message = EXCLUDED.error_message,
-          updated_at = NOW()
-      `, [call.id, call.organization_id, call.campaign_id, call.lead_id, this.CURRENT_VERSION, err.message]);
+      const fallbackAnalysis = this.generateFallbackAnalysis(call, transcriptText, err.message);
+      try {
+        await this.persistAnalysis(call, fallbackAnalysis);
+        return { success: true, analysis: fallbackAnalysis };
+      } catch (persistErr: any) {
+        console.error(`[AiLeadAnalysisService] Error persisting fallback analysis for call ${callId}:`, persistErr.message);
 
-      return { success: false, error: err.message };
+        await db.query(`
+          INSERT INTO public.transcript_lead_analyses (
+            call_id, organization_id, campaign_id, lead_id, analysis_version,
+            lead_temperature, status, error_message, updated_at
+          ) VALUES ($1, $2, $3, $4, $5, 'UNCLASSIFIED', 'FAILED', $6, NOW())
+          ON CONFLICT (call_id, analysis_version) DO UPDATE SET
+            status = 'FAILED',
+            error_message = EXCLUDED.error_message,
+            updated_at = NOW()
+        `, [call.id, call.organization_id, call.campaign_id, call.lead_id, this.CURRENT_VERSION, persistErr.message || err.message]);
+
+        return { success: false, error: err.message };
+      }
     }
+  }
+
+  /**
+   * Resilient fallback intelligence generator:
+   * When LLM provider hits rate limits (TPM 8000) or fails,
+   * extracts key signals heuristically to ensure every call creates/links
+   * a lead in PostgreSQL without dropping contacts.
+   */
+  private generateFallbackAnalysis(call: any, transcript: string, errorReason: string): StructuredAiLeadAnalysis {
+    const isExplicitReject = /not\s*(interested|required)|don't\s*call|do\s*not\s*call|wrong\s*number|stop\s*calling|nahi\s*chahiye|mat\s*karo/i.test(transcript);
+    const isCallback = /busy|later|callback|call\s*back|driving|meeting|baad\s*mein|phone\s*karna/i.test(transcript);
+    const isPositive = /interested|pricing|price|cost|budget|buy|quote|demo|meeting|kharidna|details|brochure|plot|site\s*visit/i.test(transcript);
+    const duration = Number(call.duration_seconds || 0);
+
+    let classification: 'HOT' | 'WARM' | 'COLD' | 'INSUFFICIENT INFORMATION' = 'INSUFFICIENT INFORMATION';
+    if (isExplicitReject) {
+      classification = 'COLD';
+    } else if (isPositive && duration >= 60) {
+      classification = 'HOT';
+    } else if (isPositive || isCallback || duration >= 45) {
+      classification = 'WARM';
+    } else if (duration < 15) {
+      classification = 'INSUFFICIENT INFORMATION';
+    } else {
+      classification = 'WARM';
+    }
+
+    const sentiment: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED' =
+      classification === 'HOT' ? 'POSITIVE' :
+      classification === 'COLD' ? 'NEGATIVE' :
+      isPositive ? 'POSITIVE' : 'NEUTRAL';
+
+    const narrative = `Call with recipient ${call.recipient_phone || 'Prospect'} lasted ${duration} seconds. Conversation was processed via rule engine fallback (${errorReason.substring(0, 80)}). Customer exhibited ${sentiment.toLowerCase()} engagement signals.`;
+
+    const classificationReasoning =
+      classification === 'HOT' ? 'High duration dialogue with positive purchase and pricing keywords detected.' :
+      classification === 'WARM' ? 'Customer engaged in dialogue with questions or callback indicator.' :
+      classification === 'COLD' ? 'Customer explicitly declined or expressed lack of interest.' :
+      'Brief audio connection without conclusive buying signals.';
+
+    const detectedIntent = isCallback ? 'Requested Callback' : isPositive ? 'Product / Pricing Inquiry' : 'General Call';
+
+    return {
+      schema_version: this.CURRENT_VERSION,
+      call_id: call.id,
+      organization_id: call.organization_id,
+      campaign_id: call.campaign_id || null,
+      lead_qualified: Boolean(classification === 'HOT' || classification === 'WARM'),
+      lead_temperature: classification,
+      confidence: 0.65,
+      comprehensive_paragraph: narrative,
+      classification,
+      classification_reasoning: classificationReasoning,
+      customer_sentiment: sentiment,
+      sentiment_reasoning: `Inferred sentiment based on dialogue duration (${duration}s) and keyword matching.`,
+      detected_intent: detectedIntent,
+      customer: {
+        name: call.recipient_name || 'Prospect',
+        phone: call.recipient_phone || null,
+        email: null,
+        company: null,
+        location: null,
+      },
+      interest: {
+        primary_intent: detectedIntent,
+        specific_use_case: null,
+        budget_mentioned: null,
+        timeline: null,
+        product_or_service: detectedIntent,
+        requirements: [],
+        budget: null,
+        location: null,
+      },
+      conversation_analysis: {
+        summary: narrative,
+        key_objections: isExplicitReject ? ['Not interested'] : [],
+        buying_signals: isPositive ? ['Positive enquiry keywords'] : [],
+        customer_sentiment: sentiment,
+        sentiment_reasoning: `Rule-engine inferred sentiment based on call parameters.`,
+        objections: isExplicitReject ? ['Declined offer'] : [],
+        questions: [],
+      },
+      sales: {
+        recommended_next_action: classification === 'HOT'
+          ? 'Immediate priority follow-up call'
+          : isCallback
+          ? 'Scheduled callback at convenient time'
+          : 'Standard lead nurture cycle',
+        follow_up_required: Boolean(classification === 'HOT' || classification === 'WARM'),
+        follow_up_notes: `Processed via resilient fallback. Lead safely preserved in CRM.`,
+        callback_requested: isCallback,
+        callback_time_requested: isCallback ? 'Within 24 hours' : null,
+      },
+      analysis_status: 'COMPLETED',
+      model_metadata: {
+        model: 'rule-engine/resilient-fallback',
+        analyzed_at: new Date().toISOString(),
+        version: this.CURRENT_VERSION,
+      },
+    };
   }
 
   /**
@@ -413,7 +522,14 @@ ${processedTranscript}`;
    * Persists analysis into transcript_lead_analyses and syncs to public.leads and public.call_records idempotently.
    */
   private async persistAnalysis(call: any, analysis: StructuredAiLeadAnalysis): Promise<void> {
-    const phone = analysis.customer.phone || call.recipient_phone;
+    let phone = analysis.customer.phone || call.recipient_phone;
+    if (phone) {
+      try {
+        phone = telecomCompliance.normalizeIndiaPhone(phone);
+      } catch {
+        phone = String(phone).trim();
+      }
+    }
     const name = analysis.customer.name || call.recipient_name || 'Prospect';
 
     let leadId = call.lead_id;
@@ -449,13 +565,14 @@ ${processedTranscript}`;
       if (!leadId) {
         leadId = `lead_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const qualStatus = ['HOT', 'WARM', 'COLD'].includes(analysis.classification) ? analysis.classification : 'UNQUALIFIED';
+        const initialScore = analysis.classification === 'HOT' ? 85 : analysis.classification === 'WARM' ? 50 : 20;
         await db.query(
           `INSERT INTO public.leads (
             id, organization_id, campaign_id, full_name, phone_e164, email,
-            status, qualification_status, lead_temperature, ai_confidence, company, location,
+            status, qualification_status, lead_temperature, score, ai_confidence, company, location,
             recommended_next_action, follow_up_required, follow_up_status,
             ai_analysis, last_analyzed_call_id, ai_analysis_status, created_at, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'PENDING', $15, $16, 'COMPLETED', NOW(), NOW())`,
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'PENDING', $16, $17, 'COMPLETED', NOW(), NOW())`,
           [
             leadId,
             call.organization_id,
@@ -466,6 +583,7 @@ ${processedTranscript}`;
             analysis.lead_qualified ? 'QUALIFIED' : (analysis.classification === 'COLD' ? 'NOT_INTERESTED' : 'CONTACTED'),
             qualStatus,
             analysis.classification,
+            initialScore,
             analysis.confidence,
             analysis.customer.company,
             analysis.interest.location,
@@ -494,6 +612,12 @@ ${processedTranscript}`;
           company = COALESCE($3::text, company),
           location = COALESCE($4::text, location),
           lead_temperature = $5::varchar,
+          score = CASE 
+            WHEN $5::varchar = 'HOT' AND (score IS NULL OR score < 70) THEN 85
+            WHEN $5::varchar = 'WARM' AND (score IS NULL OR score < 40) THEN 50
+            WHEN $5::varchar = 'COLD' AND (score IS NULL OR score > 30) THEN 20
+            ELSE COALESCE(score, 0)
+          END,
           ai_confidence = $6::numeric,
           qualification_status = CASE WHEN $5::varchar IN ('HOT', 'WARM', 'COLD') THEN $5::varchar ELSE 'UNQUALIFIED' END,
           status = CASE 

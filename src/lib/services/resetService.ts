@@ -85,7 +85,7 @@ export class ResetService {
         creditTransactions: 0,
         webhookConfigs: 0,
         complianceSettings: 0,
-        providerSettings: 'Bolna & Groq credentials intact and operational',
+        providerSettings: 'Voice carrier and AI credentials intact and operational',
       },
     };
 

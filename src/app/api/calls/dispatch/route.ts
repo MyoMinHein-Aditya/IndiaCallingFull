@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
     const bolnaAgentId = agent.bolna_agent_id;
     if (!bolnaAgentId) {
       return NextResponse.json(
-        { error: 'Agent is not synchronized with Bolna yet' },
+        { error: 'Agent is not synchronized with the voice calling engine yet' },
         { status: 400 }
       );
     }

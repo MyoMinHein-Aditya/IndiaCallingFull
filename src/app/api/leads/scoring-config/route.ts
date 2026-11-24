@@ -39,10 +39,17 @@ export async function POST(request: NextRequest) {
       coldThreshold: body.coldThreshold,
     });
 
+    // Automatically recalculate all existing leads using the newly persisted configuration
+    const recalculation = await leadScoringService.recalculateLeads(
+      session.organizationId,
+      session.userId
+    );
+
     return NextResponse.json({
       success: true,
-      message: 'Lead scoring configuration saved successfully',
+      message: `Lead scoring configuration saved. Recalculated ${recalculation.processed} leads (${recalculation.hotCount} Hot, ${recalculation.warmCount} Warm, ${recalculation.coldCount} Cold).`,
       config: saved,
+      recalculation,
     });
   } catch (err: any) {
     const status = getAuthErrorStatus(err) || 400;

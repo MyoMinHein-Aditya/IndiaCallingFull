@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { ScoringCriterion, OrganizationScoringConfig } from '@/lib/services/leadScoringService';
+import { ScoringModalSkeleton } from '@/components/ui/Skeleton';
 
 interface LeadScoringConfigModalProps {
   isOpen: boolean;
@@ -102,7 +103,7 @@ export function LeadScoringConfigModal({ isOpen, onClose, onSaved }: LeadScoring
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save configuration');
 
-      toast.success('Lead scoring criteria saved successfully');
+      toast.success(data.message || 'Lead scoring configuration saved & leads recalculated');
       if (onSaved) onSaved();
       onClose();
     } catch (err: any) {
@@ -113,11 +114,7 @@ export function LeadScoringConfigModal({ isOpen, onClose, onSaved }: LeadScoring
     }
   };
 
-  const handleRecalculate = async () => {
-    if (!confirm('Recalculate qualification scores for existing leads using current criteria? This action is auditable.')) {
-      return;
-    }
-
+  const executeRecalculate = async () => {
     try {
       setRecalculating(true);
       const res = await fetch('/api/leads/scoring-config/recalculate', {
@@ -133,6 +130,18 @@ export function LeadScoringConfigModal({ isOpen, onClose, onSaved }: LeadScoring
     } finally {
       setRecalculating(false);
     }
+  };
+
+  const handleRecalculate = () => {
+    toast.confirm(
+      'Recalculate qualification scores for existing leads using current criteria? This action is auditable.',
+      executeRecalculate,
+      {
+        title: 'Recalculate Lead Scores?',
+        confirmText: 'Recalculate',
+        cancelText: 'Cancel',
+      }
+    );
   };
 
   return (
@@ -170,10 +179,7 @@ export function LeadScoringConfigModal({ isOpen, onClose, onSaved }: LeadScoring
           )}
 
           {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-2">
-              <RotateCw className="w-6 h-6 text-[#FF6A00] animate-spin" />
-              <p className="text-xs text-slate-500 font-medium">Loading scoring ruleset...</p>
-            </div>
+            <ScoringModalSkeleton />
           ) : (
             <>
               {/* Classification Thresholds Card */}
@@ -355,11 +361,11 @@ export function LeadScoringConfigModal({ isOpen, onClose, onSaved }: LeadScoring
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving || !isThresholdValid || loading}
+              disabled={saving || recalculating || !isThresholdValid || loading}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-bold shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5 text-white" />
-              <span>{saving ? 'Saving...' : 'Save Configuration'}</span>
+              <span>{saving ? 'Saving & Recalculating...' : 'Save Configuration'}</span>
             </button>
           </div>
         </div>

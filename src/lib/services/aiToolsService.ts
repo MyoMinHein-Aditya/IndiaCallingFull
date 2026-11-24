@@ -233,7 +233,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'analyze_agent_configuration',
-      description: 'Audit and analyze an agent configuration for prompt completeness, voice matching, Indian telecom compliance, and Bolna synchronization readiness.',
+      description: 'Audit and analyze an agent configuration for prompt completeness, voice matching, Indian telecom compliance, and voice gateway synchronization readiness.',
       parameters: {
         type: 'object',
         properties: {
@@ -247,7 +247,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'update_welcome_message',
-      description: 'Update ONLY the welcome/opening message spoken by the agent upon call connect. Preserves master system prompt and hangup closing message. Automatically synchronizes to Bolna.',
+      description: 'Update ONLY the welcome/opening message spoken by the agent upon call connect. Preserves master system prompt and hangup closing message. Automatically synchronizes to voice engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -263,7 +263,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'update_master_prompt',
-      description: 'Update ONLY the master system prompt / canvas for an agent. Preserves welcome greeting and hangup closing message. Automatically increments prompt version and synchronizes to Bolna.',
+      description: 'Update ONLY the master system prompt / canvas for an agent. Preserves welcome greeting and hangup closing message. Automatically increments prompt version and synchronizes to voice engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -278,7 +278,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'update_hangup_message',
-      description: 'Update ONLY the final spoken closing / hangup message before the call ends. Preserves welcome message and master prompt. Automatically synchronizes to Bolna.',
+      description: 'Update ONLY the final spoken closing / hangup message before the call ends. Preserves welcome message and master prompt. Automatically synchronizes to voice engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -293,7 +293,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'update_temperature',
-      description: 'Update the generation temperature for an agent (0.0 to 1.0) and synchronize immediately with Bolna voice engine.',
+      description: 'Update the generation temperature for an agent (0.0 to 1.0) and synchronize immediately with voice calling engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -324,7 +324,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'update_extraction_schema',
-      description: 'Update structured extraction fields for an agent and synchronize with Bolna.',
+      description: 'Update structured extraction fields for an agent and synchronize with voice calling engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -352,7 +352,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'validate_agent',
-      description: 'Validate whether an agent configuration meets all requirements for voice calling and Bolna engine synchronization.',
+      description: 'Validate whether an agent configuration meets all requirements for voice calling and voice engine synchronization.',
       parameters: {
         type: 'object',
         properties: {
@@ -366,7 +366,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'verify_remote_agent',
-      description: 'Verify parity between local agent configuration in India Calling and remote agent on Bolna Cloud.',
+      description: 'Verify parity between local agent configuration in India Calling and remote voice gateway.',
       parameters: {
         type: 'object',
         properties: {
@@ -397,7 +397,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'validate_agent_configuration',
-      description: 'Validate whether an agent configuration meets all requirements for voice calling and Bolna engine synchronization.',
+      description: 'Validate whether an agent configuration meets all requirements for voice calling and voice engine synchronization.',
       parameters: {
         type: 'object',
         properties: {
@@ -410,8 +410,22 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'sync_voice_agent',
+      description: 'Synchronize agent configuration with the remote voice engine and verify synchronization state.',
+      parameters: {
+        type: 'object',
+        properties: {
+          agentId: { type: 'string', description: 'Agent ID to sync' },
+        },
+        required: ['agentId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'sync_agent_to_bolna',
-      description: 'Synchronize agent configuration with the remote Bolna voice engine and verify synchronization state.',
+      description: 'Legacy alias for sync_voice_agent. Synchronize an agent with the voice engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -425,7 +439,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'sync_agent',
-      description: 'Alias for sync_agent_to_bolna. Synchronize an agent with the Bolna voice engine.',
+      description: 'Alias for sync_voice_agent. Synchronize an agent with the voice engine.',
       parameters: {
         type: 'object',
         properties: {
@@ -703,7 +717,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
         type: 'object',
         properties: {
           callId: { type: 'string', description: 'Call record ID' },
-          executionId: { type: 'string', description: 'Optional Bolna execution ID' },
+          executionId: { type: 'string', description: 'Optional telephony execution ID' },
         },
       },
     },
@@ -717,7 +731,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
         type: 'object',
         properties: {
           callId: { type: 'string', description: 'Call record ID' },
-          executionId: { type: 'string', description: 'Optional Bolna execution ID' },
+          executionId: { type: 'string', description: 'Optional telephony execution ID' },
         },
       },
     },
@@ -731,7 +745,7 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
         type: 'object',
         properties: {
           callId: { type: 'string', description: 'Optional specific call ID' },
-          executionId: { type: 'string', description: 'Optional Bolna execution ID' },
+          executionId: { type: 'string', description: 'Optional telephony execution ID' },
         },
       },
     },
@@ -1207,12 +1221,12 @@ export class AiToolsService {
               primaryLanguage: finalAgent.primary_language,
               voiceId: finalAgent.voice_id,
               syncStatus: finalAgent.sync_status,
-              bolnaAgentId: finalAgent.bolna_agent_id || null,
+              gatewayAgentId: finalAgent.bolna_agent_id || null,
               syncSuccess: finalAgent.sync_status === 'SYNCED',
               message:
                 finalAgent.sync_status === 'SYNCED'
-                  ? `Agent "${finalAgent.name}" created and synchronized with Bolna (ID: ${finalAgent.bolna_agent_id}).`
-                  : `Agent "${finalAgent.name}" created in India Calling. Bolna sync status is ${finalAgent.sync_status}.`,
+                  ? `Agent "${finalAgent.name}" created and synchronized with Voice Telephony Network (ID: ${finalAgent.bolna_agent_id}).`
+                  : `Agent "${finalAgent.name}" created in India Calling. Voice engine sync status is ${finalAgent.sync_status}.`,
             },
           };
         }
@@ -1308,7 +1322,7 @@ export class AiToolsService {
               messageType,
               promptVersionIncremented: true,
               syncStatus: syncRes.syncStatus || (syncRes.synced ? 'SYNCED' : 'DRAFT'),
-              message: `Welcome message updated and synchronized to Bolna. Master prompt and hangup message remain untouched.`,
+              message: `Welcome message updated and synchronized to voice telephony engine. Master prompt and hangup message remain untouched.`,
             },
           };
         }
@@ -1333,7 +1347,7 @@ export class AiToolsService {
             [prompt.trim(), agentId, organizationId]
           );
 
-          // Resync to Bolna
+          // Resync to voice engine
           const syncRes = await bolnaService.syncAgent(agentId, organizationId);
           return {
             success: true,
@@ -1343,7 +1357,7 @@ export class AiToolsService {
               rawPromptLength: prompt.trim().length,
               promptVersionIncremented: true,
               syncStatus: syncRes.syncStatus || (syncRes.synced ? 'SYNCED' : 'DRAFT'),
-              message: `Master System Prompt Canvas updated and synchronized to Bolna. Welcome and hangup messages preserved.`,
+              message: `Master System Prompt Canvas updated and synchronized to voice telephony engine. Welcome and hangup messages preserved.`,
             },
           };
         }
@@ -1368,7 +1382,7 @@ export class AiToolsService {
             [hangupMessage.trim(), agentId, organizationId]
           );
 
-          // Resync to Bolna
+          // Resync to voice engine
           const syncRes = await bolnaService.syncAgent(agentId, organizationId);
           return {
             success: true,
@@ -1378,7 +1392,7 @@ export class AiToolsService {
               hangupMessage: hangupMessage.trim(),
               promptVersionIncremented: true,
               syncStatus: syncRes.syncStatus || (syncRes.synced ? 'SYNCED' : 'DRAFT'),
-              message: `Closing/hangup message updated and synchronized to Bolna. Master prompt and welcome message preserved.`,
+              message: `Closing/hangup message updated and synchronized to voice telephony engine. Master prompt and welcome message preserved.`,
             },
           };
         }
@@ -1404,7 +1418,7 @@ export class AiToolsService {
               agentId,
               temperature: tempVal,
               syncStatus: syncRes.syncStatus || (syncRes.synced ? 'SYNCED' : 'DRAFT'),
-              message: `Agent temperature updated to ${tempVal} and synced to Bolna.`,
+              message: `Agent temperature updated to ${tempVal} and synced to voice telephony engine.`,
             },
           };
         }
@@ -1435,7 +1449,7 @@ export class AiToolsService {
               transferNumber: cleanNum,
               transferPrompt: transferPrompt || 'Default',
               syncStatus: syncRes.syncStatus || (syncRes.synced ? 'SYNCED' : 'DRAFT'),
-              message: `Call transfer destination set to ${cleanNum} and synced to Bolna.`,
+              message: `Call transfer destination set to ${cleanNum} and synced to voice telephony engine.`,
             },
           };
         }
@@ -1460,7 +1474,7 @@ export class AiToolsService {
               agentId,
               extractionsCount: Array.isArray(extractions) ? extractions.length : 0,
               syncStatus: syncRes.syncStatus || (syncRes.syncStatus || 'SYNCED'),
-              message: `Extraction schema updated and synced to Bolna.`,
+              message: `Extraction schema updated and synced to voice telephony engine.`,
             },
           };
         }
@@ -1485,9 +1499,9 @@ export class AiToolsService {
               toolName: name,
               data: {
                 agentId,
-                bolnaAgentId: null,
+                gatewayAgentId: null,
                 syncStatus: 'DRAFT',
-                message: 'Agent has not been synchronized to Bolna yet. Run sync_agent_to_bolna to provision remote agent.',
+                message: 'Agent has not been synchronized yet. Run sync_voice_agent to provision remote agent.',
               },
             };
           }
@@ -1496,7 +1510,7 @@ export class AiToolsService {
             return {
               success: false,
               toolName: name,
-              error: `Could not retrieve remote agent ${agent.bolna_agent_id} from Bolna: ${bolnaLookup.error}`,
+              error: `Could not retrieve remote agent ${agent.bolna_agent_id} from voice gateway: ${bolnaLookup.error}`,
             };
           }
           const parity = compareConfiguration(agent, bolnaLookup.agent);
@@ -1505,7 +1519,7 @@ export class AiToolsService {
             toolName: name,
             data: {
               agentId,
-              bolnaAgentId: agent.bolna_agent_id,
+              gatewayAgentId: agent.bolna_agent_id,
               overallStatus: parity.overallStatus,
               parityPercentage: parity.parityPercentage,
               matchedFields: parity.matchedFields,
@@ -1555,7 +1569,7 @@ export class AiToolsService {
               voiceId: agent.voice_id,
               voiceGender: agent.voice_gender,
               syncStatus: agent.sync_status,
-              bolnaAgentId: agent.bolna_agent_id,
+              gatewayAgentId: agent.bolna_agent_id,
               isActive: agent.is_active,
               rawPrompt: agent.raw_prompt,
               inboundWelcomeMessage: agent.inbound_welcome_message,
@@ -1618,8 +1632,8 @@ export class AiToolsService {
           // 3. Sync status check
           if (agent.sync_status !== 'SYNCED' || !agent.bolna_agent_id) {
             score -= 20;
-            issues.push(`Agent is not synchronized with Bolna (Current status: ${agent.sync_status}).`);
-            recommendations.push('Run sync_agent_to_bolna to synchronize the agent with the voice calling engine.');
+            issues.push(`Agent is not synchronized with the voice engine (Current status: ${agent.sync_status}).`);
+            recommendations.push('Run sync_voice_agent to synchronize the agent with the voice calling engine.');
           }
 
           // 4. Voice match check
@@ -1639,7 +1653,7 @@ export class AiToolsService {
               issues,
               recommendations,
               syncStatus: agent.sync_status,
-              bolnaAgentId: agent.bolna_agent_id || null,
+              gatewayAgentId: agent.bolna_agent_id || null,
             },
           };
         }
@@ -1710,7 +1724,7 @@ export class AiToolsService {
               agentName: existing.rows[0].name,
               updated: true,
               syncStatus: 'DRAFT',
-              message: 'Agent prompt updated. Note: status is set to DRAFT; run sync_agent_to_bolna to update the voice engine.',
+              message: 'Agent prompt updated. Note: status is set to DRAFT; run sync_voice_agent to update the voice engine.',
             },
           };
         }
@@ -1778,7 +1792,7 @@ export class AiToolsService {
               provider: FIXED_TTS_PROVIDER,
               model: FIXED_TTS_MODEL,
               syncStatus: 'DRAFT',
-              message: `Voice successfully set to ${approved.displayName} (${approved.id}). Run sync_agent_to_bolna to update voice engine.`,
+              message: `Voice successfully set to ${approved.displayName} (${approved.id}). Run sync_voice_agent to update voice engine.`,
             },
           };
         }
@@ -1838,8 +1852,8 @@ export class AiToolsService {
               transferPrompt: isTransferEnabled ? promptText : null,
               syncStatus: 'DRAFT',
               message: isTransferEnabled
-                ? `Call transfer configured to ${rawDestNumber}. Run sync_agent_to_bolna to update engine.`
-                : `Call transfer disabled. Run sync_agent_to_bolna to update engine.`,
+                ? `Call transfer configured to ${rawDestNumber}. Run sync_voice_agent to update engine.`
+                : `Call transfer disabled. Run sync_voice_agent to update engine.`,
             },
           };
         }
@@ -1924,9 +1938,9 @@ export class AiToolsService {
           checks.push({ name: 'Primary Language', passed: hasLang, message: hasLang ? agent.primary_language : 'Missing language' });
           if (!hasLang) errors.push('Primary language is missing.');
 
-          // Check 5: Bolna Sync
+          // Check 5: Voice Engine Sync
           const isSynced = agent.sync_status === 'SYNCED' && Boolean(agent.bolna_agent_id);
-          checks.push({ name: 'Bolna Engine Sync', passed: isSynced, message: isSynced ? `Synced (${agent.bolna_agent_id})` : `Unsynced (${agent.sync_status})` });
+          checks.push({ name: 'Voice Engine Sync', passed: isSynced, message: isSynced ? `Synced (${agent.bolna_agent_id})` : `Unsynced (${agent.sync_status})` });
 
           return {
             success: true,
@@ -1942,6 +1956,7 @@ export class AiToolsService {
           };
         }
 
+        case 'sync_voice_agent':
         case 'sync_agent':
         case 'sync_agent_to_bolna': {
           const { agentId } = args;
@@ -1956,10 +1971,10 @@ export class AiToolsService {
             data: {
               agentId,
               syncStatus: syncRes.syncStatus,
-              bolnaAgentId: syncRes.bolnaAgentId || null,
+              gatewayAgentId: syncRes.bolnaAgentId || null,
               message:
                 syncRes.syncStatus === 'SYNCED'
-                  ? `Successfully synchronized agent with Bolna (Remote ID: ${syncRes.bolnaAgentId}).`
+                  ? `Successfully synchronized agent with India Calling Voice Network (Remote ID: ${syncRes.bolnaAgentId}).`
                   : `Synchronization failed: ${syncRes.error || 'Provider rejected request'}.`,
             },
           };

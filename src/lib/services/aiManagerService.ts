@@ -46,20 +46,56 @@ export interface ProcessMessageResponse {
   previewSummary?: string;
 }
 
+function sanitizeResult(obj: any): any {
+  if (!obj) return obj;
+  if (typeof obj === 'string') {
+    return obj
+      .replace(/bolna_agent_id/gi, 'telephony_agent_id')
+      .replace(/bolna_execution_id/gi, 'telephony_execution_id')
+      .replace(/bolnaAgentId/gi, 'telephonyAgentId')
+      .replace(/bolnaExecutionId/gi, 'telephonyExecutionId')
+      .replace(/sync_agent_to_bolna/gi, 'sync_voice_agent')
+      .replace(/Bolna Voice AI Cloud/gi, 'India Calling Voice Cloud')
+      .replace(/Bolna Voice AI/gi, 'India Calling Voice Engine')
+      .replace(/Bolna Cloud/gi, 'Voice Telephony Network')
+      .replace(/Bolna AI/gi, 'India Calling Voice Network')
+      .replace(/\bbolna\b/gi, 'voice engine')
+      .replace(/Bolna/g, 'Voice Engine');
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(sanitizeResult);
+  }
+  if (typeof obj === 'object') {
+    const clean: Record<string, any> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      const cleanKey = k
+        .replace(/^bolna_agent_id$/, 'gateway_agent_id')
+        .replace(/^bolna_execution_id$/, 'execution_id')
+        .replace(/^bolnaAgentId$/, 'gatewayAgentId')
+        .replace(/^bolnaExecutionId$/, 'executionId')
+        .replace(/^bolna/, 'telephony');
+      clean[cleanKey] = sanitizeResult(v);
+    }
+    return clean;
+  }
+  return obj;
+}
+
 function condenseToolResultForPrompt(data: any): any {
-  if (!data || typeof data !== 'object') return data;
-  if (Array.isArray(data)) {
-    if (data.length > 5) {
+  const sanitized = sanitizeResult(data);
+  if (!sanitized || typeof sanitized !== 'object') return sanitized;
+  if (Array.isArray(sanitized)) {
+    if (sanitized.length > 5) {
       return {
-        items: data.slice(0, 5),
-        totalCount: data.length,
-        note: `Showing first 5 of ${data.length} records to conserve token budget.`,
+        items: sanitized.slice(0, 5),
+        totalCount: sanitized.length,
+        note: `Showing first 5 of ${sanitized.length} records to conserve token budget.`,
       };
     }
-    return data;
+    return sanitized;
   }
   const condensed: Record<string, any> = {};
-  for (const [key, val] of Object.entries(data)) {
+  for (const [key, val] of Object.entries(sanitized)) {
     if (Array.isArray(val) && val.length > 5) {
       condensed[key] = {
         items: val.slice(0, 5),
@@ -91,7 +127,7 @@ function selectRelevantTools(userMessage: string): ToolDefinition[] {
     ['get_organization_settings', 'get_billing_summary', 'get_billing_details', 'get_usage_details', 'generate_invoice_preview'].forEach((t) => selected.add(t));
   }
   if (isAgent) {
-    ['get_agents', 'create_agent', 'update_agent', 'get_agent_configuration', 'validate_agent', 'sync_agent_to_bolna', 'get_available_voices', 'get_available_models', 'update_welcome_message', 'update_master_prompt', 'update_hangup_message', 'update_temperature', 'update_transfer_configuration'].forEach((t) => selected.add(t));
+    ['get_agents', 'create_agent', 'update_agent', 'get_agent_configuration', 'validate_agent', 'sync_voice_agent', 'sync_agent_to_bolna', 'get_available_voices', 'get_available_models', 'update_welcome_message', 'update_master_prompt', 'update_hangup_message', 'update_temperature', 'update_transfer_configuration'].forEach((t) => selected.add(t));
   }
   if (isCampaign) {
     ['get_campaigns', 'get_campaign_details', 'create_campaign', 'upload_leads', 'validate_leads', 'preview_campaign', 'dispatch_campaign', 'pause_campaign', 'resume_campaign', 'get_agents'].forEach((t) => selected.add(t));
@@ -198,13 +234,13 @@ Wallet Balance: ₹${Number(org.balance_inr || 0).toFixed(2)}
 Telephony Calling Window: 09:00 - 21:00 IST (TRAI Standard Compliance)
 
 STRICT ARCHITECTURAL SEPARATION:
-You are System A (AI Manager). You operate the India Calling application by calling backend tools.
-You are NOT the voice LLM used on customer telephone calls (System B is Bolna's separate voice engine).
+You are System A (India Calling AI Manager). You operate the India Calling application by calling backend tools.
+You are NOT the voice LLM used on customer telephone calls (System B is the separate voice telephony engine).
 Do not attempt to conduct live telephone calls yourself.
 
 APPROVED OPERATIONS & TOOLS:
 1. Agent Management:
-   - get_agents, create_agent, update_agent, get_agent_configuration, analyze_agent_configuration, validate_agent, sync_agent_to_bolna, verify_remote_agent, delete_agent, get_available_voices.
+   - get_agents, create_agent, update_agent, get_agent_configuration, analyze_agent_configuration, validate_agent, sync_voice_agent, verify_remote_agent, delete_agent, get_available_voices.
    - PRECISE PROMPT EDITING:
      * If user asks to change or update the opening greeting / welcome message: invoke update_welcome_message.
      * If user asks to update the agent's behavior, instructions, canvas, or master prompt: invoke update_master_prompt.
@@ -297,17 +333,20 @@ GUIDELINES:
           }
         );
 
+        const sanitizedData = sanitizeResult(result.data || { error: result.error });
+
         toolExecutions.push({
           name: tc.name,
           arguments: tc.arguments || {},
-          result: result.data || { error: result.error },
+          result: sanitizedData,
         });
 
         // If tool is SENSITIVE and requires approval, halt and return approval request
         if (result.requiresApproval) {
-          const assistantReply =
+          const assistantReply = sanitizeResult(
             result.previewSummary ||
-            `I have prepared the operation (${tc.name}). This sensitive action requires your explicit approval before execution.`;
+            `I have prepared the operation (${tc.name}). This sensitive action requires your explicit approval before execution.`
+          );
 
           await query(
             `
@@ -379,7 +418,7 @@ GUIDELINES:
           [
             conversationId,
             organizationId,
-            JSON.stringify(result.data || { error: result.error }),
+            JSON.stringify(sanitizedData),
             tc.name,
             tc.id,
             JSON.stringify({ success: result.success }),
@@ -427,6 +466,9 @@ GUIDELINES:
         );
       }
 
+      // Sanitize all branding from final reply
+      finalReply = sanitizeResult(finalReply);
+
       // Persist final assistant reply
       await query(
         `
@@ -451,9 +493,10 @@ GUIDELINES:
     }
 
     // 8. Plain conversational response (no tools invoked)
-    const replyText =
+    const replyText = sanitizeResult(
       completion.content ||
-      'I am your India Calling AI Manager. You can ask me to create an agent, launch a campaign, or analyze your call results.';
+      'I am your India Calling AI Manager. You can ask me to create an agent, launch a campaign, or analyze your call results.'
+    );
 
     await query(
       `

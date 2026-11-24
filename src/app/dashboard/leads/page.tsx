@@ -34,7 +34,7 @@ import {
 import { useToast } from '@/components/ui/Toast';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 import { LeadScoringConfigModal } from '@/components/leads/LeadScoringConfigModal';
-import { CardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
+import { CardSkeleton, TableSkeleton, KanbanSkeleton } from '@/components/ui/Skeleton';
 
 interface LeadItem {
   id: string;
@@ -443,6 +443,8 @@ export default function QualifiedLeadsPipelinePage() {
       {loading ? (
         viewMode === 'table' ? (
           <TableSkeleton rows={8} cols={6} />
+        ) : viewMode === 'kanban' ? (
+          <KanbanSkeleton />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {Array.from({ length: 8 }).map((_, i) => (

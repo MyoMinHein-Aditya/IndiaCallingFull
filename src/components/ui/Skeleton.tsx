@@ -418,6 +418,72 @@ export function DashboardSkeleton() {
   );
 }
 
+export function ScoringModalSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      {/* Thresholds Card Skeleton */}
+      <div className="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-3">
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-72" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs space-y-2">
+              <Skeleton className="h-4 w-24" />
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-3 w-12" />
+                <Skeleton className="h-7 w-16 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Criteria List Skeleton */}
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-3 w-80" />
+        </div>
+        <div className="space-y-2.5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3 flex-1">
+                <Skeleton className="w-9 h-5 rounded-full" />
+                <div className="space-y-1.5 flex-1">
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-2.5 w-64" />
+                </div>
+              </div>
+              <Skeleton className="h-7 w-20 rounded-lg" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function KanbanSkeleton() {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+      {['🔥 Hot', '⚡ Warm', '❄️ Cold', '⚪ Unqualified'].map((col, idx) => (
+        <div key={idx} className="bg-[#F8F9FA] rounded-3xl border border-[#E5E7EB] p-4 flex flex-col gap-3 min-h-[480px]">
+          <div className="flex items-center justify-between pb-2 border-b border-neutral-200/60">
+            <span className="text-xs font-bold text-neutral-500">{col}</span>
+            <Skeleton className="h-4 w-6 rounded-full" />
+          </div>
+          <div className="space-y-3 flex-1">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PageSkeleton({
   titleWidth = 'w-48',
   subtitleWidth = 'w-72',

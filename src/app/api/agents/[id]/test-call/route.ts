@@ -278,7 +278,7 @@ export async function POST(
 
           return NextResponse.json(
             {
-              error: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account. Please synchronize the agent to provision it.`,
+              error: `Voice Agent (${bolnaAgentId}) was not found on your telephony gateway. Please synchronize the agent to provision it.`,
               canSync: true,
               internalAgentId: agentId,
               bolnaAgentId,
@@ -296,7 +296,7 @@ export async function POST(
         method: 'POST',
         category: 'BOLNA_API',
         errorCode: 'BOLNA_AGENT_VERIFICATION_FAILED',
-        message: verifyRes.error || 'Bolna Agent verification failed',
+        message: verifyRes.error || 'Voice Agent verification failed',
         organizationId: session.organizationId,
         userId: session.userId,
         details: { agentId, bolnaAgentId, statusCode: verifyRes.statusCode },
@@ -304,7 +304,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error: `Bolna Agent verification failed (${verifyRes.statusCode}): ${verifyRes.error}`,
+          error: `Voice Agent verification failed (${verifyRes.statusCode}): ${verifyRes.error}`,
           canSync: true,
           internalAgentId: agentId,
           bolnaAgentId,
@@ -381,7 +381,7 @@ export async function POST(
             isBolnaAuthError: true,
             internalAgentId: agentId,
             bolnaAgentId,
-            help: 'Check your BOLNA_API_KEY in Settings > Integrations.',
+            help: 'Check your Telephony Gateway API Key in Settings > Integrations.',
             correlationId,
           },
           { status: 401 }
@@ -397,7 +397,7 @@ export async function POST(
             internalAgentId: agentId,
             bolnaAgentId,
             help: dispatchErr.isTrialRestriction
-              ? 'Verify the recipient phone number in your Bolna dashboard or upgrade your Bolna plan to call unverified numbers.'
+              ? 'Verify the recipient phone number or upgrade your telephony plan to call unverified numbers.'
               : 'The upstream provider rejected the request. Please verify the agent configuration and recipient phone.',
             correlationId,
           },

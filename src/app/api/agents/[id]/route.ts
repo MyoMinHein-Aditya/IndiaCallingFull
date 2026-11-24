@@ -550,7 +550,7 @@ export async function PUT(
     return NextResponse.json({
       success: true,
       message: syncRes.synced
-        ? 'Agent updated and synchronized with Bolna Cloud.'
+        ? 'Agent updated and synchronized with Voice Telephony Network.'
         : `Agent saved locally (${syncError || 'Local Draft'}).`,
       agent: updated,
     });

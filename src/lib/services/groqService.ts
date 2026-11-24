@@ -518,7 +518,7 @@ export class GroqService {
       if (projectMatch) projectName = projectMatch[1].trim();
 
       return {
-        content: `I have prepared the configuration plan for your new voice agent. I will create and synchronize the agent with Bolna.`,
+        content: `I have prepared the configuration plan for your new voice agent. I will create and synchronize the agent with the voice calling engine.`,
         toolCalls: [
           {
             id: `call_${Date.now()}_create_agent`,

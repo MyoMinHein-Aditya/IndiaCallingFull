@@ -15,6 +15,7 @@ import {
   AlertCircle,
   FileText,
 } from 'lucide-react';
+import { Skeleton, MetricCardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 export default function LeadAnalysisPage() {
   const [data, setData] = useState<any | null>(null);
@@ -81,9 +82,39 @@ export default function LeadAnalysisPage() {
       )}
 
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <RotateCw className="w-8 h-8 text-brand animate-spin" />
-          <p className="text-sm text-neutral-500">Analyzing speech records...</p>
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="p-5 rounded-xl border border-[#E5E7EB] bg-white space-y-3">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+            <div className="p-5 rounded-xl border border-[#E5E7EB] bg-white space-y-3">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+            <div className="p-5 rounded-xl border border-[#E5E7EB] bg-white space-y-3">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+          </div>
+          <div className="p-5 rounded-xl border border-[#E5E7EB] bg-white space-y-3">
+            <Skeleton className="h-4 w-48" />
+            <div className="flex gap-4">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          </div>
+          <TableSkeleton rows={5} cols={6} />
         </div>
       ) : !data ? (
         <div className="text-neutral-400 text-xs">No analysis data available.</div>

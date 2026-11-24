@@ -570,8 +570,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: syncRes.synced
-        ? 'Agent created and synchronized with Bolna Cloud.'
-        : `Agent saved locally (Bolna sync note: ${syncError || 'Local Draft'}).`,
+        ? 'Agent created and synchronized with Voice Telephony Network.'
+        : `Agent saved locally (Voice sync note: ${syncError || 'Local Draft'}).`,
       agent: savedAgent,
     });
   } catch (err: any) {

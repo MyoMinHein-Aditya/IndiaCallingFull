@@ -106,6 +106,8 @@ export const DEFAULT_SCORING_CRITERIA: ScoringCriterion[] = [
 ];
 
 export class LeadScoringService {
+  private activeRecalculations = new Set<string>();
+
   /**
    * Fetch scoring config for organization. Auto-provisions defaults if missing.
    */
@@ -271,6 +273,9 @@ export class LeadScoringService {
         case 'budget_confirmed':
           matched = Boolean(
             fields.budget ||
+            fields.budget_mentioned ||
+            fields.budget_inr ||
+            (fields.interest && (fields.interest.budget || fields.interest.budget_mentioned)) ||
             bolnaExtraction.budget_inr ||
             bolnaExtraction.budget ||
             /budget|lakh|crore|cr\b|inr\b|price/i.test(lowerTranscript)
@@ -281,6 +286,8 @@ export class LeadScoringService {
         case 'decision_maker':
           matched = Boolean(
             fields.decision_maker === true ||
+            fields.decision_making_status === 'PRIMARY' ||
+            (fields.customer && fields.customer.is_decision_maker === true) ||
             bolnaExtraction.decision_maker === true ||
             /sole decision|my decision|main hi/i.test(lowerTranscript) ||
             qualificationStatus === 'HOT'
@@ -293,6 +300,8 @@ export class LeadScoringService {
             fields.ready_for_site_visit === true ||
             fields.appointment_intent === true ||
             fields.preferred_meeting_time ||
+            fields.preferred_meeting_date ||
+            (fields.sales && (fields.sales.appointment_booked || fields.sales.site_visit_requested)) ||
             /site visit|appointment|visit the office|demo|meeting/i.test(lowerTranscript)
           );
           reason = matched ? 'Customer consented to appointment/site visit' : 'No appointment requested';
@@ -301,13 +310,18 @@ export class LeadScoringService {
         case 'callback_requested':
           matched = Boolean(
             fields.callback_requested === true ||
+            fields.follow_up_required === true ||
+            (fields.sales && fields.sales.callback_requested) ||
             /call back|call later|baad mein|busy right now|driving|meeting mein/i.test(lowerTranscript)
           );
           reason = matched ? 'Callback requested by customer' : 'No callback requested';
           break;
 
         case 'positive_sentiment':
-          matched = sentiment.toUpperCase() === 'POSITIVE' || qualificationStatus === 'HOT';
+          matched =
+            sentiment.toUpperCase() === 'POSITIVE' ||
+            qualificationStatus === 'HOT' ||
+            (fields.customer_sentiment && fields.customer_sentiment.toUpperCase() === 'POSITIVE');
           reason = matched ? 'Enthusiastic and positive customer sentiment' : 'Sentiment not positive';
           break;
 
@@ -317,13 +331,16 @@ export class LeadScoringService {
           break;
 
         case 'negative_sentiment':
-          matched = sentiment.toUpperCase() === 'NEGATIVE';
+          matched =
+            sentiment.toUpperCase() === 'NEGATIVE' ||
+            (fields.customer_sentiment && fields.customer_sentiment.toUpperCase() === 'NEGATIVE');
           reason = matched ? 'Customer demonstrated negative sentiment or objections' : 'No negative sentiment detected';
           break;
 
         case 'explicit_rejection':
           matched = Boolean(
             qualificationStatus === 'NOT_INTERESTED' ||
+            fields.final_call_disposition === 'NOT_INTERESTED' ||
             /not interested|nahi chahiye|wrong number|don't call|mat call karo/i.test(lowerTranscript)
           );
           reason = matched ? 'Customer explicitly rejected inquiry' : 'No explicit rejection';
@@ -375,111 +392,168 @@ export class LeadScoringService {
   /**
    * Recalculates scores for an organization's existing leads without silently rewriting history.
    * Records an auditable action and returns recalculation summary.
+   * Prevents concurrent duplicate runs per organization.
    */
-  async recalculateLeads(organizationId: string, actorUserId: string): Promise<{
+  async recalculateLeads(organizationId: string, actorUserId?: string): Promise<{
     processed: number;
     updated: number;
     hotCount: number;
     warmCount: number;
     coldCount: number;
   }> {
-    const config = await this.getConfig(organizationId);
-
-    // Fetch leads with their last call data for this organization
-    const res = await db.query(
-      `SELECT l.id, l.phone_e164, l.status, l.score, l.lead_temperature, l.metadata,
-              cr.transcript_text, cr.duration_seconds, cr.sentiment, cr.extraction_data, cr.qualification_status
-       FROM public.leads l
-       LEFT JOIN LATERAL (
-         SELECT transcript_text, duration_seconds, sentiment, extraction_data, qualification_status
-         FROM public.call_records cr2
-         WHERE cr2.lead_id = l.id
-         ORDER BY cr2.created_at DESC
-         LIMIT 1
-       ) cr ON TRUE
-       WHERE l.organization_id = $1`,
-      [organizationId]
-    );
-
-    let updated = 0;
-    let hotCount = 0;
-    let warmCount = 0;
-    let coldCount = 0;
-
-    for (const row of res.rows) {
-      const evaluation = this.evaluateScore({
-        config,
-        transcript: row.transcript_text || '',
-        fields: row.extraction_data || {},
-        sentiment: row.sentiment || 'NEUTRAL',
-        durationSeconds: row.duration_seconds || 0,
-        qualificationStatus: row.qualification_status || '',
-      });
-
-      if (evaluation.leadTemperature === 'HOT') hotCount++;
-      else if (evaluation.leadTemperature === 'WARM') warmCount++;
-      else if (evaluation.leadTemperature === 'COLD') coldCount++;
-
-      const updatedMetadata = {
-        ...(row.metadata || {}),
-        score_breakdown: evaluation.scoreBreakdown,
-        matched_criteria: evaluation.matchedCriteria,
-        score_reasoning: evaluation.reasoning,
-        recalculated_at: new Date().toISOString(),
-      };
-
-      await db.query(
-        `UPDATE public.leads
-         SET score = $1,
-             lead_temperature = $2,
-             qualification_status = $2,
-             metadata = $3::jsonb,
-             updated_at = NOW()
-         WHERE id = $4 AND organization_id = $5`,
-        [
-          evaluation.score,
-          evaluation.leadTemperature,
-          JSON.stringify(updatedMetadata),
-          row.id,
-          organizationId,
-        ]
-      );
-      updated++;
+    if (!organizationId) {
+      throw new Error('organizationId is required for recalculation');
     }
 
-    // Insert audit log entry for this recalculation
+    // Prevent concurrent recalculations for the same organization
+    if (this.activeRecalculations.has(organizationId)) {
+      console.warn(`[LeadScoringService] Recalculation already active for organization ${organizationId}. Awaiting completion...`);
+      let waitAttempts = 0;
+      while (this.activeRecalculations.has(organizationId) && waitAttempts < 10) {
+        await new Promise((r) => setTimeout(r, 500));
+        waitAttempts++;
+      }
+    }
+
+    this.activeRecalculations.add(organizationId);
+
     try {
-      await db.query(
-        `INSERT INTO public.audit_logs (
-           organization_id, user_id, action, resource_type, details
-         ) VALUES ($1, $2, 'LEAD_SCORES_RECALCULATED', 'LEAD_SCORING', $3::jsonb)`,
-        [
-          organizationId,
-          actorUserId,
-          JSON.stringify({
-            leadsProcessed: res.rowCount,
-            updatedCount: updated,
-            hotCount,
-            warmCount,
-            coldCount,
-            hotThreshold: config.hotThreshold,
-            warmThreshold: config.warmThreshold,
-            coldThreshold: config.coldThreshold,
-            timestamp: new Date().toISOString(),
-          }),
-        ]
-      );
-    } catch {
-      // safe skip
-    }
+      const config = await this.getConfig(organizationId);
 
-    return {
-      processed: res.rowCount || 0,
-      updated,
-      hotCount,
-      warmCount,
-      coldCount,
-    };
+      // Fetch leads with their substantive call data and AI analyses for this organization
+      const res = await db.query(
+        `SELECT l.id, l.phone_e164, l.status, l.score, l.lead_temperature, l.metadata, l.ai_analysis, l.dynamic_variables,
+                cr.transcript_text, cr.duration_seconds, cr.sentiment, cr.extraction_data, cr.qualification_status,
+                tla.interest as tla_interest, tla.customer as tla_customer, tla.sales as tla_sales, tla.conversation_analysis as tla_conv
+         FROM public.leads l
+         LEFT JOIN LATERAL (
+           SELECT cr2.id, cr2.transcript_text, cr2.duration_seconds, cr2.sentiment, cr2.extraction_data, cr2.qualification_status
+           FROM public.call_records cr2
+           WHERE cr2.lead_id = l.id
+           ORDER BY 
+             (CASE WHEN cr2.transcript_text IS NOT NULL AND LENGTH(cr2.transcript_text) > 20 THEN 1 ELSE 0 END) DESC,
+             (CASE WHEN cr2.extraction_data IS NOT NULL THEN 1 ELSE 0 END) DESC,
+             cr2.duration_seconds DESC,
+             cr2.created_at DESC
+           LIMIT 1
+         ) cr ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT tla2.interest, tla2.customer, tla2.sales, tla2.conversation_analysis
+           FROM public.transcript_lead_analyses tla2
+           WHERE tla2.lead_id = l.id
+           ORDER BY tla2.created_at DESC
+           LIMIT 1
+         ) tla ON TRUE
+         WHERE l.organization_id = $1`,
+        [organizationId]
+      );
+
+      let updated = 0;
+      let hotCount = 0;
+      let warmCount = 0;
+      let coldCount = 0;
+
+      for (const row of res.rows) {
+        // Aggregate all available structured signals
+        const mergedFields: Record<string, any> = {
+          ...(row.dynamic_variables || {}),
+          ...(row.metadata || {}),
+          ...(typeof row.ai_analysis === 'object' && row.ai_analysis !== null ? row.ai_analysis : {}),
+          ...(row.extraction_data || {}),
+          ...(row.tla_interest || {}),
+          ...(row.tla_customer || {}),
+          ...(row.tla_sales || {}),
+        };
+
+        const evaluation = this.evaluateScore({
+          config,
+          transcript: row.transcript_text || '',
+          fields: mergedFields,
+          bolnaExtraction: row.extraction_data || {},
+          sentiment: row.sentiment || 'NEUTRAL',
+          durationSeconds: row.duration_seconds || 0,
+          qualificationStatus: row.qualification_status || '',
+        });
+
+        if (evaluation.leadTemperature === 'HOT') hotCount++;
+        else if (evaluation.leadTemperature === 'WARM') warmCount++;
+        else if (evaluation.leadTemperature === 'COLD') coldCount++;
+
+        const updatedMetadata = {
+          ...(row.metadata || {}),
+          score_breakdown: evaluation.scoreBreakdown,
+          matched_criteria: evaluation.matchedCriteria,
+          score_reasoning: evaluation.reasoning,
+          recalculated_at: new Date().toISOString(),
+        };
+
+        await db.query(
+          `UPDATE public.leads
+           SET score = $1,
+               lead_temperature = $2,
+               qualification_status = $2,
+               metadata = $3::jsonb,
+               updated_at = NOW()
+           WHERE id = $4 AND organization_id = $5`,
+          [
+            evaluation.score,
+            evaluation.leadTemperature,
+            JSON.stringify(updatedMetadata),
+            row.id,
+            organizationId,
+          ]
+        );
+        updated++;
+      }
+
+      // Invalidate Redis cache for organization leads
+      try {
+        const { invalidateTenantCache } = await import('@/lib/redis/cache');
+        await invalidateTenantCache(organizationId, 'leads');
+      } catch {
+        // Safe cache fallback
+      }
+
+      // Insert audit log entry for this recalculation (with UUID validation)
+      try {
+        const safeUserId = actorUserId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actorUserId)
+          ? actorUserId
+          : null;
+
+        await db.query(
+          `INSERT INTO public.audit_logs (
+             organization_id, user_id, action, resource_type, details
+           ) VALUES ($1, $2, 'LEAD_SCORES_RECALCULATED', 'LEAD_SCORING', $3::jsonb)`,
+          [
+            organizationId,
+            safeUserId,
+            JSON.stringify({
+              leadsProcessed: res.rowCount,
+              updatedCount: updated,
+              hotCount,
+              warmCount,
+              coldCount,
+              hotThreshold: config.hotThreshold,
+              warmThreshold: config.warmThreshold,
+              coldThreshold: config.coldThreshold,
+              timestamp: new Date().toISOString(),
+            }),
+          ]
+        );
+      } catch {
+        // Safe audit log fail-safe
+      }
+
+      return {
+        processed: res.rowCount || 0,
+        updated,
+        hotCount,
+        warmCount,
+        coldCount,
+      };
+    } finally {
+      this.activeRecalculations.delete(organizationId);
+    }
   }
 }
 

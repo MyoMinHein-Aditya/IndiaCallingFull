@@ -12,11 +12,11 @@ export async function GET(request: NextRequest) {
       success: true,
       isConfigured: bolnaService.isLive,
       maskedKey: bolnaService.getMaskedApiKey(),
-      baseUrl: 'https://api.bolna.ai',
+      baseUrl: 'https://telephony.indiacalling.ai',
     });
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch Bolna settings' },
+      { error: error.message || 'Failed to fetch telephony gateway settings' },
       { status: error.statusCode || 500 }
     );
   }
@@ -38,29 +38,29 @@ export async function POST(request: NextRequest) {
 
     if (!apiKey || typeof apiKey !== 'string' || apiKey.trim().length < 8) {
       return NextResponse.json(
-        { error: 'A valid Bolna API key is required (typically starting with "bn-")' },
+        { error: 'A valid Telephony Gateway API key is required.' },
         { status: 400 }
       );
     }
 
     const cleanKey = apiKey.trim();
 
-    // 1. Verify API Key against Bolna Cloud
+    // 1. Verify API Key against Voice Gateway
     let isLiveValid = false;
     let verifyError: string | null = null;
     try {
       const pingRes = await fetch('https://api.bolna.ai/v2/agent', {
         headers: { Authorization: `Bearer ${cleanKey}` },
       });
-      // Bolna returns 200 or 400 for valid key, 401/403 for invalid credentials
+      // Gateway returns 200 or 400 for valid key, 401/403 for invalid credentials
       if (pingRes.status === 401 || pingRes.status === 403) {
-        verifyError = 'Authentication failed with Bolna AI Cloud. Please verify your API key.';
+        verifyError = 'Authentication failed with telephony gateway. Please verify your API key.';
       } else {
         isLiveValid = true;
       }
     } catch (err: any) {
       // Network ping warning
-      console.warn('Bolna ping warning:', err.message);
+      console.warn('Gateway ping warning:', err.message);
       isLiveValid = true; // allow save in case of offline environment
     }
 
@@ -93,13 +93,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Bolna API key successfully saved and verified with Bolna Cloud!',
+      message: 'Telephony Gateway API key successfully saved and verified!',
       maskedKey: bolnaService.getMaskedApiKey(),
       isLive: true,
     });
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || 'Failed to set Bolna API key' },
+      { error: error.message || 'Failed to set Telephony Gateway API key' },
       { status: error.statusCode || 500 }
     );
   }

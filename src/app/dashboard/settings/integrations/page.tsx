@@ -151,10 +151,10 @@ export default function IntegrationsPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update Bolna API Key');
+      if (!res.ok) throw new Error(data.error || 'Failed to update Telephony API Key');
 
       setKeySaveMessage(data.message || 'API key updated and verified!');
-      setMaskedKey(data.maskedKey || 'bn-••••••••');
+      setMaskedKey(data.maskedKey || 'gw-••••••••');
       setNewApiKey('');
       setTimeout(() => {
         setIsEditingKey(false);
@@ -297,7 +297,7 @@ export default function IntegrationsPage() {
   };
 
   const copyInboundWebhookUrl = () => {
-    const url = `${window.location.origin}/api/webhooks/bolna`;
+    const url = `${window.location.origin}/api/webhooks/voice`;
     navigator.clipboard.writeText(url);
     setCopiedInbound(true);
     setTimeout(() => setCopiedInbound(false), 2000);
@@ -639,7 +639,7 @@ export default function IntegrationsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="bn-xxxxxxxxxxxxxxxxxxxxxxxx"
+                  placeholder="gw-xxxxxxxxxxxxxxxxxxxxxxxx"
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
                   className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
@@ -698,7 +698,7 @@ export default function IntegrationsPage() {
 
           <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between text-xs">
             <div className="font-mono text-neutral-700 truncate mr-3">
-              /api/webhooks/bolna
+              /api/webhooks/voice
             </div>
             <button
               onClick={copyInboundWebhookUrl}

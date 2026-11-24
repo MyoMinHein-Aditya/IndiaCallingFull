@@ -1213,7 +1213,7 @@ export default function CallHistoryPage() {
                             <div className="font-mono text-neutral-800 mt-0.5">{selectedCall.callerPhone || '+91-INDIACALLING'}</div>
                           </div>
                           <div className="col-span-2">
-                            <span className="text-neutral-500 text-[11px]">Provider Execution ID:</span>
+                            <span className="text-neutral-500 text-[11px]">Telephony Execution ID:</span>
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="font-mono text-xs bg-white px-2 py-1 rounded border border-[#E5E7EB] text-neutral-800 break-all select-all">
                                 {selectedCall.bolnaExecutionId || '—'}

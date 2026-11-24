@@ -814,7 +814,7 @@ export function buildAgentFromPrompt(input: PromptBuilderInput): ExtractedAgentC
       supportedSettings,
       unsupportedSettingsPreserved,
       syncSummary:
-        'Bolna Voice AI will receive the compiled system prompt, speech synthesis, speech-to-text, and tool definitions. ' +
+        'India Calling Voice Engine will receive the compiled system prompt, speech synthesis, speech-to-text, and tool definitions. ' +
         'All domain extraction schemas, Indian calendar business rules, pronunciation dictionaries, and raw prompts are securely preserved in the PostgreSQL database without data loss.',
     },
   };

@@ -43,7 +43,6 @@ export const DEFAULT_INDIAN_PRONUNCIATION_RULES: PronunciationRule[] = [
   { term: 'Google', phoneticReplacement: 'गूगल', category: 'BRAND' },
   { term: 'iPhone', phoneticReplacement: 'आईफोन', category: 'BRAND' },
   { term: 'YouTube', phoneticReplacement: 'यूट्यूब', category: 'BRAND' },
-  { term: 'Bolna', phoneticReplacement: 'बोलना', category: 'BRAND' },
   { term: 'DLF', phoneticReplacement: 'डी-एल-एफ', category: 'BRAND' },
   { term: 'HDFC', phoneticReplacement: 'एच-डी-एफ-सी', category: 'BRAND' },
   { term: 'SBI', phoneticReplacement: 'एस-बी-आई', category: 'BRAND' },

@@ -31,20 +31,20 @@ export async function GET(
         success: false,
         synced: false,
         syncStatus: agent.sync_status || 'DRAFT',
-        message: 'Agent has not been synchronized with Bolna Voice AI Cloud.',
+        message: 'Agent has not been synchronized with the voice telephony gateway.',
         parity: null,
         correlationId,
       });
     }
 
-    // Fetch live configuration from Bolna Cloud
+    // Fetch live configuration from voice gateway
     const bolnaLookup = await bolnaService.getAgentFromBolna(bolnaAgentId);
     if (!bolnaLookup.success || !bolnaLookup.agent) {
       return NextResponse.json({
         success: false,
         synced: false,
         statusCode: bolnaLookup.statusCode,
-        error: bolnaLookup.error || 'Failed to fetch agent from Bolna Cloud',
+        error: bolnaLookup.error || 'Failed to fetch agent from voice gateway',
         parity: null,
         correlationId,
       }, { status: bolnaLookup.statusCode || 502 });
@@ -102,11 +102,11 @@ export async function POST(
     const { searchParams } = new URL(request.url);
     const isReverseSync = searchParams.get('direction') === 'reverse' || body.reverseSync === true;
 
-    // Handle Reverse Synchronization from Bolna Cloud back to India Calling
+    // Handle Reverse Synchronization from voice gateway back to India Calling
     if (isReverseSync) {
       if (!agent.bolna_agent_id || agent.bolna_agent_id.startsWith('local-')) {
         return NextResponse.json(
-          { error: 'Cannot reverse-sync an agent without an external Bolna Agent ID.', correlationId },
+          { error: 'Cannot reverse-sync an agent without an external Gateway Agent ID.', correlationId },
           { status: 400 }
         );
       }
@@ -114,7 +114,7 @@ export async function POST(
       const reverseRes = await bolnaService.reverseSyncAgent(agent.bolna_agent_id);
       if (!reverseRes.success || !reverseRes.extractedConfig) {
         return NextResponse.json(
-          { error: reverseRes.error || 'Failed to reverse sync agent from Bolna.', correlationId },
+          { error: reverseRes.error || 'Failed to reverse sync agent from voice gateway.', correlationId },
           { status: 502 }
         );
       }
@@ -162,7 +162,7 @@ export async function POST(
       return NextResponse.json({
         success: true,
         synced: true,
-        message: 'Agent successfully reverse-synchronized from Bolna Cloud into India Calling.',
+        message: 'Agent successfully reverse-synchronized from voice gateway into India Calling.',
         extractedConfig: ext,
         unsupportedFields: reverseRes.unsupportedFields,
         syncStatus: 'SYNCED',
@@ -242,7 +242,7 @@ export async function POST(
         method: 'POST',
         category: 'BOLNA_API',
         infoCode: 'AGENT_SYNCED_LIVE',
-        message: 'Agent synchronized and verified with Bolna Cloud.',
+        message: 'Agent synchronized and verified with voice gateway.',
         organizationId: session.organizationId,
         userId: session.userId,
         details: { agentId, bolnaAgentId: syncResult.bolnaAgentId, parityScore: parity?.parityPercentage },
@@ -253,7 +253,7 @@ export async function POST(
         synced: true,
         syncStatus: 'SYNCED',
         bolnaAgentId: syncResult.bolnaAgentId,
-        message: 'Agent successfully synchronized with Bolna Voice AI Cloud.',
+        message: 'Agent successfully synchronized with Voice Telephony Network.',
         parity,
         correlationId,
       });
@@ -264,8 +264,8 @@ export async function POST(
     const effectiveStatus = isDraftLocal ? 'DRAFT' : 'FAILED';
     const effectiveError = syncResult.error || (
       isDraftLocal
-        ? 'BOLNA_API_KEY is not configured with live credentials (starts with bn-). Agent remains in local DRAFT mode.'
-        : 'Synchronization with Bolna failed.'
+        ? 'Telephony gateway API key is not configured with live credentials. Agent remains in local DRAFT mode.'
+        : 'Synchronization with voice gateway failed.'
     );
 
     await db.query(
