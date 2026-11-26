@@ -156,12 +156,17 @@ async function ensureSchemaOnce(): Promise<void> {
 
   globalForDb.__dbSchemaPromise = (async () => {
     try {
-      // Fast check: If agent_versions exists, database schema is already initialized
-      const checkRes = await pool.query(
-        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions' LIMIT 1;"
-      );
+      // Fast check: Verify core schema AND latest incremental columns (hangup_lifecycle, scoring config version) exist
+      const checkRes = await pool.query(`
+        SELECT 
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions') AS has_av,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'call_records' AND column_name = 'hangup_lifecycle') AS has_hl,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'organization_lead_scoring_configs' AND column_name = 'version') AS has_lsc,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'leads' AND column_name = 'score') AS has_lead_score;
+      `);
 
-      if (checkRes.rowCount && checkRes.rowCount > 0) {
+      const row = checkRes.rows[0];
+      if (row?.has_av && row?.has_hl && row?.has_lsc && row?.has_lead_score) {
         globalForDb.__dbSchemaEnsured = true;
         return;
       }
