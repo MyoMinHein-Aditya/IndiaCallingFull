@@ -32,6 +32,13 @@ import {
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { CalendarSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
+import {
+  formatEventDateTime,
+  formatEventDate,
+  formatEventTime,
+  toDatetimeLocalValue,
+  parseFromDatetimeLocal,
+} from '@/lib/utils/dateTime';
 
 interface Appointment {
   id: string;
@@ -214,8 +221,11 @@ export default function AppointmentsPage() {
       setSaving(true);
       setCreateError(null);
 
-      const startUtc = new Date(startTime).toISOString();
-      const endUtc = new Date(new Date(startTime).getTime() + durationMinutes * 60 * 1000).toISOString();
+      const targetTimezone = calendarSettings?.timezone || 'Asia/Kolkata';
+      const parsedUtc = parseFromDatetimeLocal(startTime, targetTimezone);
+      const startUtc = parsedUtc || new Date(startTime).toISOString();
+      const startDate = new Date(startUtc);
+      const endUtc = new Date(startDate.getTime() + durationMinutes * 60 * 1000).toISOString();
 
       const res = await fetch('/api/appointments', {
         method: 'POST',
@@ -258,10 +268,9 @@ export default function AppointmentsPage() {
     setSelectedAppt(appt);
     setRescheduleReason('');
     setRescheduleError(null);
-    // Convert existing start time to datetime-local format
+    // Convert existing start time to datetime-local format in target timezone
     if (appt.start_time) {
-      const d = new Date(appt.start_time);
-      const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const localIso = toDatetimeLocalValue(appt.start_time, calendarSettings?.timezone || 'Asia/Kolkata');
       setNewStartTime(localIso);
     }
     setRescheduleModalOpen(true);
@@ -275,11 +284,15 @@ export default function AppointmentsPage() {
       setRescheduling(true);
       setRescheduleError(null);
 
+      const targetTimezone = calendarSettings?.timezone || 'Asia/Kolkata';
+      const parsedNewStart = parseFromDatetimeLocal(newStartTime, targetTimezone);
+      const startUtc = parsedNewStart || new Date(newStartTime).toISOString();
+
       const res = await fetch(`/api/appointments/${selectedAppt.id}/reschedule`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          newStartTime: new Date(newStartTime).toISOString(),
+          newStartTime: startUtc,
           reason: rescheduleReason.trim() || undefined,
         }),
       });

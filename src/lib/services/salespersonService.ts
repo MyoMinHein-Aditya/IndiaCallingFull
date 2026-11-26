@@ -1,5 +1,6 @@
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
+import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
 
 export interface Salesperson {
   id: string;
@@ -48,23 +49,33 @@ export class SalespersonService {
    * List all salespeople for an organization with assigned lead & appointment counts
    */
   async listSalespeople(organizationId: string, onlyActive = false): Promise<Salesperson[]> {
-    let queryStr = `
-      SELECT s.*,
-        (SELECT COUNT(*)::int FROM public.leads l WHERE l.assigned_salesperson_id = s.id OR l.assigned_sales_rep = s.name) as assigned_leads_count,
-        (SELECT COUNT(*)::int FROM public.appointments a WHERE a.salesperson_id = s.id::text OR a.sales_rep_id = s.id::text) as assigned_appointments_count
-      FROM public.salespeople s
-      WHERE s.organization_id = $1
-    `;
-    const params: any[] = [organizationId];
+    const cacheKey = buildCacheKey(organizationId, 'salespeople', { onlyActive: String(onlyActive) });
 
-    if (onlyActive) {
-      queryStr += ` AND s.is_active = TRUE`;
-    }
+    const result = await getCachedOrFetch(
+      cacheKey,
+      async () => {
+        let queryStr = `
+          SELECT s.*,
+            (SELECT COUNT(*)::int FROM public.leads l WHERE l.assigned_salesperson_id = s.id OR l.assigned_sales_rep = s.name) as assigned_leads_count,
+            (SELECT COUNT(*)::int FROM public.appointments a WHERE a.salesperson_id = s.id::text OR a.sales_rep_id = s.id::text) as assigned_appointments_count
+          FROM public.salespeople s
+          WHERE s.organization_id = $1
+        `;
+        const params: any[] = [organizationId];
 
-    queryStr += ` ORDER BY s.name ASC`;
+        if (onlyActive) {
+          queryStr += ` AND s.is_active = TRUE`;
+        }
 
-    const res = await db.query(queryStr, params);
-    return res.rows;
+        queryStr += ` ORDER BY s.name ASC`;
+
+        const res = await db.query(queryStr, params);
+        return res.rows;
+      },
+      { ttlSeconds: 30 }
+    );
+
+    return result.data;
   }
 
   /**
@@ -105,6 +116,7 @@ export class SalespersonService {
       ]
     );
 
+    await invalidateTenantCache(input.organizationId, 'salespeople');
     return res.rows[0];
   }
 
@@ -158,6 +170,7 @@ export class SalespersonService {
       values
     );
 
+    await invalidateTenantCache(organizationId, 'salespeople');
     return res.rows[0];
   }
 

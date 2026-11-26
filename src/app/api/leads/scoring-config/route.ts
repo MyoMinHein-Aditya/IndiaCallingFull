@@ -25,6 +25,21 @@ export async function POST(request: NextRequest) {
     const session = await requireSession(request);
     const body = await request.json();
 
+    if (body?.action === 'reset') {
+      const resetConfig = await leadScoringService.resetToTemplate(session.organizationId);
+      const recalculation = await leadScoringService.recalculateLeads(
+        session.organizationId,
+        session.userId
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: `Scoring criteria reset to ${resetConfig.industry || 'Industry'} vertical template. Recalculated ${recalculation.processed} leads.`,
+        config: resetConfig,
+        recalculation,
+      });
+    }
+
     if (!body || !Array.isArray(body.criteria)) {
       return NextResponse.json(
         { error: 'Invalid payload: criteria array is required' },
@@ -47,7 +62,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Lead scoring configuration saved. Recalculated ${recalculation.processed} leads (${recalculation.hotCount} Hot, ${recalculation.warmCount} Warm, ${recalculation.coldCount} Cold).`,
+      message: `Lead scoring configuration saved (v${saved.version}). Recalculated ${recalculation.processed} leads (${recalculation.hotCount} Hot, ${recalculation.warmCount} Warm, ${recalculation.coldCount} Cold).`,
       config: saved,
       recalculation,
     });

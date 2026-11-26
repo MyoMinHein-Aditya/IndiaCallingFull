@@ -256,8 +256,8 @@ async function queryDashboardMetricsFromDb(
       FROM public.call_records c
       LEFT JOIN public.agents a ON a.id = c.agent_id
       LEFT JOIN public.campaigns cp ON cp.id = c.campaign_id
-      LEFT JOIN public.projects p ON p.id = c.project_id OR p.id = cp.project_id
-      LEFT JOIN public.leads l ON (l.id = c.lead_id OR (l.phone_e164 = c.recipient_phone AND l.organization_id = c.organization_id))
+      LEFT JOIN public.projects p ON p.id = COALESCE(c.project_id, cp.project_id)
+      LEFT JOIN public.leads l ON l.id = c.lead_id
       WHERE c.organization_id = $1
       ORDER BY c.created_at DESC
       LIMIT 12;

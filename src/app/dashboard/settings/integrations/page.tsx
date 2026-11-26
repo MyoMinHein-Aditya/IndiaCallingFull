@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { ListSkeleton } from '@/components/ui/Skeleton';
+import { formatEventTime } from '@/lib/utils/dateTime';
 
 interface CrmWebhookConfig {
   id?: string;
@@ -430,7 +431,7 @@ export default function IntegrationsPage() {
                   <span>
                     Last Delivery:{' '}
                     <strong>
-                      {crmConfig.lastDeliveryAt ? new Date(crmConfig.lastDeliveryAt).toLocaleTimeString() : 'Never'}
+                      {crmConfig.lastDeliveryAt ? formatEventTime(crmConfig.lastDeliveryAt) : 'Never'}
                     </strong>
                   </span>
                   {crmConfig.lastDeliveryStatus && (
@@ -765,7 +766,7 @@ export default function IntegrationsPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-neutral-900">{del.eventType}</span>
                         <span className="text-[10px] text-neutral-400 font-mono">
-                          {new Date(del.createdAt).toLocaleTimeString()}
+                          {formatEventTime(del.createdAt)}
                         </span>
                       </div>
                       <span

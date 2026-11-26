@@ -14,6 +14,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { TableSkeleton } from '@/components/ui/Skeleton';
+import { formatNumericDateTime } from '@/lib/utils/dateTime';
 
 interface AuditLogItem {
   id: string;
@@ -144,7 +145,7 @@ export default function SuperAdminAuditPage() {
               {logs.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                    {new Date(log.created_at).toLocaleString('en-IN')}
+                    {formatNumericDateTime(log.created_at)}
                   </td>
                   <td className="py-3.5 px-4">{renderActionBadge(log.action)}</td>
                   <td className="py-3.5 px-4">

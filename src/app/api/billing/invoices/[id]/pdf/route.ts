@@ -53,21 +53,25 @@ export async function GET(
       : Math.max(0, total - paid);
 
     const issueDate = new Date(inv.issue_date).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
     const dueDate = new Date(inv.due_date).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
     const periodStart = new Date(inv.period_start).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
     const periodEnd = new Date(inv.period_end).toLocaleDateString('en-IN', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -239,7 +243,7 @@ export async function GET(
           .map(
             (p: any) => `
         <tr>
-          <td>${new Date(p.created_at).toLocaleDateString('en-IN')}</td>
+          <td>${new Date(p.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
           <td>${p.payment_reference}</td>
           <td>${p.payment_method}</td>
           <td class="text-right">₹${parseFloat(p.amount_inr).toFixed(2)}</td>

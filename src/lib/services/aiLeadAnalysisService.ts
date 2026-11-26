@@ -70,6 +70,7 @@ export interface StructuredCustomerExtraction {
     ai_inferred: string[];
   };
   confidence: number;
+  custom_criteria_matches?: Record<string, { matched: boolean; evidence?: string }>;
   model_metadata?: {
     model: string;
     analyzed_at: string;
@@ -151,10 +152,27 @@ export function resolveAppointmentDateTime(
   const targetDayStr = String(targetDate.getUTCDate()).padStart(2, '0');
   const cleanDateStr = `${targetYear}-${targetMonthStr}-${targetDayStr}`;
 
-  // Parse time from time expression or embedded in date expression (e.g. "Saturday at 4 PM")
+  // Parse time from time expression or embedded in date expression (e.g. "Saturday at 4 PM" or "दोपहर चार बजे")
   let hours = 16; // Default to 4 PM for tentative site visits if not specified
   let mins = 0;
   const timeSource = t || d;
+
+  // Support Hindi word representations for numbers
+  const hindiWordMap: Record<string, number> = {
+    'ek': 1, 'एक': 1, 'one': 1,
+    'do': 2, 'दो': 2, 'two': 2,
+    'teen': 3, 'tin': 3, 'तीन': 3, 'three': 3,
+    'chaar': 4, 'char': 4, 'चार': 4, 'four': 4,
+    'paanch': 5, 'panch': 5, 'पांच': 5, 'five': 5,
+    'chheh': 6, 'che': 6, 'छह': 6, 'six': 6,
+    'saat': 7, 'सात': 7, 'seven': 7,
+    'aath': 8, 'आठ': 8, 'eight': 8,
+    'nau': 9, 'नौ': 9, 'nine': 9,
+    'das': 10, 'दस': 10, 'ten': 10,
+    'gyarah': 11, 'ग्यारह': 11, 'eleven': 11,
+    'barah': 12, 'बारह': 12, 'twelve': 12,
+  };
+
   const timeMatch = timeSource.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
   if (timeMatch) {
     hours = parseInt(timeMatch[1], 10);
@@ -163,7 +181,20 @@ export function resolveAppointmentDateTime(
     if (ampm === 'pm' && hours < 12) hours += 12;
     if (ampm === 'am' && hours === 12) hours = 0;
     if (!ampm && hours >= 1 && hours <= 6) hours += 12; // e.g. "4" -> 16:00
+  } else {
+    // Check for Hindi / English word numbers
+    for (const [word, val] of Object.entries(hindiWordMap)) {
+      if (new RegExp(`(?:\\b|\\s|^)${word}(?:\\s|baje|\\b|$)`, 'i').test(timeSource)) {
+        hours = val;
+        break;
+      }
+    }
   }
+
+  const isPm = /pm|दोपहर|dopahar|shaam|शाम|raat|रात|afternoon|evening|night/i.test(timeSource);
+  const isAm = /am|subah|सुबह|morning/i.test(timeSource);
+  if (isPm && hours < 12) hours += 12;
+  if (isAm && hours === 12) hours = 0;
 
   if (hours > 23 || isNaN(hours)) hours = 16;
   if (mins > 59 || isNaN(mins)) mins = 0;
@@ -282,11 +313,18 @@ export class AiLeadAnalysisService {
         },
       };
     } else {
+      let scoringConfig: any = null;
       try {
-        extraction = await this.executeGroqFactExtraction(call, transcriptText);
+        scoringConfig = await leadScoringService.getEffectiveConfiguration(call.organization_id);
+      } catch (err: any) {
+        console.warn(`[AiLeadAnalysisService] Failed to load scoring config for org ${call.organization_id}: ${err.message}`);
+      }
+
+      try {
+        extraction = await this.executeGroqFactExtraction(call, transcriptText, scoringConfig);
       } catch (err: any) {
         console.warn(`[AiLeadAnalysisService] Groq extraction fallback for call ${callId}: ${err.message}`);
-        extraction = this.generateFallbackExtraction(call, transcriptText, err.message);
+        extraction = this.generateFallbackExtraction(call, transcriptText, err.message, scoringConfig);
       }
     }
 
@@ -306,7 +344,7 @@ export class AiLeadAnalysisService {
    * Executes LLM Extraction using Groq to capture FACTS ONLY.
    * Does NOT assign final lead classification or score.
    */
-  private async executeGroqFactExtraction(call: any, transcript: string): Promise<StructuredCustomerExtraction> {
+  private async executeGroqFactExtraction(call: any, transcript: string, scoringConfig?: any): Promise<StructuredCustomerExtraction> {
     let processedTranscript = transcript;
     if (transcript.length > 7000) {
       const startPortion = transcript.slice(0, 2500);
@@ -314,8 +352,19 @@ export class AiLeadAnalysisService {
       processedTranscript = `${startPortion}\n\n... [middle dialogue truncated for token bounds] ...\n\n${endPortion}`;
     }
 
+    const industry = scoringConfig?.industry || 'REAL_ESTATE';
+    const criteriaList = Array.isArray(scoringConfig?.criteria)
+      ? scoringConfig.criteria.filter((c: any) => c.enabled)
+      : [];
+    const dynamicCriteriaSection = criteriaList.length > 0
+      ? `\n6. DYNAMIC INDUSTRY CRITERIA MATCHING (${industry}):
+The organization evaluates these criteria. Check the transcript for evidence of each criterion and output in "custom_criteria_matches":
+${criteriaList.map((c: any) => `- ID: "${c.id}" | Name: "${c.name}" | Description: "${c.description || ''}" | Matching Signals: "${c.matchingCondition || ''}"`).join('\n')}`
+      : '';
+
     const systemPrompt = `You are the India Calling Enterprise Customer Intelligence & Fact Extraction Engine.
 Analyze the telephone call transcript between an AI voice representative and a customer.
+Industry Context: ${industry}.
 Extract structured customer information, requirements, conversation intelligence, and appointment/visit requests.
 
 MANDATORY RULES:
@@ -330,13 +379,13 @@ MANDATORY RULES:
 
 3. REQUIREMENTS TO CAPTURE:
    - project_name: Project or development mentioned (e.g. "Alaska City").
-   - product_or_service: Type of offering (e.g. "Residential plot", "Apartment", "Healthcare consult").
+   - product_or_service: Type of offering (e.g. "Residential plot", "Course Enrollment", "Doctor Consultation", "Loan").
    - location: Preferred city or area (e.g. "Indore", "Balyakheda").
-   - plot_size_or_configuration: Dimensions or configuration (e.g. "850 sq. ft.", "2 BHK", "1000 sq ft").
-   - budget: Stated budget (e.g. "Up to ₹35 lakh", "1.2 Crore").
+   - plot_size_or_configuration: Dimensions or configuration (e.g. "850 sq. ft.", "2 BHK", "Online Batch").
+   - budget: Stated budget (e.g. "Up to ₹35 lakh", "₹50,000", "1.2 Crore").
    - budget_confirmed: true if customer clearly acknowledged or stated their budget.
-   - purchase_purpose: Purpose stated by customer (e.g. "Self-use", "Investment").
-   - purchase_timeline: Timeline stated (e.g. "Within six months", "Immediate").
+   - purchase_purpose: Purpose stated by customer (e.g. "Self-use", "Investment", "Career Advancement").
+   - purchase_timeline: Timeline stated (e.g. "Within six months", "Immediate", "Next batch").
    - customer_questions: Array of questions asked by the customer.
    - objections: Array of concerns or objections raised.
 
@@ -346,8 +395,9 @@ MANDATORY RULES:
      * appointment_type: "SITE_VISIT" | "MEETING" | "CALLBACK" | "GENERAL"
      * requested_date_expression: Original date phrasing (e.g. "Saturday", "this Saturday", "tomorrow", "next week")
      * requested_time_expression: Original time phrasing (e.g. "4 PM", "4:00 PM", "11 AM")
-     * location: Stated location (e.g. "Indore", project site)
+     * location: Stated location (e.g. "Indore", project site, online)
      * notes: Relevant instructions (e.g. "Sales Team confirmation requested")
+${dynamicCriteriaSection}
 
 5. OUTPUT SCHEMA:
 Strict valid JSON conforming to:
@@ -398,6 +448,12 @@ Strict valid JSON conforming to:
     "requested_time_expression": string or null,
     "location": string or null,
     "notes": string or null
+  },
+  "custom_criteria_matches": {
+    "<criterion_id>": {
+      "matched": boolean,
+      "evidence": string or null
+    }
   },
   "provenance": {
     "customer_stated": string[],
@@ -516,6 +572,9 @@ ${processedTranscript}`;
         location: parsed.appointment_request?.location || parsed.requirements?.location || (/indore/i.test(transcript) ? 'Indore' : null),
         notes: parsed.appointment_request?.notes || 'Customer requested visit from voice call',
       },
+      custom_criteria_matches: (parsed.custom_criteria_matches && typeof parsed.custom_criteria_matches === 'object')
+        ? parsed.custom_criteria_matches
+        : {},
       provenance: {
         customer_stated: Array.isArray(parsed.provenance?.customer_stated) ? parsed.provenance.customer_stated : ['Requirements', 'Budget'],
         ai_inferred: Array.isArray(parsed.provenance?.ai_inferred) ? parsed.provenance.ai_inferred : ['Customer Sentiment', 'Intent'],
@@ -532,11 +591,23 @@ ${processedTranscript}`;
   /**
    * Resilient fallback heuristic fact extractor when Groq is unreachable.
    */
-  private generateFallbackExtraction(call: any, transcript: string, errorReason: string): StructuredCustomerExtraction {
+  private generateFallbackExtraction(
+    call: any,
+    transcript: string,
+    errorReason: string,
+    scoringConfig?: any
+  ): StructuredCustomerExtraction {
     const isExplicitReject = /not\s*(interested|required)|don't\s*call|do\s*not\s*call|wrong\s*number|stop\s*calling|nahi\s*chahiye|mat\s*karo/i.test(transcript);
     const isCallback = /(?:customer|user):\s*.*(?:busy|later|callback|call\s*back|driving|meeting|baad\s*mein|phone\s*karna)/i.test(transcript);
     const hasSiteVisit = /site\s*visit|visit|dekhne\s*aana/i.test(transcript);
+    const hasDemoOrMeeting = /demo\s*class|trial|webinar|consultation|meeting|appointment|session|online\s*demo/i.test(transcript);
     const duration = Number(call.duration_seconds || 0);
+
+    const ind = (scoringConfig?.industry || '').toUpperCase();
+    const isEdu = ind.includes('EDU');
+    const isHealthcare = ind.includes('HEALTH');
+    const isFinance = ind.includes('FIN');
+    const isB2B = ind.includes('B2B');
 
     // Project detection
     let projectName: string | null = null;
@@ -547,10 +618,28 @@ ${processedTranscript}`;
     if (/indore/i.test(transcript)) location = 'Indore';
     else if (/noida/i.test(transcript)) location = 'Noida';
 
-    // Requirement detection
+    // Requirement detection based on industry vertical
     let requirement = 'Residential plot';
-    if (/residential\s*plot|plot/i.test(transcript)) requirement = 'Residential plot';
-    else if (/flat|apartment|bhk/i.test(transcript)) requirement = 'Apartment';
+    if (isEdu) {
+      requirement = /course|batch|program|certification|training|degree|diploma/i.test(transcript)
+        ? 'Course / Certification Program'
+        : 'Educational Program';
+    } else if (isHealthcare) {
+      requirement = /consultation|doctor|treatment|opd|clinic|checkup/i.test(transcript)
+        ? 'Doctor Consultation'
+        : 'Healthcare Service';
+    } else if (isFinance) {
+      requirement = /loan|finance|credit|mortgage|funding|emi/i.test(transcript)
+        ? 'Loan / Financing Requirement'
+        : 'Financial Service';
+    } else if (isB2B) {
+      requirement = /software|saas|solution|platform|crm|integration/i.test(transcript)
+        ? 'Enterprise Solution'
+        : 'B2B Professional Service';
+    } else {
+      if (/residential\s*plot|plot/i.test(transcript)) requirement = 'Residential plot';
+      else if (/flat|apartment|bhk/i.test(transcript)) requirement = 'Apartment';
+    }
 
     // Plot size detection
     let plotSize: string | null = null;
@@ -560,7 +649,11 @@ ${processedTranscript}`;
     // Budget detection
     let budget: string | null = null;
     const budgetMatch = transcript.match(/(?:up\s*to\s*|budget\s*(?:hai)?\s*|around\s*)?(?:₹\s*|rs\.?\s*|inr\s*)?(\d+(?:\.\d+)?)\s*(lakh|lac|cr|crore)/i);
-    if (budgetMatch) budget = `Up to ₹${budgetMatch[1]} ${budgetMatch[2]}`;
+    if (budgetMatch) {
+      budget = `Up to ₹${budgetMatch[1]} ${budgetMatch[2]}`;
+    } else if (/पैसे\s*की\s*कोई\s*कमी\s*नहीं|no\s*budget\s*limit|unlimited\s*budget|price\s*is\s*not\s*an\s*issue|budget\s*is\s*not\s*an\s*issue|paise\s*ki\s*tension\s*nahi|sabse\s*bada\s*wala/i.test(transcript)) {
+      budget = 'High Capacity (No budget constraint)';
+    }
 
     // Purpose detection
     let purpose: string | null = null;
@@ -578,17 +671,11 @@ ${processedTranscript}`;
     // Day & Time for appointment
     let requestedDate: string | null = null;
     let requestedTime: string | null = null;
-    const dayMatch = transcript.match(/(saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|kal)/i);
+    const dayMatch = transcript.match(/(saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|kal|parson)/i);
     if (dayMatch) requestedDate = dayMatch[1];
-    const hourMatch = transcript.match(/(\b(?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\s*(?:am|pm)\b|\b(?:shaam|subah|dopahar|raat)?\s*([1-9]|1[0-2])\s*baje\b)/i);
+    const hourMatch = transcript.match(/(\b(?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\s*(?:am|pm)\b|\b(?:shaam|subah|dopahar|raat|दोपहर|शाम|सुबह|रात)?\s*(?:[1-9]|1[0-2]|ek|do|teen|tin|chaar|char|paanch|panch|chheh|che|saat|aath|nau|das|gyarah|barah|एक|दो|तीन|चार|पांच|छह|सात|आठ|नौ|दस|ग्यारह|बारह)\s*baje\b|\b(?:दोपहर|शाम|सुबह|रात)?\s*(?:चार|तीन|पाँच|दो|एक|छह)\s*(?:तीन|चार)?\s*बजे\b)/i);
     if (hourMatch) {
-      if (hourMatch[1].toLowerCase().includes('baje')) {
-        const num = hourMatch[2] || hourMatch[1].match(/\d+/)?.[0] || '4';
-        const isEvening = /shaam|raat|dopahar/i.test(hourMatch[1]) || /shaam|raat|dopahar/i.test(transcript);
-        requestedTime = `${num} ${isEvening ? 'PM' : 'AM'}`;
-      } else {
-        requestedTime = hourMatch[1];
-      }
+      requestedTime = hourMatch[0];
     }
 
     // Name extraction - prioritize customer dialogue and ignore agent introductions
@@ -613,13 +700,40 @@ ${processedTranscript}`;
         .trim();
     }
 
+    const hasAppointment = hasSiteVisit || hasDemoOrMeeting;
+    const appointmentType: 'SITE_VISIT' | 'MEETING' | 'CALLBACK' | 'GENERAL' = hasSiteVisit
+      ? 'SITE_VISIT'
+      : hasDemoOrMeeting
+      ? 'MEETING'
+      : 'GENERAL';
+
     const sentiment: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED' = isExplicitReject
       ? 'NEGATIVE'
-      : hasSiteVisit || duration >= 45
+      : hasAppointment || duration >= 45
       ? 'POSITIVE'
       : 'NEUTRAL';
 
-    const narrative = `Call with recipient ${call.recipient_phone || 'Prospect'} lasted ${duration} seconds. Conversation was processed via rule engine fact extraction. Customer enquired about ${requirement}${projectName ? ` in ${projectName}` : ''}${location ? ` (${location})` : ''}.${budget ? ` Budget discussed: ${budget}.` : ''}${hasSiteVisit ? ' Customer expressed intent for site visit.' : ''}`;
+    // Heuristic matching against tenant's scoring criteria conditions
+    const customCriteriaMatches: Record<string, { matched: boolean; evidence?: string }> = {};
+    if (Array.isArray(scoringConfig?.criteria)) {
+      for (const crit of scoringConfig.criteria) {
+        if (!crit.enabled) continue;
+        if (crit.matchingCondition && crit.matchingCondition.trim()) {
+          const kws = crit.matchingCondition
+            .split(',')
+            .map((k: string) => k.trim().toLowerCase())
+            .filter((k: string) => k.length > 1);
+          for (const kw of kws) {
+            if (transcript.toLowerCase().includes(kw)) {
+              customCriteriaMatches[crit.id] = { matched: true, evidence: `Heuristic matched condition: "${kw}"` };
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    const narrative = `Call with recipient ${call.recipient_phone || 'Prospect'} lasted ${duration} seconds. Conversation was processed via rule engine fact extraction. Customer enquired about ${requirement}${projectName ? ` in ${projectName}` : ''}${location ? ` (${location})` : ''}.${budget ? ` Budget discussed: ${budget}.` : ''}${hasAppointment ? ' Customer expressed intent for follow-up session or visit.' : ''}`;
 
     return {
       schema_version: this.CURRENT_VERSION,
@@ -650,28 +764,29 @@ ${processedTranscript}`;
       },
       conversation_intelligence: {
         summary: narrative,
-        detected_intent: isCallback ? 'Requested Callback' : hasSiteVisit ? 'Site Visit Request' : `${requirement} Inquiry`,
-        buying_signals: hasSiteVisit ? ['Consented to visit'] : budget ? ['Budget confirmed'] : [],
-        positive_signals: hasSiteVisit ? ['Requested site visit'] : [],
+        detected_intent: isCallback ? 'Requested Callback' : hasSiteVisit ? 'Site Visit Request' : hasDemoOrMeeting ? 'Demo Class / Consultation Request' : `${requirement} Inquiry`,
+        buying_signals: hasSiteVisit ? ['Consented to visit'] : hasDemoOrMeeting ? ['Requested demo/consultation'] : budget ? ['Budget confirmed'] : [],
+        positive_signals: hasSiteVisit ? ['Requested site visit'] : hasDemoOrMeeting ? ['Agreed to trial session'] : [],
         negative_signals: isExplicitReject ? ['Explicit rejection'] : [],
         customer_sentiment: sentiment,
         sentiment_reasoning: `Inferred sentiment from call parameters and keyword analysis.`,
         follow_up_required: !isExplicitReject,
         follow_up_notes: 'Captured via resilient rule engine.',
-        recommended_next_action: hasSiteVisit ? 'Confirm site visit with sales team' : 'Follow up with lead',
-        customer_commitments: hasSiteVisit ? ['Site visit planned'] : [],
+        recommended_next_action: hasSiteVisit ? 'Confirm site visit with sales team' : hasDemoOrMeeting ? 'Schedule demo session with team' : 'Follow up with lead',
+        customer_commitments: hasSiteVisit ? ['Site visit planned'] : hasDemoOrMeeting ? ['Demo session planned'] : [],
         is_decision_maker: true,
         callback_requested: isCallback,
         callback_time_requested: isCallback ? 'Within 24 hours' : null,
       },
       appointment_request: {
-        has_request: hasSiteVisit,
-        appointment_type: 'SITE_VISIT',
+        has_request: hasAppointment,
+        appointment_type: appointmentType,
         requested_date_expression: requestedDate,
         requested_time_expression: requestedTime,
-        location: location || projectName,
-        notes: 'Site visit requested from voice call',
+        location: location || projectName || (isEdu ? 'Online Session' : null),
+        notes: hasSiteVisit ? 'Site visit requested from voice call' : 'Trial demo or consultation requested from voice call',
       },
+      custom_criteria_matches: customCriteriaMatches,
       provenance: {
         customer_stated: ['Requirements', 'Budget'],
         ai_inferred: ['Sentiment'],
@@ -703,11 +818,22 @@ ${processedTranscript}`;
     }
 
     const fallbackName = call.recipient_name || (phone ? `Prospect (${phone.slice(-4)})` : 'Prospect');
-    const name = extraction.customer.name && extraction.customer.name !== 'Prospect'
-      ? extraction.customer.name
-      : fallbackName;
-
+    let existingLeadName: string | null = null;
     let leadId = call.lead_id;
+
+    if (leadId) {
+      const existingLeadRes = await db.query(
+        `SELECT full_name FROM public.leads WHERE id = $1`,
+        [leadId]
+      );
+      if (existingLeadRes.rowCount && existingLeadRes.rowCount > 0 && existingLeadRes.rows[0].full_name && !existingLeadRes.rows[0].full_name.startsWith('Prospect')) {
+        existingLeadName = existingLeadRes.rows[0].full_name;
+      }
+    }
+
+    const name = existingLeadName || (extraction.customer.name && extraction.customer.name !== 'Prospect'
+      ? extraction.customer.name
+      : fallbackName);
 
     // 1. Resolve or provision lead record for this organization (Every call creates/links lead)
     if (!leadId && phone) {
@@ -768,7 +894,7 @@ ${processedTranscript}`;
     }
 
     // 2. Load Organization's Configured Scoring Rules (THE SINGLE SOLE AUTHORITY)
-    const scoringConfig: OrganizationScoringConfig = await leadScoringService.getConfig(call.organization_id);
+    const scoringConfig: OrganizationScoringConfig = await leadScoringService.getEffectiveConfiguration(call.organization_id);
 
     // 3. Evaluate Score using the Configured Rules Engine
     const evalResult: LeadScoreEvaluation = leadScoringService.evaluateScore({
@@ -779,13 +905,22 @@ ${processedTranscript}`;
         budget_mentioned: extraction.requirements.budget,
         budget_inr: extraction.requirements.budget,
         budget_confirmed: extraction.requirements.budget_confirmed,
+        plot_size: extraction.requirements.plot_size_or_configuration,
+        course_interest: extraction.requirements.product_or_service,
+        treatment_interest: extraction.requirements.product_or_service,
+        business_requirement: extraction.requirements.requirement_description || extraction.requirements.product_or_service,
+        fee_readiness: extraction.requirements.budget_confirmed,
+        loan_amount: extraction.requirements.budget,
         decision_maker: extraction.conversation_intelligence.is_decision_maker,
         appointment_intent: extraction.appointment_request.has_request,
+        demo_requested: extraction.appointment_request.has_request && (extraction.appointment_request.appointment_type === 'MEETING' || extraction.appointment_request.appointment_type === 'GENERAL'),
+        consultation_requested: extraction.appointment_request.has_request,
         ready_for_site_visit: extraction.appointment_request.has_request && extraction.appointment_request.appointment_type === 'SITE_VISIT',
         callback_requested: extraction.conversation_intelligence.callback_requested,
         follow_up_required: extraction.conversation_intelligence.follow_up_required,
         customer_sentiment: extraction.conversation_intelligence.customer_sentiment,
         final_call_disposition: extraction.conversation_intelligence.negative_signals.includes('Explicit rejection') ? 'NOT_INTERESTED' : undefined,
+        custom_criteria_matches: extraction.custom_criteria_matches,
         sales: {
           appointment_booked: extraction.appointment_request.has_request,
           site_visit_requested: extraction.appointment_request.has_request && extraction.appointment_request.appointment_type === 'SITE_VISIT',
@@ -953,11 +1088,27 @@ ${processedTranscript}`;
           ? `Site Visit: ${name} (${projectTitle})`
           : `Appointment: ${name} (${projectTitle})`;
 
-        const desc = `Customer requested ${apptType === 'SITE_VISIT' ? 'site visit' : 'appointment'} during voice call.\nTranscript request: ${extraction.appointment_request.requested_date_expression || 'Requested'} at ${extraction.appointment_request.requested_time_expression || 'convenient time'}.\nNotes: ${extraction.appointment_request.notes || 'Sales Team confirmation.'}`;
+        // Slot availability check for concurrency safety (prevent double booking)
+        const slotCheck = await db.query(
+          `SELECT id FROM public.appointments
+           WHERE organization_id = $1
+             AND status IN ('CONFIRMED', 'SCHEDULED')
+             AND (
+               (start_time <= $2 AND end_time > $2) OR
+               (start_time < $3 AND end_time >= $3) OR
+               (start_time >= $2 AND end_time <= $3)
+             )
+           LIMIT 1`,
+          [call.organization_id, resolved.startTime.toISOString(), resolved.endTime.toISOString()]
+        );
+        const isSlotAvailable = slotCheck.rowCount === 0;
+        const apptStatus = isSlotAvailable ? 'CONFIRMED' : 'TENTATIVE';
+
+        const desc = `Customer requested ${apptType === 'SITE_VISIT' ? 'site visit' : 'appointment'} during voice call.\nTranscript request: ${extraction.appointment_request.requested_date_expression || 'Requested'} at ${extraction.appointment_request.requested_time_expression || 'convenient time'}.\nBooking Status: ${apptStatus} (Salesperson assignment pending).\nNotes: ${extraction.appointment_request.notes || 'Auto-booked from call conversation.'}`;
 
         // IDEMPOTENCY CHECK: Update existing appointment for this call if already present
         const existingAppt = await db.query(
-          `SELECT id FROM public.appointments WHERE call_record_id = $1 OR (lead_id = $2 AND appointment_type = 'SITE_VISIT' AND status = 'PENDING_CONFIRMATION') LIMIT 1`,
+          `SELECT id FROM public.appointments WHERE call_record_id = $1 OR (lead_id = $2 AND appointment_type = 'SITE_VISIT' AND status IN ('CONFIRMED', 'PENDING_CONFIRMATION', 'TENTATIVE')) LIMIT 1`,
           [call.id, leadId]
         );
 
@@ -971,10 +1122,13 @@ ${processedTranscript}`;
               end_time = $4,
               location = $5,
               appointment_type = $6,
-              lead_id = COALESCE($7, lead_id),
-              agent_id = COALESCE($8, agent_id),
+              status = $7,
+              lead_id = COALESCE($8, lead_id),
+              agent_id = COALESCE($9, agent_id),
+              attendee_name = $10,
+              notes = 'PENDING_ASSIGNMENT: Auto-booked from AI conversation',
               updated_at = NOW()
-            WHERE id = $9`,
+            WHERE id = $11`,
             [
               apptTitle,
               desc,
@@ -982,8 +1136,10 @@ ${processedTranscript}`;
               resolved.endTime.toISOString(),
               extraction.appointment_request.location || extraction.requirements.location || 'Site Location',
               apptType,
+              apptStatus,
               leadId || null,
               call.agent_id || null,
+              name,
               appointmentId,
             ]
           );
@@ -994,12 +1150,12 @@ ${processedTranscript}`;
               id, organization_id, lead_id, call_record_id, agent_id, campaign_id,
               title, description, start_time, end_time, status, timezone, duration_minutes,
               appointment_type, location, attendee_name, attendee_phone, attendee_email,
-              booking_source, created_at, updated_at
+              booking_source, salesperson_id, salesperson_name, notes, created_at, updated_at
             ) VALUES (
               $1, $2, $3, $4, $5, $6,
-              $7, $8, $9, $10, 'PENDING_CONFIRMATION', 'Asia/Kolkata', 30,
-              $11, $12, $13, $14, $15,
-              'AI_VOICE_EXTRACTION', NOW(), NOW()
+              $7, $8, $9, $10, $11, 'Asia/Kolkata', 30,
+              $12, $13, $14, $15, $16,
+              'AI_VOICE_EXTRACTION', NULL, 'Pending Assignment', 'PENDING_ASSIGNMENT: Auto-booked from AI conversation', NOW(), NOW()
             )`,
             [
               appointmentId,
@@ -1012,6 +1168,7 @@ ${processedTranscript}`;
               desc,
               resolved.startTime.toISOString(),
               resolved.endTime.toISOString(),
+              apptStatus,
               apptType,
               extraction.appointment_request.location || extraction.requirements.location || 'Site Location',
               name,
@@ -1020,9 +1177,63 @@ ${processedTranscript}`;
             ]
           );
         }
+
+        // Dispatch in-app notification to organization
+        try {
+          const { notificationService } = await import('./notificationService');
+          await notificationService.createNotification({
+            organizationId: call.organization_id,
+            category: 'APPOINTMENT',
+            type: 'APPOINTMENT_BOOKED',
+            title: `New ${apptType === 'SITE_VISIT' ? 'Site Visit' : 'Appointment'}: ${name}`,
+            message: `${name} has booked a ${apptType === 'SITE_VISIT' ? 'site visit' : 'meeting'} for ${resolved.cleanDateStr} at ${resolved.cleanTimeStr}. Status: ${apptStatus}.`,
+            priority: 'SUCCESS',
+            metadata: {
+              appointmentId,
+              leadId,
+              callId: call.id,
+              date: resolved.cleanDateStr,
+              time: resolved.cleanTimeStr,
+            },
+          });
+        } catch {
+          // notification fallback
+        }
       } catch (apptErr: any) {
         console.warn(`[AiLeadAnalysisService] Appointment persistence note: ${apptErr.message}`);
       }
+    }
+
+    // 5b. Persist to transcript_lead_analyses for Call Intelligence display in Lead Details
+    try {
+      const tlaId = `tla_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      await db.query(
+        `INSERT INTO public.transcript_lead_analyses (
+           id, call_id, organization_id, campaign_id, lead_id,
+           analysis_version, lead_qualified, lead_temperature, confidence,
+           customer, interest, conversation_analysis, sales, structured_output,
+           status, analyzed_at, created_at, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, 'COMPLETED', NOW(), NOW(), NOW())
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          tlaId,
+          call.id,
+          call.organization_id,
+          call.campaign_id || null,
+          leadId || null,
+          extraction.schema_version || '3.0',
+          evalResult.leadTemperature === 'HOT' || evalResult.leadTemperature === 'WARM',
+          evalResult.leadTemperature,
+          extraction.confidence || 0.85,
+          JSON.stringify(extraction.customer || {}),
+          JSON.stringify(extraction.requirements || {}),
+          JSON.stringify(extraction.conversation_intelligence || {}),
+          JSON.stringify(evalResult.scoreBreakdown || {}),
+          JSON.stringify(extraction),
+        ]
+      );
+    } catch (tlaErr: any) {
+      console.warn('[AiLeadAnalysisService] Error saving transcript_lead_analyses:', tlaErr.message);
     }
 
     // 6. Update call_records (Summary and lead_id only - NO call-level classification decisions)

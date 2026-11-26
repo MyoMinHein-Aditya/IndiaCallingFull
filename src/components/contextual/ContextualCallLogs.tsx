@@ -16,6 +16,7 @@ import {
   Snowflake,
   ExternalLink,
 } from 'lucide-react';
+import { formatEventDateTime } from '@/lib/utils/dateTime';
 
 interface CallRecord {
   id: string;
@@ -32,6 +33,7 @@ interface CallRecord {
   recording_url: string | null;
   sentiment: string | null;
   start_time: string;
+  created_at?: string;
 }
 
 interface ContextualCallLogsProps {
@@ -189,13 +191,8 @@ export function ContextualCallLogs({ agentId, campaignId }: ContextualCallLogsPr
               <tbody className="divide-y divide-[#E5E7EB]">
                 {calls.map((call) => (
                   <tr key={call.id} className="hover:bg-[#F4F5F7]/50 transition-colors">
-                    <td className="py-2.5 px-3.5 text-[#71717A] whitespace-nowrap">
-                      {new Date(call.start_time).toLocaleDateString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                    <td className="py-2.5 px-3.5 text-[#71717A] whitespace-nowrap text-xs">
+                      {formatEventDateTime(call.start_time || call.created_at)}
                     </td>
                     <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#121214] font-medium">
                       {call.maskedPhone || maskPhone(call.recipient_phone)}

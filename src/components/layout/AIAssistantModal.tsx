@@ -464,7 +464,7 @@ export default function AIAssistantModal({ onClose }: AIAssistantModalProps) {
                         >
                           <span className="truncate">{c.title || 'Conversation'}</span>
                           <span className="text-[9px] text-slate-400 shrink-0">
-                            {new Date(c.updated_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
+                            {new Date(c.updated_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' })}
                           </span>
                         </button>
                       ))

@@ -26,10 +26,21 @@ import {
   User,
   Plus,
   X,
+  Bot,
+  Zap,
+  ShieldCheck,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
 import { DetailSkeleton } from '@/components/ui/Skeleton';
+import TranscriptChat from '@/components/calls/TranscriptChat';
+import {
+  formatEventDateTime,
+  formatNumericDateTime,
+  formatInOrgTimezone,
+  resolveEventTimestamp,
+  parseFromDatetimeLocal,
+} from '@/lib/utils/dateTime';
 
 interface SalespersonOption {
   id: string;
@@ -162,7 +173,7 @@ export default function LeadDetailPage() {
 
     try {
       setBookingAppt(true);
-      const startDateTimeIso = new Date(`${apptDate}T${apptTime}:00+05:30`).toISOString();
+      const startDateTimeIso = parseFromDatetimeLocal(`${apptDate}T${apptTime}`) || new Date(`${apptDate}T${apptTime}:00+05:30`).toISOString();
 
       const res = await fetch('/api/appointments', {
         method: 'POST',
@@ -321,10 +332,7 @@ export default function LeadDetailPage() {
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Created</span>
             <div className="text-sm font-bold text-[#121214] mt-0.5">
-              {new Date(lead.created_at).toLocaleString('en-IN', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
+              {formatEventDateTime(lead.created_at)}
             </div>
           </div>
         </div>
@@ -462,7 +470,7 @@ export default function LeadDetailPage() {
 
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] text-[#71717A]">
-                  {lead.handoff_date ? `Last assigned: ${new Date(lead.handoff_date).toLocaleString('en-IN')}` : 'Not yet handed off'}
+                  {lead.handoff_date ? `Last assigned: ${formatEventDateTime(lead.handoff_date)}` : 'Not yet handed off'}
                 </span>
                 <button
                   type="submit"
@@ -488,8 +496,8 @@ export default function LeadDetailPage() {
                         <span className="font-bold text-[#121214]">
                           {asg.salesperson_name ? `Assigned to ${asg.salesperson_name}` : 'Unassigned'}
                         </span>
-                        <span className="text-neutral-400 font-mono">
-                          {new Date(asg.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                        <span className="text-neutral-400 font-mono text-[10px]">
+                          {formatEventDateTime(asg.created_at)}
                         </span>
                       </div>
                       {asg.notes && <p className="text-[11px] text-neutral-600">{asg.notes}</p>}
@@ -535,10 +543,7 @@ export default function LeadDetailPage() {
                       <div className="text-[11px] text-[#71717A] flex items-center gap-2">
                         <Clock className="w-3 h-3" />
                         <span>
-                          {new Date(appt.start_time).toLocaleString('en-IN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })} (Asia/Kolkata)
+                          {formatEventDateTime(appt.start_time)} (Asia/Kolkata)
                         </span>
                       </div>
                       {appt.location && (
@@ -561,7 +566,126 @@ export default function LeadDetailPage() {
             )}
           </div>
 
-          {/* 4. Linked Calls & Audio/Transcript */}
+          {/* 4. Call Intelligence & Extraction Card */}
+          {(() => {
+            const intelligenceList = (lead.callIntelligence && lead.callIntelligence.length > 0)
+              ? lead.callIntelligence
+              : (lead.ai_analysis ? [{
+                  id: 'primary-analysis',
+                  conversation_analysis: {
+                    summary: lead.ai_analysis.summary,
+                    detected_intent: lead.ai_analysis.detected_intent || lead.ai_analysis.customer_intent,
+                    customer_sentiment: lead.ai_analysis.sentiment,
+                    buying_signals: lead.ai_analysis.signals ? Object.keys(lead.ai_analysis.signals).filter(k => lead.ai_analysis.signals[k]) : [],
+                  },
+                  interest: {
+                    budget: lead.ai_analysis.budget,
+                    project_name: lead.ai_analysis.project_name || lead.ai_analysis.project,
+                    location: lead.ai_analysis.location,
+                    plot_size_or_configuration: lead.ai_analysis.plot_size || lead.ai_analysis.configuration,
+                    purchase_purpose: lead.ai_analysis.purpose,
+                  },
+                  structured_output: {
+                    appointment_request: lead.ai_analysis.appointment_request,
+                  },
+                  lead_temperature: lead.lead_temperature,
+                  duration_seconds: lead.calls?.[0]?.duration_seconds || 0,
+                  created_at: lead.ai_analysis.analyzed_at || lead.updated_at,
+                }] : []);
+
+            if (intelligenceList.length === 0) return null;
+
+            return (
+              <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FF6A00]" />
+                    <h3 className="text-sm font-bold text-[#121214]">Call Intelligence & Analysis</h3>
+                  </div>
+                  <span className="text-[10px] font-bold text-neutral-500">
+                    {intelligenceList.length} analysis entry
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  {intelligenceList.map((item: any, idx: number) => {
+                    const conv = item.conversation_analysis || {};
+                    const interest = item.interest || {};
+                    const apptReq = item.structured_output?.appointment_request || conv.appointment_request || {};
+                    const temp = item.lead_temperature || lead.lead_temperature || 'UNCLASSIFIED';
+
+                    return (
+                      <div key={item.id || idx} className="p-4 rounded-2xl bg-neutral-50 border border-[#E5E7EB] space-y-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-[#121214]">
+                              {conv.detected_intent || 'Inquiry'}
+                            </span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              temp === 'HOT'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : temp === 'WARM'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
+                            }`}>
+                              {temp}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono text-neutral-400">
+                            {formatEventDateTime(item.created_at || item.analyzed_at)}
+                          </span>
+                        </div>
+
+                        {conv.summary && (
+                          <p className="text-xs text-neutral-700 leading-relaxed bg-white p-3 rounded-xl border border-neutral-200">
+                            {conv.summary}
+                          </p>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                          {interest.budget && (
+                            <div className="p-2.5 rounded-xl bg-white border border-neutral-200">
+                              <span className="text-neutral-400 font-medium block text-[10px]">Budget & Pricing:</span>
+                              <span className="font-bold text-neutral-800">{interest.budget}</span>
+                            </div>
+                          )}
+                          {(interest.project_name || interest.plot_size_or_configuration) && (
+                            <div className="p-2.5 rounded-xl bg-white border border-neutral-200">
+                              <span className="text-neutral-400 font-medium block text-[10px]">Requirement:</span>
+                              <span className="font-bold text-neutral-800">
+                                {[interest.project_name, interest.plot_size_or_configuration].filter(Boolean).join(' • ')}
+                              </span>
+                            </div>
+                          )}
+                          {apptReq.has_request && (
+                            <div className="p-2.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-950 md:col-span-2">
+                              <span className="text-orange-700 font-bold block text-[10px]">Site Visit Requested:</span>
+                              <span className="font-semibold text-xs">
+                                {apptReq.requested_date_expression || 'Requested'} {apptReq.requested_time_expression ? `at ${apptReq.requested_time_expression}` : ''}
+                                {apptReq.location ? ` • Location: ${apptReq.location}` : ''}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {Array.isArray(conv.buying_signals) && conv.buying_signals.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {conv.buying_signals.map((sig: string, sIdx: number) => (
+                              <span key={sIdx} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-green-50 text-green-700 border border-green-200">
+                                ✓ {sig}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 5. Linked Calls & Audio/Transcript */}
           {lead.calls && lead.calls.length > 0 && (
             <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -575,28 +699,42 @@ export default function LeadDetailPage() {
               </div>
 
               <div className="space-y-4">
-                {lead.calls.map((c: any) => (
-                  <div key={c.id} className="p-4 rounded-2xl bg-neutral-50 border border-[#E5E7EB] space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="font-bold text-[#121214]">
-                        {c.direction || 'Outbound'} • {c.duration_seconds || 0}s duration
+                {lead.calls.map((c: any) => {
+                  const callTimestamp = resolveEventTimestamp(c);
+
+                  return (
+                    <div key={c.id} className="p-4 rounded-2xl bg-neutral-50 border border-[#E5E7EB] space-y-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="font-bold text-[#121214] flex items-center gap-2">
+                          <span className="uppercase text-[11px] font-bold text-neutral-800">
+                            {c.direction || 'OUTBOUND'}
+                          </span>
+                          <span className="text-neutral-400">•</span>
+                          <span className="text-neutral-600 font-medium">{c.duration_seconds || 0}s duration</span>
+                        </div>
+                        <span className="text-[11px] font-mono text-neutral-500 font-medium">
+                          {formatNumericDateTime(callTimestamp)}
+                        </span>
                       </div>
-                      <span className="text-[10px] font-mono text-neutral-400">
-                        {new Date(c.created_at).toLocaleString('en-IN')}
-                      </span>
+
+                      {c.recording_url && (
+                        <div className="bg-white p-2.5 rounded-xl border border-neutral-200">
+                          <audio controls className="w-full h-8" src={c.recording_url} />
+                        </div>
+                      )}
+
+                      <div className="pt-1">
+                        <TranscriptChat
+                          transcriptText={c.transcript}
+                          transcriptJson={c.transcript_json}
+                          agentName={c.agent_name || 'AI Voice Agent'}
+                          customerName={lead.name || 'Customer'}
+                          maxHeight="max-h-80"
+                        />
+                      </div>
                     </div>
-
-                    {c.recording_url && (
-                      <audio controls className="w-full h-8 pt-1" src={c.recording_url} />
-                    )}
-
-                    {c.transcript && (
-                      <div className="mt-2 p-3 bg-white rounded-xl border border-neutral-200 text-xs text-neutral-700 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono leading-relaxed">
-                        {c.transcript}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

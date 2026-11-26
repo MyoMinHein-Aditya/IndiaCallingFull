@@ -13,6 +13,7 @@ import {
   Play,
 } from 'lucide-react';
 import { CardSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDateTime } from '@/lib/utils/dateTime';
 
 export default function RecordingsPage() {
   const [recordings, setRecordings] = useState<any[]>([]);
@@ -125,7 +126,7 @@ export default function RecordingsPage() {
               <div className="flex items-center justify-between text-xs text-neutral-400 pt-2 border-t border-[#E5E7EB]">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5" />
-                  {new Date(rec.start_time).toLocaleDateString()}
+                  {formatEventDateTime(rec.start_time || rec.created_at)}
                 </span>
                 <a
                   href={rec.recording_url}

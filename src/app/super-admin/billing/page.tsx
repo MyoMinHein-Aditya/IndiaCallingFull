@@ -24,6 +24,7 @@ import {
   Calendar,
   ChevronLeft
 } from 'lucide-react';
+import { formatEventDate, formatInOrgTimezone } from '@/lib/utils/dateTime';
 import { MetricCardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface InvoiceItem {
@@ -384,14 +385,9 @@ export default function SuperAdminBillingPage() {
 
   function formatPeriod(startStr: string, endStr: string) {
     try {
-      const s = new Date(startStr);
-      const e = new Date(endStr);
-      const sDay = s.getDate();
-      const sMonth = s.toLocaleString('en-IN', { month: 'short' });
-      const eDay = e.getDate();
-      const eMonth = e.toLocaleString('en-IN', { month: 'short' });
-      const eYear = e.getFullYear();
-      return `${sDay} ${sMonth} – ${eDay} ${eMonth} ${eYear}`;
+      const sPart = formatInOrgTimezone(startStr, { day: 'numeric', month: 'short' });
+      const ePart = formatInOrgTimezone(endStr, { day: 'numeric', month: 'short', year: 'numeric' });
+      return `${sPart} – ${ePart}`;
     } catch {
       return 'Current Period';
     }
@@ -695,7 +691,7 @@ export default function SuperAdminBillingPage() {
 
                     {/* Due Date */}
                     <td className="py-3 px-3.5 text-right text-slate-500 whitespace-nowrap">
-                      {new Date(inv.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {formatEventDate(inv.dueDate)}
                     </td>
 
                     {/* Actions */}
@@ -887,13 +883,13 @@ export default function SuperAdminBillingPage() {
               <div>
                 <span className="text-[#78716C] block">Issue Date:</span>
                 <span className="font-semibold text-[#292524] block mt-1">
-                  {new Date(viewInvoice.issueDate).toLocaleDateString('en-IN')}
+                  {formatEventDate(viewInvoice.issueDate)}
                 </span>
               </div>
               <div>
                 <span className="text-[#78716C] block">Due Date:</span>
                 <span className="font-semibold text-[#292524] block mt-1">
-                  {new Date(viewInvoice.dueDate).toLocaleDateString('en-IN')}
+                  {formatEventDate(viewInvoice.dueDate)}
                 </span>
               </div>
             </div>

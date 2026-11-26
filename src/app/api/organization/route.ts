@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/session';
+import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { updateOrganizationProfile } from '@/lib/services/organizationService';
 import { query } from '@/lib/db/db';
@@ -108,6 +108,7 @@ export async function PATCH(req: NextRequest) {
     });
 
     // Invalidate tenant profile and dashboard cache on update
+    invalidateAuthCache(auth.organization.id);
     await invalidateTenantCache(auth.organization.id, 'profile');
     await invalidateTenantCache(auth.organization.id, 'dashboard');
 

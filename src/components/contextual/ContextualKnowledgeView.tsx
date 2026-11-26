@@ -182,7 +182,7 @@ export function ContextualKnowledgeView({ agentId }: ContextualKnowledgeViewProp
               </div>
 
               <div className="pt-2 border-t border-[#E5E7EB] flex items-center justify-between text-[11px] text-[#71717A]">
-                <span>Added {new Date(doc.created_at).toLocaleDateString()}</span>
+                <span>Added {new Date(doc.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</span>
                 <span className="font-semibold text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
                   Bound to Agent

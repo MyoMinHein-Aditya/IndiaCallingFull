@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { UserRole } from '@/lib/auth/rbac';
 import { TableSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDate } from '@/lib/utils/dateTime';
 
 const ROLES_LIST: UserRole[] = [
   'ORGANIZATION_OWNER',
@@ -146,7 +147,7 @@ export default function TeamPage() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-neutral-400">
-                        {new Date(m.created_at).toLocaleDateString()}
+                        {formatEventDate(m.created_at)}
                       </td>
                       {isAdmin && (
                         <td className="py-3 px-4 text-right">

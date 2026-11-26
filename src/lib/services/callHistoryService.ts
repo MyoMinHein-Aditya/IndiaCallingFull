@@ -9,6 +9,7 @@
 import { db } from '../db/db';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { callSyncService } from './callSyncService';
+import { getCachedOrFetch, buildCacheKey } from '../redis/cache';
 
 export interface CallHistoryFilter {
   search?: string;
@@ -588,46 +589,56 @@ export class CallHistoryService {
     campaigns: Array<{ id: string; name: string }>;
     projects: Array<{ id: string; name: string }>;
   }> {
-    const [agentsRes, campaignsRes, projectsRes] = await Promise.all([
-      db.query(
-        `SELECT id, name, is_subagent, agent_role 
-         FROM public.agents 
-         WHERE organization_id = $1 
-         ORDER BY is_subagent ASC, name ASC;`,
-        [organizationId]
-      ),
-      db.query(
-        `SELECT id, name 
-         FROM public.campaigns 
-         WHERE organization_id = $1 
-         ORDER BY name ASC;`,
-        [organizationId]
-      ),
-      db.query(
-        `SELECT id, name 
-         FROM public.projects 
-         WHERE organization_id = $1 
-         ORDER BY name ASC;`,
-        [organizationId]
-      ),
-    ]);
+    const cacheKey = buildCacheKey(organizationId, 'call_filters');
 
-    return {
-      agents: agentsRes.rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-        isSubagent: Boolean(r.is_subagent),
-        role: r.agent_role || undefined,
-      })),
-      campaigns: campaignsRes.rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-      })),
-      projects: projectsRes.rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-      })),
-    };
+    const result = await getCachedOrFetch(
+      cacheKey,
+      async () => {
+        const [agentsRes, campaignsRes, projectsRes] = await Promise.all([
+          db.query(
+            `SELECT id, name, is_subagent, agent_role 
+             FROM public.agents 
+             WHERE organization_id = $1 
+             ORDER BY is_subagent ASC, name ASC;`,
+            [organizationId]
+          ),
+          db.query(
+            `SELECT id, name 
+             FROM public.campaigns 
+             WHERE organization_id = $1 
+             ORDER BY name ASC;`,
+            [organizationId]
+          ),
+          db.query(
+            `SELECT id, name 
+             FROM public.projects 
+             WHERE organization_id = $1 
+             ORDER BY name ASC;`,
+            [organizationId]
+          ),
+        ]);
+
+        return {
+          agents: agentsRes.rows.map((r) => ({
+            id: r.id,
+            name: r.name,
+            isSubagent: Boolean(r.is_subagent),
+            role: r.agent_role || undefined,
+          })),
+          campaigns: campaignsRes.rows.map((r) => ({
+            id: r.id,
+            name: r.name,
+          })),
+          projects: projectsRes.rows.map((r) => ({
+            id: r.id,
+            name: r.name,
+          })),
+        };
+      },
+      { ttlSeconds: 30 }
+    );
+
+    return result.data;
   }
 }
 

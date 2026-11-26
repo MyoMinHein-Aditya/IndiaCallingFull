@@ -15,6 +15,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { TranscriptSkeleton } from '@/components/ui/Skeleton';
+import TranscriptChat from '@/components/calls/TranscriptChat';
+import { formatEventDateTime, formatEventDate } from '@/lib/utils/dateTime';
 
 export default function TranscriptsPage() {
   const [calls, setCalls] = useState<any[]>([]);
@@ -140,7 +142,7 @@ export default function TranscriptsPage() {
                     <div className="flex items-center justify-between text-xs mb-1">
                       <span className="font-semibold text-neutral-900">{call.maskedPhone}</span>
                       <span className="text-[10px] text-neutral-400">
-                        {call.start_time ? new Date(call.start_time).toLocaleDateString() : 'Recent'}
+                        {call.start_time ? formatEventDateTime(call.start_time) : 'Recent'}
                       </span>
                     </div>
                     <div className="text-[11px] text-neutral-500 truncate mb-1">
@@ -175,42 +177,15 @@ export default function TranscriptsPage() {
                 </div>
 
                 {/* Conversation Body */}
-                <div className="flex-1 p-6 overflow-y-auto space-y-4">
-                  {selectedCall.transcript_json && Array.isArray(selectedCall.transcript_json) && selectedCall.transcript_json.length > 0 ? (
-                    selectedCall.transcript_json.map((msg: any, idx: number) => {
-                      const isBot = msg.role === 'assistant' || msg.role === 'bot' || msg.role === 'agent';
-                      return (
-                        <div
-                          key={idx}
-                          className={`flex items-start gap-3 ${isBot ? 'justify-start' : 'justify-end'}`}
-                        >
-                          {isBot && (
-                            <div className="w-7 h-7 rounded-lg bg-brand/10 border border-brand/20 flex items-center justify-center text-brand shrink-0 text-xs">
-                              <Bot className="w-4 h-4" />
-                            </div>
-                          )}
-                          <div
-                            className={`p-3.5 rounded-2xl max-w-md text-xs leading-relaxed ${
-                              isBot
-                                ? 'bg-white border border-[#E5E7EB] text-[#121214] font-normal shadow-xs rounded-tl-sm'
-                                : 'bg-[#FF6A00] text-white font-medium shadow-xs rounded-tr-sm'
-                            }`}
-                          >
-                            {msg.content}
-                          </div>
-                          {!isBot && (
-                            <div className="w-7 h-7 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-700 shrink-0 text-xs">
-                              <User className="w-4 h-4" />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-xs text-neutral-700 font-mono whitespace-pre-wrap leading-relaxed">
-                      {selectedCall.transcript_text || 'No dialogue transcript recorded.'}
-                    </div>
-                  )}
+                <div className="flex-1 p-6 overflow-y-auto">
+                  <TranscriptChat
+                    transcriptText={selectedCall.transcript_text}
+                    transcriptJson={selectedCall.transcript_json}
+                    agentName={selectedCall.agent_name || 'AI Voice Agent'}
+                    customerName={selectedCall.lead_name || 'Customer'}
+                    maxHeight="max-h-[500px]"
+                    showCopyButton={true}
+                  />
                 </div>
               </div>
             ) : (

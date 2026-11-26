@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { TableSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDate } from '@/lib/utils/dateTime';
 
 export default function CallQueuePage() {
   const [activeCalls, setActiveCalls] = useState<any[]>([]);
@@ -185,7 +186,7 @@ export default function CallQueuePage() {
                       </span>
                     </td>
                     <td className="py-2.5 px-4 text-neutral-400">
-                      {new Date(lead.created_at).toLocaleDateString()}
+                      {formatEventDate(lead.created_at)}
                     </td>
                   </tr>
                 ))}

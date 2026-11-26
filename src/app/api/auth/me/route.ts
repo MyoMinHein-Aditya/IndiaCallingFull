@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/session';
+import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
 import { updateUserProfile } from '@/lib/services/organizationService';
 
 export async function GET(req: NextRequest) {
@@ -43,6 +43,8 @@ export async function PATCH(req: NextRequest) {
       fullName: fullName.trim(),
       phone: typeof phone === 'string' ? phone.trim() : undefined,
     });
+
+    invalidateAuthCache(auth.user.id);
 
     return NextResponse.json({
       success: true,

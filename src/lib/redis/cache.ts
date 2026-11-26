@@ -206,14 +206,18 @@ export async function invalidateTenantCache(
       }
     }
 
-    // Clear Redis keys matching pattern safely
+    // Clear Redis keys matching pattern safely using non-blocking SCAN
     if (isRedisAvailable()) {
       try {
-        const keys = await redis.keys(pattern);
-        if (keys.length > 0) {
-          await redis.del(...keys);
-          invalidatedCount += keys.length;
-        }
+        let cursor = '0';
+        do {
+          const [nextCursor, matchedKeys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+          cursor = nextCursor;
+          if (matchedKeys && matchedKeys.length > 0) {
+            await redis.del(...matchedKeys);
+            invalidatedCount += matchedKeys.length;
+          }
+        } while (cursor !== '0');
       } catch (err) {
         if (process.env.DEBUG_CACHE === 'true') {
           console.warn('[cache] Redis invalidation skipped (Redis unavailable):', err);

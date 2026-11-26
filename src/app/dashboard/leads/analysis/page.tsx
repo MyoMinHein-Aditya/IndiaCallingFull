@@ -16,6 +16,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { Skeleton, MetricCardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDateTime } from '@/lib/utils/dateTime';
 
 export default function LeadAnalysisPage() {
   const [data, setData] = useState<any | null>(null);
@@ -245,7 +246,7 @@ export default function LeadAnalysisPage() {
                           {call.extraction_data ? JSON.stringify(call.extraction_data) : '—'}
                         </td>
                         <td className="py-2.5 px-4 text-neutral-400">
-                          {call.start_time ? new Date(call.start_time).toLocaleDateString() : 'Recent'}
+                          {call.start_time ? formatEventDateTime(call.start_time) : 'Recent'}
                         </td>
                       </tr>
                     ))}

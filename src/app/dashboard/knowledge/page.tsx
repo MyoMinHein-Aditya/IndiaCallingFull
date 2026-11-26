@@ -27,6 +27,7 @@ import {
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { DocumentListSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDate, formatEventDateTime } from '@/lib/utils/dateTime';
 
 interface KnowledgeDoc {
   id: string;
@@ -654,7 +655,7 @@ export default function KnowledgePage() {
                 {/* Card Footer Actions */}
                 <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
                   <span className="text-neutral-500 text-[11px]">
-                    {new Date(doc.created_at).toLocaleDateString()}
+                    {formatEventDate(doc.created_at)}
                   </span>
 
                   <div className="flex items-center gap-2">
@@ -1113,7 +1114,7 @@ export default function KnowledgePage() {
             </div>
 
             <div className="pt-4 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-neutral-500">
-              <span>Created {new Date(inspectDoc.created_at).toLocaleString()}</span>
+              <span>Created {formatEventDateTime(inspectDoc.created_at)}</span>
               <button
                 type="button"
                 onClick={() => setInspectDoc(null)}

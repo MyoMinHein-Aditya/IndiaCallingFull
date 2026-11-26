@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
 import { SingleCustomerCallModal } from '@/components/calling/SingleCustomerCallModal';
 import { TableSkeleton, DetailPanelSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDateTime, formatNumericDateTime } from '@/lib/utils/dateTime';
 import {
   PhoneCall,
   RotateCw,
@@ -414,20 +415,7 @@ export default function CallHistoryPage() {
 
   const formatDateTime = (dateStr?: string) => {
     if (!dateStr) return '—';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true,
-      });
-    } catch {
-      return dateStr;
-    }
+    return formatEventDateTime(dateStr, true);
   };
 
   const getStatusBadge = (status: string) => {
@@ -974,7 +962,7 @@ export default function CallHistoryPage() {
 
                     {/* Date and Time */}
                     <td className="py-3.5 px-4 whitespace-nowrap text-[#71717A] text-[11px]">
-                      {formatDateTime(call.createdAt)}
+                      {formatDateTime(call.startTime || call.createdAt)}
                     </td>
 
                     {/* Transcript Status Indicator */}

@@ -11,31 +11,43 @@ export interface MaintenanceStatus {
 const DEFAULT_MAINTENANCE_MESSAGE =
   "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly.";
 
+let cachedStatus: { status: MaintenanceStatus; expiresAt: number } | null = null;
+const STATUS_CACHE_TTL_MS = 15000; // 15 seconds in-memory TTL
+
 export class MaintenanceService {
   async getStatus(): Promise<MaintenanceStatus> {
+    const now = Date.now();
+    if (cachedStatus && cachedStatus.expiresAt > now) {
+      return cachedStatus.status;
+    }
+
     try {
       const res = await db.query(
         `SELECT value FROM public.platform_settings WHERE key = 'maintenance_mode' LIMIT 1`
       );
 
+      let status: MaintenanceStatus;
       if (res.rowCount === 0 || !res.rows[0]?.value) {
-        return {
+        status = {
           enabled: false,
           message: DEFAULT_MAINTENANCE_MESSAGE,
           estimatedEndTime: null,
           enabledAt: null,
           enabledBy: null,
         };
+      } else {
+        const val = res.rows[0].value;
+        status = {
+          enabled: Boolean(val.enabled),
+          message: val.message || DEFAULT_MAINTENANCE_MESSAGE,
+          estimatedEndTime: val.estimatedEndTime || val.estimated_end_time || null,
+          enabledAt: val.enabledAt || val.enabled_at || null,
+          enabledBy: val.enabledBy || val.enabled_by || null,
+        };
       }
 
-      const val = res.rows[0].value;
-      return {
-        enabled: Boolean(val.enabled),
-        message: val.message || DEFAULT_MAINTENANCE_MESSAGE,
-        estimatedEndTime: val.estimatedEndTime || val.estimated_end_time || null,
-        enabledAt: val.enabledAt || val.enabled_at || null,
-        enabledBy: val.enabledBy || val.enabled_by || null,
-      };
+      cachedStatus = { status, expiresAt: now + STATUS_CACHE_TTL_MS };
+      return status;
     } catch (err) {
       console.error('Error fetching maintenance status:', err);
       return {
@@ -64,6 +76,9 @@ export class MaintenanceService {
       enabledAt: enabled ? new Date().toISOString() : null,
       enabledBy: enabled ? (actorEmail || actorUserId) : null,
     };
+
+    // Immediately update local cache
+    cachedStatus = { status: payload, expiresAt: Date.now() + STATUS_CACHE_TTL_MS };
 
     await db.query(
       `INSERT INTO public.platform_settings (key, value, updated_at, updated_by)

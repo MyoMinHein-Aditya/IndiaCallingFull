@@ -21,6 +21,7 @@ import {
   Headphones,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { formatEventDate } from '@/lib/utils/dateTime';
 
 interface BillingSummary {
   billingMode: string;
@@ -416,7 +417,7 @@ export default function BillingPage() {
                           {inv.invoiceNumber}
                         </td>
                         <td className="px-5 py-3.5 text-[#52525B]">
-                          {inv.periodStart ? new Date(inv.periodStart).toLocaleDateString('en-IN') : 'N/A'} - {inv.periodEnd ? new Date(inv.periodEnd).toLocaleDateString('en-IN') : 'N/A'}
+                          {inv.periodStart ? formatEventDate(inv.periodStart) : 'N/A'} - {inv.periodEnd ? formatEventDate(inv.periodEnd) : 'N/A'}
                         </td>
                         <td className="px-5 py-3.5 text-right font-medium text-[#121214]">
                           {inv.billableMinutes || 0} min
@@ -485,11 +486,7 @@ export default function BillingPage() {
                     {payments.map((p) => (
                       <tr key={p.id} className="hover:bg-[#F4F5F7]/60 transition-colors">
                         <td className="px-5 py-3.5 text-[#52525B]">
-                          {new Date(p.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
+                          {formatEventDate(p.createdAt)}
                         </td>
                         <td className="px-5 py-3.5 font-mono text-[#121214]">
                           {p.invoiceNumber || 'N/A'}

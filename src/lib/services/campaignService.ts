@@ -495,16 +495,29 @@ export class CampaignService {
   async listCampaigns(organizationId: string): Promise<any[]> {
     const res = await db.query(
       `SELECT c.*, a.name as agent_name, a.primary_language,
-              COUNT(l.id)::int as total_assigned_leads,
-              COUNT(CASE WHEN l.status NOT IN ('NEW', 'QUEUED') THEN 1 END)::int as completed_assigned_leads,
-              COUNT(CASE WHEN cr.status IN ('COMPLETED', 'CONNECTED') THEN 1 END)::int as verified_successful_calls,
-              COALESCE(SUM(cr.billable_amount_inr), 0)::numeric(12, 2) as estimated_billable_inr
+              COALESCE(l_agg.total_assigned_leads, 0)::int as total_assigned_leads,
+              COALESCE(l_agg.completed_assigned_leads, 0)::int as completed_assigned_leads,
+              COALESCE(cr_agg.verified_successful_calls, 0)::int as verified_successful_calls,
+              COALESCE(cr_agg.estimated_billable_inr, 0)::numeric(12, 2) as estimated_billable_inr
        FROM public.campaigns c
        LEFT JOIN public.agents a ON c.agent_id = a.id
-       LEFT JOIN public.leads l ON l.campaign_id = c.id
-       LEFT JOIN public.call_records cr ON cr.campaign_id = c.id
+       LEFT JOIN (
+         SELECT campaign_id,
+                COUNT(id)::int as total_assigned_leads,
+                COUNT(CASE WHEN status NOT IN ('NEW', 'QUEUED') THEN 1 END)::int as completed_assigned_leads
+         FROM public.leads
+         WHERE organization_id = $1 AND campaign_id IS NOT NULL
+         GROUP BY campaign_id
+       ) l_agg ON l_agg.campaign_id = c.id
+       LEFT JOIN (
+         SELECT campaign_id,
+                COUNT(CASE WHEN status IN ('COMPLETED', 'CONNECTED') THEN 1 END)::int as verified_successful_calls,
+                COALESCE(SUM(billable_amount_inr), 0)::numeric(12, 2) as estimated_billable_inr
+         FROM public.call_records
+         WHERE organization_id = $1 AND campaign_id IS NOT NULL
+         GROUP BY campaign_id
+       ) cr_agg ON cr_agg.campaign_id = c.id
        WHERE c.organization_id = $1
-       GROUP BY c.id, a.name, a.primary_language
        ORDER BY c.created_at DESC`,
       [organizationId]
     );

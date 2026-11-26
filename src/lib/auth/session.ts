@@ -81,6 +81,25 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
   }
 }
 
+interface CachedAuthEntry {
+  auth: AuthContext;
+  expiresAt: number;
+}
+const authContextCache = new Map<string, CachedAuthEntry>();
+const AUTH_CACHE_TTL_MS = 10000; // 10 seconds ephemeral in-memory cache for burst deduplication
+
+export function invalidateAuthCache(userIdOrOrgId?: string): void {
+  if (!userIdOrOrgId) {
+    authContextCache.clear();
+    return;
+  }
+  for (const [key, entry] of authContextCache.entries()) {
+    if (entry.auth.user.id === userIdOrOrgId || entry.auth.organization.id === userIdOrOrgId) {
+      authContextCache.delete(key);
+    }
+  }
+}
+
 export type AuthLookupResult =
   | { success: true; auth: AuthContext }
   | { success: false; reason: 'NO_TOKEN' | 'INVALID_TOKEN' | 'NOT_FOUND' | 'INACTIVE' | 'DB_ERROR'; error?: string };
@@ -97,6 +116,12 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
 
   if (!token) {
     return { success: false, reason: 'NO_TOKEN' };
+  }
+
+  // Check fast in-memory cache for active valid sessions
+  const cached = authContextCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { success: true, auth: cached.auth };
   }
 
   const decoded = verifySessionToken(token);
@@ -339,43 +364,50 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
       return { success: false, reason: 'INACTIVE' };
     }
 
+    const authContext: AuthContext = {
+      user: {
+        id: row.user_id,
+        email: row.email,
+        fullName: row.full_name,
+        phone: row.phone,
+        createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
+        isActive: Boolean(row.user_active),
+        isSuperAdmin: false,
+      },
+      organization: {
+        id: row.org_id,
+        name: row.org_name,
+        legalName: row.org_legal_name || row.org_name,
+        slug: row.org_slug,
+        industry: row.org_industry,
+        displayName: row.org_display_name,
+        logoUrl: row.org_logo_url || undefined,
+        telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '5.00'),
+        balanceInr: parseFloat(row.balance_inr || '0'),
+        reservedBalanceInr: parseFloat(row.reserved_balance_inr || '0'),
+        businessProfile: row.business_profile || {},
+        createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
+        isActive: Boolean(row.org_active),
+        callingSuspended: Boolean(row.org_calling_suspended),
+        suspensionReason: row.org_suspension_reason || undefined,
+      },
+      membership: {
+        role: row.member_role as UserRole,
+        permissions: Array.isArray(row.member_permissions)
+          ? row.member_permissions
+          : [],
+        joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
+      },
+    };
+
+    if (authContextCache.size > 500) {
+      authContextCache.clear();
+    }
+    authContextCache.set(token, { auth: authContext, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+
     return {
       success: true,
-      auth: {
-        user: {
-          id: row.user_id,
-          email: row.email,
-          fullName: row.full_name,
-          phone: row.phone,
-          createdAt: row.user_created_at ? new Date(row.user_created_at).toISOString() : undefined,
-          isActive: Boolean(row.user_active),
-          isSuperAdmin: false,
-        },
-        organization: {
-          id: row.org_id,
-          name: row.org_name,
-          legalName: row.org_legal_name || row.org_name,
-          slug: row.org_slug,
-          industry: row.org_industry,
-          displayName: row.org_display_name,
-          logoUrl: row.org_logo_url || undefined,
-          telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '5.00'),
-          balanceInr: parseFloat(row.balance_inr || '0'),
-          reservedBalanceInr: parseFloat(row.reserved_balance_inr || '0'),
-          businessProfile: row.business_profile || {},
-          createdAt: row.org_created_at ? new Date(row.org_created_at).toISOString() : undefined,
-          isActive: Boolean(row.org_active),
-          callingSuspended: Boolean(row.org_calling_suspended),
-          suspensionReason: row.org_suspension_reason || undefined,
-        },
-        membership: {
-          role: row.member_role as UserRole,
-          permissions: Array.isArray(row.member_permissions)
-            ? row.member_permissions
-            : [],
-          joinedAt: row.member_joined_at ? new Date(row.member_joined_at).toISOString() : undefined,
-        },
-      },
+      auth: authContext,
     };
   } catch (dbErr: any) {
     // If the extended query failed (e.g. missing optional column on cloud PostgreSQL), attempt core guaranteed fallback

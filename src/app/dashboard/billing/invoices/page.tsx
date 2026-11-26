@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import { formatEventDate, formatInOrgTimezone } from '@/lib/utils/dateTime';
 
 interface PaymentHistoryItem {
   id: string;
@@ -278,8 +279,8 @@ export default function InvoicesPage() {
                       {inv.invoiceNumber}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-500 whitespace-nowrap">
-                      {new Date(inv.periodStart).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} –{' '}
-                      {new Date(inv.periodEnd).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                      {formatInOrgTimezone(inv.periodStart, { day: '2-digit', month: 'short' })} –{' '}
+                      {formatInOrgTimezone(inv.periodEnd, { day: '2-digit', month: 'short' })}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-700">
                       {inv.connectedCalls} calls ({inv.billableMinutes} mins)
@@ -296,7 +297,7 @@ export default function InvoicesPage() {
                       ₹{inv.outstandingBalanceInr.toFixed(2)}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-500 whitespace-nowrap">
-                      {new Date(inv.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {formatEventDate(inv.dueDate)}
                     </td>
                     <td className="py-3.5 px-4">
                       <span
@@ -379,7 +380,7 @@ export default function InvoicesPage() {
                   <div className="text-neutral-900 font-bold text-sm mt-0.5">{organization?.displayName || organization?.name || 'Client Organization'}</div>
                   <div className="text-neutral-600 text-xs">Industry: {organization?.industry || 'Enterprise'}</div>
                   <div className="text-neutral-500 text-xs mt-1">
-                    Billing Period: {new Date(selectedInvoice.periodStart).toLocaleDateString('en-IN')} – {new Date(selectedInvoice.periodEnd).toLocaleDateString('en-IN')}
+                    Billing Period: {formatEventDate(selectedInvoice.periodStart)} – {formatEventDate(selectedInvoice.periodEnd)}
                   </div>
                 </div>
               </div>
@@ -403,7 +404,7 @@ export default function InvoicesPage() {
                 <div>
                   <span className="text-neutral-500 block text-[10px] uppercase tracking-wider font-semibold">Payment Due</span>
                   <span className="font-semibold text-neutral-900 text-xs mt-0.5 block">
-                    {new Date(selectedInvoice.dueDate).toLocaleDateString('en-IN')}
+                    {formatEventDate(selectedInvoice.dueDate)}
                   </span>
                 </div>
                 <div>
@@ -530,7 +531,7 @@ export default function InvoicesPage() {
                       <tbody className="divide-y divide-[#E5E7EB]">
                         {selectedInvoice.payments.map((p) => (
                           <tr key={p.id} className="hover:bg-[#F4F5F7]/40">
-                            <td className="p-2.5 text-neutral-600">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
+                            <td className="p-2.5 text-neutral-600">{formatEventDate(p.createdAt)}</td>
                             <td className="p-2.5 font-medium text-neutral-800">{p.paymentMethod}</td>
                             <td className="p-2.5 font-mono text-neutral-600">{p.paymentReference}</td>
                             <td className="p-2.5 text-right font-bold text-emerald-700">₹{p.amountInr.toFixed(2)}</td>

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Activity, Clock } from 'lucide-react';
+import { formatEventTime } from '@/lib/utils/dateTime';
 
 interface RecentActivityProps {
   activities: {
@@ -63,8 +64,8 @@ export function RecentActivity({ activities }: RecentActivityProps) {
                 </span>
               </div>
             </div>
-            <div className="text-right text-neutral-400">
-              <span>{new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            <div className="text-right text-neutral-400 font-mono text-[11px]">
+              <span>{formatEventTime(act.created_at)}</span>
             </div>
           </div>
         ))}

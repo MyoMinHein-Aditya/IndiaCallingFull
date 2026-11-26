@@ -156,7 +156,17 @@ async function ensureSchemaOnce(): Promise<void> {
 
   globalForDb.__dbSchemaPromise = (async () => {
     try {
-      // 1. Core Guaranteed Self-Healing DDL (Always executed idempotently on startup)
+      // Fast check: If agent_versions exists, database schema is already initialized
+      const checkRes = await pool.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions' LIMIT 1;"
+      );
+
+      if (checkRes.rowCount && checkRes.rowCount > 0) {
+        globalForDb.__dbSchemaEnsured = true;
+        return;
+      }
+
+      // 1. Core Guaranteed Self-Healing DDL (Executed on first boot when tables missing)
       const coreGuaranteedDdl = [
         `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN DEFAULT FALSE;`,
         `CREATE TABLE IF NOT EXISTS public.platform_admins (
@@ -198,6 +208,8 @@ async function ensureSchemaOnce(): Promise<void> {
           UNIQUE(organization_id)
         );`,
         `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS score INT DEFAULT 0;`,
+        `ALTER TABLE public.organization_lead_scoring_configs ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS hangup_lifecycle VARCHAR(50);`,
       ];
 
       for (const stmt of coreGuaranteedDdl) {
@@ -208,15 +220,6 @@ async function ensureSchemaOnce(): Promise<void> {
         }
       }
 
-      // Fast check: If agent_versions exists, remaining extended schema is already initialized
-      const checkRes = await pool.query(
-        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions' LIMIT 1;"
-      );
-
-      if (checkRes.rowCount && checkRes.rowCount > 0) {
-        globalForDb.__dbSchemaEnsured = true;
-        return;
-      }
 
       // Run incremental schema migrations idempotently
       const incrementalMigrations = [

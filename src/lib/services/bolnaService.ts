@@ -515,10 +515,16 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     systemPrompt += `\n\n# 5. KNOWLEDGE AND INFORMATION\n${agentData.injectedKnowledge}`;
   }
 
-  // Inject Closing & Hangup Protocol if hangup message is configured
-  if (hangupMessage) {
-    systemPrompt += `\n\n# MANDATORY CLOSING & HANGUP PROTOCOL\n- Configured Spoken Closing Message: "${hangupMessage}"\n- When ending the call (e.g. conversation reached natural conclusion, customer is satisfied, customer says not interested, or user asks to hang up):\n  1. You MUST speak the configured closing message aloud clearly: "${hangupMessage}".\n  2. Speak it ONCE. Do NOT repeat or modify the closing message.\n  3. After speaking the closing message, immediately invoke the hangup_call tool.\n  4. NEVER invoke the hangup_call tool before speaking the closing message aloud.`;
-  }
+  // Inject Closing & Hangup Protocol (MANDATORY FOR AUTOMATIC TERMINATION)
+  const effectiveHangupMessage = hangupMessage || 'Aapka bahut-bahut dhanyawad, shukriya, alvida.';
+  systemPrompt += `\n\n# MANDATORY CLOSING & HANGUP PROTOCOL
+- Configured Spoken Closing Message: "${effectiveHangupMessage}"
+- When ending the call (e.g. customer has received requested info, all relevant questions answered, customer indicates not interested, asks to end the call, or conversation is genuinely complete):
+  1. Exception Check: Do NOT hang up if a live sales-team transfer is currently in progress, or if appointment booking details are being collected.
+  2. Speak the configured closing message aloud clearly: "${effectiveHangupMessage}".
+  3. Speak it ONCE. Do NOT repeat or modify the closing message.
+  4. Immediately after speaking the closing message, invoke the hangup_call tool to terminate the call.
+  5. NEVER invoke hangup_call before speaking the closing message aloud.`;
 
   // Inject Silence & Inactivity Protocol
   const rawSilenceVal = Number(
@@ -2417,6 +2423,42 @@ export class BolnaService {
       return crypto.timingSafeEqual(sigBuf, compBuf);
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Stops/terminates an in-progress call via Bolna Voice Cloud API.
+   */
+  async stopCall(executionId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const apiKey = this.apiKey;
+      if (!apiKey || !this.isLive) {
+        return { success: true, message: 'Local/dev mode: call stop simulated' };
+      }
+      const res = await fetch(`https://api.bolna.ai/call/${executionId}/stop`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!res.ok) {
+        // Fallback endpoint
+        const fallbackRes = await fetch(`https://api.bolna.ai/call/stop/${executionId}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        if (!fallbackRes.ok) {
+          const errText = await fallbackRes.text().catch(() => '');
+          return { success: false, message: `Bolna stop call failed: ${errText}` };
+        }
+      }
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, message: e.message };
     }
   }
 

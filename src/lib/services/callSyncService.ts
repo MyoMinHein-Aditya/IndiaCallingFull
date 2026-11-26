@@ -343,6 +343,29 @@ export class CallSyncService {
       }
     }
 
+    // 6c. Hangup & Call Lifecycle State Machine
+    const hasHangupToolCall = toolCallLogs.some((t: any) =>
+      t.tool_name === 'hangup_call' ||
+      t.name === 'hangup_call' ||
+      (typeof t.tool_name === 'string' && t.tool_name.startsWith('hangup_call')) ||
+      (typeof t.name === 'string' && t.name.startsWith('hangup_call'))
+    );
+
+    let hangupLifecycle = 'ACTIVE';
+    if (isTerminal) {
+      if (normalizedStatus === 'COMPLETED' || hasHangupToolCall) {
+        hangupLifecycle = 'TERMINATED';
+      } else if (normalizedStatus === 'FAILED') {
+        hangupLifecycle = 'TERMINATION_FAILED';
+      } else {
+        hangupLifecycle = 'TERMINATED';
+      }
+    } else if (hasHangupToolCall) {
+      hangupLifecycle = 'HANGUP_REQUESTED';
+    } else if (normalizedStatus === 'IN_PROGRESS' || normalizedStatus === 'CONNECTED') {
+      hangupLifecycle = 'ACTIVE';
+    }
+
     const providerMetadata = {
       telephony_data: fullExecution.telephony_data || {},
       cost_breakdown: fullExecution.cost_breakdown || {},
@@ -355,6 +378,7 @@ export class CallSyncService {
       tool_call_logs: toolCallLogs,
       transfer_status: resolvedTransferStatus,
       transfer_destination: resolvedTransferDestination,
+      hangup_lifecycle: hangupLifecycle,
     };
 
     const providerCost = parseFloat(
@@ -463,6 +487,7 @@ export class CallSyncService {
              bolna_duration_seconds = CASE WHEN $21 > 0 THEN $21 ELSE bolna_duration_seconds END,
              transfer_status = COALESCE($22, transfer_status),
              transfer_destination = COALESCE($23, transfer_destination),
+             hangup_lifecycle = COALESCE($24, hangup_lifecycle),
              updated_at = NOW()
          WHERE id = $19`,
         [
@@ -489,6 +514,7 @@ export class CallSyncService {
           durationSeconds,
           resolvedTransferStatus,
           resolvedTransferDestination,
+          hangupLifecycle,
         ]
       );
 

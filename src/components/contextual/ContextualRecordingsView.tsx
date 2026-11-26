@@ -14,6 +14,7 @@ import {
   Bot,
   ExternalLink,
 } from 'lucide-react';
+import { formatEventDateTime } from '@/lib/utils/dateTime';
 
 interface RecordingCall {
   id: string;
@@ -26,6 +27,7 @@ interface RecordingCall {
   transcript_json?: Array<{ role: string; message: string; timestamp?: string }>;
   sentiment: string | null;
   start_time: string;
+  created_at?: string;
 }
 
 interface ContextualRecordingsViewProps {
@@ -147,7 +149,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                       {selectedCall.recipient_phone}
                     </h3>
                     <p className="text-[11px] text-[#71717A]">
-                      {new Date(selectedCall.start_time).toLocaleString()} • Duration: {selectedCall.duration_seconds}s
+                      {formatEventDateTime(selectedCall.start_time || selectedCall.created_at)} • Duration: {selectedCall.duration_seconds}s
                     </p>
                   </div>
 
@@ -249,7 +251,7 @@ export function ContextualRecordingsView({ agentId, campaignId }: ContextualReco
                   <div className="space-y-0.5">
                     <div className="font-semibold text-[#121214]">{rec.recipient_phone}</div>
                     <div className="text-[10px] text-[#71717A]">
-                      {new Date(rec.start_time).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} • {rec.duration_seconds}s
+                      {formatEventDateTime(rec.start_time || rec.created_at)} • {rec.duration_seconds}s
                     </div>
                   </div>
 

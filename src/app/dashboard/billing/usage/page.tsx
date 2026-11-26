@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { TableSkeleton } from '@/components/ui/Skeleton';
+import { formatEventDateTime } from '@/lib/utils/dateTime';
 
 interface CallUsageItem {
   id: string;
@@ -153,7 +154,7 @@ export default function UsageHistoryPage() {
               {calls.map((call) => (
                 <tr key={call.id} className="hover:bg-neutral-100/30 text-neutral-700">
                   <td className="py-3 px-4 text-neutral-500 whitespace-nowrap">
-                    {call.startTime ? new Date(call.startTime).toLocaleString('en-IN') : 'Recent'}
+                    {call.startTime ? formatEventDateTime(call.startTime) : 'Recent'}
                   </td>
                   <td className="py-3 px-4 font-mono font-medium text-neutral-900 whitespace-nowrap">
                     {call.recipientPhone}

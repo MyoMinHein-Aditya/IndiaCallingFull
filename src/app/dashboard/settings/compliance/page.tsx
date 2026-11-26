@@ -23,6 +23,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { formatEventDate, formatEventDateTime } from '@/lib/utils/dateTime';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/components/auth/AuthProvider';
 
@@ -726,7 +727,7 @@ export default function ComplianceSettingsPage() {
                             </span>
                           </td>
                           <td className="p-3.5 text-neutral-600">{item.source}</td>
-                          <td className="p-3.5 text-neutral-500">{new Date(item.created_at).toLocaleDateString()}</td>
+                          <td className="p-3.5 text-neutral-500">{formatEventDate(item.created_at)}</td>
                           <td className="p-3.5 text-right">
                             <button
                               onClick={() => handleRemoveSuppression(item.phone)}
@@ -796,7 +797,7 @@ export default function ComplianceSettingsPage() {
                           <td className="p-3.5 text-neutral-700">{c.consent_source}</td>
                           <td className="p-3.5 text-neutral-600">{c.consent_scope}</td>
                           <td className="p-3.5 text-neutral-500 font-mono text-[10px]">{c.proof_reference || 'DIRECT_CONFIRMATION'}</td>
-                          <td className="p-3.5 text-neutral-500">{new Date(c.recorded_at).toLocaleString()}</td>
+                          <td className="p-3.5 text-neutral-500">{formatEventDateTime(c.recorded_at)}</td>
                         </tr>
                       ))
                     )}

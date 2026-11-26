@@ -506,17 +506,36 @@ export class LeadService {
 
     const lead = leadRes.rows[0];
 
-    // Fetch linked call records
+    // Fetch linked call records (Deduplicated by execution / id to prevent duplicate transcripts)
     const callsRes = await db.query(
-      `SELECT cr.id, cr.agent_id, cr.direction, cr.call_type, cr.status,
-              cr.duration_seconds, cr.billable_amount_inr, cr.recording_url,
-              cr.transcript_text as transcript, cr.summary, cr.qualification_status, cr.sentiment, cr.created_at,
-              a.name as agent_name
-       FROM public.call_records cr
-       LEFT JOIN public.agents a ON cr.agent_id = a.id
-       WHERE cr.lead_id = $1 AND cr.organization_id = $2
-       ORDER BY cr.created_at DESC
+      `SELECT * FROM (
+         SELECT DISTINCT ON (COALESCE(cr.bolna_execution_id, cr.id))
+                cr.id, cr.agent_id, cr.direction, cr.call_type, cr.status,
+                cr.duration_seconds, cr.billable_amount_inr, cr.recording_url,
+                cr.transcript_text as transcript, cr.transcript_json, cr.summary, cr.qualification_status, cr.sentiment,
+                cr.start_time, cr.end_time, cr.call_started_at, cr.call_ended_at, cr.created_at,
+                a.name as agent_name
+         FROM public.call_records cr
+         LEFT JOIN public.agents a ON cr.agent_id = a.id
+         WHERE cr.lead_id = $1 AND cr.organization_id = $2
+         ORDER BY COALESCE(cr.bolna_execution_id, cr.id), cr.created_at DESC
+       ) sub
+       ORDER BY sub.created_at DESC
        LIMIT 20`,
+      [leadId, organizationId]
+    );
+
+    // Fetch linked Call Intelligence (transcript_lead_analyses)
+    const analysesRes = await db.query(
+      `SELECT tla.id, tla.call_id, tla.lead_qualified, tla.lead_temperature, tla.confidence,
+              tla.customer, tla.interest, tla.conversation_analysis, tla.sales, tla.structured_output,
+              tla.analyzed_at, tla.created_at,
+              cr.duration_seconds, cr.sentiment, cr.summary as call_summary, cr.created_at as call_created_at
+       FROM public.transcript_lead_analyses tla
+       LEFT JOIN public.call_records cr ON tla.call_id = cr.id
+       WHERE tla.lead_id = $1 AND tla.organization_id = $2
+       ORDER BY tla.created_at DESC
+       LIMIT 10`,
       [leadId, organizationId]
     );
 
@@ -571,6 +590,7 @@ export class LeadService {
         billableAmountInr: parseFloat(c.billable_amount_inr || '0'),
       })),
       appointments: appointmentsRes.rows,
+      callIntelligence: analysesRes.rows,
       assignments: assignmentsRes.rows,
       notesList: notesRes.rows,
       activities: activitiesRes.rows,
@@ -637,8 +657,6 @@ export class LeadService {
     }
 
     const countQuery = `SELECT COUNT(*)::int as total ` + baseQuery;
-    const countRes = await db.query(countQuery, params);
-    const total = countRes.rows[0]?.total || 0;
 
     const selectQuery =
       `SELECT l.id, l.organization_id, l.campaign_id, l.full_name, l.phone_e164,
@@ -652,20 +670,23 @@ export class LeadService {
       baseQuery +
       ` ORDER BY l.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
 
-    const listRes = await db.query(selectQuery, [...params, limit, offset]);
-
-    // Compute qualification bucket counts for the organization
-    const countsRes = await db.query(
-      `SELECT 
+    const countsQuery = `SELECT 
         COUNT(*)::int as all_count,
         COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'HOT' OR UPPER(qualification_status) = 'HOT')::int as hot_count,
         COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'WARM' OR UPPER(qualification_status) = 'WARM')::int as warm_count,
         COUNT(*) FILTER (WHERE UPPER(lead_temperature) = 'COLD' OR UPPER(qualification_status) = 'COLD')::int as cold_count,
         COUNT(*) FILTER (WHERE UPPER(qualification_status) = 'UNQUALIFIED' OR (lead_temperature IS NULL AND qualification_status IS NULL))::int as unqualified_count
        FROM public.leads
-       WHERE organization_id = $1`,
-      [organizationId]
-    );
+       WHERE organization_id = $1`;
+
+    // Execute count, paginated rows, and qualification aggregates in parallel
+    const [countRes, listRes, countsRes] = await Promise.all([
+      db.query(countQuery, params),
+      db.query(selectQuery, [...params, limit, offset]),
+      db.query(countsQuery, [organizationId]),
+    ]);
+
+    const total = countRes.rows[0]?.total || 0;
 
     return {
       total,
