@@ -2,8 +2,11 @@
 -- INDIA CALLING V2 — PRODUCTION POSTGRESQL MULTI-TENANT SCHEMA
 -- =============================================================================
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+DO $$ BEGIN
+  CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+  CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 -- 1. USERS TABLE
 CREATE TABLE IF NOT EXISTS public.users (
@@ -13,29 +16,7 @@ CREATE TABLE IF NOT EXISTS public.users (
     full_name VARCHAR(255) NOT NULL,
     phone VARCHAR(50),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-);
-
--- 8a. LEAD ACTIVITIES TABLE
-CREATE TABLE IF NOT EXISTS public.lead_activities (
-    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
-    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-    activity_type VARCHAR(50) NOT NULL,
-    description TEXT NOT NULL,
-    performed_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
-    metadata JSONB DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-);
-
--- 8b. LEAD NOTES TABLE
-CREATE TABLE IF NOT EXISTS public.lead_notes (
-    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
-    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-    content TEXT NOT NULL,
-    created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
@@ -58,6 +39,14 @@ CREATE TABLE IF NOT EXISTS public.organizations (
     telephony_rate_per_min NUMERIC(10, 2) NOT NULL DEFAULT 3.50,
     balance_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
     reserved_balance_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+    billing_mode VARCHAR(30) DEFAULT 'POSTPAID',
+    billing_cycle VARCHAR(20) DEFAULT 'MONTHLY',
+    credit_limit_inr NUMERIC(12, 4) DEFAULT 25000.0000,
+    unbilled_usage_inr NUMERIC(12, 4) DEFAULT 0.0000,
+    calling_suspended BOOLEAN DEFAULT FALSE,
+    suspension_reason TEXT,
+    support_category VARCHAR(50),
+    support_charge_inr NUMERIC(10, 2) DEFAULT 0.00,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     business_profile JSONB DEFAULT '{}'::jsonb,
     phone_config JSONB DEFAULT '{}'::jsonb,
@@ -182,6 +171,7 @@ CREATE TABLE IF NOT EXISTS public.leads (
     id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
     organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
     campaign_id VARCHAR(100) REFERENCES public.campaigns(id) ON DELETE SET NULL,
+    project_id VARCHAR(100),
     full_name VARCHAR(255) NOT NULL,
     phone_e164 VARCHAR(50) NOT NULL,
     email VARCHAR(255),
@@ -201,11 +191,35 @@ CREATE TABLE IF NOT EXISTS public.leads (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
+-- 8a. LEAD ACTIVITIES TABLE
+CREATE TABLE IF NOT EXISTS public.lead_activities (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    activity_type VARCHAR(50) NOT NULL,
+    description TEXT NOT NULL,
+    performed_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
+-- 8b. LEAD NOTES TABLE
+CREATE TABLE IF NOT EXISTS public.lead_notes (
+    id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+    organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+);
+
 -- 9. CALL RECORDS TABLE
 CREATE TABLE IF NOT EXISTS public.call_records (
     id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
     organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
     campaign_id VARCHAR(100) REFERENCES public.campaigns(id) ON DELETE SET NULL,
+    project_id VARCHAR(100),
     agent_id VARCHAR(100) REFERENCES public.agents(id) ON DELETE SET NULL,
     lead_id VARCHAR(100) REFERENCES public.leads(id) ON DELETE SET NULL,
     bolna_execution_id VARCHAR(100) UNIQUE,
@@ -639,6 +653,11 @@ CREATE TABLE IF NOT EXISTS public.billing_ledger (
     provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
     currency VARCHAR(10) NOT NULL DEFAULT 'INR',
     idempotency_key VARCHAR(100) UNIQUE,
+    reversal_reference_id VARCHAR(100),
+    invoice_id VARCHAR(100),
+    billing_status VARCHAR(30) DEFAULT 'UNBILLED',
+    call_charge_paise INT NOT NULL DEFAULT 0,
+    billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now()),
     description TEXT,
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
@@ -672,3 +691,21 @@ CREATE INDEX IF NOT EXISTS idx_ai_messages_conv ON public.ai_messages(conversati
 CREATE INDEX IF NOT EXISTS idx_ai_messages_org ON public.ai_messages(organization_id);
 CREATE INDEX IF NOT EXISTS idx_ai_pending_actions_org ON public.ai_pending_actions(organization_id, status);
 CREATE INDEX IF NOT EXISTS idx_ai_pending_actions_conv ON public.ai_pending_actions(conversation_id);
+
+-- 27. PLATFORM SETTINGS
+CREATE TABLE IF NOT EXISTS public.platform_settings (
+    key VARCHAR(100) PRIMARY KEY,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+    updated_by VARCHAR(100)
+);
+
+INSERT INTO public.platform_settings (key, value) VALUES
+    ('max_organizations_capacity', '100'::jsonb),
+    ('default_telephony_rate_per_min', '3.50'::jsonb),
+    ('calling_window', '{"start": "09:00", "end": "21:00", "timezone": "Asia/Kolkata"}'::jsonb),
+    ('auto_suspension_overdue_days', '7'::jsonb),
+    ('platform_mode', '"PRODUCTION"'::jsonb),
+    ('maintenance_mode', 'false'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+

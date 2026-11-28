@@ -136,12 +136,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <p className="text-xs text-slate-500 mt-1 mb-4">
             Please log in to your India Calling workspace to continue.
           </p>
-          <a
-            href="/login"
-            className="inline-block px-4 py-2 text-xs font-semibold rounded-full bg-[#FF6A00] hover:bg-[#E85D00] text-white transition-colors shadow-sm"
+          <button
+            onClick={async () => {
+              try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+              } catch {
+                // ignore
+              }
+              document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+              window.location.href = '/login?logout=1';
+            }}
+            className="inline-block px-5 py-2.5 text-xs font-bold rounded-full bg-[#FF6A00] hover:bg-[#E85D00] text-white transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             Go to Login
-          </a>
+          </button>
         </div>
       </div>
     );

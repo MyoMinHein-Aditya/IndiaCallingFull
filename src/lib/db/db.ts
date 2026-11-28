@@ -1,4 +1,8 @@
-import { Pool, QueryResult, QueryResultRow } from 'pg';
+import { Pool, type QueryResult, type QueryResultRow } from 'pg';
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+import path from 'path';
+import net from 'net';
 
 const rawConnectionString =
   process.env.DATABASE_URL ||
@@ -9,49 +13,117 @@ const rawConnectionString =
 
 const connectionString = rawConnectionString.trim().replace(/^["']|["']$/g, '');
 
-const isLocal =
+const isLocalhost =
   connectionString.includes('localhost') ||
-  connectionString.includes('127.0.0.1') ||
-  connectionString.includes('sslmode=disable');
+  connectionString.includes('127.0.0.1');
 
-// Singleton pool pattern for Next.js hot reload, multi-route imports, and serverless container reuse
+// Singleton pattern for Next.js hot reload, multi-route imports, and serverless container reuse
 const globalForDb = globalThis as unknown as {
-  __dbPool?: Pool;
+  __dbRealPool?: Pool;
+  __dbPglite?: PGlite;
+  __dbDriver?: 'pg' | 'pglite';
   __dbSchemaEnsured?: boolean;
   __dbSchemaPromise?: Promise<void>;
 };
 
+/**
+ * Check synchronously / quickly if a host and port is open.
+ */
+function isPortReachable(port: number, host: string, timeoutMs = 400): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let isConnected = false;
+
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => {
+      isConnected = true;
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.connect(port, host);
+  });
+}
+
+function getPgliteInstance(): PGlite {
+  if (globalForDb.__dbPglite) {
+    return globalForDb.__dbPglite;
+  }
+  const dbDir = path.join(process.cwd(), 'data', 'db');
+  fs.mkdirSync(dbDir, { recursive: true });
+  const pglite = new PGlite(dbDir);
+  globalForDb.__dbPglite = pglite;
+  return pglite;
+}
+
 function createDatabasePool(): Pool {
-  // Pool max configuration: Default 20 for development & production to support concurrent dashboard analytics
-  const poolMax = process.env.DB_POOL_MAX
-    ? parseInt(process.env.DB_POOL_MAX, 10)
-    : 20;
+  const poolMax = process.env.DB_POOL_MAX ? parseInt(process.env.DB_POOL_MAX, 10) : 20;
 
   const p = new Pool({
     connectionString,
     max: poolMax,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
-    // Enable TCP keep-alive to drop stale connections cleanly
+    connectionTimeoutMillis: 5000,
+    ssl: isLocalhost ? false : { rejectUnauthorized: false },
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
   });
 
-  // Attach error listener exactly once per pool instance to prevent unhandled background errors
   p.on('error', (err) => {
-    console.error('[pg-pool] Unexpected background client error:', err.message);
+    console.error('[pg-pool] Background client error:', err.message);
   });
 
   return p;
 }
 
-export const pool: Pool = globalForDb.__dbPool || createDatabasePool();
-globalForDb.__dbPool = pool;
+function getRealPgPool(): Pool {
+  if (globalForDb.__dbRealPool) {
+    return globalForDb.__dbRealPool;
+  }
+  const p = createDatabasePool();
+  globalForDb.__dbRealPool = p;
+  return p;
+}
 
-/**
- * Returns connection parameters safely without leaking sensitive passwords or tokens.
- */
+async function resolveDriver(): Promise<'pg' | 'pglite'> {
+  if (globalForDb.__dbDriver) {
+    return globalForDb.__dbDriver;
+  }
+
+  if (process.env.USE_PGLITE === 'true') {
+    globalForDb.__dbDriver = 'pglite';
+    return 'pglite';
+  }
+
+  // If pointing to external remote PostgreSQL, prefer pg
+  if (!isLocalhost && (process.env.DATABASE_URL || process.env.SUPABASE_DB_URL)) {
+    globalForDb.__dbDriver = 'pg';
+    return 'pg';
+  }
+
+  // For localhost, check if port 5432 is actually listening
+  try {
+    const portOpen = await isPortReachable(5432, '127.0.0.1', 300);
+    if (portOpen) {
+      globalForDb.__dbDriver = 'pg';
+      return 'pg';
+    }
+  } catch {
+    // ignore
+  }
+
+  // Otherwise fall back to embedded PGlite for seamless zero-config local run
+  globalForDb.__dbDriver = 'pglite';
+  return 'pglite';
+}
+
 export function getSafeConnectionInfo(): {
   host: string;
   port: string;
@@ -59,10 +131,20 @@ export function getSafeConnectionInfo(): {
   user: string;
   ssl: boolean;
   poolMax: number;
+  driver?: string;
 } {
-  const poolMax = process.env.DB_POOL_MAX
-    ? parseInt(process.env.DB_POOL_MAX, 10)
-    : 20;
+  const driver = globalForDb.__dbDriver || 'auto';
+  if (driver === 'pglite') {
+    return {
+      host: 'embedded (PGlite)',
+      port: '0',
+      database: 'data/db',
+      user: 'local',
+      ssl: false,
+      poolMax: 1,
+      driver: 'pglite',
+    };
+  }
 
   try {
     const u = new URL(connectionString);
@@ -71,8 +153,9 @@ export function getSafeConnectionInfo(): {
       port: u.port || '5432',
       database: u.pathname.replace(/^\//, '') || 'indiacalling_v2',
       user: u.username ? '***' : '',
-      ssl: !isLocal,
-      poolMax,
+      ssl: !isLocalhost,
+      poolMax: 20,
+      driver: 'pg',
     };
   } catch {
     return {
@@ -81,14 +164,12 @@ export function getSafeConnectionInfo(): {
       database: 'indiacalling_v2',
       user: '***',
       ssl: false,
-      poolMax,
+      poolMax: 20,
+      driver: 'pg',
     };
   }
 }
 
-/**
- * Checks PostgreSQL health independently of Redis or external services.
- */
 export async function checkDatabaseHealth(): Promise<{
   status: 'healthy' | 'degraded' | 'offline';
   latencyMs: number;
@@ -104,17 +185,17 @@ export async function checkDatabaseHealth(): Promise<{
   const connInfo = getSafeConnectionInfo();
 
   try {
-    const res = await pool.query('SELECT 1 AS healthy;');
+    const res = await query('SELECT 1 AS healthy;');
     const latencyMs = Date.now() - start;
 
-    if (res.rows?.[0]?.healthy === 1) {
+    if (res.rows?.[0]?.healthy === 1 || res.rows?.[0]?.healthy === '1') {
       return {
         status: latencyMs > 2000 ? 'degraded' : 'healthy',
         latencyMs,
         pool: {
-          total: pool.totalCount,
-          idle: pool.idleCount,
-          waiting: pool.waitingCount,
+          total: 1,
+          idle: 1,
+          waiting: 0,
         },
         connection: connInfo,
       };
@@ -123,11 +204,7 @@ export async function checkDatabaseHealth(): Promise<{
     return {
       status: 'degraded',
       latencyMs,
-      pool: {
-        total: pool.totalCount,
-        idle: pool.idleCount,
-        waiting: pool.waitingCount,
-      },
+      pool: { total: 1, idle: 1, waiting: 0 },
       connection: connInfo,
       error: 'Unexpected query response from database',
     };
@@ -135,15 +212,60 @@ export async function checkDatabaseHealth(): Promise<{
     return {
       status: 'offline',
       latencyMs: Date.now() - start,
-      pool: {
-        total: pool.totalCount,
-        idle: pool.idleCount,
-        waiting: pool.waitingCount,
-      },
+      pool: { total: 0, idle: 0, waiting: 0 },
       connection: connInfo,
       error: err.message || 'Database connection error',
     };
   }
+}
+
+async function executeRawQuery<T extends QueryResultRow = any>(
+  driver: 'pg' | 'pglite',
+  text: string,
+  params?: any[]
+): Promise<QueryResult<T>> {
+  if (driver === 'pglite') {
+    const pglite = getPgliteInstance();
+    if (!params || params.length === 0) {
+      // pglite.exec supports multi-command scripts (like DDL, migrations and multi-statement queries)
+      const results = await pglite.exec(text);
+      const lastRes = results[results.length - 1] || { rows: [], fields: [], affectedRows: 0 };
+      return {
+        rows: (lastRes.rows || []) as T[],
+        rowCount: lastRes.rowCount ?? (lastRes as any).affectedRows ?? (lastRes.rows ? lastRes.rows.length : 0),
+        command: (lastRes as any).command || 'EXEC',
+        fields: (lastRes.fields || []).map((f: any) => ({
+          name: f.name,
+          tableID: 0,
+          columnID: 0,
+          dataTypeID: f.dataTypeID || 0,
+          dataTypeSize: 0,
+          dataTypeModifier: 0,
+          format: 'text',
+        })),
+        oid: 0,
+      } as unknown as QueryResult<T>;
+    }
+    const res = await pglite.query(text, params);
+    return {
+      rows: res.rows as T[],
+      rowCount: res.rowCount ?? (res as any).affectedRows ?? res.rows.length,
+      command: (res as any).command || 'SELECT',
+      fields: (res.fields || []).map((f) => ({
+        name: f.name,
+        tableID: 0,
+        columnID: 0,
+        dataTypeID: (f as any).dataTypeID || 0,
+        dataTypeSize: 0,
+        dataTypeModifier: 0,
+        format: 'text',
+      })),
+      oid: 0,
+    } as unknown as QueryResult<T>;
+  }
+
+  const p = getRealPgPool();
+  return p.query<T>(text, params);
 }
 
 // Self-healing schema validation with concurrent deduplication and fast check
@@ -156,29 +278,54 @@ async function ensureSchemaOnce(): Promise<void> {
 
   globalForDb.__dbSchemaPromise = (async () => {
     try {
-      // Fast check: Verify core schema AND latest incremental columns (hangup_lifecycle, scoring config version) exist
-      const checkRes = await pool.query(`
+      const driver = await resolveDriver();
+
+      // Load schema.sql first if users table does not exist yet
+      const checkUsers = await executeRawQuery(
+        driver,
+        `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users') as has_users;`
+      );
+      if (!((checkUsers.rows[0] as any)?.has_users)) {
+        const schemaPath = path.join(process.cwd(), 'src', 'lib', 'db', 'schema.sql');
+        if (fs.existsSync(schemaPath)) {
+          const sql = fs.readFileSync(schemaPath, 'utf8');
+          if (driver === 'pglite') {
+            const pglite = getPgliteInstance();
+            await pglite.exec(sql);
+          } else {
+            const p = getRealPgPool();
+            await p.query(sql);
+          }
+        }
+      }
+
+      // Fast check: Verify core schema AND latest incremental tables/columns exist
+      const checkRes = await executeRawQuery(driver, `
         SELECT 
-          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'agent_versions') AS has_av,
-          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'call_records' AND column_name = 'hangup_lifecycle') AS has_hl,
-          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'organization_lead_scoring_configs' AND column_name = 'version') AS has_lsc,
-          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'leads' AND column_name = 'score') AS has_lead_score;
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'platform_admins') AS has_pa,
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'projects') AS has_projects,
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'demo_invoices') AS has_invoices,
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'transcript_lead_analyses') AS has_tla,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_super_admin') AS has_isa;
       `);
 
-      const row = checkRes.rows[0];
-      if (row?.has_av && row?.has_hl && row?.has_lsc && row?.has_lead_score) {
+      const row = checkRes.rows[0] as any;
+      if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_isa) {
+        // Ensure default seed users exist
+        await ensureSeedUsers(driver);
         globalForDb.__dbSchemaEnsured = true;
         return;
       }
 
-      // 1. Core Guaranteed Self-Healing DDL (Executed on first boot when tables missing)
+      // 1. Core Guaranteed Self-Healing DDL
       const coreGuaranteedDdl = [
         `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN DEFAULT FALSE;`,
         `CREATE TABLE IF NOT EXISTS public.platform_admins (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
           role VARCHAR(50) DEFAULT 'SUPER_ADMIN',
-          created_at TIMESTAMPTZ DEFAULT NOW()
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          CONSTRAINT uq_platform_admins_user UNIQUE (user_id)
         );`,
         `CREATE TABLE IF NOT EXISTS public.super_admin_audit_logs (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -215,19 +362,55 @@ async function ensureSchemaOnce(): Promise<void> {
         `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS score INT DEFAULT 0;`,
         `ALTER TABLE public.organization_lead_scoring_configs ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;`,
         `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS hangup_lifecycle VARCHAR(50);`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
+        `CREATE TABLE IF NOT EXISTS public.platform_settings (
+          key VARCHAR(100) PRIMARY KEY,
+          value JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_by VARCHAR(100)
+        );`,
+        `INSERT INTO public.platform_settings (key, value) VALUES
+          ('max_organizations_capacity', '100'::jsonb),
+          ('default_telephony_rate_per_min', '3.50'::jsonb),
+          ('calling_window', '{"start": "09:00", "end": "21:00", "timezone": "Asia/Kolkata"}'::jsonb),
+          ('auto_suspension_overdue_days', '7'::jsonb),
+          ('platform_mode', '"PRODUCTION"'::jsonb),
+          ('maintenance_mode', 'false'::jsonb)
+        ON CONFLICT (key) DO NOTHING;`,
       ];
 
       for (const stmt of coreGuaranteedDdl) {
         try {
-          await pool.query(stmt);
+          await executeRawQuery(driver, stmt);
         } catch {
           // safe skip
         }
       }
 
-
       // Run incremental schema migrations idempotently
       const incrementalMigrations = [
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_mode VARCHAR(30) DEFAULT 'POSTPAID';`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS billing_cycle VARCHAR(20) DEFAULT 'MONTHLY';`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS credit_limit_inr NUMERIC(12, 4) DEFAULT 25000.0000;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS unbilled_usage_inr NUMERIC(12, 4) DEFAULT 0.0000;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS calling_suspended BOOLEAN DEFAULT FALSE;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS suspension_reason TEXT;`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS support_category VARCHAR(50);`,
+        `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS support_charge_inr NUMERIC(10, 2) DEFAULT 0.00;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED';`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS billable_amount_inr NUMERIC(10, 4) DEFAULT 0.0000;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS call_usage_fee_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS processing_fee_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS tax_amount_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS gross_margin_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS invoice_id VARCHAR(100);`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED';`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS reversal_reference_id VARCHAR(100);`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000;`,
+        `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now());`,
         `CREATE TABLE IF NOT EXISTS public.projects (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
@@ -252,16 +435,6 @@ async function ensureSchemaOnce(): Promise<void> {
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS dispatch_accepted_at TIMESTAMPTZ;`,
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_received_at TIMESTAMPTZ;`,
         `ALTER TABLE public.billing_ledger ADD COLUMN IF NOT EXISTS transcript_status VARCHAR(50);`,
-        `DO $$ BEGIN
-          ALTER TABLE public.call_records DROP CONSTRAINT IF EXISTS call_records_sync_status_check;
-          ALTER TABLE public.call_records ADD CONSTRAINT call_records_sync_status_check CHECK (sync_status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'SYNCED'));
-        EXCEPTION WHEN OTHERS THEN NULL;
-        END $$;`,
-        `DO $$ BEGIN
-          ALTER TABLE public.leads DROP CONSTRAINT IF EXISTS leads_status_check;
-          ALTER TABLE public.leads ADD CONSTRAINT leads_status_check CHECK (status IN ('NEW', 'QUEUED', 'CONTACTED', 'INTERESTED', 'QUALIFIED', 'HANDOFF', 'WON', 'LOST', 'NOT_INTERESTED', 'NEEDS_REVIEW', 'DNC'));
-        EXCEPTION WHEN OTHERS THEN NULL;
-        END $$;`,
         `CREATE TABLE IF NOT EXISTS public.demo_invoices (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           invoice_number VARCHAR(100) NOT NULL UNIQUE,
@@ -310,7 +483,6 @@ async function ensureSchemaOnce(): Promise<void> {
         `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS amount_paid_inr NUMERIC(12, 2) DEFAULT 0.00;`,
         `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS itemized_charges JSONB DEFAULT '[]'::jsonb;`,
         `ALTER TABLE public.demo_invoices ADD COLUMN IF NOT EXISTS itemized_breakdown JSONB DEFAULT '[]'::jsonb;`,
-
         `CREATE TABLE IF NOT EXISTS public.demo_payments (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           demo_invoice_id VARCHAR(100) REFERENCES public.demo_invoices(id) ON DELETE CASCADE,
@@ -322,7 +494,6 @@ async function ensureSchemaOnce(): Promise<void> {
           simulated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           notes TEXT
         );`,
-        // AI Lead Generation & Campaign Enrichment extensions
         `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS company VARCHAR(255);`,
         `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS location VARCHAR(255);`,
         `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS assigned_sales_rep VARCHAR(255);`,
@@ -357,9 +528,6 @@ async function ensureSchemaOnce(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           CONSTRAINT uq_call_analysis_version UNIQUE (call_id, analysis_version)
         );`,
-        `CREATE INDEX IF NOT EXISTS idx_transcript_analyses_org ON public.transcript_lead_analyses(organization_id);`,
-        `CREATE INDEX IF NOT EXISTS idx_transcript_analyses_camp ON public.transcript_lead_analyses(campaign_id);`,
-        `CREATE INDEX IF NOT EXISTS idx_transcript_analyses_temp ON public.transcript_lead_analyses(lead_temperature);`,
         `CREATE TABLE IF NOT EXISTS public.lead_temperature_audits (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
           lead_id VARCHAR(100) NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
@@ -369,129 +537,30 @@ async function ensureSchemaOnce(): Promise<void> {
           reason TEXT,
           actor_user_id VARCHAR(100),
           created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.organization_invitations (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          email VARCHAR(255) NOT NULL,
+          full_name VARCHAR(255),
+          role VARCHAR(50) NOT NULL DEFAULT 'MEMBER',
+          token VARCHAR(100) NOT NULL UNIQUE,
+          created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          expires_at TIMESTAMPTZ NOT NULL,
+          accepted_at TIMESTAMPTZ
         );`
       ];
 
       for (const mStmt of incrementalMigrations) {
         try {
-          await pool.query(mStmt);
+          await executeRawQuery(driver, mStmt);
         } catch {
           // safe skip
         }
       }
 
-      // 2. Otherwise run creation statements once
-      const tableCreationStatements = [
-        `CREATE TABLE IF NOT EXISTS public.agent_versions (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          agent_id VARCHAR(100) NOT NULL REFERENCES public.agents(id) ON DELETE CASCADE,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          version_number INT NOT NULL,
-          bolna_version_id VARCHAR(100),
-          config_snapshot JSONB NOT NULL,
-          changelog TEXT,
-          is_published BOOLEAN NOT NULL DEFAULT FALSE,
-          created_by UUID,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-          CONSTRAINT uq_agent_version UNIQUE (agent_id, version_number)
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.lead_activities (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          lead_id VARCHAR(100) NOT NULL,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          activity_type VARCHAR(50) NOT NULL,
-          description TEXT NOT NULL,
-          performed_by UUID,
-          metadata JSONB DEFAULT '{}'::jsonb,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.lead_notes (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          lead_id VARCHAR(100) NOT NULL,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          content TEXT NOT NULL,
-          created_by UUID,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.appointments (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          lead_id VARCHAR(100),
-          call_record_id VARCHAR(100),
-          agent_id VARCHAR(100),
-          title VARCHAR(255) NOT NULL,
-          description TEXT,
-          start_time TIMESTAMPTZ NOT NULL,
-          end_time TIMESTAMPTZ NOT NULL,
-          timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
-          duration_minutes INT DEFAULT 30,
-          status VARCHAR(50) NOT NULL DEFAULT 'CONFIRMED',
-          attendee_name VARCHAR(255) NOT NULL,
-          attendee_email VARCHAR(255),
-          attendee_phone VARCHAR(50),
-          meeting_link TEXT,
-          cancellation_reason TEXT,
-          calendar_sync_status VARCHAR(50) DEFAULT 'NOT_CONFIGURED',
-          calendar_synced_at TIMESTAMPTZ,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.calendar_settings (
-          organization_id VARCHAR(100) PRIMARY KEY REFERENCES public.organizations(id) ON DELETE CASCADE,
-          provider VARCHAR(50) NOT NULL DEFAULT 'LOCAL',
-          google_access_token TEXT,
-          google_refresh_token TEXT,
-          google_token_expiry TIMESTAMPTZ,
-          selected_calendar_id VARCHAR(255) DEFAULT 'primary',
-          slot_duration_minutes INT DEFAULT 30,
-          buffer_minutes INT DEFAULT 15,
-          daily_start_time VARCHAR(10) DEFAULT '09:00',
-          daily_end_time VARCHAR(10) DEFAULT '18:00',
-          business_days JSONB DEFAULT '["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY"]'::jsonb,
-          timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
-          is_active BOOLEAN DEFAULT TRUE,
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.credit_transactions (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          amount_inr NUMERIC(12, 4) NOT NULL,
-          transaction_type VARCHAR(50) NOT NULL,
-          description TEXT NOT NULL,
-          reference_id VARCHAR(100),
-          balance_after_inr NUMERIC(12, 4) NOT NULL,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.billing_pricing_configs (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          organization_id VARCHAR(100) REFERENCES public.organizations(id) ON DELETE CASCADE,
-          telephony_cost_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 1.8000,
-          markup_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 3.2000,
-          effective_rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-        `CREATE TABLE IF NOT EXISTS public.invoice_payments (
-          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          invoice_id VARCHAR(100) NOT NULL,
-          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-          amount_inr NUMERIC(12, 4) NOT NULL,
-          payment_method VARCHAR(50) NOT NULL,
-          payment_reference VARCHAR(255),
-          notes TEXT,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
-        );`,
-      ];
-
-      for (const stmt of tableCreationStatements) {
-        try {
-          await pool.query(stmt);
-        } catch {
-          // Safe skip if exists
-        }
-      }
-
+      await ensureSeedUsers(driver);
       globalForDb.__dbSchemaEnsured = true;
     } catch (err) {
       console.warn('[db] Self-healing schema validation skipped:', err instanceof Error ? err.message : err);
@@ -504,6 +573,58 @@ async function ensureSchemaOnce(): Promise<void> {
   return globalForDb.__dbSchemaPromise;
 }
 
+/**
+ * Ensure default users and organizations exist for smooth local development.
+ */
+async function ensureSeedUsers(driver: 'pg' | 'pglite') {
+  try {
+    const userCountRes = await executeRawQuery(driver, 'SELECT count(*) as count FROM public.users;');
+    const count = parseInt((userCountRes.rows[0] as any)?.count || '0', 10);
+    if (count > 0) return;
+
+    // Seed default Super Admin (Password: Admin@123)
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
+       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'superadmin@indiacalling.ai', '$2b$10$4GGXtlhbFAQj4mTCLeo37u3vVMJD2AqZM09X8k1x5i8R0Avuey0Ry', 'India Calling Super Admin', TRUE, TRUE)
+       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_super_admin = TRUE;`
+    );
+
+    // Seed platform admin entry
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.platform_admins (user_id, role)
+       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'SUPER_ADMIN')
+       ON CONFLICT DO NOTHING;`
+    );
+
+    // Seed default Demo Organization
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.organizations (id, name, slug, industry, telephony_rate_per_min, balance_inr, is_active)
+       VALUES ('org_edutech_mwnim9e6', 'EduTech Global', 'edutech-global', 'Education and EdTech', 3.50, 5000.0000, TRUE)
+       ON CONFLICT DO NOTHING;`
+    );
+
+    // Seed default Org Owner (Password: Demo@123)
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
+       VALUES ('ddf5c356-146b-4f55-9e5a-c1a23a6ee9f6', 'admin@edutech.io', '$2b$10$DWPJB2//lb6ylum35P1TDOUB2UVH1AAYa43ABbZyQdaSE8uX8xTNe', 'EduTech Administrator', TRUE, FALSE)
+       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash;`
+    );
+
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.organization_members (organization_id, user_id, role, is_active)
+       VALUES ('org_edutech_mwnim9e6', 'ddf5c356-146b-4f55-9e5a-c1a23a6ee9f6', 'ORGANIZATION_OWNER', TRUE)
+       ON CONFLICT DO NOTHING;`
+    );
+  } catch (err) {
+    console.warn('[db] Seed users initialization notice:', err instanceof Error ? err.message : err);
+  }
+}
+
 export async function query<T extends QueryResultRow = any>(
   text: string,
   params?: any[]
@@ -512,14 +633,15 @@ export async function query<T extends QueryResultRow = any>(
     await ensureSchemaOnce();
   }
 
+  const driver = await resolveDriver();
   const start = Date.now();
   let attempts = 0;
-  const maxAttempts = 2; // Bounded retry: exactly 1 retry for transient dropped connections
+  const maxAttempts = 2;
 
   while (attempts < maxAttempts) {
     attempts++;
     try {
-      const res = await pool.query<T>(text, params);
+      const res = await executeRawQuery<T>(driver, text, params);
       const duration = Date.now() - start;
       if (process.env.DEBUG_SQL === 'true') {
         console.log('Executed query', { text: text.slice(0, 100), duration, rows: res.rowCount });
@@ -536,7 +658,7 @@ export async function query<T extends QueryResultRow = any>(
         error.message?.includes('connection timeout') ||
         error.message?.includes('timeout expired');
 
-      if (isTransientConnError && attempts < maxAttempts) {
+      if (isTransientConnError && attempts < maxAttempts && driver === 'pg') {
         console.warn(`[db] Transient connection failure on attempt ${attempts}, retrying in 100ms:`, error.message);
         await new Promise((resolve) => setTimeout(resolve, 100));
         continue;
@@ -555,9 +677,35 @@ export async function query<T extends QueryResultRow = any>(
 }
 
 export async function withTransaction<T>(
-  callback: (client: import('pg').PoolClient) => Promise<T>
+  callback: (client: any) => Promise<T>
 ): Promise<T> {
-  const client = await pool.connect();
+  if (!globalForDb.__dbSchemaEnsured) {
+    await ensureSchemaOnce();
+  }
+
+  const driver = await resolveDriver();
+  if (driver === 'pglite') {
+    const pglite = getPgliteInstance();
+    return pglite.transaction(async (tx) => {
+      // Provide pg-compatible client interface
+      const txClient = {
+        query: async (text: string, params?: any[]) => {
+          const res = await tx.query(text, params);
+          return {
+            rows: res.rows,
+            rowCount: res.rowCount ?? (res as any).affectedRows ?? res.rows.length,
+            command: (res as any).command || 'SELECT',
+            fields: res.fields || [],
+            oid: 0,
+          };
+        },
+      };
+      return callback(txClient);
+    });
+  }
+
+  const p = getRealPgPool();
+  const client = await p.connect();
   let clientDiscarded = false;
 
   try {
@@ -571,7 +719,7 @@ export async function withTransaction<T>(
     } catch (rbErr: any) {
       console.warn('[db] Rollback failed, discarding client from pool:', rbErr?.message || rbErr);
       clientDiscarded = true;
-      client.release(true); // Destroy corrupted client so pool is not polluted
+      client.release(true);
     }
     throw error;
   } finally {
@@ -580,6 +728,38 @@ export async function withTransaction<T>(
     }
   }
 }
+
+/**
+ * Universal pool proxy object for direct pool.query / pool.connect calls
+ */
+export const pool = {
+  query: <T extends QueryResultRow = any>(text: string, params?: any[]): Promise<QueryResult<T>> => {
+    return query<T>(text, params);
+  },
+  connect: async () => {
+    const driver = await resolveDriver();
+    if (driver === 'pg') {
+      const p = getRealPgPool();
+      return p.connect();
+    }
+    // Return proxy client for embedded PGlite
+    return {
+      query: <T extends QueryResultRow = any>(text: string, params?: any[]): Promise<QueryResult<T>> => {
+        return query<T>(text, params);
+      },
+      release: () => {},
+    };
+  },
+  end: async () => {
+    if (globalForDb.__dbRealPool) {
+      await globalForDb.__dbRealPool.end();
+      globalForDb.__dbRealPool = undefined;
+    }
+  },
+  totalCount: 1,
+  idleCount: 1,
+  waitingCount: 0,
+} as unknown as Pool;
 
 export const db = {
   query,

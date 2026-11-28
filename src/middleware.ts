@@ -115,6 +115,24 @@ export function middleware(request: NextRequest) {
   // 3. Guard /login and /register routes (Prevent authenticated loops)
   // =========================================================================
   if (pathname === '/login' || pathname === '/register') {
+    // If user explicitly requests logout or reset, clear session cookie immediately and render login
+    if (
+      request.nextUrl.searchParams.has('logout') ||
+      request.nextUrl.searchParams.has('clear') ||
+      request.nextUrl.searchParams.has('force')
+    ) {
+      const res = NextResponse.next();
+      res.cookies.set({
+        name: 'ic_session',
+        value: '',
+        path: '/',
+        expires: new Date(0),
+        maxAge: 0,
+      });
+      res.cookies.delete('ic_session');
+      return res;
+    }
+
     if (isValidSession) {
       if (isImpersonating) {
         return NextResponse.redirect(new URL('/dashboard', request.url));

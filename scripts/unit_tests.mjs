@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server.js';
+import { query } from '../src/lib/db/db.ts';
 
-const { Client } = pg;
-const connectionString =
-  process.env.DATABASE_URL ||
-  'postgresql://postgres:postgres@localhost:5432/indiacalling_v2';
+const client = {
+  query: (text, params) => query(text, params),
+  connect: async () => {},
+  end: async () => {},
+};
+
 const SESSION_SECRET =
   process.env.SESSION_SECRET ||
   'e7bf6329d47913cf58bb033501a34316fa9c84e1b8b21c43d7890b3aef192b45';
@@ -17,7 +20,7 @@ const SESSION_SECRET =
 // SUITE 1: DATABASE PERSISTENCE & SCHEMA INTEGRITY
 // -----------------------------------------------------------------------------
 test('Suite 1: PostgreSQL Schema & Multi-Tenant Tables Exist', async () => {
-  const client = new Client({ connectionString });
+  // client from scope
   await client.connect();
 
   const res = await client.query(`
@@ -118,7 +121,7 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
     '../src/lib/services/organizationService.ts'
   );
 
-  const client = new Client({ connectionString });
+  // client from scope
   await client.connect();
 
   // Create test owner user
@@ -184,7 +187,7 @@ test('Suite 5: Dashboard Zero State Verification for Fresh Organization', async 
   const { createOrganization } = await import('../src/lib/services/organizationService.ts');
   const { getDashboardMetrics } = await import('../src/lib/services/dashboardService.ts');
 
-  const client = new Client({ connectionString });
+  // client from scope
   await client.connect();
 
   // Create brand new organization
@@ -333,9 +336,16 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
   await pool.query('DELETE FROM public.users WHERE id IN ($1, $2)', [regDataA.user.id, regDataB.user.id]);
 
   // Cleanly close Redis and DB pool
-  const { redis } = await import('../src/lib/redis/redis.ts');
-  await redis.quit();
-  await pool.end();
-  process.exit(0);
+  try {
+    const { redis } = await import('../src/lib/redis/redis.ts');
+    if (redis && redis.status === 'ready') {
+      await redis.quit();
+    } else if (redis) {
+      redis.disconnect();
+    }
+  } catch {}
+  try {
+    if (pool && typeof pool.end === 'function') await pool.end();
+  } catch {}
 });
 

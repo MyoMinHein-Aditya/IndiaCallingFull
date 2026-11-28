@@ -118,10 +118,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hasFetchedRef.current = false;
       setAuthError(err.message || 'Authentication failed');
 
-      // If unauthorized, forbidden, or session invalid in /dashboard, redirect to /login
+      // If unauthorized, forbidden, or session invalid in /dashboard, purge session and navigate to /login
       if ((err.status === 401 || err.status === 403) && pathname?.startsWith('/dashboard')) {
+        try {
+          fetch('/api/auth/logout', { method: 'POST' });
+        } catch {
+          // ignore
+        }
         document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-        router.replace('/login');
+        window.location.href = '/login?logout=1';
       }
     } finally {
       setLoading(false);

@@ -533,8 +533,21 @@ export async function requireAuth(
       { status: result.reason === 'INACTIVE' ? 403 : 401 }
     );
 
-    // Only purge session cookie if the token itself is invalid/tampered or user explicitly deactivated
-    if (req.cookies.has(SESSION_COOKIE_NAME) && (result.reason === 'INVALID_TOKEN' || result.reason === 'INACTIVE')) {
+    // Purge session cookie if token is invalid, inactive, or user/org not found in persistent database
+    if (
+      req.cookies.has(SESSION_COOKIE_NAME) &&
+      (result.reason === 'INVALID_TOKEN' || result.reason === 'INACTIVE' || result.reason === 'NOT_FOUND')
+    ) {
+      errorRes.cookies.set({
+        name: SESSION_COOKIE_NAME,
+        value: '',
+        path: '/',
+        expires: new Date(0),
+        maxAge: 0,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+      });
       errorRes.cookies.delete(SESSION_COOKIE_NAME);
     }
 

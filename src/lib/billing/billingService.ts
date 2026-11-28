@@ -195,6 +195,10 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
         ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS customer_charge_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS call_usage_fee_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS processing_fee_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS tax_amount_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS gross_margin_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS bolna_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
@@ -232,7 +236,12 @@ export class BillingService {
 
         ALTER TABLE public.billing_ledger 
         ADD COLUMN IF NOT EXISTS invoice_id VARCHAR(100),
-        ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED';
+        ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED',
+        ADD COLUMN IF NOT EXISTS reversal_reference_id VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
+        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now());
 
         ALTER TABLE public.billing_ledger ALTER COLUMN rate_per_minute SET DEFAULT 5.0000;
 
