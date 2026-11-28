@@ -1,20 +1,43 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   Activity,
   PhoneCall,
-  CheckCircle2,
-  XCircle,
   Server,
   RefreshCw,
   Building2,
   Bot,
   Megaphone,
-  Clock,
-  ShieldCheck
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
-import { ListSkeleton } from '@/components/ui/Skeleton';
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  ListSkeleton,
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
+
+interface OrgActivityItem {
+  organizationId: string;
+  organizationName: string;
+  slug: string;
+  industry: string;
+  totalCalls: number;
+  completedCalls: number;
+  failedCalls: number;
+  durationMinutes: number;
+  lastActivityAt?: string;
+}
 
 interface ActivityData {
   summary: {
@@ -23,17 +46,7 @@ interface ActivityData {
     activeCampaigns: number;
     totalAgents: number;
   };
-  orgActivity: Array<{
-    organizationId: string;
-    organizationName: string;
-    slug: string;
-    industry: string;
-    totalCalls: number;
-    completedCalls: number;
-    failedCalls: number;
-    durationMinutes: number;
-    lastActivityAt?: string;
-  }>;
+  orgActivity: OrgActivityItem[];
   systemHealth: Array<{
     component: string;
     status: 'OPERATIONAL' | 'DEGRADED' | 'DOWN';
@@ -48,7 +61,7 @@ export default function SuperAdminActivityPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadActivity() {
+  const loadActivity = useCallback(async () => {
     try {
       setRefreshing(true);
       setError(null);
@@ -56,17 +69,18 @@ export default function SuperAdminActivityPage() {
       if (!res.ok) throw new Error('Failed to load activity telemetry');
       const json = await res.json();
       setData(json);
-    } catch (err: any) {
-      setError(err.message || 'Error fetching activity');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error fetching activity';
+      setError(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadActivity();
-  }, []);
+  }, [loadActivity]);
 
   if (loading) {
     return (
@@ -76,173 +90,246 @@ export default function SuperAdminActivityPage() {
     );
   }
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto text-slate-900">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-5">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Cross-Organization Activity Monitoring
-            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Live Health
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Real-time platform activity, tenant throughput counters, and underlying telephony infrastructure status.
-          </p>
+  const columns: DataTableColumn<OrgActivityItem>[] = [
+    {
+      key: 'organizationName',
+      header: 'Organization',
+      render: (org) => (
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
+            <Building2 className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="font-semibold text-xs text-[#18181B]">{org.organizationName}</p>
+            <p className="text-[11px] text-[#71717A] font-mono">{org.slug}</p>
+          </div>
         </div>
-        <button
-          onClick={loadActivity}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 shadow-2xs transition-colors self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 text-[#FF6A00] ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh Activity
-        </button>
-      </div>
+      ),
+    },
+    {
+      key: 'industry',
+      header: 'Industry',
+      render: (org) => <span className="text-xs text-[#71717A]">{org.industry}</span>,
+    },
+    {
+      key: 'totalCalls',
+      header: 'Total Calls',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-semibold text-[#18181B]">
+          {org.totalCalls.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: 'completedCalls',
+      header: 'Completed',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-semibold text-[#16A34A]">
+          {org.completedCalls.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: 'failedCalls',
+      header: 'Failed',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-semibold text-[#DC2626]">
+          {org.failedCalls.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: 'durationMinutes',
+      header: 'Duration (Mins)',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-medium text-[#18181B]">
+          {org.durationMinutes.toLocaleString()} min
+        </span>
+      ),
+    },
+    {
+      key: 'lastActivityAt',
+      header: 'Last Activity',
+      align: 'right',
+      render: (org) => (
+        <span className="text-xs text-[#71717A] whitespace-nowrap">
+          {org.lastActivityAt
+            ? new Date(org.lastActivityAt).toLocaleDateString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : 'No calls yet'}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <PageHeader
+        title="Cross-Organization Activity Monitoring"
+        subtitle="Real-time platform activity, tenant throughput counters, and underlying telephony infrastructure status."
+        badge={
+          <Badge variant="success" dot>
+            Live Health
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadActivity}
+            loading={refreshing}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+          >
+            Refresh Activity
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
-          {error}
+        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Calls Today</span>
-            <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#FF6A00] border border-orange-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Calls Today
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
               <PhoneCall className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">{data?.summary.callsToday.toLocaleString() || '0'}</p>
-          <p className="mt-1 text-xs text-slate-500">Initiated since 00:00 IST</p>
-        </div>
+          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+            {data?.summary.callsToday.toLocaleString() || '0'}
+          </p>
+          <p className="mt-1 text-xs text-[#71717A]">Initiated since 00:00 IST</p>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">7-Day Calls</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              7-Day Calls
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
               <Activity className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-emerald-600">{data?.summary.callsLast7Days.toLocaleString() || '0'}</p>
-          <p className="mt-1 text-xs text-slate-500">Weekly platform volume</p>
-        </div>
+          <p className="mt-3 text-2xl font-bold font-mono text-[#16A34A]">
+            {data?.summary.callsLast7Days.toLocaleString() || '0'}
+          </p>
+          <p className="mt-1 text-xs text-[#71717A]">Weekly platform volume</p>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Active Campaigns</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Active Campaigns
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
               <Megaphone className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">{data?.summary.activeCampaigns || '0'}</p>
-          <p className="mt-1 text-xs text-slate-500">Running across all organizations</p>
-        </div>
+          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+            {data?.summary.activeCampaigns || '0'}
+          </p>
+          <p className="mt-1 text-xs text-[#71717A]">Running across all organizations</p>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">AI Agents Active</span>
-            <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              AI Agents Active
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
               <Bot className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-sky-600">{data?.summary.totalAgents || '0'}</p>
-          <p className="mt-1 text-xs text-slate-500">Configured client agents</p>
-        </div>
+          <p className="mt-3 text-2xl font-bold font-mono text-[#2563EB]">
+            {data?.summary.totalAgents || '0'}
+          </p>
+          <p className="mt-1 text-xs text-[#71717A]">Configured client agents</p>
+        </Card>
       </div>
 
       {/* System Health Section */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm text-slate-900">
-        <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <Server className="h-4 w-4 text-[#FF6A00]" />
-          Core Platform Component Health
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Server className="h-4 w-4 text-[#EA580C]" />
+            Core Platform Component Health
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {data?.systemHealth.map((comp, idx) => (
-            <div key={idx} className="flex items-start justify-between p-4 rounded-xl border border-slate-200 bg-slate-50">
+            <div
+              key={idx}
+              className="flex items-start justify-between gap-3 p-4 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]"
+            >
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900">{comp.component}</span>
-                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    comp.status === 'OPERATIONAL'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
-                  }`}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-[#18181B]">{comp.component}</span>
+                  <Badge
+                    variant={
+                      comp.status === 'OPERATIONAL'
+                        ? 'success'
+                        : comp.status === 'DEGRADED'
+                          ? 'warning'
+                          : 'error'
+                    }
+                    dot
+                  >
                     {comp.status}
-                  </span>
+                  </Badge>
                 </div>
-                <p className="text-[11px] text-slate-500">{comp.description}</p>
+                <p className="text-xs text-[#71717A]">{comp.description}</p>
               </div>
-              <span className="text-[11px] text-slate-800 font-mono bg-white border border-slate-200 px-2 py-1 rounded shadow-2xs">
+              <span className="text-xs text-[#18181B] font-mono bg-white border border-[#E4E4E7] px-2 py-1 rounded-lg shrink-0">
                 {comp.latencyMs}ms
               </span>
             </div>
           ))}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Tenant Activity Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm text-slate-900">
-        <div className="p-5 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between">
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Organization Call Volume Distribution</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Aggregated dispatch counters per customer tenant (Strict Zero-PII)</p>
+            <h3 className="text-sm font-semibold text-[#18181B]">
+              Organization Call Volume Distribution
+            </h3>
+            <p className="text-xs text-[#71717A]">
+              Aggregated dispatch counters per customer tenant (Strict Zero-PII)
+            </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <Badge variant="success" icon={<ShieldCheck className="h-3.5 w-3.5" />}>
             Zero-PII Privacy Enforced
-          </span>
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200 text-[10px] tracking-wider">
-              <tr>
-                <th className="py-3 px-4">Organization</th>
-                <th className="py-3 px-4">Industry</th>
-                <th className="py-3 px-4 text-right">Total Calls</th>
-                <th className="py-3 px-4 text-right">Completed</th>
-                <th className="py-3 px-4 text-right">Failed</th>
-                <th className="py-3 px-4 text-right">Duration (Mins)</th>
-                <th className="py-3 px-4 text-right">Last Activity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
-              {data?.orgActivity && data.orgActivity.length > 0 ? (
-                data.orgActivity.map((org) => (
-                  <tr key={org.organizationId} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-[#FF6A00] shrink-0" />
-                        <div>
-                          <p className="font-bold text-slate-900">{org.organizationName}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">{org.slug}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600">{org.industry}</td>
-                    <td className="py-3.5 px-4 text-right font-bold text-slate-900">{org.totalCalls.toLocaleString()}</td>
-                    <td className="py-3.5 px-4 text-right font-bold text-emerald-600">{org.completedCalls.toLocaleString()}</td>
-                    <td className="py-3.5 px-4 text-right font-bold text-rose-600">{org.failedCalls.toLocaleString()}</td>
-                    <td className="py-3.5 px-4 text-right font-semibold text-slate-900">{org.durationMinutes.toLocaleString()} min</td>
-                    <td className="py-3.5 px-4 text-right text-slate-500">
-                      {org.lastActivityAt ? new Date(org.lastActivityAt).toLocaleDateString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'No calls yet'}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500">
-                    No active call activity recorded yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={data?.orgActivity || []}
+          rowKey={(org) => org.organizationId}
+          emptyState={
+            <EmptyState
+              compact
+              icon={<Activity className="w-5 h-5" />}
+              title="No active call activity recorded yet"
+              description="Organization call throughput will appear here once dispatches begin."
+            />
+          }
+        />
       </div>
     </div>
   );

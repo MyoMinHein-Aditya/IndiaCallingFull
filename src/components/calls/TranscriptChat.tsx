@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Bot, User, Copy, Check, MessageSquare, Volume2 } from 'lucide-react';
+import { Bot, User, Copy, Check, MessageSquare } from 'lucide-react';
 
 export interface TranscriptTurn {
   id?: string | number;
@@ -49,8 +49,6 @@ export function parseTranscriptText(rawText: string | null | undefined): Transcr
   const turns: TranscriptTurn[] = [];
   let currentTurn: TranscriptTurn | null = null;
 
-  // Prefix matching regex
-  // Matches: assistant:, agent:, bot:, ai:, system: vs user:, customer:, lead:, caller:, human:
   const prefixRegex = /^(assistant|agent|bot|ai|user|customer|lead|caller|human)\s*:\s*(.*)$/i;
 
   for (const rawLine of lines) {
@@ -73,10 +71,8 @@ export function parseTranscriptText(rawText: string | null | undefined): Transcr
         text: content,
       };
     } else if (currentTurn) {
-      // Continuation line for previous speaker
       currentTurn.text += '\n' + line;
     } else {
-      // No prefix on first line - fallback single turn
       currentTurn = {
         id: turns.length + 1,
         speaker: 'agent',
@@ -112,7 +108,6 @@ export function normalizeTranscriptJson(jsonArray: any[]): TranscriptTurn[] {
         return parsed[0] || null;
       }
 
-      // Check role/speaker properties
       const role = (item.role || item.speaker || item.sender || '').toLowerCase();
       if (['user', 'customer', 'lead', 'caller', 'human'].includes(role)) {
         speaker = 'customer';
@@ -120,7 +115,6 @@ export function normalizeTranscriptJson(jsonArray: any[]): TranscriptTurn[] {
         speaker = 'agent';
       }
 
-      // Check content properties
       text = item.content || item.message || item.text || item.dialogue || '';
       time = item.time || item.timestamp || item.offset || null;
 
@@ -148,7 +142,6 @@ export default function TranscriptChat({
 }: TranscriptChatProps) {
   const [copied, setCopied] = useState(false);
 
-  // Parse turns with memoization
   const turns = useMemo(() => {
     if (transcriptJson && Array.isArray(transcriptJson) && transcriptJson.length > 0) {
       const normalized = normalizeTranscriptJson(transcriptJson);
@@ -159,7 +152,9 @@ export default function TranscriptChat({
 
   const rawFullText = useMemo(() => {
     if (transcriptText) return transcriptText;
-    return turns.map((t) => `${t.speaker === 'agent' ? agentName : customerName}: ${t.text}`).join('\n\n');
+    return turns
+      .map((t) => `${t.speaker === 'agent' ? agentName : customerName}: ${t.text}`)
+      .join('\n\n');
   }, [transcriptText, turns, agentName, customerName]);
 
   const handleCopy = async () => {
@@ -175,10 +170,14 @@ export default function TranscriptChat({
 
   if (turns.length === 0) {
     return (
-      <div className={`p-6 text-center rounded-xl bg-neutral-50/70 border border-neutral-200/80 ${className}`}>
-        <MessageSquare className="w-8 h-8 text-neutral-400 mx-auto mb-2 opacity-80" />
-        <p className="text-xs font-medium text-neutral-600">No conversation transcript recorded for this call.</p>
-        <p className="text-[11px] text-neutral-400 mt-0.5">
+      <div
+        className={`p-6 text-center rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] ${className}`}
+      >
+        <MessageSquare className="w-7 h-7 text-[#71717A] mx-auto mb-2 opacity-75" />
+        <p className="text-xs font-medium text-[#18181B]">
+          No conversation transcript recorded for this call.
+        </p>
+        <p className="text-[11px] text-[#71717A] mt-0.5">
           Transcripts are automatically generated once speech is processed.
         </p>
       </div>
@@ -186,31 +185,31 @@ export default function TranscriptChat({
   }
 
   return (
-    <div className={`flex flex-col bg-neutral-50/50 rounded-xl border border-neutral-200 overflow-hidden ${className}`}>
+    <div
+      className={`flex flex-col bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] overflow-hidden ${className}`}
+    >
       {/* Header bar */}
-      <div className="px-3.5 py-2 bg-white border-b border-neutral-200 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold text-neutral-700 uppercase tracking-wider flex items-center gap-1.5">
-            <MessageSquare className="w-3.5 h-3.5 text-neutral-500" />
-            Dialogue ({turns.length} turns)
-          </span>
-        </div>
+      <div className="px-4 py-2.5 bg-white border-b border-[#E4E4E7] flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-[#18181B] uppercase tracking-wider flex items-center gap-1.5">
+          <MessageSquare className="w-3.5 h-3.5 text-[#EA580C]" />
+          Dialogue ({turns.length} turns)
+        </span>
 
         {showCopyButton && (
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200/80 rounded-md transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] rounded-lg transition-colors"
             title="Copy full transcript"
           >
             {copied ? (
               <>
-                <Check className="w-3 h-3 text-emerald-600" />
-                <span className="text-emerald-700">Copied</span>
+                <Check className="w-3 h-3 text-[#16A34A]" />
+                <span className="text-[#16A34A]">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-neutral-500" />
+                <Copy className="w-3 h-3 text-[#71717A]" />
                 <span>Copy</span>
               </>
             )}
@@ -218,8 +217,8 @@ export default function TranscriptChat({
         )}
       </div>
 
-      {/* Message List */}
-      <div className={`p-4 overflow-y-auto space-y-3.5 ${maxHeight} divide-y-0`}>
+      {/* Message List: AI Graphite/Neutral vs Customer Soft-Orange/White */}
+      <div className={`p-4 overflow-y-auto space-y-3.5 ${maxHeight}`}>
         {turns.map((turn, index) => {
           const isAgent = turn.speaker === 'agent';
 
@@ -228,29 +227,26 @@ export default function TranscriptChat({
               key={turn.id || index}
               className={`flex items-start gap-2.5 ${isAgent ? 'justify-start' : 'justify-end'}`}
             >
-              {/* Agent Avatar */}
               {isAgent && (
                 <div
-                  className="w-7 h-7 rounded-full bg-neutral-100 border border-neutral-300 text-neutral-700 flex items-center justify-center shrink-0 shadow-xs mt-0.5"
+                  className="w-7 h-7 rounded-full bg-[#18181B] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
                   title={agentName}
                 >
-                  <Bot className="w-3.5 h-3.5 text-brand" />
+                  <Bot className="w-3.5 h-3.5 text-[#FED7AA]" />
                 </div>
               )}
 
-              {/* Message Bubble */}
               <div
                 className={`flex flex-col max-w-[85%] sm:max-w-[78%] ${
                   isAgent ? 'items-start' : 'items-end'
                 }`}
               >
-                {/* Speaker Label */}
                 <div className="flex items-center gap-1.5 mb-1 px-1">
-                  <span className="text-[10px] font-semibold text-neutral-500">
+                  <span className="text-[10px] font-semibold text-[#71717A]">
                     {isAgent ? agentName : customerName}
                   </span>
                   {turn.time && (
-                    <span className="text-[9px] text-neutral-400 font-mono">
+                    <span className="text-[10px] text-[#71717A] font-mono">
                       {turn.time}
                     </span>
                   )}
@@ -259,8 +255,8 @@ export default function TranscriptChat({
                 <div
                   className={`px-3.5 py-2.5 text-xs leading-relaxed break-words whitespace-pre-wrap rounded-2xl ${
                     isAgent
-                      ? 'bg-white text-neutral-800 border border-neutral-200/90 shadow-xs rounded-tl-xs'
-                      : 'bg-[#FF6A00] text-white font-medium shadow-xs rounded-tr-xs selection:bg-orange-700'
+                      ? 'bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7] rounded-tl-xs'
+                      : 'bg-[#FFF7ED] text-[#18181B] border border-[#FED7AA] rounded-tr-xs shadow-2xs'
                   }`}
                   style={{ wordBreak: 'break-word' }}
                 >
@@ -268,13 +264,12 @@ export default function TranscriptChat({
                 </div>
               </div>
 
-              {/* Customer Avatar */}
               {!isAgent && (
                 <div
-                  className="w-7 h-7 rounded-full bg-neutral-200 border border-neutral-300 text-neutral-700 flex items-center justify-center shrink-0 shadow-xs mt-0.5"
+                  className="w-7 h-7 rounded-full bg-[#EA580C] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
                   title={customerName}
                 >
-                  <User className="w-3.5 h-3.5 text-neutral-600" />
+                  <User className="w-3.5 h-3.5" />
                 </div>
               )}
             </div>

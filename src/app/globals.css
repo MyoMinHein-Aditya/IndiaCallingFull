@@ -3,17 +3,22 @@
 @tailwind utilities;
 
 :root {
-  --background: #FAF6F0;
-  --foreground: #0F172A;
-  --text-secondary: #64748B;
-  --card-dark: #FFFFFF;
-  --card-light: #FFFFFF;
-  --card-border: rgba(0, 0, 0, 0.08);
-  --brand-orange: #FF6A00;
-  --brand-orange-hover: #E85D00;
-  --brand-amber: #F59E0B;
-  --brand-green: #16A34A;
-  --brand-red: #EF4444;
+  --bg-canvas: #F4F4F5;
+  --bg-surface: #FFFFFF;
+  --bg-graphite: #18181B;
+  --bg-panel: #27272A;
+  --accent: #EA580C;
+  --accent-hover: #C2410C;
+  --accent-soft: #FED7AA;
+  --accent-tint: #FFF7ED;
+  --text-primary: #18181B;
+  --text-secondary: #71717A;
+  --text-muted: #A1A1AA;
+  --border: #E4E4E7;
+  --status-success: #16A34A;
+  --status-error: #DC2626;
+  --status-warning: #D97706;
+  --status-info: #2563EB;
 }
 
 html {
@@ -23,18 +28,61 @@ html {
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  font-family: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Sleek light scrollbar */
+code,
+pre,
+.font-mono {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid #EA580C;
+  outline-offset: 2px;
+}
+
+/* Enforce clean single-chevron rendering for custom Select controls */
+select.ic-select,
+select.appearance-none {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+select.ic-select::-ms-expand {
+  display: none;
+}
+
+@supports selector(select::picker-icon) {
+  select.ic-select::picker-icon {
+    display: none;
+  }
+}
+
+/* Native <dialog> modal scroll-containment & backdrop styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(24, 24, 27, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* Clean neutral scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -42,28 +90,37 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
+  background: #D4D4D8;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 106, 0, 0.4);
+  background: #A1A1AA;
 }
 
-/* React Toastify Light Theme */
+/* Utility to hide scrollbar while preserving scrollability (e.g. horizontal tabs) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* React Toastify — Palette 5 (Graphite + Red-Orange) Light Surface */
 .Toastify__toast-container {
   z-index: 99999 !important;
 }
 
 .Toastify__toast {
   font-family: inherit !important;
-  border-radius: 18px !important;
-  box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.1) !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  padding: 14px 18px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 28px -6px rgba(24, 24, 27, 0.10), 0 4px 10px -4px rgba(24, 24, 27, 0.05) !important;
+  border: 1px solid #E4E4E7 !important;
+  padding: 12px 16px !important;
   background: #FFFFFF !important;
-  color: #0F172A !important;
-  backdrop-filter: blur(20px) !important;
+  color: #18181B !important;
 }
 
 .Toastify__toast--success {
@@ -71,15 +128,15 @@ body {
 }
 
 .Toastify__toast--error {
-  border-left: 4px solid #EF4444 !important;
+  border-left: 4px solid #DC2626 !important;
 }
 
 .Toastify__toast--info {
-  border-left: 4px solid #FF6A00 !important;
+  border-left: 4px solid #EA580C !important;
 }
 
 .Toastify__toast--warning {
-  border-left: 4px solid #F59E0B !important;
+  border-left: 4px solid #D97706 !important;
 }
 
 .Toastify__progress-bar--success {
@@ -87,21 +144,23 @@ body {
 }
 
 .Toastify__progress-bar--error {
-  background: #EF4444 !important;
+  background: #DC2626 !important;
 }
 
 .Toastify__progress-bar--info {
-  background: #FF6A00 !important;
+  background: #EA580C !important;
 }
 
 .Toastify__progress-bar--warning {
-  background: #F59E0B !important;
+  background: #D97706 !important;
 }
 
 .Toastify__close-button {
-  color: rgba(255, 255, 255, 0.4) !important;
+  color: #71717A !important;
+  opacity: 0.8 !important;
 }
 
 .Toastify__close-button:hover {
-  color: #FFFFFF !important;
+  color: #18181B !important;
+  opacity: 1 !important;
 }

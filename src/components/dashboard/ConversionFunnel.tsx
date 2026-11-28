@@ -2,6 +2,9 @@
 
 import React from 'react';
 import { Target, Users } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface ConversionFunnelProps {
   totalLeads: number;
@@ -16,68 +19,88 @@ export function ConversionFunnel({
   qualifiedLeads,
   appointments,
 }: ConversionFunnelProps) {
-  if (totalLeads === 0) {
-    return (
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 flex flex-col h-full shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
-            <Target className="w-4 h-4 text-blue-600" />
-            Lead Qualification Funnel
-          </h3>
-          <span className="text-xs text-neutral-400">0 Leads</span>
-        </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center border border-dashed border-[#E5E7EB] rounded-xl bg-[#F4F5F7]/50">
-          <div className="w-10 h-10 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-400 mb-3">
-            <Users className="w-5 h-5" />
-          </div>
-          <p className="text-sm font-medium text-neutral-700">No leads uploaded</p>
-          <p className="text-xs text-neutral-400 max-w-xs mt-1">
-            Import leads via CSV, Excel, or CRM to view the autonomous qualification funnel and conversion rates.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const interestedPct = totalLeads > 0 ? ((interestedLeads / totalLeads) * 100).toFixed(1) : '0';
-  const qualifiedPct = totalLeads > 0 ? ((qualifiedLeads / totalLeads) * 100).toFixed(1) : '0';
-  const apptPct = totalLeads > 0 ? ((appointments / totalLeads) * 100).toFixed(1) : '0';
+  const interestedPct = totalLeads > 0 ? ((interestedLeads / totalLeads) * 100).toFixed(1) : '0.0';
+  const qualifiedPct = totalLeads > 0 ? ((qualifiedLeads / totalLeads) * 100).toFixed(1) : '0.0';
+  const apptPct = totalLeads > 0 ? ((appointments / totalLeads) * 100).toFixed(1) : '0.0';
 
   const stages = [
-    { label: 'Imported Leads', count: totalLeads, pct: '100%', color: 'bg-neutral-800 text-white' },
-    { label: 'Interested Leads', count: interestedLeads, pct: `${interestedPct}%`, color: 'bg-blue-600 text-white' },
-    { label: 'Qualified Leads', count: qualifiedLeads, pct: `${qualifiedPct}%`, color: 'bg-[#00B853] text-white' },
-    { label: 'Appointments Booked', count: appointments, pct: `${apptPct}%`, color: 'bg-[#FF6A00] text-white' },
+    {
+      label: 'Imported Leads',
+      count: totalLeads,
+      pct: '100%',
+      width: '100%',
+      color: 'bg-[#18181B]',
+    },
+    {
+      label: 'Interested Leads',
+      count: interestedLeads,
+      pct: `${interestedPct}%`,
+      width: `${Math.min(100, Number(interestedPct))}%`,
+      color: 'bg-[#2563EB]',
+    },
+    {
+      label: 'Qualified Leads',
+      count: qualifiedLeads,
+      pct: `${qualifiedPct}%`,
+      width: `${Math.min(100, Number(qualifiedPct))}%`,
+      color: 'bg-[#16A34A]',
+    },
+    {
+      label: 'Appointments Booked',
+      count: appointments,
+      pct: `${apptPct}%`,
+      width: `${Math.min(100, Number(apptPct))}%`,
+      color: 'bg-[#EA580C]',
+    },
   ];
 
   return (
-    <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 flex flex-col h-full shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
-          <Target className="w-4 h-4 text-blue-600" />
-          Lead Qualification Funnel
-        </h3>
-        <span className="text-xs text-neutral-500 font-medium">{totalLeads} Total Contacts</span>
-      </div>
+    <Card className="flex flex-col h-full">
+      <CardHeader className="items-center">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <Target className="w-4 h-4 text-[#2563EB]" />
+          <span>Lead Conversion Funnel</span>
+        </CardTitle>
+        <Badge variant="neutral" size="sm">
+          {totalLeads.toLocaleString('en-IN')} Contacts
+        </Badge>
+      </CardHeader>
 
-      <div className="space-y-3.5 flex-1 justify-center flex flex-col">
-        {stages.map((st, i) => (
-          <div key={st.label} className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-neutral-700">{st.label}</span>
-              <span className="text-neutral-900 font-bold">
-                {st.count} <span className="text-[11px] text-neutral-400 font-normal">({st.pct})</span>
-              </span>
-            </div>
-            <div className="h-3 w-full bg-neutral-100 rounded-full overflow-hidden p-0.5 border border-neutral-200">
-              <div
-                style={{ width: st.pct }}
-                className={`h-full rounded-full transition-all duration-300 ${st.color}`}
-              />
-            </div>
+      <CardContent className="flex-1 flex flex-col justify-center">
+        {totalLeads === 0 ? (
+          <EmptyState
+            compact
+            icon={<Users className="w-5 h-5" />}
+            title="No leads uploaded"
+            description="Import leads via CSV, Excel, or CRM to view the autonomous qualification funnel and conversion rates."
+            className="border-dashed bg-[#F4F4F5]/50"
+          />
+        ) : (
+          <div className="space-y-4">
+            {stages.map((st) => (
+              <div key={st.label} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[#18181B]">{st.label}</span>
+                  <span className="text-[#18181B] font-semibold font-mono">
+                    {st.count.toLocaleString('en-IN')}{' '}
+                    <span className="text-[11px] text-[#71717A] font-sans font-normal">
+                      ({st.pct})
+                    </span>
+                  </span>
+                </div>
+                <div className="h-2.5 w-full bg-[#F4F4F5] rounded-full overflow-hidden border border-[#E4E4E7]">
+                  <div
+                    style={{ width: st.width }}
+                    className={`h-full rounded-full transition-all duration-300 ${st.color}`}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-    </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
+
+export default ConversionFunnel;

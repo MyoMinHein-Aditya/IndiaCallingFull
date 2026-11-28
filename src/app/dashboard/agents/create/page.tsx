@@ -1,37 +1,30 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Bot } from 'lucide-react';
+import { Bot } from 'lucide-react';
 import { AgentStudioForm } from '@/components/agents/AgentStudioForm';
+import { PageHeader, Badge } from '@/components/ui';
 
 export default function CreateAgentPage() {
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-5">
-      {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-[#71717A]">
-        <Link
-          href="/dashboard/agents"
-          className="hover:text-[#121214] flex items-center gap-1 transition-colors font-medium"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>AI Agents</span>
-        </Link>
-        <span>/</span>
-        <span className="text-[#121214] font-semibold">Create New Agent</span>
-      </div>
+    <div className="min-h-screen bg-[#F4F4F5]">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'AI Agents', href: '/dashboard/agents' },
+            { label: 'Create Agent' },
+          ]}
+          title="Agent Builder — Create AI Voice Agent"
+          subtitle="Configure identity, approved ElevenLabs voice, master prompt, greetings, knowledge grounding, calling windows, and extraction schemas."
+          badge={
+            <Badge variant="orange" icon={<Bot className="w-3 h-3" />}>
+              New Agent
+            </Badge>
+          }
+        />
 
-      <div className="border-b border-[#E5E7EB] pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-[#121214] flex items-center gap-2.5">
-          <Bot className="w-6 h-6 text-[#FF6A00]" />
-          Agent Studio — Create Agent
-        </h1>
-        <p className="text-xs text-[#71717A] mt-1">
-          Configure master prompt, Indic voice accents, inference engine, calling windows, and lead extraction schemas.
-        </p>
+        <AgentStudioForm />
       </div>
-
-      <AgentStudioForm />
     </div>
   );
 }

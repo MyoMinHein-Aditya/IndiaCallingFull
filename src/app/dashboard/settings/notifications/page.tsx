@@ -12,21 +12,25 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
-  Sparkles,
-  Info,
 } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Badge,
+  Button,
+  SectionSkeleton,
+  useToast,
+} from '@/components/ui';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { SectionSkeleton } from '@/components/ui/Skeleton';
 
 export default function NotificationPreferencesPage() {
   const { user, organization, membership, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
 
   const [providerStatus, setProviderStatus] = useState<{
     emailProviderConfigured: boolean;
@@ -104,8 +108,9 @@ export default function NotificationPreferencesPage() {
       }
 
       toast.success('Notification preferences updated successfully');
-    } catch (err: any) {
-      toast.error(err.message || 'Error updating preferences');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating preferences';
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -113,7 +118,7 @@ export default function NotificationPreferencesPage() {
 
   if (authLoading || !user || !organization || !membership || loading) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
         <SectionSkeleton />
         <SectionSkeleton />
       </div>
@@ -124,40 +129,45 @@ export default function NotificationPreferencesPage() {
     {
       id: 'campaigns',
       title: 'Campaign Status & Lifecycle',
-      description: 'Receive notifications when AI calling campaigns start, complete, pause, or finish dispatching leads.',
-      icon: <Megaphone className="w-4 h-4 text-purple-600" />,
+      description:
+        'Receive notifications when AI calling campaigns start, complete, pause, or finish dispatching leads.',
+      icon: <Megaphone className="w-4 h-4 text-[#EA580C]" />,
       inAppKey: 'inAppCampaigns' as const,
       emailKey: 'emailCampaigns' as const,
     },
     {
       id: 'calls',
       title: 'Calls & Qualified Leads',
-      description: 'Get notified when calls complete with interested or qualified prospects (HOT/WARM leads).',
-      icon: <PhoneCall className="w-4 h-4 text-emerald-600" />,
+      description:
+        'Get notified when calls complete with interested or qualified prospects (HOT/WARM leads).',
+      icon: <PhoneCall className="w-4 h-4 text-[#16A34A]" />,
       inAppKey: 'inAppCalls' as const,
       emailKey: 'emailCalls' as const,
     },
     {
       id: 'appointments',
       title: 'Appointments & Calendar Bookings',
-      description: 'Instant alerts for confirmed customer appointments, rescheduling updates, and cancellations.',
-      icon: <CalendarCheck className="w-4 h-4 text-teal-600" />,
+      description:
+        'Instant alerts for confirmed customer appointments, rescheduling updates, and cancellations.',
+      icon: <CalendarCheck className="w-4 h-4 text-[#2563EB]" />,
       inAppKey: 'inAppAppointments' as const,
       emailKey: 'emailAppointments' as const,
     },
     {
       id: 'billing',
       title: 'Billing, Invoices & Balance Alerts',
-      description: 'Monthly invoice generation, payment receipts, due date notices, and low credit balance warnings.',
-      icon: <CreditCard className="w-4 h-4 text-blue-600" />,
+      description:
+        'Monthly invoice generation, payment receipts, due date notices, and low credit balance warnings.',
+      icon: <CreditCard className="w-4 h-4 text-[#18181B]" />,
       inAppKey: 'inAppBilling' as const,
       emailKey: 'emailBilling' as const,
     },
     {
       id: 'integrations',
       title: 'CRM Webhooks & Integration Failures',
-      description: 'Critical alerts when outgoing CRM webhooks fail, time out, or exhaust automatic retries.',
-      icon: <Network className="w-4 h-4 text-amber-600" />,
+      description:
+        'Critical alerts when outgoing CRM webhooks fail, time out, or exhaust automatic retries.',
+      icon: <Network className="w-4 h-4 text-[#D97706]" />,
       inAppKey: 'inAppIntegrations' as const,
       emailKey: 'emailIntegrations' as const,
     },
@@ -165,139 +175,134 @@ export default function NotificationPreferencesPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6 pb-12">
-      {/* Header Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
+      <PageHeader
+        title="Notification Preferences"
+        subtitle="Customize how and when you receive in-app alerts and email notifications across platform events."
+        breadcrumbs={[
+          { label: 'Settings', href: '/dashboard/settings' },
+          { label: 'Notification Preferences' },
+        ]}
+        badge={
+          <Badge variant="orange" icon={<Bell className="w-3 h-3" />}>
+            Alert Routing
+          </Badge>
+        }
+      />
+
+      {/* Email Provider Transparency Alert */}
+      <Card padding="md" className="flex items-start gap-3">
+        <div className="w-9 h-9 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-[#EA580C] flex items-center justify-center shrink-0">
+          <Mail className="w-4 h-4" />
+        </div>
+        <div className="flex-1 min-w-0 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[#18181B]">Email Notification Status</span>
+            {providerStatus.emailProviderConfigured ? (
+              <Badge variant="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+                Provider Active ({providerStatus.activeProvider})
+              </Badge>
+            ) : (
+              <Badge variant="warning" icon={<AlertCircle className="w-3 h-3" />}>
+                No Outbound Email Provider Configured
+              </Badge>
+            )}
+          </div>
+          <p className="text-[#71717A] mt-1 leading-relaxed">
+            {providerStatus.emailProviderConfigured
+              ? `Outbound email dispatch is active via ${providerStatus.activeProvider}. Enabled email notifications will be delivered to your account email (${user.email}).`
+              : 'In accordance with platform compliance, emails are only dispatched when an outbound email service (Resend / SendGrid / SMTP) is configured on this instance. In-app notification center alerts are always active.'}
+          </p>
+        </div>
+      </Card>
+
+      {/* Preferences Form */}
+      <form onSubmit={handleSave} className="space-y-6">
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-[#FAFAFA]">
             <div>
-              <div className="flex items-center gap-2">
-                <Bell className="w-5 h-5 text-[#FF6A00]" />
-                <h2 className="text-xl font-bold text-neutral-900 tracking-tight">
-                  Notification Preferences
-                </h2>
-              </div>
-              <p className="text-xs text-neutral-500 mt-1">
-                Customize how and when you receive in-app alerts and email notifications across platform events.
-              </p>
+              <CardTitle className="text-sm">Event Categories &amp; Channels</CardTitle>
+              <CardDescription>Toggle delivery channels per event category.</CardDescription>
             </div>
-          </div>
-
-          {/* Email Provider Transparency Alert */}
-          <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-sm flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700 shrink-0">
-              <Mail className="w-4 h-4 text-[#FF6A00]" />
-            </div>
-            <div className="flex-1 min-w-0 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-neutral-900">Email Notification Status:</span>
-                {providerStatus.emailProviderConfigured ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E8F8EE] text-[#008A3E] border border-[#B3E8C4]">
-                    <CheckCircle2 className="w-3 h-3" />
-                    Provider Active ({providerStatus.activeProvider})
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFF9EB] text-[#B45309] border border-[#FDE68A]">
-                    <AlertCircle className="w-3 h-3" />
-                    No Outbound Email Provider Configured
-                  </span>
-                )}
+            <div className="flex items-center gap-6 text-xs font-semibold text-[#71717A] shrink-0">
+              <div className="flex items-center gap-1.5">
+                <Bell className="w-3.5 h-3.5" />
+                <span>In-App</span>
               </div>
-              <p className="text-neutral-500 mt-1 leading-relaxed">
-                {providerStatus.emailProviderConfigured
-                  ? `Outbound email dispatch is active via ${providerStatus.activeProvider}. Enabled email notifications will be delivered to your account email (${user.email}).`
-                  : `In accordance with platform compliance, emails are only dispatched when an outbound email service (Resend / SendGrid / SMTP) is configured on this instance. In-app notification center alerts are always active.`}
-              </p>
-            </div>
-          </div>
-
-          {/* Preferences Form */}
-          <form onSubmit={handleSave} className="space-y-6">
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm overflow-hidden">
-              <div className="p-4 border-b border-[#E5E7EB] bg-[#F4F5F7]/60 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-semibold text-neutral-900">Event Categories & Channels</h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">Toggle delivery channels per event category.</p>
-                </div>
-                <div className="flex items-center gap-6 text-xs font-semibold text-neutral-600 mr-4">
-                  <div className="flex items-center gap-1.5">
-                    <Bell className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>In-App</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>Email</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="divide-y divide-[#F5EFE6]">
-                {notificationCategories.map((cat) => (
-                  <div
-                    key={cat.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#F4F5F7]/40 transition-colors"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] shrink-0 mt-0.5">
-                        {cat.icon}
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-semibold text-neutral-900">{cat.title}</h4>
-                        <p className="text-[11px] text-neutral-500 mt-0.5 max-w-xl leading-relaxed">
-                          {cat.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-8 self-end sm:self-center mr-2">
-                      {/* In-App Toggle */}
-                      <label className="relative inline-flex items-center cursor-pointer" title="In-App Notification">
-                        <input
-                          type="checkbox"
-                          checked={preferences[cat.inAppKey]}
-                          onChange={() => handleToggle(cat.inAppKey)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#FF6A00]"></div>
-                      </label>
-
-                      {/* Email Toggle */}
-                      <label className="relative inline-flex items-center cursor-pointer" title="Email Notification">
-                        <input
-                          type="checkbox"
-                          checked={preferences[cat.emailKey]}
-                          onChange={() => handleToggle(cat.emailKey)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#FF6A00]"></div>
-                      </label>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5" />
+                <span>Email</span>
               </div>
             </div>
+          </CardHeader>
 
-            {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-neutral-400">
-                Preferences are scoped to your user account inside {organization.displayName || organization.name}.
-              </span>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2.5 rounded-xl bg-neutral-900 text-white font-medium text-xs hover:bg-neutral-800 transition-all duration-150 active:scale-95 flex items-center gap-2 shadow-sm disabled:opacity-50"
+          <div className="divide-y divide-[#E4E4E7]">
+            {notificationCategories.map((cat) => (
+              <div
+                key={cat.id}
+                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors"
               >
-                {saving ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Saving Changes...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Save Preferences</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                    {cat.icon}
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-semibold text-[#18181B]">{cat.title}</h4>
+                    <p className="text-xs text-[#71717A] mt-0.5 max-w-xl leading-relaxed">
+                      {cat.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-8 self-end sm:self-center mr-1 shrink-0">
+                  <label
+                    className="relative inline-flex items-center cursor-pointer"
+                    title="In-App Notification"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={preferences[cat.inAppKey]}
+                      onChange={() => handleToggle(cat.inAppKey)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-[#D4D4D8] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E4E7] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]" />
+                  </label>
+
+                  <label
+                    className="relative inline-flex items-center cursor-pointer"
+                    title="Email Notification"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={preferences[cat.emailKey]}
+                      onChange={() => handleToggle(cat.emailKey)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-[#D4D4D8] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E4E7] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]" />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <span className="text-xs text-[#71717A]">
+            Preferences are scoped to your user account inside{' '}
+            <strong className="text-[#18181B]">
+              {organization.displayName || organization.name}
+            </strong>
+            .
+          </span>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={saving}
+            leftIcon={!saving ? <Save className="w-4 h-4" /> : undefined}
+          >
+            {saving ? 'Saving Changes...' : 'Save Preferences'}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

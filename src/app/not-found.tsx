@@ -3,28 +3,30 @@ import { Bot, ArrowLeft } from 'lucide-react';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-stone-900 flex flex-col items-center justify-center p-6 text-center select-none">
-      <div className="w-16 h-16 rounded-2xl bg-[#FFF2E5] border border-[#FFD8BF] flex items-center justify-center text-[#FF6A00] mb-6 shadow-sm">
-        <Bot className="w-8 h-8" />
-      </div>
+    <div className="min-h-screen bg-[#F4F4F5] text-[#18181B] flex flex-col items-center justify-center p-6 text-center">
+      <div className="w-full max-w-md bg-white border border-[#E4E4E7] rounded-2xl p-8 shadow-[0_1px_3px_rgba(24,24,27,0.06)]">
+        <div className="mx-auto w-12 h-12 rounded-xl bg-[#18181B] text-[#EA580C] flex items-center justify-center mb-5 shadow-[0_1px_2px_rgba(24,24,27,0.08)]">
+          <Bot className="w-6 h-6" aria-hidden="true" />
+        </div>
 
-      <div className="text-4xl font-black text-stone-900 tracking-tight mb-2 font-mono">
-        404
-      </div>
-      <h1 className="text-xl font-bold text-stone-900 mb-2">
-        Page Not Found
-      </h1>
-      <p className="text-xs text-stone-600 max-w-sm mb-6">
-        The requested voice calling route, resource, or campaign page does not exist or has been moved.
-      </p>
+        <div className="text-4xl font-bold text-[#18181B] tracking-tight mb-2 font-mono">
+          404
+        </div>
+        <h1 className="text-lg font-semibold text-[#18181B] mb-2">
+          Page Not Found
+        </h1>
+        <p className="text-sm text-[#71717A] leading-relaxed mb-6">
+          The requested voice calling route, resource, or campaign page does not exist or has been moved.
+        </p>
 
-      <Link
-        href="/dashboard"
-        className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm shadow-orange-500/20 transition-all duration-150 active:scale-95"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        Return to Dashboard
-      </Link>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-[10px] bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors duration-150"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          Return to Dashboard
+        </Link>
+      </div>
     </div>
   );
 }

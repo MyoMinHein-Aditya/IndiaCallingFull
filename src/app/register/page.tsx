@@ -2,10 +2,32 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Building, Lock, Mail, User, Phone, ArrowRight, Sparkles } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
-import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import {
+  Building2,
+  Lock,
+  Mail,
+  User,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import {
+  Button,
+  Card,
+  CardContent,
+  Input,
+  Select,
+  FormField,
+  Badge,
+  IndiaCallingLogo,
+  IndiaPhoneInput,
+  extract10Digits,
+  isValidIndiaMobile,
+  useToast,
+} from '@/components/ui';
 
 const INDUSTRIES = [
   'Real Estate',
@@ -28,7 +50,6 @@ const INDUSTRIES = [
 ];
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { toast } = useToast();
   const [formData, setFormData] = useState({
     fullName: '',
@@ -39,14 +60,37 @@ export default function RegisterPage() {
     industry: 'Education and EdTech',
     phone: '',
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreed, setAgreed] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const phoneDigits = extract10Digits(formData.phone);
+  const phoneError =
+    submitted && phoneDigits.length > 0 && !isValidIndiaMobile(phoneDigits)
+      ? 'Enter a valid 10-digit Indian mobile number starting with 6–9.'
+      : undefined;
+
+  const confirmMismatch =
+    submitted && formData.confirmPassword.length > 0 && formData.password !== formData.confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitted(true);
+
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters long.');
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       toast.error('Passwords do not match. Please re-enter.');
+      return;
+    }
+
+    if (phoneDigits.length > 0 && !isValidIndiaMobile(phoneDigits)) {
+      toast.error('Please enter a valid 10-digit Indian mobile number or leave it blank.');
       return;
     }
 
@@ -88,219 +132,300 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-transparent flex flex-col justify-center py-10 sm:px-6 lg:px-8 relative selection:bg-neutral-900 selection:text-white overflow-x-hidden">
-      {/* Brand Logo Header */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-xl relative z-10 flex flex-col items-center">
-        <Link href="/" className="mb-4 transition-transform duration-200 hover:scale-105">
-          <IndiaCallingLogo size="lg" />
-        </Link>
-      </div>
+    <div className="min-h-dvh bg-[#F4F4F5] text-[#18181B] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Brand Panel (Desktop) */}
+      <aside className="hidden lg:flex lg:col-span-5 bg-[#18181B] text-white p-10 xl:p-12 flex-col justify-between border-r border-[#27272A]">
+        <div className="space-y-9">
+          <Link href="/" className="inline-block focus-visible:outline-none">
+            <IndiaCallingLogo size="lg" variant="dark" showBadge badgeText="ENTERPRISE" />
+          </Link>
 
-      {/* Card Container */}
-      <div className="mt-2 sm:mx-auto sm:w-full sm:max-w-xl relative z-10 px-4 sm:px-0">
-        <div className="bg-white/95 backdrop-blur-xl py-8 px-6 sm:px-10 border border-slate-200/90 rounded-3xl shadow-xl">
-          {/* Header */}
-          <div className="flex flex-col items-center text-center mb-6">
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-neutral-100 text-neutral-800 border border-neutral-200">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-              <span>Instant Workspace Setup</span>
-            </span>
-            <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
-              Create Your Voice Portal
-            </h2>
-            <p className="mt-1 text-xs text-neutral-500 max-w-md font-medium">
-              Register your organization to launch automated AI voice agents.
+          <div className="space-y-4">
+            <Badge
+              variant="orange"
+              size="md"
+              className="bg-[#EA580C]/15 border-[#EA580C]/40 text-[#FED7AA]"
+            >
+              Instant Workspace Setup
+            </Badge>
+            <h1 className="text-3xl font-bold tracking-tight text-white leading-tight">
+              Launch your organization&apos;s AI voice portal in minutes.
+            </h1>
+            <p className="text-sm text-[#A1A1AA] leading-relaxed">
+              Provision an isolated tenant environment tailored to your industry vertical with
+              pre-configured compliance controls and INR billing.
             </p>
           </div>
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {/* Row 1: Full Name & Business Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Full Name <span className="text-[#FF6A00]">*</span>
-                </label>
-                <div className="mt-1 relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                    <User className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                    placeholder="Kalpataru Dash"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Business Email <span className="text-[#FF6A00]">*</span>
-                </label>
-                <div className="mt-1 relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                    placeholder="name@company.com"
-                  />
-                </div>
-              </div>
+          <div className="rounded-xl bg-[#27272A] border border-white/10 p-5 space-y-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]">
+              Included in every workspace
             </div>
-
-            {/* Row 2: Organization Name & Industry */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Organization / Company <span className="text-[#FF6A00]">*</span>
-                </label>
-                <div className="mt-1 relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                    <Building className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={formData.organizationName}
-                    onChange={(e) => setFormData({ ...formData, organizationName: e.target.value })}
-                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                    placeholder="Acme Voice Corp"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Industry Vertical <span className="text-[#FF6A00]">*</span>
-                </label>
-                <select
-                  value={formData.industry}
-                  onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
-                  className="mt-1 block w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                >
-                  {INDUSTRIES.map((ind) => (
-                    <option key={ind} value={ind}>
-                      {ind}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Phone Number */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                Direct Contact Phone (Indian E.164)
-              </label>
-              <div className="mt-1 relative rounded-xl">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                  <Phone className="h-4 w-4" />
-                </div>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                  placeholder="+91 98765 43210"
-                />
-              </div>
-            </div>
-
-            {/* Password & Confirm */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Password <span className="text-[#FF6A00]">*</span>
-                </label>
-                <div className="mt-1 relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                    placeholder="Min 8 characters"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Confirm Password <span className="text-[#FF6A00]">*</span>
-                </label>
-                <div className="mt-1 relative rounded-xl">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={formData.confirmPassword}
-                    onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                    className="block w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-900 placeholder-neutral-400 text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-neutral-900 focus:bg-white transition-colors"
-                    placeholder="Re-enter password"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Terms checkbox */}
-            <div className="flex items-start gap-2 pt-2">
-              <input
-                type="checkbox"
-                id="agreed"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-0.5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900"
-              />
-              <label htmlFor="agreed" className="text-xs text-neutral-600 leading-tight">
-                I agree to the{' '}
-                <Link href="/dashboard/terms" className="text-neutral-900 font-bold hover:underline">
-                  Terms of Service &amp; Telephony Compliance
-                </Link>{' '}
-                and understand that calls adhere to TRAI calling window guidelines.
-              </label>
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold text-white bg-[#121214] hover:bg-black transition-all duration-150 active:scale-[0.98] shadow-xs disabled:opacity-50"
-              >
-                {loading ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <span>Create Organization Workspace</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          <div className="mt-6 pt-5 border-t border-neutral-100 text-center">
-            <p className="text-xs text-neutral-500">
-              Already have an account?{' '}
-              <Link href="/login" className="font-bold text-[#FF6A00] hover:underline transition-colors">
-                Sign In
-              </Link>
-            </p>
+            <ul className="space-y-3 text-sm text-white/90">
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Dedicated tenant isolation with Organization Owner role</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Hindi, Hinglish &amp; Indian English voice agent templates</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Automated TRAI calling window &amp; DND compliance checks</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Prepaid INR wallet with real-time call-wise ledger</span>
+              </li>
+            </ul>
           </div>
         </div>
-      </div>
+
+        <div className="pt-6 border-t border-white/10 flex items-center gap-2.5 text-xs text-[#A1A1AA]">
+          <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0" aria-hidden="true" />
+          <span>Encrypted credentials &amp; zero-plaintext password storage.</span>
+        </div>
+      </aside>
+
+      {/* Right Registration Form Area */}
+      <main className="lg:col-span-7 flex flex-col justify-center items-center px-4 py-8 sm:px-8">
+        <div className="w-full max-w-xl space-y-5">
+          {/* Mobile Brand Header */}
+          <div className="flex flex-col items-center lg:hidden text-center">
+            <Link href="/" className="focus-visible:outline-none">
+              <IndiaCallingLogo size="lg" />
+            </Link>
+          </div>
+
+          <Card className="shadow-[0_8px_30px_rgba(24,24,27,0.06)]">
+            <CardContent className="p-6 sm:p-8">
+              <div className="mb-6">
+                <Badge variant="orange" size="sm" icon={<Sparkles className="w-3 h-3" aria-hidden="true" />}>
+                  Instant Workspace Setup
+                </Badge>
+                <h2 className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#18181B]">
+                  Create Your Voice Portal
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-[#71717A]">
+                  Register your organization to launch automated AI voice agents.
+                </p>
+              </div>
+
+              <form className="space-y-4" onSubmit={handleSubmit}>
+                {/* Row 1: Full Name & Business Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Full Name" htmlFor="reg-fullname" required>
+                    <Input
+                      id="reg-fullname"
+                      name="fullName"
+                      type="text"
+                      autoComplete="name"
+                      enterKeyHint="next"
+                      required
+                      value={formData.fullName}
+                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                      leftIcon={<User className="h-4 w-4" aria-hidden="true" />}
+                      placeholder="Kalpataru Dash"
+                    />
+                  </FormField>
+
+                  <FormField label="Business Email" htmlFor="reg-email" required>
+                    <Input
+                      id="reg-email"
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      required
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
+                      placeholder="name@company.com"
+                    />
+                  </FormField>
+                </div>
+
+                {/* Row 2: Organization Name & Industry */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Organization / Company" htmlFor="reg-org" required>
+                    <Input
+                      id="reg-org"
+                      name="organizationName"
+                      type="text"
+                      autoComplete="organization"
+                      enterKeyHint="next"
+                      required
+                      value={formData.organizationName}
+                      onChange={(e) =>
+                        setFormData({ ...formData, organizationName: e.target.value })
+                      }
+                      leftIcon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+                      placeholder="Acme Voice Corp"
+                    />
+                  </FormField>
+
+                  <FormField label="Industry Vertical" htmlFor="reg-industry" required>
+                    <Select
+                      id="reg-industry"
+                      name="industry"
+                      value={formData.industry}
+                      onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
+                      options={INDUSTRIES.map((ind) => ({ value: ind, label: ind }))}
+                    />
+                  </FormField>
+                </div>
+
+                {/* Phone Number */}
+                <FormField label="Direct Contact Phone (Indian E.164)" htmlFor="reg-phone">
+                  <IndiaPhoneInput
+                    id="reg-phone"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={(val) => setFormData({ ...formData, phone: val })}
+                    error={phoneError}
+                  />
+                </FormField>
+
+                {/* Password & Confirm */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label="Password"
+                    htmlFor="reg-password"
+                    hint="Minimum 8 characters"
+                    required
+                  >
+                    <Input
+                      id="reg-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      enterKeyHint="next"
+                      minLength={8}
+                      required
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
+                      placeholder="Min 8 characters"
+                      rightElement={
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] transition-colors cursor-pointer"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      }
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="Confirm Password"
+                    htmlFor="reg-confirm-password"
+                    error={confirmMismatch ? 'Passwords do not match.' : undefined}
+                    required
+                  >
+                    <Input
+                      id="reg-confirm-password"
+                      name="confirmPassword"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      enterKeyHint="done"
+                      minLength={8}
+                      required
+                      error={confirmMismatch}
+                      value={formData.confirmPassword}
+                      onChange={(e) =>
+                        setFormData({ ...formData, confirmPassword: e.target.value })
+                      }
+                      leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
+                      placeholder="Re-enter password"
+                      rightElement={
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword((prev) => !prev)}
+                          className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] transition-colors cursor-pointer"
+                          aria-label={
+                            showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                          }
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      }
+                    />
+                  </FormField>
+                </div>
+
+                {/* Terms checkbox */}
+                <div className="flex items-start gap-2.5 pt-1">
+                  <input
+                    type="checkbox"
+                    id="agreed"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-[#E4E4E7] text-[#EA580C] focus:ring-[#EA580C]"
+                  />
+                  <label htmlFor="agreed" className="text-xs text-[#52525B] leading-relaxed">
+                    I agree to the{' '}
+                    <Link
+                      href="/dashboard/terms"
+                      className="text-[#18181B] font-semibold hover:underline"
+                    >
+                      Terms of Service &amp; Telephony Compliance
+                    </Link>{' '}
+                    and understand that calls adhere to TRAI calling window guidelines.
+                  </label>
+                </div>
+
+                {/* Submit Button */}
+                <div className="pt-1">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    loading={loading}
+                    rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
+                  >
+                    Create Organization Workspace
+                  </Button>
+                </div>
+              </form>
+
+              <div className="mt-6 pt-5 border-t border-[#E4E4E7] text-center">
+                <p className="text-xs sm:text-sm text-[#71717A]">
+                  Already have an account?{' '}
+                  <Link
+                    href="/login"
+                    className="font-semibold text-[#EA580C] hover:text-[#C2410C] hover:underline transition-colors"
+                  >
+                    Sign In
+                  </Link>
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="text-center">
+            <Link
+              href="/"
+              className="text-xs font-medium text-[#71717A] hover:text-[#18181B] transition-colors"
+            >
+              ← Back to IndiaCalling.ai home
+            </Link>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

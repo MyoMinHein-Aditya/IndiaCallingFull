@@ -1,11 +1,24 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ConfirmDialogProvider } from '@/components/ui/ConfirmDialog';
 import { SilkWaveBackground } from '@/components/layout/SilkWaveBackground';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+
 export const viewport: Viewport = {
-  themeColor: '#FF6A00',
+  themeColor: '#EA580C',
   width: 'device-width',
   initialScale: 1,
 };
@@ -30,8 +43,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <body className="min-h-screen bg-[#FAF6F0] text-slate-900 antialiased selection:bg-orange-100 selection:text-orange-900 relative">
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} scroll-smooth`}>
+      <body className="min-h-screen bg-[#F4F4F5] text-[#18181B] font-sans antialiased selection:bg-[#FFF7ED] selection:text-[#C2410C] relative">
         <SilkWaveBackground />
         <ToastProvider>
           <ConfirmDialogProvider>

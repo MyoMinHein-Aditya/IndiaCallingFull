@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Wrench, RotateCw, Clock, CheckCircle2 } from 'lucide-react';
-import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
-import { useToast } from '@/components/ui/Toast';
-import { SilkWaveBackground } from '@/components/layout/SilkWaveBackground';
+import { Wrench, RotateCw, Clock, ShieldAlert } from 'lucide-react';
+import { Button, Card, CardContent, Badge, IndiaCallingLogo, useToast } from '@/components/ui';
 
 export default function MaintenancePage() {
   const { toast } = useToast();
@@ -15,7 +13,8 @@ export default function MaintenancePage() {
     estimatedEndTime: string | null;
   }>({
     enabled: true,
-    message: "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly.",
+    message:
+      "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly.",
     estimatedEndTime: null,
   });
 
@@ -45,57 +44,77 @@ export default function MaintenancePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-slate-900 flex flex-col items-center justify-center p-4 selection:bg-[#FF6A00]/20 selection:text-slate-900 relative overflow-x-hidden">
-      {/* Background ambient silk waves */}
-      <SilkWaveBackground />
-
-      <div className="w-full max-w-lg bg-white border border-slate-200/90 rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-200/50 text-center space-y-6 relative z-10 animate-in fade-in zoom-in-95 duration-200">
-        {/* Official IndiaCalling Logo */}
-        <div className="flex justify-center mb-2">
-          <IndiaCallingLogo size="md" showBadge={false} />
+    <div className="min-h-dvh bg-[#F4F4F5] text-[#18181B] flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-lg space-y-6">
+        <div className="flex justify-center">
+          <IndiaCallingLogo size="md" showBadge badgeText="STATUS" />
         </div>
 
-        {/* Maintenance Icon Badge */}
-        <div className="mx-auto w-16 h-16 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF6A00] shadow-sm">
-          <Wrench className="w-8 h-8" />
-        </div>
-
-        {/* Heading & Notice */}
-        <div className="space-y-3">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-            We&apos;re Under Maintenance
-          </h1>
-          <div className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto whitespace-pre-line font-medium">
-            {maintenance.message || "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly."}
+        <Card className="shadow-[0_12px_36px_rgba(24,24,27,0.07)] overflow-hidden">
+          {/* Graphite Status Header */}
+          <div className="bg-[#18181B] px-6 py-4 flex items-center justify-between border-b border-[#27272A]">
+            <div className="flex items-center gap-2 text-xs font-medium text-white">
+              <ShieldAlert className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+              <span>Scheduled Infrastructure Window</span>
+            </div>
+            <Badge
+              variant="warning"
+              size="sm"
+              dot
+              className="bg-[#27272A] border-white/15 text-[#FED7AA]"
+            >
+              Maintenance Active
+            </Badge>
           </div>
-        </div>
 
-        {/* Optional Estimated Restoration Time */}
-        {maintenance.estimatedEndTime && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold shadow-xs">
-            <Clock className="w-4 h-4 text-[#FF6A00]" />
-            <span>
-              Estimated Restoration: {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
-            </span>
-          </div>
-        )}
+          <CardContent className="p-6 sm:p-10 text-center space-y-6">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+              <Wrench className="w-7 h-7" aria-hidden="true" />
+            </div>
 
-        {/* Action Button: Check Again */}
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={() => checkStatus(true)}
-            disabled={checking}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#FF6A00] hover:bg-[#E85D00] text-white font-bold text-xs shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 mx-auto active:scale-95 disabled:opacity-60"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-            <span>{checking ? 'Checking Status...' : 'Refresh / Check Again'}</span>
-          </button>
-        </div>
+            <div className="space-y-2.5">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#18181B]">
+                We&apos;re Under Maintenance
+              </h1>
+              <div className="text-sm text-[#71717A] leading-relaxed max-w-md mx-auto whitespace-pre-line">
+                {maintenance.message ||
+                  "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly."}
+              </div>
+            </div>
 
-        <p className="text-[11px] text-slate-400 font-medium">
-          India Calling Platform Telephony & Infrastructure Operations
-        </p>
+            {maintenance.estimatedEndTime && (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B] font-medium">
+                <Clock className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                <span>
+                  Estimated Restoration:{' '}
+                  <span className="font-mono">
+                    {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
+                    })}{' '}
+                    IST
+                  </span>
+                </span>
+              </div>
+            )}
+
+            <div className="pt-1 flex justify-center">
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                onClick={() => checkStatus(true)}
+                loading={checking}
+                leftIcon={!checking ? <RotateCw className="w-4 h-4" aria-hidden="true" /> : undefined}
+              >
+                {checking ? 'Checking Status...' : 'Refresh / Check Again'}
+              </Button>
+            </div>
+
+            <p className="text-xs text-[#71717A] pt-2 border-t border-[#E4E4E7]">
+              IndiaCalling.ai Platform Telephony &amp; Infrastructure Operations
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

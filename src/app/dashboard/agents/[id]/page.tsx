@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
-  Bot,
   RotateCw,
   AlertCircle,
   Sliders,
@@ -15,7 +14,15 @@ import {
 import { AgentStudioForm } from '@/components/agents/AgentStudioForm';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
 import { ContextualKnowledgeView } from '@/components/contextual/ContextualKnowledgeView';
-import { DetailPanelSkeleton } from '@/components/ui/Skeleton';
+import {
+  PageHeader,
+  Badge,
+  Button,
+  Tabs,
+  Card,
+  CardContent,
+  DetailPanelSkeleton,
+} from '@/components/ui';
 
 type AgentDetailTab = 'studio' | 'calls' | 'knowledge';
 
@@ -53,128 +60,116 @@ export default function EditAgentPage() {
 
   if (loading) {
     return (
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-        <DetailPanelSkeleton />
+      <div className="min-h-screen bg-[#F4F4F5]">
+        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+          <DetailPanelSkeleton />
+        </div>
       </div>
     );
   }
 
   if (error || !agent) {
     return (
-      <div className="p-6 max-w-4xl mx-auto space-y-4">
-        <Link
-          href="/dashboard/agents"
-          className="hover:text-[#121214] flex items-center gap-1 text-xs text-[#71717A] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Agents</span>
-        </Link>
-        <div className="p-6 rounded-2xl bg-white border border-rose-200 shadow-xs flex flex-col items-start gap-4">
-          <div className="flex items-center gap-3 text-rose-700 text-xs font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-            <span>{error || 'Agent not found'}</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={fetchAgent}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white shadow-xs transition-all"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Retry</span>
-            </button>
-            <Link
-              href="/dashboard/agents"
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB]"
-            >
-              Return to Agents List
-            </Link>
-          </div>
+      <div className="min-h-screen bg-[#F4F4F5]">
+        <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-5">
+          <Link
+            href="/dashboard/agents"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#71717A] hover:text-[#18181B] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to AI Agents</span>
+          </Link>
+
+          <Card className="border-[#FECACA]">
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3 text-[#B91C1C] text-sm font-medium">
+                <div className="w-9 h-9 rounded-xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-4 h-4 text-[#DC2626]" />
+                </div>
+                <span>{error || 'Agent not found'}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={fetchAgent}
+                  leftIcon={<RotateCw className="w-3.5 h-3.5" />}
+                >
+                  Retry
+                </Button>
+                <Link href="/dashboard/agents">
+                  <Button type="button" variant="outline" size="sm">
+                    Return to Agents List
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-5">
-      {/* Navigation breadcrumb */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-[#71717A]">
-          <Link
-            href="/dashboard/agents"
-            className="hover:text-[#121214] flex items-center gap-1 transition-colors font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>AI Agents</span>
-          </Link>
-          <span>/</span>
-          <span className="text-[#121214] font-semibold">{agent.name}</span>
-        </div>
+    <div className="min-h-screen bg-[#F4F4F5]">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'AI Agents', href: '/dashboard/agents' },
+            { label: agent.name },
+          ]}
+          title={agent.name}
+          subtitle={agent.objective || agent.description || 'Configure voice behavior, prompts, knowledge grounding, and calling rules.'}
+          badge={
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge
+                variant={agent.sync_status === 'SYNCED' ? 'success' : agent.sync_status === 'FAILED' ? 'error' : 'warning'}
+                dot
+              >
+                {agent.sync_status || 'DRAFT'}
+              </Badge>
+              <Badge variant={agent.is_active === false ? 'neutral' : 'orange'}>
+                {agent.is_active === false ? 'Paused' : 'Active'}
+              </Badge>
+              <span className="text-[11px] text-[#71717A] font-mono bg-white border border-[#E4E4E7] px-2 py-0.5 rounded-lg">
+                ID: {agentId.slice(0, 8)}...
+              </span>
+            </div>
+          }
+          actions={
+            <Link href="/dashboard/agents">
+              <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
+                All Agents
+              </Button>
+            </Link>
+          }
+        />
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-            agent.sync_status === 'SYNCED'
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-amber-50 text-amber-700 border-amber-200'
-          }`}>
-            {agent.sync_status}
-          </span>
-          <span className="text-[11px] text-[#71717A] font-mono">
-            ID: {agentId.slice(0, 8)}...
-          </span>
-        </div>
+        <Tabs
+          variant="pills"
+          ariaLabel="Agent workspace sections"
+          value={activeTab}
+          onChange={(id) => setActiveTab(id as AgentDetailTab)}
+          items={[
+            { id: 'studio', label: 'Agent Builder Studio', icon: <Sliders className="w-3.5 h-3.5" /> },
+            { id: 'calls', label: 'Call Logs & Dispatches', icon: <PhoneCall className="w-3.5 h-3.5" /> },
+            { id: 'knowledge', label: 'Associated Knowledge', icon: <BookOpen className="w-3.5 h-3.5" /> },
+          ]}
+        />
+
+        {activeTab === 'studio' && (
+          <AgentStudioForm initialData={agent} agentId={agentId} />
+        )}
+
+        {activeTab === 'calls' && (
+          <ContextualCallLogs agentId={agentId} />
+        )}
+
+        {activeTab === 'knowledge' && (
+          <ContextualKnowledgeView agentId={agentId} />
+        )}
       </div>
-
-      {/* Contextual Sub-View Navigation Tabs */}
-      <div className="flex items-center gap-1.5 bg-[#F4F5F7] p-1.5 rounded-2xl border border-[#E5E7EB] overflow-x-auto scrollbar-none text-xs font-semibold">
-        <button
-          onClick={() => setActiveTab('studio')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'studio'
-              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
-              : 'text-[#71717A] hover:text-[#121214]'
-          }`}
-        >
-          <Sliders className={`w-3.5 h-3.5 ${activeTab === 'studio' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Configuration Studio</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('calls')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'calls'
-              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
-              : 'text-[#71717A] hover:text-[#121214]'
-          }`}
-        >
-          <PhoneCall className={`w-3.5 h-3.5 ${activeTab === 'calls' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Call Logs &amp; Dispatches</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('knowledge')}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap ${
-            activeTab === 'knowledge'
-              ? 'bg-white text-[#121214] shadow-xs border border-[#E5E7EB]'
-              : 'text-[#71717A] hover:text-[#121214]'
-          }`}
-        >
-          <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'knowledge' ? 'text-[#FF6A00]' : ''}`} />
-          <span>Associated Knowledge</span>
-        </button>
-      </div>
-
-      {/* Render Active Sub-View */}
-      {activeTab === 'studio' && (
-        <AgentStudioForm initialData={agent} agentId={agentId} />
-      )}
-
-      {activeTab === 'calls' && (
-        <ContextualCallLogs agentId={agentId} />
-      )}
-
-      {activeTab === 'knowledge' && (
-        <ContextualKnowledgeView agentId={agentId} />
-      )}
     </div>
   );
 }

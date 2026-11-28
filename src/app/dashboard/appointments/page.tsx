@@ -14,28 +14,38 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  X,
   ExternalLink,
   Calendar,
   Settings,
   Bot,
   PhoneCall,
   Search,
-  Filter,
   Check,
   RefreshCw,
   ChevronRight,
   ShieldCheck,
-  CalendarDays,
   CalendarOff,
+  MapPin,
 } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
-import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { CalendarSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 import {
-  formatEventDateTime,
-  formatEventDate,
-  formatEventTime,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FormField,
+  IndiaPhoneInput,
+  Input,
+  Modal,
+  ModalFooter,
+  PageHeader,
+  Select,
+  Tabs,
+  Textarea,
+  CalendarSkeleton,
+  TableSkeleton,
+  useToast,
+} from '@/components/ui';
+import {
   toDatetimeLocalValue,
   parseFromDatetimeLocal,
 } from '@/lib/utils/dateTime';
@@ -88,7 +98,6 @@ interface CalendarConfig {
 
 export default function AppointmentsPage() {
   const { toast } = useToast();
-  const { confirm } = useConfirm();
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -101,7 +110,9 @@ export default function AppointmentsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
-  const [salespeople, setSalespeople] = useState<Array<{ id: string; name: string; phone_e164: string }>>([]);
+  const [salespeople, setSalespeople] = useState<
+    Array<{ id: string; name: string; phone_e164: string }>
+  >([]);
 
   // Calendar Settings state
   const [calendarSettings, setCalendarSettings] = useState<CalendarConfig | null>(null);
@@ -116,7 +127,9 @@ export default function AppointmentsPage() {
   const [attendeeEmail, setAttendeeEmail] = useState('');
   const [startTime, setStartTime] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(30);
-  const [meetingType, setMeetingType] = useState<'General Appointment' | 'Site Visit'>('General Appointment');
+  const [meetingType, setMeetingType] = useState<'General Appointment' | 'Site Visit'>(
+    'General Appointment'
+  );
   const [location, setLocation] = useState('');
   const [selectedSalespersonId, setSelectedSalespersonId] = useState('');
   const [notes, setNotes] = useState('');
@@ -225,7 +238,9 @@ export default function AppointmentsPage() {
       const parsedUtc = parseFromDatetimeLocal(startTime, targetTimezone);
       const startUtc = parsedUtc || new Date(startTime).toISOString();
       const startDate = new Date(startUtc);
-      const endUtc = new Date(startDate.getTime() + durationMinutes * 60 * 1000).toISOString();
+      const endUtc = new Date(
+        startDate.getTime() + durationMinutes * 60 * 1000
+      ).toISOString();
 
       const res = await fetch('/api/appointments', {
         method: 'POST',
@@ -268,9 +283,11 @@ export default function AppointmentsPage() {
     setSelectedAppt(appt);
     setRescheduleReason('');
     setRescheduleError(null);
-    // Convert existing start time to datetime-local format in target timezone
     if (appt.start_time) {
-      const localIso = toDatetimeLocalValue(appt.start_time, calendarSettings?.timezone || 'Asia/Kolkata');
+      const localIso = toDatetimeLocalValue(
+        appt.start_time,
+        calendarSettings?.timezone || 'Asia/Kolkata'
+      );
       setNewStartTime(localIso);
     }
     setRescheduleModalOpen(true);
@@ -360,7 +377,7 @@ export default function AppointmentsPage() {
         const data = await res.json();
         toast.error(data.error || 'Failed to update status');
       }
-    } catch (err: any) {
+    } catch {
       toast.error('Failed to update status');
     }
   };
@@ -415,233 +432,232 @@ export default function AppointmentsPage() {
     switch (status) {
       case 'CONFIRMED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <CheckCircle2 className="w-3 h-3 text-emerald-500" /> CONFIRMED
-          </span>
+          <Badge variant="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+            CONFIRMED
+          </Badge>
         );
       case 'PENDING_CONFIRMATION':
       case 'TENTATIVE':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
-            <Clock className="w-3 h-3 text-amber-600" /> {status === 'PENDING_CONFIRMATION' ? 'PENDING CONFIRMATION' : 'TENTATIVE'}
-          </span>
+          <Badge variant="warning" icon={<Clock className="w-3 h-3" />}>
+            {status === 'PENDING_CONFIRMATION' ? 'PENDING CONFIRMATION' : 'TENTATIVE'}
+          </Badge>
         );
       case 'REQUESTED':
       case 'SCHEDULED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            <Clock className="w-3 h-3 text-blue-500" /> {status}
-          </span>
+          <Badge variant="info" icon={<Clock className="w-3 h-3" />}>
+            {status}
+          </Badge>
         );
       case 'RESCHEDULED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-            <RotateCw className="w-3 h-3 text-amber-500" /> RESCHEDULED
-          </span>
+          <Badge variant="warning" icon={<RotateCw className="w-3 h-3" />}>
+            RESCHEDULED
+          </Badge>
         );
       case 'COMPLETED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200">
-            <Check className="w-3 h-3 text-neutral-600" /> COMPLETED
-          </span>
+          <Badge variant="neutral" icon={<Check className="w-3 h-3" />}>
+            COMPLETED
+          </Badge>
         );
       case 'CANCELLED':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-            <XCircle className="w-3 h-3 text-rose-500" /> CANCELLED
-          </span>
+          <Badge variant="error" icon={<XCircle className="w-3 h-3" />}>
+            CANCELLED
+          </Badge>
         );
       case 'NO_SHOW':
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-            <CalendarOff className="w-3 h-3 text-purple-500" /> NO SHOW
-          </span>
+          <Badge variant="neutral" icon={<CalendarOff className="w-3 h-3" />}>
+            NO SHOW
+          </Badge>
         );
       default:
-        return (
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600">
-            {status}
-          </span>
-        );
+        return <Badge variant="neutral">{status}</Badge>;
     }
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
-            <CalendarCheck className="w-6 h-6 text-teal-600" />
-            Appointments &amp; Business Calendar
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Confirmed consultation slots booked autonomously by AI voice agents or manually scheduled with conflict prevention.
-          </p>
-        </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      <PageHeader
+        title="Appointments & Business Calendar"
+        subtitle="Confirmed consultation slots booked autonomously by AI voice agents or manually scheduled with conflict prevention."
+        badge={
+          <Badge variant="neutral" icon={<CalendarCheck className="w-3 h-3 text-[#EA580C]" />}>
+            {totalCount} Total
+          </Badge>
+        }
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSettingsModalOpen(true)}
+              leftIcon={<Settings className="w-3.5 h-3.5" />}
+            >
+              Calendar Rules
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchAppointments}
+              disabled={loading}
+              leftIcon={
+                <RotateCw
+                  className={`w-3.5 h-3.5 ${
+                    loading ? 'animate-spin text-[#EA580C]' : ''
+                  }`}
+                />
+              }
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setCreateModalOpen(true)}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
+              Book Slot
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSettingsModalOpen(true)}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-neutral-700 border border-[#E5E7EB] flex items-center gap-2 transition-all shadow-sm"
-          >
-            <Settings className="w-3.5 h-3.5 text-neutral-500" />
-            Calendar Rules
-          </button>
-          <button
-            onClick={fetchAppointments}
-            disabled={loading}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-neutral-700 border border-[#E5E7EB] flex items-center gap-2 transition-all shadow-sm"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#FF6A00]' : ''}`} />
-            Refresh
-          </button>
-          <button
-            onClick={() => setCreateModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            Book Slot
-          </button>
-        </div>
-      </div>
-
-      {/* Navigation Tabs (Calendar View / Upcoming Appointments / Today's Appointments / Past Appointments) */}
+      {/* Tabs & Google Calendar Status */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 bg-[#F4F5F7] p-1 rounded-2xl border border-[#E5E7EB]">
-          {[
-            { id: 'calendar', label: 'Calendar View' },
-            { id: 'upcoming', label: 'Upcoming Appointments' },
-            { id: 'today', label: "Today's Appointments" },
-            { id: 'past', label: 'Past Appointments' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all ${
-                activeTab === tab.id
-                  ? 'bg-white text-neutral-900 shadow-sm border border-[#E5E7EB]'
-                  : 'text-neutral-500 hover:text-neutral-800'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="w-full sm:w-auto">
+          <Tabs
+            variant="pills"
+            value={activeTab}
+            onChange={(id) => setActiveTab(id as any)}
+            items={[
+              { id: 'calendar', label: 'Calendar View', icon: <Calendar className="w-3.5 h-3.5" /> },
+              { id: 'upcoming', label: 'Upcoming' },
+              { id: 'today', label: 'Today' },
+              { id: 'past', label: 'Past' },
+            ]}
+          />
         </div>
 
-        {/* Google Calendar Connection Status Badge */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-neutral-400">Google Calendar:</span>
+          <span className="text-[#71717A]">Google Calendar:</span>
           {calendarSettings?.googleCalendarConnected ? (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5" /> Connected
-            </span>
+            <Badge variant="success" icon={<ShieldCheck className="w-3 h-3" />}>
+              Connected
+            </Badge>
           ) : (
-            <Link
-              href="/dashboard/settings/integrations"
-              className="inline-flex items-center gap-1.5 font-medium text-neutral-500 bg-neutral-100 hover:bg-neutral-200 px-2.5 py-1 rounded-lg border border-neutral-200 transition-colors"
-            >
-              <span>Not Configured</span>
-              <ChevronRight className="w-3 h-3" />
+            <Link href="/dashboard/settings/integrations">
+              <Badge variant="neutral" className="hover:bg-[#E4E4E7] transition-colors cursor-pointer">
+                Not Configured
+                <ChevronRight className="w-3 h-3 inline ml-0.5" />
+              </Badge>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-[#E5E7EB] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1 max-w-md">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-neutral-400" />
-            <input
+      {/* Filter & Search Bar */}
+      <Card padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex items-center gap-2 flex-1 max-w-md"
+        >
+          <div className="flex-1">
+            <Input
               type="text"
               placeholder="Search attendee, phone (+91), title..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-[#FF6A00]"
+              leftIcon={<Search className="w-3.5 h-3.5" />}
             />
           </div>
-          <button
-            type="submit"
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
-          >
+          <Button type="submit" variant="outline" size="sm">
             Search
-          </button>
+          </Button>
         </form>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700 focus:outline-none"
-          >
-            <option value="">All Statuses</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="PENDING_CONFIRMATION">Pending Confirmation</option>
-            <option value="TENTATIVE">Tentative</option>
-            <option value="REQUESTED">Requested</option>
-            <option value="RESCHEDULED">Rescheduled</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="NO_SHOW">No Show</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+          <div className="w-44">
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">All Statuses</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="PENDING_CONFIRMATION">Pending Confirmation</option>
+              <option value="TENTATIVE">Tentative</option>
+              <option value="REQUESTED">Requested</option>
+              <option value="RESCHEDULED">Rescheduled</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="NO_SHOW">No Show</option>
+              <option value="CANCELLED">Cancelled</option>
+            </Select>
+          </div>
 
-          <input
+          <Input
             type="date"
             value={startDateFilter}
             onChange={(e) => setStartDateFilter(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700"
+            className="w-36"
             title="Start date filter"
           />
-          <span className="text-neutral-400">to</span>
-          <input
+          <span className="text-[#71717A]">to</span>
+          <Input
             type="date"
             value={endDateFilter}
             onChange={(e) => setEndDateFilter(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700"
+            className="w-36"
             title="End date filter"
           />
 
           {(searchQuery || statusFilter || startDateFilter || endDateFilter) && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setSearchQuery('');
                 setStatusFilter('');
                 setStartDateFilter('');
                 setEndDateFilter('');
               }}
-              className="text-[#FF6A00] hover:underline text-[11px] ml-2 font-medium"
+              className="text-[#EA580C]"
             >
               Reset
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Appointment Grid / Calendar View */}
+      {/* Calendar / List Content */}
       {loading ? (
-        activeTab === 'calendar' ? <CalendarSkeleton /> : <TableSkeleton rows={6} cols={6} />
+        activeTab === 'calendar' ? (
+          <CalendarSkeleton />
+        ) : (
+          <TableSkeleton rows={6} cols={6} />
+        )
       ) : activeTab === 'calendar' ? (
-        <div className="bg-white rounded-3xl border border-[#E5E7EB] p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-            <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#FF6A00]" />
+        <Card padding="lg" className="space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#EA580C]" />
               <span>Calendar Overview (Asia/Kolkata IST)</span>
             </h3>
-            <span className="text-xs text-neutral-500 font-medium">
+            <span className="text-xs text-[#71717A] font-medium">
               {appointments.length} Total Bookings
             </span>
           </div>
 
           <div className="space-y-4">
-            {/* Group appointments by date */}
             {(() => {
               const grouped: Record<string, Appointment[]> = {};
               appointments.forEach((apt) => {
@@ -659,102 +675,135 @@ export default function AppointmentsPage() {
               const keys = Object.keys(grouped);
               if (keys.length === 0) {
                 return (
-                  <div className="py-12 text-center text-xs text-neutral-400 italic">
-                    No appointments scheduled on the calendar yet.
-                  </div>
+                  <EmptyState
+                    compact
+                    icon={<Calendar className="w-5 h-5" />}
+                    title="No appointments scheduled on the calendar yet"
+                    description="Book a slot manually or let AI voice agents schedule consultations."
+                  />
                 );
               }
 
               return keys.map((dateStr) => (
-                <div key={dateStr} className="space-y-2">
-                  <div className="text-xs font-bold text-neutral-800 bg-[#F4F5F7] px-3 py-1.5 rounded-xl border border-[#E5E7EB]">
-                    📅 {dateStr} ({grouped[dateStr].length} appointment{grouped[dateStr].length > 1 ? 's' : ''})
+                <div key={dateStr} className="space-y-2.5">
+                  <div className="text-xs font-semibold text-[#18181B] bg-[#F4F4F5] px-3.5 py-2 rounded-xl border border-[#E4E4E7] flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <span>
+                      {dateStr} ({grouped[dateStr].length} appointment
+                      {grouped[dateStr].length > 1 ? 's' : ''})
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-1 sm:pl-2">
                     {grouped[dateStr].map((apt) => (
-                      <div key={apt.id} className="p-3.5 rounded-xl border border-neutral-200 bg-white space-y-2 shadow-2xs">
-                        <div className="flex items-start justify-between">
+                      <Card key={apt.id} padding="sm" hoverable className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-bold text-xs text-neutral-900">{apt.title}</span>
-                            <div className="text-[11px] font-mono text-teal-700 mt-0.5">
+                            <span className="font-semibold text-xs text-[#18181B]">
+                              {apt.title}
+                            </span>
+                            <div className="text-[11px] font-mono text-[#EA580C] mt-0.5">
                               {new Date(apt.start_time).toLocaleTimeString('en-IN', {
                                 timeZone: 'Asia/Kolkata',
                                 hour: '2-digit',
                                 minute: '2-digit',
-                              })} IST ({apt.duration_minutes || 30} mins)
+                              })}{' '}
+                              IST ({apt.duration_minutes || 30} mins)
                             </div>
                           </div>
                           {getStatusBadge(apt.status)}
                         </div>
-                        <div className="text-xs text-neutral-600">
-                          Attendee: <strong>{apt.attendee_name}</strong> ({apt.maskedPhone || apt.attendee_phone})
+                        <div className="text-xs text-[#71717A]">
+                          Attendee:{' '}
+                          <strong className="text-[#18181B]">
+                            {apt.attendee_name || apt.lead_name || 'Prospect'}
+                          </strong>{' '}
+                          <span className="font-mono">
+                            ({apt.maskedPhone || apt.attendee_phone})
+                          </span>
                         </div>
                         {apt.appointment_type === 'SITE_VISIT' && apt.location && (
-                          <div className="text-[11px] text-orange-800 bg-orange-50 px-2 py-0.5 rounded border border-orange-200 flex items-center gap-1">
-                            <span>📍</span>
+                          <div className="text-[11px] text-[#C2410C] bg-[#FFF7ED] px-2.5 py-1 rounded-lg border border-[#FED7AA] flex items-center gap-1.5">
+                            <MapPin className="w-3 h-3 text-[#EA580C] shrink-0" />
                             <span>{apt.location}</span>
                           </div>
                         )}
                         {apt.salesperson_name && (
-                          <div className="text-[11px] text-neutral-600 font-medium">
-                            Rep: {apt.salesperson_name}
+                          <div className="text-[11px] text-[#71717A] font-medium">
+                            Rep: <strong className="text-[#18181B]">{apt.salesperson_name}</strong>
                           </div>
                         )}
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 </div>
               ));
             })()}
           </div>
-        </div>
+        </Card>
       ) : appointments.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-3xl bg-white shadow-sm">
-          <CalendarCheck className="w-12 h-12 text-neutral-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-neutral-800">
-            No {activeTab} appointments found
-          </h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto mt-1 mb-5">
-            When voice agents qualify prospects and confirm dates, scheduled slots appear here.
-          </p>
-          <button
-            onClick={() => setCreateModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow"
-          >
-            Book Slot Manually
-          </button>
-        </div>
+        <EmptyState
+          icon={<CalendarCheck className="w-5 h-5" />}
+          title={`No ${activeTab} appointments found`}
+          description="When voice agents qualify prospects and confirm dates, scheduled slots appear here."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCreateModalOpen(true)}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
+              Book Slot Manually
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {appointments.map((apt) => (
-            <div
+            <Card
               key={apt.id}
-              className="p-5 rounded-2xl border border-[#E5E7EB] bg-white space-y-4 hover:border-orange-200 hover:shadow-md transition-all duration-200 shadow-sm relative flex flex-col justify-between"
+              padding="md"
+              hoverable
+              className="flex flex-col justify-between space-y-4"
             >
               <div>
-                {/* Card Header: Title & Status */}
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-neutral-900 text-base leading-snug">{apt.title}</h3>
-                      <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${
-                        apt.appointment_type === 'SITE_VISIT'
-                          ? 'bg-orange-100 text-orange-900 border border-orange-200'
-                          : 'bg-blue-100 text-blue-900 border border-blue-200'
-                      }`}>
-                        {apt.appointment_type === 'SITE_VISIT' ? '📍 Site Visit' : '📅 General Appointment'}
-                      </span>
+                      <h3 className="font-semibold text-[#18181B] text-base leading-snug">
+                        {apt.title}
+                      </h3>
+                      <Badge
+                        variant={
+                          apt.appointment_type === 'SITE_VISIT' ? 'orange' : 'info'
+                        }
+                        icon={
+                          apt.appointment_type === 'SITE_VISIT' ? (
+                            <MapPin className="w-3 h-3" />
+                          ) : (
+                            <Calendar className="w-3 h-3" />
+                          )
+                        }
+                      >
+                        {apt.appointment_type === 'SITE_VISIT'
+                          ? 'Site Visit'
+                          : 'General Appointment'}
+                      </Badge>
                     </div>
-                    <div className="text-xs text-neutral-500 flex items-center gap-2 mt-1 font-mono">
-                      <Clock className="w-3.5 h-3.5 text-teal-600" />
-                      <span>{new Date(apt.start_time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600">
-                        {apt.duration_minutes || 30} mins
+                    <div className="text-xs text-[#71717A] flex items-center gap-2 mt-1.5 font-mono">
+                      <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <span>
+                        {new Date(apt.start_time).toLocaleString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}{' '}
+                        IST
                       </span>
+                      <Badge variant="neutral">{apt.duration_minutes || 30} mins</Badge>
                     </div>
                     {apt.location && (
-                      <div className="text-xs text-neutral-700 flex items-center gap-1 mt-1 font-medium">
-                        <span className="text-[#FF6A00]">📍</span>
+                      <div className="text-xs text-[#18181B] flex items-center gap-1.5 mt-1.5 font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
                         <span>{apt.location}</span>
                       </div>
                     )}
@@ -762,597 +811,562 @@ export default function AppointmentsPage() {
                   <div>{getStatusBadge(apt.status)}</div>
                 </div>
 
-                {/* Attendee Details Card */}
-                <div className="mt-3 p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1.5 text-xs text-neutral-700">
+                <div className="mt-3.5 p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-1.5 text-xs text-[#71717A]">
                   <div className="flex items-center gap-2">
-                    <User className="w-3.5 h-3.5 text-neutral-400" />
-                    <span className="font-semibold text-neutral-900">
+                    <User className="w-3.5 h-3.5 text-[#71717A]" />
+                    <span className="font-semibold text-[#18181B]">
                       {apt.attendee_name || apt.lead_name || 'Prospect Attendee'}
                     </span>
                     {apt.lead_id && (
                       <Link
                         href={`/dashboard/leads/${apt.lead_id}`}
-                        className="text-[10px] text-[#FF6A00] hover:underline font-bold ml-auto"
+                        className="text-[11px] text-[#EA580C] hover:text-[#C2410C] hover:underline font-semibold ml-auto"
                       >
                         View Lead &rarr;
                       </Link>
                     )}
                   </div>
-                  {apt.maskedPhone && (
-                    <div className="flex items-center gap-2 text-neutral-600 font-mono text-[11px]">
-                      <Phone className="w-3.5 h-3.5 text-neutral-400" />
-                      <span>{apt.maskedPhone}</span>
+                  {(apt.maskedPhone || apt.attendee_phone) && (
+                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                      <Phone className="w-3.5 h-3.5 text-[#71717A]" />
+                      <span>{apt.maskedPhone || apt.attendee_phone}</span>
                     </div>
                   )}
                   {apt.attendee_email && (
-                    <div className="flex items-center gap-2 text-neutral-500 text-[11px]">
-                      <Mail className="w-3.5 h-3.5 text-neutral-400" />
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <Mail className="w-3.5 h-3.5 text-[#71717A]" />
                       <span>{apt.attendee_email}</span>
                     </div>
                   )}
                   {apt.salesperson_name && (
-                    <div className="flex items-center gap-2 text-neutral-700 font-medium text-[11px] pt-1.5 border-t border-neutral-200/60">
-                      <User className="w-3.5 h-3.5 text-[#FF6A00]" />
-                      <span>Assigned Salesperson: <strong>{apt.salesperson_name}</strong> {apt.salesperson_phone ? `(${apt.salesperson_phone})` : ''}</span>
+                    <div className="flex items-center gap-2 text-[#18181B] font-medium text-[11px] pt-1.5 border-t border-[#E4E4E7]">
+                      <User className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <span>
+                        Assigned Salesperson: <strong>{apt.salesperson_name}</strong>{' '}
+                        {apt.salesperson_phone ? `(${apt.salesperson_phone})` : ''}
+                      </span>
                     </div>
                   )}
                 </div>
 
-                {/* Association Badges (Agent / Call Record) */}
                 <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px]">
                   {apt.agent_name && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200">
-                      <Bot className="w-3 h-3 text-[#FF6A00]" />
-                      Booked by: <strong>{apt.agent_name}</strong>
-                    </span>
+                    <Badge variant="neutral" icon={<Bot className="w-3 h-3 text-[#EA580C]" />}>
+                      Booked by: {apt.agent_name}
+                    </Badge>
                   )}
                   {apt.call_record_id && (
-                    <Link
-                      href={`/dashboard/calls`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200 hover:bg-neutral-200"
-                    >
-                      <PhoneCall className="w-3 h-3 text-emerald-600" />
-                      Associated Call Record
+                    <Link href="/dashboard/call-history">
+                      <Badge
+                        variant="neutral"
+                        icon={<PhoneCall className="w-3 h-3 text-[#16A34A]" />}
+                        className="hover:bg-[#E4E4E7] transition-colors cursor-pointer"
+                      >
+                        Associated Call Record
+                      </Badge>
                     </Link>
                   )}
                   {apt.calendar_sync_status === 'SYNCED' ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <Check className="w-3 h-3 text-emerald-500" /> GCal Synced
-                    </span>
+                    <Badge variant="success" icon={<Check className="w-3 h-3" />}>
+                      GCal Synced
+                    </Badge>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-50 text-neutral-400 border border-neutral-200">
-                      GCal: Not Synced
-                    </span>
+                    <Badge variant="neutral">GCal: Not Synced</Badge>
                   )}
                 </div>
 
-                {/* Description or Cancellation Reason */}
                 {apt.cancellation_reason && (
-                  <p className="mt-2 text-xs text-rose-600 bg-rose-50 p-2 rounded-lg border border-rose-200">
+                  <p className="mt-2.5 text-xs text-[#B91C1C] bg-[#FEF2F2] p-2.5 rounded-xl border border-[#FECACA]">
                     <strong>Cancellation Reason:</strong> {apt.cancellation_reason}
                   </p>
                 )}
                 {apt.description && !apt.cancellation_reason && (
-                  <p className="mt-2 text-xs text-neutral-500 line-clamp-2">
+                  <p className="mt-2.5 text-xs text-[#71717A] line-clamp-2">
                     {apt.description}
                   </p>
                 )}
               </div>
 
-              {/* Bottom Actions Bar */}
-              <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs mt-3">
+              <div className="pt-3 border-t border-[#E4E4E7] flex flex-wrap items-center justify-between gap-2 text-xs">
                 {apt.meeting_link ? (
                   <a
                     href={apt.meeting_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-teal-600 font-semibold hover:underline flex items-center gap-1"
+                    className="text-[#EA580C] font-semibold hover:underline inline-flex items-center gap-1"
                   >
                     <Video className="w-3.5 h-3.5" />
                     Join Video Slot
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (
-                  <span className="text-neutral-400 font-medium">Telephony Consultation</span>
+                  <span className="text-[#71717A] font-medium">
+                    Telephony Consultation
+                  </span>
                 )}
 
-                <div className="flex items-center gap-2">
-                  {/* Reschedule Button */}
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {apt.status !== 'CANCELLED' && apt.status !== 'COMPLETED' && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => openRescheduleModal(apt)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 text-[11px] font-semibold transition-colors"
+                      className="h-7 px-2.5 text-[11px]"
                     >
                       Reschedule
-                    </button>
+                    </Button>
                   )}
 
-                  {/* Cancel Button */}
                   {apt.status !== 'CANCELLED' && apt.status !== 'COMPLETED' && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => openCancelModal(apt)}
-                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-semibold border border-rose-200 transition-colors"
+                      className="h-7 px-2.5 text-[11px] border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
                     >
                       Cancel
-                    </button>
+                    </Button>
                   )}
 
-                  {/* Complete Action */}
                   {apt.status === 'CONFIRMED' && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => handleStatusChange(apt.id, 'COMPLETED')}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-semibold border border-emerald-200 transition-colors"
-                      title="Mark consultation completed"
+                      className="h-7 px-2.5 text-[11px] border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]"
                     >
                       Mark Done
-                    </button>
+                    </Button>
                   )}
 
-                  {/* Sync GCal Button */}
-                  {calendarSettings?.googleCalendarConnected && apt.calendar_sync_status !== 'SYNCED' && (
-                    <button
-                      onClick={() => handleGoogleCalendarSync(apt.id)}
-                      disabled={syncingId === apt.id}
-                      className="p-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
-                      title="Sync with Google Calendar"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${syncingId === apt.id ? 'animate-spin text-[#FF6A00]' : ''}`} />
-                    </button>
-                  )}
+                  {calendarSettings?.googleCalendarConnected &&
+                    apt.calendar_sync_status !== 'SYNCED' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleGoogleCalendarSync(apt.id)}
+                        disabled={syncingId === apt.id}
+                        title="Sync with Google Calendar"
+                        className="h-7 px-2"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            syncingId === apt.id ? 'animate-spin text-[#EA580C]' : ''
+                          }`}
+                        />
+                      </Button>
+                    )}
                 </div>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
 
       {/* MODAL 1: Book Slot Manually */}
-      {createModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setCreateModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <Modal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        size="lg"
+        title="Book Consultation Slot"
+        description="Schedule a customer appointment with automatic working hours and holiday validation."
+      >
+        <form onSubmit={handleCreateAppointment} className="space-y-4 text-xs">
+          {createError && (
+            <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
+              <span>{createError}</span>
+            </div>
+          )}
 
-            <h3 className="font-bold text-neutral-900 text-lg mb-1">Book Consultation Slot</h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Schedule a customer appointment with automatic working hours and holiday validation.
-            </p>
-
-            <form onSubmit={handleCreateAppointment} className="space-y-4 text-xs">
-              {createError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{createError}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Appointment Type *</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['General Appointment', 'Site Visit'] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setMeetingType(type)}
-                      className={`p-2.5 rounded-xl text-center border font-bold transition-all ${
-                        meetingType === type
-                          ? 'border-[#FF6A00] bg-orange-50 text-[#FF6A00]'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                      }`}
-                    >
-                      {type === 'Site Visit' ? '📍 Site Visit' : '📅 General Appointment'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Topic / Title *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder={meetingType === 'Site Visit' ? 'e.g. 3BHK Luxury Villa Inspection' : 'e.g. Portfolio Consultation'}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                />
-              </div>
-
-              {meetingType === 'Site Visit' && (
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
-                    Site Visit Location / Address *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Sector 62, Noida, Tower B, Flat 402"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Assign Salesperson</label>
-                <select
-                  value={selectedSalespersonId}
-                  onChange={(e) => setSelectedSalespersonId(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                >
-                  <option value="">-- No specific salesperson (Unassigned) --</option>
-                  {salespeople.map((sp) => (
-                    <option key={sp.id} value={sp.id}>
-                      {sp.name} ({sp.phone_e164})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Attendee Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Rahul Sharma"
-                    value={attendeeName}
-                    onChange={(e) => setAttendeeName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Phone Number (+91) *</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+919876543210"
-                    value={attendeePhone}
-                    onChange={(e) => setAttendeePhone(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00] font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Email Address (Optional)</label>
-                <input
-                  type="email"
-                  placeholder="rahul@example.com"
-                  value={attendeeEmail}
-                  onChange={(e) => setAttendeeEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Date &amp; Start Time *</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                  />
-                  <span className="text-[10px] text-neutral-400 mt-1 block">
-                    Working Hours: {calendarSettings?.workingHoursStart || '09:30'} - {calendarSettings?.workingHoursEnd || '18:30'} IST
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Duration</label>
-                  <select
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                  >
-                    <option value={15}>15 Minutes</option>
-                    <option value={30}>30 Minutes (Standard)</option>
-                    <option value={45}>45 Minutes</option>
-                    <option value={60}>60 Minutes</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Notes / Special Instructions</label>
-                <textarea
-                  rows={2}
-                  placeholder="Location landmark, budget preferences, or meeting notes..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                />
-              </div>
-
-              {createError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{createError}</span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-3 pt-3">
+          <div>
+            <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+              Appointment Type *
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(['General Appointment', 'Site Visit'] as const).map((type) => (
                 <button
+                  key={type}
                   type="button"
-                  onClick={() => setCreateModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
+                  onClick={() => setMeetingType(type)}
+                  className={`p-2.5 rounded-xl text-center border font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                    meetingType === type
+                      ? 'border-[#EA580C] bg-[#FFF7ED] text-[#EA580C]'
+                      : 'border-[#E4E4E7] bg-white text-[#71717A] hover:bg-[#FAFAFA]'
+                  }`}
                 >
-                  Cancel
+                  {type === 'Site Visit' ? (
+                    <MapPin className="w-3.5 h-3.5" />
+                  ) : (
+                    <Calendar className="w-3.5 h-3.5" />
+                  )}
+                  <span>{type}</span>
                 </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2"
-                >
-                  {saving ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : 'Confirm Booking'}
-                </button>
-              </div>
-            </form>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+
+          <FormField label="Topic / Title" required>
+            <Input
+              type="text"
+              required
+              placeholder={
+                meetingType === 'Site Visit'
+                  ? 'e.g. 3BHK Luxury Villa Inspection'
+                  : 'e.g. Portfolio Consultation'
+              }
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </FormField>
+
+          {meetingType === 'Site Visit' && (
+            <FormField label="Site Visit Location / Address" required>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. Sector 62, Noida, Tower B, Flat 402"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+              />
+            </FormField>
+          )}
+
+          <FormField label="Assign Salesperson">
+            <Select
+              value={selectedSalespersonId}
+              onChange={(e) => setSelectedSalespersonId(e.target.value)}
+            >
+              <option value="">-- No specific salesperson (Unassigned) --</option>
+              {salespeople.map((sp) => (
+                <option key={sp.id} value={sp.id}>
+                  {sp.name} ({sp.phone_e164})
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <FormField label="Attendee Name" required>
+              <Input
+                type="text"
+                required
+                placeholder="e.g. Rahul Sharma"
+                value={attendeeName}
+                onChange={(e) => setAttendeeName(e.target.value)}
+              />
+            </FormField>
+
+            <FormField label="Phone Number (+91)" required>
+              <IndiaPhoneInput
+                value={attendeePhone}
+                onChange={setAttendeePhone}
+                placeholder="98765 43210"
+                required
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Email Address (Optional)">
+            <Input
+              type="email"
+              placeholder="rahul@example.com"
+              value={attendeeEmail}
+              onChange={(e) => setAttendeeEmail(e.target.value)}
+            />
+          </FormField>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <FormField
+              label="Date & Start Time (IST)"
+              required
+              hint={`Working Hours: ${
+                calendarSettings?.workingHoursStart || '09:30'
+              } - ${calendarSettings?.workingHoursEnd || '18:30'} IST`}
+            >
+              <Input
+                type="datetime-local"
+                required
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+              />
+            </FormField>
+
+            <FormField label="Duration">
+              <Select
+                value={String(durationMinutes)}
+                onChange={(e) => setDurationMinutes(parseInt(e.target.value, 10))}
+              >
+                <option value="15">15 Minutes</option>
+                <option value="30">30 Minutes (Standard)</option>
+                <option value="45">45 Minutes</option>
+                <option value="60">60 Minutes</option>
+              </Select>
+            </FormField>
+          </div>
+
+          <FormField label="Notes / Special Instructions">
+            <Textarea
+              rows={2}
+              placeholder="Location landmark, budget preferences, or meeting notes..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </FormField>
+
+          <ModalFooter className="-mx-5 -mb-5 mt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCreateModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={saving}>
+              Confirm Booking
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
 
       {/* MODAL 2: Reschedule Appointment */}
-      {rescheduleModalOpen && selectedAppt && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
-            <button
+      <Modal
+        open={rescheduleModalOpen && Boolean(selectedAppt)}
+        onClose={() => setRescheduleModalOpen(false)}
+        size="md"
+        title="Reschedule Consultation"
+        description={
+          selectedAppt
+            ? `Select a new open slot for "${selectedAppt.title}"`
+            : undefined
+        }
+      >
+        <form onSubmit={handleRescheduleSubmit} className="space-y-4 text-xs">
+          <FormField label="New Start Time (IST)" required>
+            <Input
+              type="datetime-local"
+              required
+              value={newStartTime}
+              onChange={(e) => setNewStartTime(e.target.value)}
+            />
+          </FormField>
+
+          <FormField label="Reason for Rescheduling">
+            <Input
+              type="text"
+              placeholder="e.g. Customer requested evening slot"
+              value={rescheduleReason}
+              onChange={(e) => setRescheduleReason(e.target.value)}
+            />
+          </FormField>
+
+          {rescheduleError && (
+            <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs">
+              {rescheduleError}
+            </div>
+          )}
+
+          <ModalFooter className="-mx-5 -mb-5 mt-4">
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setRescheduleModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-bold text-neutral-900 text-base mb-1">Reschedule Consultation</h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Select a new open slot for &ldquo;{selectedAppt.title}&rdquo;
-            </p>
-
-            <form onSubmit={handleRescheduleSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">New Start Time *</label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={newStartTime}
-                  onChange={(e) => setNewStartTime(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Reason for Rescheduling</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Customer requested evening slot"
-                  value={rescheduleReason}
-                  onChange={(e) => setRescheduleReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                />
-              </div>
-
-              {rescheduleError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs">
-                  {rescheduleError}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRescheduleModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  disabled={rescheduling}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2"
-                >
-                  {rescheduling ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : 'Confirm New Slot'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              Back
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={rescheduling}>
+              Confirm New Slot
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
 
       {/* MODAL 3: Cancel Appointment */}
-      {cancelModalOpen && selectedAppt && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
-            <button
+      <Modal
+        open={cancelModalOpen && Boolean(selectedAppt)}
+        onClose={() => setCancelModalOpen(false)}
+        size="md"
+        title={
+          <span className="inline-flex items-center gap-2 text-[#B91C1C]">
+            <XCircle className="w-5 h-5 text-[#DC2626]" />
+            <span>Cancel Consultation Slot</span>
+          </span>
+        }
+        description={
+          selectedAppt
+            ? `Are you sure you want to cancel "${selectedAppt.title}"?`
+            : undefined
+        }
+      >
+        <form onSubmit={handleCancelSubmit} className="space-y-4 text-xs">
+          <FormField label="Reason for Cancellation" required>
+            <Textarea
+              rows={3}
+              required
+              placeholder="e.g. Lead purchased another property / Not interested"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </FormField>
+
+          <ModalFooter className="-mx-5 -mb-5 mt-4">
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setCancelModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
             >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-bold text-rose-700 text-base mb-1 flex items-center gap-2">
-              <XCircle className="w-5 h-5 text-rose-600" /> Cancel Consultation Slot
-            </h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Are you sure you want to cancel &ldquo;{selectedAppt.title}&rdquo;?
-            </p>
-
-            <form onSubmit={handleCancelSubmit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Reason for Cancellation</label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="e.g. Lead purchased another property / Not interested"
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-rose-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCancelModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
-                >
-                  Keep Appointment
-                </button>
-                <button
-                  type="submit"
-                  disabled={cancelling}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-2"
-                >
-                  {cancelling ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : 'Yes, Cancel Slot'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              Keep Appointment
+            </Button>
+            <Button type="submit" variant="danger" size="sm" loading={cancelling}>
+              Yes, Cancel Slot
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
 
       {/* MODAL 4: Calendar Rules & Business Hours */}
-      {settingsModalOpen && calendarSettings && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setSettingsModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-bold text-neutral-900 text-lg mb-1 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-teal-600" />
-              Business Calendar Configuration
-            </h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Configure standard operating hours, non-working days, and gazetted holiday policies.
-            </p>
-
-            <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
-              {/* Working Hours */}
-              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
-                <h4 className="font-bold text-neutral-800">Daily Operating Hours (IST)</h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-neutral-500 mb-1">Start Time (HH:MM)</label>
-                    <input
-                      type="text"
-                      value={calendarSettings.workingHoursStart}
-                      onChange={(e) =>
-                        setCalendarSettings({ ...calendarSettings, workingHoursStart: e.target.value })
-                      }
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 bg-white"
-                      placeholder="09:30"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-neutral-500 mb-1">End Time (HH:MM)</label>
-                    <input
-                      type="text"
-                      value={calendarSettings.workingHoursEnd}
-                      onChange={(e) =>
-                        setCalendarSettings({ ...calendarSettings, workingHoursEnd: e.target.value })
-                      }
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-200 bg-white"
-                      placeholder="18:30"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Working Days */}
-              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
-                <h4 className="font-bold text-neutral-800">Working Days of the Week</h4>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { id: 1, name: 'Mon' },
-                    { id: 2, name: 'Tue' },
-                    { id: 3, name: 'Wed' },
-                    { id: 4, name: 'Thu' },
-                    { id: 5, name: 'Fri' },
-                    { id: 6, name: 'Sat' },
-                    { id: 0, name: 'Sun' },
-                  ].map((day) => {
-                    const isChecked = calendarSettings.workingDays.includes(day.id);
-                    return (
-                      <label
-                        key={day.id}
-                        className={`flex items-center justify-center p-2 rounded-lg border text-center cursor-pointer transition-colors ${
-                          isChecked ? 'bg-teal-50 border-teal-300 text-teal-800 font-bold' : 'bg-white border-neutral-200 text-neutral-500'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          className="sr-only"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            let nextDays = [...calendarSettings.workingDays];
-                            if (e.target.checked) {
-                              nextDays.push(day.id);
-                            } else {
-                              nextDays = nextDays.filter((d) => d !== day.id);
-                            }
-                            setCalendarSettings({
-                              ...calendarSettings,
-                              workingDays: nextDays,
-                              sundayAvailable: nextDays.includes(0),
-                            });
-                          }}
-                        />
-                        <span>{day.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Holiday Policy */}
-              <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
-                <h4 className="font-bold text-neutral-800">Public Holidays &amp; Non-Working Days</h4>
-                <label className="flex items-center gap-2 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={calendarSettings.allowHolidayBooking}
+      <Modal
+        open={settingsModalOpen && Boolean(calendarSettings)}
+        onClose={() => setSettingsModalOpen(false)}
+        size="md"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#EA580C]" />
+            <span>Business Calendar Configuration</span>
+          </span>
+        }
+        description="Configure standard operating hours, non-working days, and gazetted holiday policies."
+      >
+        {calendarSettings && (
+          <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
+            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
+              <h4 className="font-semibold text-[#18181B]">
+                Daily Operating Hours (IST)
+              </h4>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label="Start Time (HH:MM)">
+                  <Input
+                    type="text"
+                    value={calendarSettings.workingHoursStart}
                     onChange={(e) =>
-                      setCalendarSettings({ ...calendarSettings, allowHolidayBooking: e.target.checked })
+                      setCalendarSettings({
+                        ...calendarSettings,
+                        workingHoursStart: e.target.value,
+                      })
                     }
-                    className="rounded text-[#FF6A00] focus:ring-[#FF6A00]"
+                    placeholder="09:30"
                   />
-                  <span className="text-neutral-700">Allow slot bookings on Indian Gazetted National Holidays</span>
-                </label>
-                <p className="text-[11px] text-neutral-400">
-                  By default, bookings are prevented on Republic Day, Holi, Independence Day, Gandhi Jayanti, Diwali, Christmas, etc.
-                </p>
+                </FormField>
+                <FormField label="End Time (HH:MM)">
+                  <Input
+                    type="text"
+                    value={calendarSettings.workingHoursEnd}
+                    onChange={(e) =>
+                      setCalendarSettings({
+                        ...calendarSettings,
+                        workingHoursEnd: e.target.value,
+                      })
+                    }
+                    placeholder="18:30"
+                  />
+                </FormField>
               </div>
+            </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setSettingsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow-sm flex items-center gap-2"
-                >
-                  {savingSettings ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : 'Save Calendar Rules'}
-                </button>
+            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
+              <h4 className="font-semibold text-[#18181B]">
+                Working Days of the Week
+              </h4>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { id: 1, name: 'Mon' },
+                  { id: 2, name: 'Tue' },
+                  { id: 3, name: 'Wed' },
+                  { id: 4, name: 'Thu' },
+                  { id: 5, name: 'Fri' },
+                  { id: 6, name: 'Sat' },
+                  { id: 0, name: 'Sun' },
+                ].map((day) => {
+                  const isChecked = calendarSettings.workingDays.includes(day.id);
+                  return (
+                    <label
+                      key={day.id}
+                      className={`flex items-center justify-center p-2 rounded-lg border text-center cursor-pointer transition-colors ${
+                        isChecked
+                          ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] font-semibold'
+                          : 'bg-white border-[#E4E4E7] text-[#71717A]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          let nextDays = [...calendarSettings.workingDays];
+                          if (e.target.checked) {
+                            nextDays.push(day.id);
+                          } else {
+                            nextDays = nextDays.filter((d) => d !== day.id);
+                          }
+                          setCalendarSettings({
+                            ...calendarSettings,
+                            workingDays: nextDays,
+                            sundayAvailable: nextDays.includes(0),
+                          });
+                        }}
+                      />
+                      <span>{day.name}</span>
+                    </label>
+                  );
+                })}
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-2">
+              <h4 className="font-semibold text-[#18181B]">
+                Public Holidays &amp; Non-Working Days
+              </h4>
+              <label className="flex items-center gap-2 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={calendarSettings.allowHolidayBooking}
+                  onChange={(e) =>
+                    setCalendarSettings({
+                      ...calendarSettings,
+                      allowHolidayBooking: e.target.checked,
+                    })
+                  }
+                  className="rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]"
+                />
+                <span className="text-[#18181B]">
+                  Allow slot bookings on Indian Gazetted National Holidays
+                </span>
+              </label>
+              <p className="text-[11px] text-[#71717A]">
+                By default, bookings are prevented on Republic Day, Holi, Independence Day, Gandhi Jayanti, Diwali, Christmas, etc.
+              </p>
+            </div>
+
+            <ModalFooter className="-mx-5 -mb-5 mt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSettingsModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={savingSettings}
+              >
+                Save Calendar Rules
+              </Button>
+            </ModalFooter>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -17,33 +17,43 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   Plus,
   Trash2,
   Calendar,
   PhoneForwarded,
-  Sliders,
   Volume2,
   ShieldCheck,
-  Clock,
-  ChevronDown,
   ArrowLeft,
-  Copy,
-  Check,
-  Globe2,
-  Mic,
+  ArrowRight,
   Cpu,
-  FileText,
-  Upload,
-  ExternalLink,
   Info,
-  Flame,
   Play,
   Square,
   Lock,
+  MessageSquare,
+  Rocket,
+  Briefcase,
+  Globe2,
+  UserCheck,
+  Check,
 } from 'lucide-react';
-import { IndiaPhoneInput } from '@/components/ui/IndiaPhoneInput';
-import { useToast } from '@/components/ui/Toast';
+import {
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Input,
+  Textarea,
+  Select,
+  FormField,
+  Badge,
+  IndiaPhoneInput,
+  useToast,
+} from '@/components/ui';
+import { SinglePromptBuilder } from '@/components/agents/SinglePromptBuilder';
+import { GeneratedAgentConfig } from '@/lib/services/promptBuilderService';
 import {
   APPROVED_ELEVENLABS_VOICES,
   APPROVED_VOICE_LIST,
@@ -85,6 +95,15 @@ const PROMPT_TEMPLATES = [
   },
 ];
 
+const INDIC_LANGUAGE_OPTIONS = [
+  { code: 'hi-IN', label: 'Hindi (हिन्दी)' },
+  { code: 'en-IN', label: 'Indian English' },
+  { code: 'mr-IN', label: 'Marathi (मराठी)' },
+  { code: 'ta-IN', label: 'Tamil (தமிழ்)' },
+  { code: 'te-IN', label: 'Telugu (తెలుగు)' },
+  { code: 'or-IN', label: 'Odia (ଓଡ଼ିଆ)' },
+];
+
 interface AgentStudioFormProps {
   initialData?: any;
   agentId?: string;
@@ -95,56 +114,48 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const { toast } = useToast();
   const isEdit = Boolean(agentId);
 
-  // Active section tab (0 - 7)
-  const [activeTab, setActiveTab] = useState<number>(0);
+  // Active builder step (0 - 6)
+  const [activeStep, setActiveStep] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const isInitialMount = useRef(true);
+
   const [showConfigPreview, setShowConfigPreview] = useState(false);
   const [previewingConfig, setPreviewingConfig] = useState(false);
   const [generatedPreviewData, setGeneratedPreviewData] = useState<any | null>(null);
 
   // -------------------------------------------------------------
-  // TAB 1: AGENT & MASTER PROMPT
+  // STEP 1: IDENTITY & MODE
   // -------------------------------------------------------------
   const [name, setName] = useState(initialData?.name || '');
   const [description, setDescription] = useState(initialData?.description || '');
   const [agentType, setAgentType] = useState(initialData?.agent_type || 'sales');
-  const [agentPurpose, setAgentPurpose] = useState(initialData?.canonical_config?.agentPurpose || 'Lead Qualification & Appointment Booking');
-  const [agentMode, setAgentMode] = useState<'OUTBOUND' | 'INBOUND'>(initialData?.agent_mode || 'OUTBOUND');
-
-  // P0: 3 Independent Prompt Fields
-  // Field 1: Welcome / Opening Message
-  const [welcomeMessage, setWelcomeMessage] = useState(
-    initialData?.outbound_welcome_message ||
-    initialData?.welcome_message ||
-    initialData?.canonical_config?.outboundWelcomeMessage ||
-    initialData?.canonical_config?.welcomeMessage ||
-    'नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से।'
+  const [agentPurpose, setAgentPurpose] = useState(
+    initialData?.objective ||
+      initialData?.canonical_config?.agentPurpose ||
+      'Lead Qualification & Appointment Booking'
   );
-
-  // Field 2: Master System Prompt / Canvas
-  const [rawPrompt, setRawPrompt] = useState(
-    initialData?.raw_prompt ||
-    initialData?.canonical_config?.rawPrompt ||
-    initialData?.canonical_config?.originalPrompt ||
-    PROMPT_TEMPLATES[0].prompt
+  const [agentMode, setAgentMode] = useState<'OUTBOUND' | 'INBOUND'>(
+    initialData?.agent_mode || 'OUTBOUND'
   );
-
-  // Field 3: Hangup / Closing Message
-  const [hangupMessage, setHangupMessage] = useState(
-    initialData?.hangup_message ||
-    initialData?.canonical_config?.hangupMessage ||
-    initialData?.canonical_config?.hangup_message ||
-    'धन्यवाद जी, आपका दिन शुभ रहे।'
+  const [isActive, setIsActive] = useState<boolean>(
+    initialData?.is_active !== undefined ? Boolean(initialData.is_active) : true
   );
 
   // -------------------------------------------------------------
-  // TAB 2: LANGUAGES & VOICE (Fixed ElevenLabs + Eleven Multilingual v2)
+  // STEP 2: VOICE & LANGUAGE (Fixed ElevenLabs + Eleven Multilingual v2)
   // -------------------------------------------------------------
   const [primaryLanguage, setPrimaryLanguage] = useState(
     initialData?.primary_language || initialData?.canonical_config?.primaryLanguage || 'hi-IN'
+  );
+  const [supportedLanguages, setSupportedLanguages] = useState<string[]>(
+    Array.isArray(initialData?.supported_languages)
+      ? initialData.supported_languages
+      : Array.isArray(initialData?.canonical_config?.supportedLanguages)
+      ? initialData.canonical_config.supportedLanguages
+      : ['hi-IN', 'en-IN']
   );
   const voiceProvider = FIXED_TTS_PROVIDER;
   const voiceModel = FIXED_TTS_MODEL;
@@ -153,7 +164,209 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     return resolveApprovedVoice(raw).id;
   });
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [speakingRate, setSpeakingRate] = useState(initialData?.canonical_config?.speakingRate || 1.0);
+  const [sttLanguage, setSttLanguage] = useState(initialData?.canonical_config?.sttLanguage || 'hi');
+  const [endpointingDelayMs, setEndpointingDelayMs] = useState(
+    initialData?.canonical_config?.endpointingMs || 500
+  );
+
+  // -------------------------------------------------------------
+  // STEP 3: MASTER PROMPT & TEMPLATES
+  // -------------------------------------------------------------
+  const [rawPrompt, setRawPrompt] = useState(
+    initialData?.raw_prompt ||
+      initialData?.canonical_config?.rawPrompt ||
+      initialData?.canonical_config?.originalPrompt ||
+      PROMPT_TEMPLATES[0].prompt
+  );
+
+  // -------------------------------------------------------------
+  // STEP 4: GREETINGS & CLOSING
+  // -------------------------------------------------------------
+  const [inboundWelcomeMessage, setInboundWelcomeMessage] = useState(
+    initialData?.inbound_welcome_message ||
+      initialData?.canonical_config?.inboundWelcomeMessage ||
+      'नमस्ते जी! India Calling में आपका स्वागत है। मैं आपकी क्या सहायता कर सकती हूँ?'
+  );
+  const [welcomeMessage, setWelcomeMessage] = useState(
+    initialData?.outbound_welcome_message ||
+      initialData?.welcome_message ||
+      initialData?.canonical_config?.outboundWelcomeMessage ||
+      initialData?.canonical_config?.welcomeMessage ||
+      'नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से।'
+  );
+  const [hangupMessage, setHangupMessage] = useState(
+    initialData?.hangup_message ||
+      initialData?.canonical_config?.hangupMessage ||
+      initialData?.canonical_config?.hangup_message ||
+      'धन्यवाद जी, आपका दिन शुभ रहे।'
+  );
+  const [unresponsiveCheckMessage, setUnresponsiveCheckMessage] = useState(
+    initialData?.canonical_config?.unresponsiveCheckMessage ||
+      'जी, क्या आप मुझे सुन पा रहे हैं?'
+  );
+
+  // -------------------------------------------------------------
+  // STEP 5: KNOWLEDGE & PRONUNCIATION
+  // -------------------------------------------------------------
+  const [knowledgeSources, setKnowledgeSources] = useState<any[]>([]);
+  const [loadingKnowledge, setLoadingKnowledge] = useState(false);
+  const [associatedKnowledgeIds, setAssociatedKnowledgeIds] = useState<string[]>(
+    initialData?.canonical_config?.knowledgeDocIds || []
+  );
+  const [newUrlInput, setNewUrlInput] = useState('');
+  const [addingSource, setAddingSource] = useState(false);
+
+  const [pronunciationList, setPronunciationList] = useState<Array<{ term: string; phonetic: string }>>(
+    initialData?.pronunciation_dict && Object.keys(initialData.pronunciation_dict).length > 0
+      ? Object.entries(initialData.pronunciation_dict).map(([term, phonetic]) => ({
+          term,
+          phonetic: String(phonetic),
+        }))
+      : initialData?.canonical_config?.pronunciationDict
+      ? Object.entries(initialData.canonical_config.pronunciationDict).map(([term, phonetic]) => ({
+          term,
+          phonetic: String(phonetic),
+        }))
+      : [
+          { term: 'Indore', phonetic: 'इन्दौर' },
+          { term: 'Balyakheda', phonetic: 'बाल्याखेड़ा' },
+          { term: '₹45 Lakh', phonetic: '45 lakh rupees' },
+          { term: 'Omaxe City', phonetic: 'Omaxe City 1' },
+        ]
+  );
+
+  // -------------------------------------------------------------
+  // STEP 6: CONVERSATION & CALLING RULES
+  // -------------------------------------------------------------
+  const [llmProvider] = useState('azure');
+  const [llmModel] = useState('gpt-4.1-mini cluster');
+  const [temperature, setTemperature] = useState(
+    initialData?.temperature ?? initialData?.canonical_config?.temperature ?? 0.15
+  );
+  const [maxTokens, setMaxTokens] = useState(
+    initialData?.maxTokens ?? initialData?.canonical_config?.maxTokens ?? 300
+  );
+  const [strictGuardrails, setStrictGuardrails] = useState(true);
+
+  const [callingTimezone] = useState(initialData?.canonical_config?.callingTimezone || 'Asia/Kolkata');
+  const [callingHoursStart, setCallingHoursStart] = useState(
+    initialData?.canonical_config?.callingHoursStart || '09:00'
+  );
+  const [callingHoursEnd, setCallingHoursEnd] = useState(
+    initialData?.canonical_config?.callingHoursEnd || '19:00'
+  );
+  const [allowedDays, setAllowedDays] = useState<string[]>(
+    initialData?.canonical_config?.allowedDays || [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+    ]
+  );
+  const [telephonyProvider, setTelephonyProvider] = useState(
+    initialData?.canonical_config?.telephonyProvider || 'bolna_sip'
+  );
+  const [voicemailDetection, setVoicemailDetection] = useState(
+    initialData?.canonical_config?.voicemailDetection ?? true
+  );
+  const [enforceTraiHours, setEnforceTraiHours] = useState(
+    initialData?.canonical_config?.enforceTraiHours ?? true
+  );
+
+  const [interruptionSensitivity, setInterruptionSensitivity] = useState(
+    initialData?.canonical_config?.interruptionSensitivity || 'medium'
+  );
+  const [silenceTimeout, setSilenceTimeout] = useState(
+    initialData?.canonical_config?.silenceTimeout || 3000
+  );
+  const [maxCallDuration, setMaxCallDuration] = useState(
+    initialData?.canonical_config?.maxDuration || 600
+  );
+  const [noiseCancellation, setNoiseCancellation] = useState(
+    initialData?.canonical_config?.noiseCancellation ?? true
+  );
+  const [callRecordingEnabled, setCallRecordingEnabled] = useState(
+    initialData?.canonical_config?.callRecordingEnabled ?? true
+  );
+  const [transcriptEnabled, setTranscriptEnabled] = useState(
+    initialData?.canonical_config?.transcriptEnabled ?? true
+  );
+
+  // Tools & Transfer
+  const [enableTransferTool, setEnableTransferTool] = useState(
+    Boolean(
+      initialData?.transfer_enabled ??
+        initialData?.canonical_config?.tools?.transferToHuman ??
+        initialData?.canonical_config?.tools?.transferEnabled
+    )
+  );
+  const [transferDestType, setTransferDestType] = useState<'PHONE' | 'SIP'>(
+    (initialData?.transfer_destination_type ||
+      initialData?.canonical_config?.tools?.transferDestinationType ||
+      'PHONE') as 'PHONE' | 'SIP'
+  );
+  const [transferDestination, setTransferDestination] = useState(
+    initialData?.transfer_destination ||
+      initialData?.transfer_number ||
+      initialData?.canonical_config?.tools?.transferDestination ||
+      initialData?.canonical_config?.tools?.transferNumber ||
+      '+919876543210'
+  );
+  const [transferPrompt, setTransferPrompt] = useState(
+    initialData?.transfer_prompt ||
+      initialData?.canonical_config?.tools?.transferPrompt ||
+      'Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason.'
+  );
+  const [transferPreToolMessage, setTransferPreToolMessage] = useState(
+    initialData?.transfer_pre_tool_message ||
+      initialData?.canonical_config?.tools?.transferPreToolMessage ||
+      "Sure, I'll transfer the call for you. Please wait a moment."
+  );
+  const [transferSyncStatus] = useState<string>(
+    initialData?.transfer_sync_status || (initialData?.sync_status === 'SYNCED' ? 'SYNCED' : 'DRAFT')
+  );
+
+  const [enableAppointmentTool, setEnableAppointmentTool] = useState(
+    Boolean(initialData?.canonical_config?.tools?.appointmentBooking)
+  );
+  const [calendarWorkingHoursStart, setCalendarWorkingHoursStart] = useState(
+    initialData?.calendar_settings?.workingHoursStart ||
+      initialData?.canonical_config?.calendarSettings?.workingHoursStart ||
+      '10:00'
+  );
+  const [calendarWorkingHoursEnd, setCalendarWorkingHoursEnd] = useState(
+    initialData?.calendar_settings?.workingHoursEnd ||
+      initialData?.canonical_config?.calendarSettings?.workingHoursEnd ||
+      '18:00'
+  );
+
+  // Extractions & Webhooks
+  const [extractions, setExtractions] = useState<
+    Array<{ key: string; description: string; type: string; required: boolean }>
+  >(
+    initialData?.extraction_schema ||
+      initialData?.canonical_config?.extractions || [
+        { key: 'customer_name', description: 'Full name of customer', type: 'string', required: true },
+        { key: 'budget_range', description: 'Customer property budget in Lakhs/Crores', type: 'string', required: true },
+        { key: 'site_visit_interest', description: 'Whether customer agreed to site visit', type: 'boolean', required: true },
+        { key: 'preferred_visit_date', description: 'Requested weekend date for property tour', type: 'string', required: false },
+        { key: 'lead_qualification', description: 'Qualification rating: HIGH, MEDIUM, LOW', type: 'string', required: true },
+      ]
+  );
+  const [webhookUrl, setWebhookUrl] = useState(initialData?.canonical_config?.webhookUrl || '');
+  const [webhookSecret, setWebhookSecret] = useState(initialData?.canonical_config?.webhookSecret || '');
+
+  // -------------------------------------------------------------
+  // STEP 7: QUICK TEST CALL STATE (EDIT MODE)
+  // -------------------------------------------------------------
+  const [quickTestPhone, setQuickTestPhone] = useState('');
+  const [quickTestCalling, setQuickTestCalling] = useState(false);
+  const [quickTestResult, setQuickTestResult] = useState<any | null>(null);
+  const [quickTestError, setQuickTestError] = useState<string | null>(null);
 
   const toggleAudioPreview = (previewUrl: string, vId: string) => {
     if (playingVoiceId === vId && audioRef.current) {
@@ -171,12 +384,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       console.warn('Audio preview play error:', err);
       setPlayingVoiceId(null);
     });
-    audio.onended = () => {
-      setPlayingVoiceId(null);
-    };
-    audio.onerror = () => {
-      setPlayingVoiceId(null);
-    };
+    audio.onended = () => setPlayingVoiceId(null);
+    audio.onerror = () => setPlayingVoiceId(null);
   };
 
   useEffect(() => {
@@ -187,152 +396,56 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       }
     };
   }, []);
-  const [speakingRate, setSpeakingRate] = useState(initialData?.canonical_config?.speakingRate || 1.0);
-  const [sttLanguage, setSttLanguage] = useState(initialData?.canonical_config?.sttLanguage || 'hi');
 
-  // Indic Pronunciation Dictionary
-  const [pronunciationList, setPronunciationList] = useState<Array<{ term: string; phonetic: string }>>(
-    initialData?.canonical_config?.pronunciationDict
-      ? Object.entries(initialData.canonical_config.pronunciationDict).map(([term, phonetic]) => ({
-          term,
-          phonetic: String(phonetic),
-        }))
-      : [
-          { term: 'Indore', phonetic: 'इन्दौर' },
-          { term: 'Balyakheda', phonetic: 'बाल्याखेड़ा' },
-          { term: '₹45 Lakh', phonetic: '45 lakh rupees' },
-          { term: 'Omaxe City', phonetic: 'Omaxe City 1' },
-        ]
-  );
-
-  // -------------------------------------------------------------
-  // TAB 3: INTELLIGENCE (Azure OpenAI Fixed Platform Standard)
-  // -------------------------------------------------------------
-  const [llmProvider] = useState('azure');
-  const [llmModel] = useState('gpt-4.1-mini cluster');
-  const [temperature, setTemperature] = useState(
-    initialData?.temperature ?? initialData?.canonical_config?.temperature ?? 0.15
-  );
-  const [maxTokens, setMaxTokens] = useState(
-    initialData?.maxTokens ?? initialData?.canonical_config?.maxTokens ?? 300
-  );
-  const [strictGuardrails, setStrictGuardrails] = useState(true);
-
-  // -------------------------------------------------------------
-  // TAB 4: KNOWLEDGE BASE
-  // -------------------------------------------------------------
-  const [knowledgeSources, setKnowledgeSources] = useState<any[]>([]);
-  const [loadingKnowledge, setLoadingKnowledge] = useState(false);
-  const [associatedKnowledgeIds, setAssociatedKnowledgeIds] = useState<string[]>(
-    initialData?.canonical_config?.knowledgeDocIds || []
-  );
-  const [newUrlInput, setNewUrlInput] = useState('');
-  const [addingSource, setAddingSource] = useState(false);
-
-  // -------------------------------------------------------------
-  // TAB 5: CALLING
-  // -------------------------------------------------------------
-  const [callingTimezone, setCallingTimezone] = useState(initialData?.canonical_config?.callingTimezone || 'Asia/Kolkata');
-  const [callingHoursStart, setCallingHoursStart] = useState(initialData?.canonical_config?.callingHoursStart || '09:00');
-  const [callingHoursEnd, setCallingHoursEnd] = useState(initialData?.canonical_config?.callingHoursEnd || '19:00');
-  const [allowedDays, setAllowedDays] = useState<string[]>(
-    initialData?.canonical_config?.allowedDays || ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
-  );
-  const [telephonyProvider, setTelephonyProvider] = useState(initialData?.canonical_config?.telephonyProvider || 'bolna_sip');
-  const [voicemailDetection, setVoicemailDetection] = useState(initialData?.canonical_config?.voicemailDetection ?? true);
-  const [enforceTraiHours, setEnforceTraiHours] = useState(true);
-
-  // -------------------------------------------------------------
-  // TAB 6: ENGINE
-  // -------------------------------------------------------------
-  const [interruptionSensitivity, setInterruptionSensitivity] = useState(
-    initialData?.canonical_config?.interruptionSensitivity || 'medium'
-  );
-  const [endpointingDelayMs, setEndpointingDelayMs] = useState(initialData?.canonical_config?.endpointingMs || 500);
-  const [silenceTimeout, setSilenceTimeout] = useState(initialData?.canonical_config?.silenceTimeout || 3000);
-  const [maxCallDuration, setMaxCallDuration] = useState(initialData?.canonical_config?.maxDuration || 600);
-  const [noiseCancellation, setNoiseCancellation] = useState(initialData?.canonical_config?.noiseCancellation ?? true);
-
-  // -------------------------------------------------------------
-  // TAB 7: TOOLS & TRANSFER
-  // -------------------------------------------------------------
-  const [enableTransferTool, setEnableTransferTool] = useState(
-    Boolean(
-      initialData?.transfer_enabled ??
-      initialData?.canonical_config?.tools?.transferToHuman ??
-      initialData?.canonical_config?.tools?.transferEnabled
-    )
-  );
-  const [transferDestType, setTransferDestType] = useState<'PHONE' | 'SIP'>(
-    (initialData?.transfer_destination_type ||
-     initialData?.canonical_config?.tools?.transferDestinationType ||
-     'PHONE') as 'PHONE' | 'SIP'
-  );
-  const [transferDestination, setTransferDestination] = useState(
-    initialData?.transfer_destination ||
-    initialData?.transfer_number ||
-    initialData?.canonical_config?.tools?.transferDestination ||
-    initialData?.canonical_config?.tools?.transferNumber ||
-    '+919876543210'
-  );
-  const [transferPrompt, setTransferPrompt] = useState(
-    initialData?.transfer_prompt ||
-    initialData?.canonical_config?.tools?.transferPrompt ||
-    'Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason.'
-  );
-  const [transferPreToolMessage, setTransferPreToolMessage] = useState(
-    initialData?.transfer_pre_tool_message ||
-    initialData?.canonical_config?.tools?.transferPreToolMessage ||
-    "Sure, I'll transfer the call for you. Please wait a moment."
-  );
-  const [transferSyncStatus] = useState<string>(
-    initialData?.transfer_sync_status || (initialData?.sync_status === 'SYNCED' ? 'SYNCED' : 'DRAFT')
-  );
-
-  const [enableAppointmentTool, setEnableAppointmentTool] = useState(
-    Boolean(initialData?.canonical_config?.tools?.appointmentBooking)
-  );
-  const [calendarWorkingHoursStart, setCalendarWorkingHoursStart] = useState(
-    initialData?.canonical_config?.calendarSettings?.workingHoursStart || '10:00'
-  );
-  const [calendarWorkingHoursEnd, setCalendarWorkingHoursEnd] = useState(
-    initialData?.canonical_config?.calendarSettings?.workingHoursEnd || '18:00'
-  );
-
-  // -------------------------------------------------------------
-  // TAB 8: EXTRACTIONS & WEBHOOKS
-  // -------------------------------------------------------------
-  const [callRecordingEnabled, setCallRecordingEnabled] = useState(true);
-  const [transcriptEnabled, setTranscriptEnabled] = useState(true);
-  const [extractions, setExtractions] = useState<Array<{ key: string; description: string; type: string; required: boolean }>>(
-    initialData?.canonical_config?.extractions || [
-      { key: 'customer_name', description: 'Full name of customer', type: 'string', required: true },
-      { key: 'budget_range', description: 'Customer property budget in Lakhs/Crores', type: 'string', required: true },
-      { key: 'site_visit_interest', description: 'Whether customer agreed to site visit', type: 'boolean', required: true },
-      { key: 'preferred_visit_date', description: 'Requested weekend date for property tour', type: 'string', required: false },
-      { key: 'lead_qualification', description: 'Qualification rating: HIGH, MEDIUM, LOW', type: 'string', required: true },
-    ]
-  );
-  const [webhookUrl, setWebhookUrl] = useState(initialData?.canonical_config?.webhookUrl || '');
-  const [webhookSecret, setWebhookSecret] = useState(initialData?.canonical_config?.webhookSecret || '');
-
-  // Track unsaved changes
+  // Track unsaved changes after initial render
   useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
     setHasUnsavedChanges(true);
   }, [
     name,
+    description,
+    agentType,
+    agentPurpose,
+    agentMode,
+    isActive,
     rawPrompt,
+    welcomeMessage,
+    inboundWelcomeMessage,
+    hangupMessage,
+    unresponsiveCheckMessage,
     primaryLanguage,
+    supportedLanguages,
     voiceId,
-    voiceProvider,
-    llmProvider,
-    llmModel,
+    speakingRate,
+    sttLanguage,
+    endpointingDelayMs,
     temperature,
+    maxTokens,
     callingHoursStart,
     callingHoursEnd,
     allowedDays,
+    telephonyProvider,
+    voicemailDetection,
+    interruptionSensitivity,
+    silenceTimeout,
+    maxCallDuration,
+    noiseCancellation,
+    enableTransferTool,
+    transferDestType,
+    transferDestination,
+    transferPrompt,
+    transferPreToolMessage,
+    enableAppointmentTool,
+    calendarWorkingHoursStart,
+    calendarWorkingHoursEnd,
     extractions,
     pronunciationList,
+    associatedKnowledgeIds,
+    webhookUrl,
+    webhookSecret,
   ]);
 
   // Load Knowledge Base documents
@@ -354,28 +467,147 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     loadKnowledge();
   }, []);
 
-  const tabs = [
-    { id: 0, label: '1. Agent & Master Prompt', icon: Bot },
-    { id: 1, label: '2. Languages & Voice', icon: Languages },
-    { id: 2, label: '3. Intelligence', icon: Brain },
-    { id: 3, label: '4. Knowledge Base', icon: BookOpen },
-    { id: 4, label: '5. Calling', icon: PhoneCall },
-    { id: 5, label: '6. Engine', icon: Settings2 },
-    { id: 6, label: '7. Tools & Transfer', icon: Wrench },
-    { id: 7, label: '8. Extractions & Webhooks', icon: FileSpreadsheet },
+  // Apply AI-generated configuration from SinglePromptBuilder
+  const handleApplyGeneratedConfig = (config: GeneratedAgentConfig) => {
+    if (config.name) setName(config.name);
+    if (config.description) setDescription(config.description);
+    if (config.objective || config.agentPurpose) {
+      setAgentPurpose(config.objective || config.agentPurpose);
+    }
+    if (config.agentType) setAgentType(config.agentType);
+    if (config.agentMode) setAgentMode(config.agentMode);
+    if (config.compiledSystemPrompt || config.rawPrompt) {
+      setRawPrompt(config.compiledSystemPrompt || config.rawPrompt);
+    }
+    if (config.outboundWelcomeMessage || config.welcomeMessage) {
+      setWelcomeMessage(config.outboundWelcomeMessage || config.welcomeMessage);
+    }
+    if (config.inboundWelcomeMessage) {
+      setInboundWelcomeMessage(config.inboundWelcomeMessage);
+    }
+    if (config.closingMessage) {
+      setHangupMessage(config.closingMessage);
+    }
+    if (config.unresponsiveCheckMessage) {
+      setUnresponsiveCheckMessage(config.unresponsiveCheckMessage);
+    }
+    if (config.primaryLanguage) setPrimaryLanguage(config.primaryLanguage);
+    if (Array.isArray(config.supportedLanguages) && config.supportedLanguages.length > 0) {
+      setSupportedLanguages(config.supportedLanguages);
+    }
+    if (config.voiceId) {
+      setVoiceId(resolveApprovedVoice(config.voiceId).id);
+    }
+    if (typeof config.speakingRate === 'number') setSpeakingRate(config.speakingRate);
+    if (typeof config.temperature === 'number') setTemperature(config.temperature);
+    if (typeof config.maxTokens === 'number') setMaxTokens(config.maxTokens);
+    if (typeof config.maxCallDuration === 'number') setMaxCallDuration(config.maxCallDuration);
+    if (typeof config.silenceTimeout === 'number') setSilenceTimeout(config.silenceTimeout);
+    if (typeof config.endpointingMs === 'number') setEndpointingDelayMs(config.endpointingMs);
+    if (config.pronunciationDict && typeof config.pronunciationDict === 'object') {
+      setPronunciationList(
+        Object.entries(config.pronunciationDict).map(([term, phonetic]) => ({
+          term,
+          phonetic: String(phonetic),
+        }))
+      );
+    }
+    if (config.appointmentIntent) {
+      setEnableAppointmentTool(Boolean(config.appointmentIntent.enabled));
+      if (config.appointmentIntent.calendarSettings) {
+        setCalendarWorkingHoursStart(
+          config.appointmentIntent.calendarSettings.workingHoursStart || '10:00'
+        );
+        setCalendarWorkingHoursEnd(
+          config.appointmentIntent.calendarSettings.workingHoursEnd || '18:00'
+        );
+      }
+    }
+    if (config.humanHandoff) {
+      setEnableTransferTool(Boolean(config.humanHandoff.enabled));
+      if (config.humanHandoff.transferPrompt) {
+        setTransferPrompt(config.humanHandoff.transferPrompt);
+      }
+      if (config.humanHandoff.transferNumber) {
+        setTransferDestination(config.humanHandoff.transferNumber);
+      }
+    }
+    if (Array.isArray(config.extractions) && config.extractions.length > 0) {
+      setExtractions(
+        config.extractions.map((f) => ({
+          key: f.name,
+          description: f.description,
+          type: f.dataType === 'number' || f.dataType === 'boolean' ? f.dataType : 'string',
+          required: Boolean(f.required),
+        }))
+      );
+    }
+    toast.success('AI-generated configuration applied across all builder steps!');
+  };
+
+  const steps = [
+    {
+      id: 0,
+      title: 'Identity & Mode',
+      subtitle: 'Name, objective & direction',
+      icon: Bot,
+      isComplete: Boolean(name.trim() && agentPurpose.trim()),
+    },
+    {
+      id: 1,
+      title: 'Voice & Language',
+      subtitle: 'ElevenLabs persona & turn speed',
+      icon: Languages,
+      isComplete: Boolean(primaryLanguage && voiceId),
+    },
+    {
+      id: 2,
+      title: 'Master Prompt & Templates',
+      subtitle: 'AI prompt builder & system canvas',
+      icon: Sparkles,
+      isComplete: Boolean(rawPrompt.trim()),
+    },
+    {
+      id: 3,
+      title: 'Greetings & Closing',
+      subtitle: 'Inbound, outbound & hangup lines',
+      icon: MessageSquare,
+      isComplete: Boolean(welcomeMessage.trim() && inboundWelcomeMessage.trim() && hangupMessage.trim()),
+    },
+    {
+      id: 4,
+      title: 'Knowledge & Pronunciation',
+      subtitle: 'RAG docs & Indic dictionary',
+      icon: BookOpen,
+      isComplete: pronunciationList.length > 0 || associatedKnowledgeIds.length > 0,
+    },
+    {
+      id: 5,
+      title: 'Conversation & Calling Rules',
+      subtitle: 'LLM, TRAI hours, transfer & schema',
+      icon: Settings2,
+      isComplete: allowedDays.length > 0 && (!enableTransferTool || Boolean(transferDestination.trim())),
+    },
+    {
+      id: 6,
+      title: 'Test & Deploy Summary',
+      subtitle: 'Checklist, sync & test call',
+      icon: Rocket,
+      isComplete: Boolean(name.trim() && rawPrompt.trim() && initialData?.sync_status === 'SYNCED'),
+    },
   ];
 
   // Save Agent Handler
   const handleSave = async (shouldSync = false) => {
     if (!name.trim()) {
       setSaveError('Please enter an Agent Name');
-      setActiveTab(0);
+      setActiveStep(0);
       toast.error('Agent Name is required');
       return;
     }
     if (!rawPrompt.trim()) {
       setSaveError('Please enter a Master Prompt');
-      setActiveTab(0);
+      setActiveStep(2);
       toast.error('Master Prompt is required');
       return;
     }
@@ -385,11 +617,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       setSaveError(null);
       setSaveSuccess(null);
 
-      // Validate transfer tool destination if enabled (Task 2)
       if (enableTransferTool) {
         const cleanDest = transferDestination.trim();
         if (!cleanDest) {
           setSaveError('Transfer destination is required when Transfer Call is enabled');
+          setActiveStep(5);
           toast.error('Transfer destination is required');
           setSaving(false);
           return;
@@ -397,13 +629,18 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         if (transferDestType === 'PHONE') {
           if (!/^\+[1-9]\d{6,14}$/.test(cleanDest)) {
             setSaveError('Destination phone number must be in E.164 format (e.g. +91XXXXXXXXXX)');
+            setActiveStep(5);
             toast.error('Destination phone number must be in E.164 format (e.g. +91XXXXXXXXXX)');
             setSaving(false);
             return;
           }
         } else if (transferDestType === 'SIP') {
-          if (!/^sips?:[a-zA-Z0-9_.!~*'();&=+$,%#-]+@[a-zA-Z0-9_.-]+/.test(cleanDest) && !/^sips?:.+/.test(cleanDest)) {
+          if (
+            !/^sips?:[a-zA-Z0-9_.!~*'();&=+$,%#-]+@[a-zA-Z0-9_.-]+/.test(cleanDest) &&
+            !/^sips?:.+/.test(cleanDest)
+          ) {
             setSaveError('Destination must be a valid SIP URI (e.g. sip:agent@pbx.example.com)');
+            setActiveStep(5);
             toast.error('Destination must be a valid SIP URI (e.g. sip:agent@pbx.example.com)');
             setSaving(false);
             return;
@@ -426,12 +663,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         agentType,
         agentPurpose,
         agentMode,
+        isActive,
         rawPrompt: rawPrompt.trim(),
         originalPrompt: rawPrompt.trim(),
         temperature,
         maxTokens,
         speakingRate,
         primaryLanguage,
+        supportedLanguages,
         voiceProvider: FIXED_TTS_PROVIDER,
         voiceModel: FIXED_TTS_MODEL,
         ttsProvider: FIXED_TTS_PROVIDER,
@@ -451,6 +690,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         callingHoursEnd,
         voicemailDetection,
         enforceTraiHours,
+        strictGuardrails,
         noiseCancellation,
         callRecordingEnabled,
         transcriptEnabled,
@@ -458,9 +698,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         webhookSecret,
         pronunciationDict: pronunciationDictObj,
         welcomeMessage: welcomeMessage.trim(),
+        inboundWelcomeMessage: inboundWelcomeMessage.trim(),
         outboundWelcomeMessage: welcomeMessage.trim(),
         hangupMessage: hangupMessage.trim(),
         hangup_message: hangupMessage.trim(),
+        unresponsiveCheckMessage: unresponsiveCheckMessage.trim(),
         calendarSettings: {
           timezone: callingTimezone,
           workingHoursStart: calendarWorkingHoursStart,
@@ -472,7 +714,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
           transferEnabled: enableTransferTool,
           transferDestinationType: transferDestType,
           transferDestination: enableTransferTool ? transferDestination.trim() : undefined,
-          transferNumber: enableTransferTool && transferDestType === 'PHONE' ? transferDestination.trim() : undefined,
+          transferNumber:
+            enableTransferTool && transferDestType === 'PHONE' ? transferDestination.trim() : undefined,
           transferPrompt: enableTransferTool ? transferPrompt.trim() : undefined,
           transferPreToolMessage: enableTransferTool ? transferPreToolMessage.trim() : undefined,
         },
@@ -486,9 +729,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         objective: agentPurpose,
         agentType,
         agentMode,
+        isActive,
+        is_active: isActive,
         rawPrompt: rawPrompt.trim(),
         systemPrompt: rawPrompt.trim(),
         primaryLanguage,
+        supportedLanguages,
         voiceProvider: FIXED_TTS_PROVIDER,
         voiceModel: FIXED_TTS_MODEL,
         ttsModel: FIXED_TTS_MODEL,
@@ -500,6 +746,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         temperature,
         maxTokens,
         welcomeMessage: welcomeMessage.trim(),
+        inboundWelcomeMessage: inboundWelcomeMessage.trim(),
         outboundWelcomeMessage: welcomeMessage.trim(),
         outbound_welcome_message: welcomeMessage.trim(),
         hangupMessage: hangupMessage.trim(),
@@ -546,7 +793,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       if (!isEdit && data.agent?.id) {
         setTimeout(() => {
           router.push(`/dashboard/agents/${data.agent.id}`);
-        }, 1000);
+        }, 900);
       }
     } catch (err: any) {
       setSaveError(err.message || 'Error saving agent');
@@ -580,7 +827,6 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     }
   };
 
-  // Add URL source to knowledge base
   const handleAddKnowledgeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUrlInput.trim()) return;
@@ -590,15 +836,24 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'add_url',
-          url: newUrlInput.trim(),
-          agentId,
+          title: newUrlInput.trim(),
+          sourceType: 'url',
+          sourceUrl: newUrlInput.trim(),
+          associatedAgentIds: agentId ? [agentId] : [],
         }),
       });
-      if (!res.ok) throw new Error('Failed to ingest URL');
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to ingest URL');
+      }
+      const created = await res.json();
+      if (created.document?.id) {
+        setAssociatedKnowledgeIds((prev) =>
+          prev.includes(created.document.id) ? prev : [...prev, created.document.id]
+        );
+      }
       toast.success('Knowledge source URL submitted for ingestion');
       setNewUrlInput('');
-      // Reload knowledge list
       const updated = await fetch('/api/knowledge').then((r) => r.json());
       setKnowledgeSources(updated.documents || updated.knowledge || []);
     } catch (err: any) {
@@ -608,1428 +863,2045 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     }
   };
 
+  const handleQuickTestCall = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agentId || !quickTestPhone.trim()) return;
+    try {
+      setQuickTestCalling(true);
+      setQuickTestError(null);
+      setQuickTestResult(null);
+
+      const res = await fetch(`/api/agents/${agentId}/test-call`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: quickTestPhone.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Test call failed to initiate');
+      setQuickTestResult(data);
+      toast.success('Test call queued successfully!');
+    } catch (err: any) {
+      setQuickTestError(err.message || 'Call dispatch failed');
+      toast.error(err.message || 'Call dispatch failed');
+    } finally {
+      setQuickTestCalling(false);
+    }
+  };
+
   const wordCount = rawPrompt.trim().split(/\s+/).filter(Boolean).length;
+  const charCount = rawPrompt.length;
   const estimatedTokens = Math.round(wordCount * 1.35);
+  const completedCount = steps.filter((s) => s.isComplete).length;
+  const selectedVoiceObj = resolveApprovedVoice(voiceId);
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto pb-12">
+    <div className="space-y-5 pb-20">
       {/* ========================================================= */}
-      {/* A. BOLNA-STYLE AGENT STUDIO HEADER TOOLBAR                */}
+      {/* STICKY TOP STUDIO HEADER BAR                              */}
       {/* ========================================================= */}
-      <div className="bg-white border border-[#E5E7EB] p-4 rounded-2xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Left: Back & Title */}
+      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-sm border border-[#E4E4E7] p-4 rounded-2xl shadow-[0_2px_10px_rgba(24,24,27,0.06)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/dashboard/agents"
-            className="p-2 rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] transition-colors shrink-0"
+            className="p-2 rounded-xl bg-[#F4F4F5] hover:bg-[#E4E4E7]/70 text-[#18181B] border border-[#E4E4E7] transition-colors shrink-0"
             title="Back to Agents"
+            aria-label="Back to Agents"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
               <input
                 type="text"
                 placeholder="Agent Name (e.g. Monica)"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="bg-transparent border-b border-transparent hover:border-[#E5E7EB] focus:border-[#FF6A00] text-base sm:text-lg font-bold text-[#121214] focus:outline-none px-1 py-0.5 truncate max-w-[280px] sm:max-w-md transition-colors"
+                aria-label="Agent Name"
+                className="bg-transparent border-b border-transparent hover:border-[#E4E4E7] focus:border-[#EA580C] text-base sm:text-lg font-semibold text-[#18181B] focus:outline-none px-1 py-0.5 truncate max-w-[240px] sm:max-w-sm transition-colors"
               />
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F4F5F7] text-[#121214] border border-[#E5E7EB] shrink-0 uppercase">
+              <Badge variant="neutral" size="sm" className="uppercase">
                 {agentMode}
-              </span>
+              </Badge>
+              <Badge variant={isActive ? 'success' : 'neutral'} dot size="sm">
+                {isActive ? 'Active' : 'Paused'}
+              </Badge>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-[#71717A] mt-0.5 px-1">
-              <span>Gateway ID: {initialData?.bolna_agent_id || 'Sync Pending'}</span>
-              <span>•</span>
+            <div className="flex items-center gap-2 text-[11px] text-[#71717A] mt-0.5 px-1 flex-wrap">
+              <span className="font-mono">
+                Gateway: {initialData?.bolna_agent_id || 'Sync Pending'}
+              </span>
+              <span>&bull;</span>
               <span
                 className={`font-semibold ${
-                  initialData?.sync_status === 'SYNCED' ? 'text-emerald-700' : 'text-amber-700'
+                  initialData?.sync_status === 'SYNCED' ? 'text-[#15803D]' : 'text-[#B45309]'
                 }`}
               >
                 {initialData?.sync_status || 'DRAFT'}
+              </span>
+              <span>&bull;</span>
+              <span>
+                Step {activeStep + 1} of {steps.length}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Right: Unsaved Indicator & Save Actions */}
-        <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
-          {/* Unsaved indicator */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F4F5F7] text-[#71717A] border border-[#E5E7EB]">
-            <span
-              className={`w-2 h-2 rounded-full ${hasUnsavedChanges ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`}
-            />
-            <span>{hasUnsavedChanges ? 'Unsaved changes' : 'All saved'}</span>
-          </div>
+        <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto flex-wrap">
+          <Badge variant={hasUnsavedChanges ? 'warning' : 'success'} dot size="sm">
+            {hasUnsavedChanges ? 'Unsaved changes' : 'All saved'}
+          </Badge>
 
-          {/* Save Draft */}
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => handleSave(false)}
             disabled={saving}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F5F7] text-[#121214] border border-[#E5E7EB] transition-all shadow-xs disabled:opacity-50"
           >
             Save Draft
-          </button>
+          </Button>
 
-          {/* Save & Sync */}
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => handleSave(true)}
-            disabled={saving}
-            className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white shadow-xs shadow-orange-500/20 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
+            loading={saving}
+            leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
           >
-            {saving ? (
-              <>
-                <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Synchronizing...</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Save &amp; Synchronize</span>
-              </>
-            )}
-          </button>
+            {saving ? 'Synchronizing...' : 'Save & Sync'}
+          </Button>
         </div>
       </div>
 
       {/* Notifications */}
       {saveSuccess && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+        <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs flex items-center gap-2.5" role="status">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16A34A]" />
           <span>{saveSuccess}</span>
         </div>
       )}
       {saveError && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2.5 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+        <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2.5" role="alert">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
           <span>{saveError}</span>
         </div>
       )}
 
       {/* ========================================================= */}
-      {/* B. 8 BOLNA-STYLE CONFIGURATION TABS                       */}
+      {/* MOBILE HORIZONTAL STEPPER                                 */}
       {/* ========================================================= */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E5E7EB] pb-2 scrollbar-none text-xs font-semibold">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isSelected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl whitespace-nowrap transition-all ${
-                isSelected
-                  ? 'bg-[#FF6A00] text-white shadow-xs'
-                  : 'bg-white text-[#71717A] hover:text-[#121214] hover:bg-[#F4F5F7] border border-[#E5E7EB]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      <div className="lg:hidden overflow-x-auto no-scrollbar pb-1">
+        <div className="flex items-center gap-1.5 min-w-max">
+          {steps.map((step) => {
+            const Icon = step.icon;
+            const isSelected = activeStep === step.id;
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => setActiveStep(step.id)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap border ${
+                  isSelected
+                    ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
+                    : 'bg-white text-[#71717A] border-[#E4E4E7] hover:text-[#18181B]'
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-md text-[11px] font-mono font-semibold flex items-center justify-center ${
+                    isSelected
+                      ? 'bg-[#EA580C] text-white'
+                      : step.isComplete
+                      ? 'bg-[#F0FDF4] text-[#16A34A]'
+                      : 'bg-[#F4F4F5] text-[#71717A]'
+                  }`}
+                >
+                  {step.id + 1}
+                </span>
+                <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#EA580C]' : ''}`} />
+                <span>{step.title}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* TAB CONTENT CONTAINER */}
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl p-6 shadow-xs">
-        {/* ========================================================= */}
-        {/* TAB 1: AGENT & MASTER PROMPT                              */}
-        {/* ========================================================= */}
-        {activeTab === 0 && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5E7EB] pb-4">
-              <div>
-                <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                  <Bot className="w-4 h-4 text-[#FF6A00]" />
-                  Master Voice Prompt &amp; Conversational Behavior
-                </h3>
-                <p className="text-xs text-[#71717A] mt-0.5">
-                  Describe identity, greetings, conversation flow, objection handling, and regional pronunciation in ONE master prompt.
-                </p>
-              </div>
+      {/* ========================================================= */}
+      {/* MAIN BUILDER WORKSPACE: LEFT RAIL + CONTENT PANEL         */}
+      {/* ========================================================= */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* Desktop Left-Rail Vertical Steps */}
+        <aside className="hidden lg:flex lg:flex-col w-72 shrink-0 sticky top-24 space-y-3">
+          <Card padding="sm" className="space-y-1.5">
+            <div className="px-2.5 py-2 border-b border-[#E4E4E7] mb-1 flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#18181B]">Builder Steps</span>
+              <Badge variant="orange" size="sm">
+                {completedCount}/{steps.length} Ready
+              </Badge>
+            </div>
 
-              {/* Mode Selector */}
-              <div className="flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-xl border border-[#E5E7EB] text-xs font-semibold">
+            {steps.map((step) => {
+              const Icon = step.icon;
+              const isSelected = activeStep === step.id;
+              return (
                 <button
+                  key={step.id}
                   type="button"
-                  onClick={() => setAgentMode('OUTBOUND')}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    agentMode === 'OUTBOUND'
-                      ? 'bg-[#FF6A00] text-white shadow-xs'
-                      : 'text-[#71717A] hover:text-[#121214]'
+                  onClick={() => setActiveStep(step.id)}
+                  className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-3 border ${
+                    isSelected
+                      ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
+                      : 'bg-transparent border-transparent hover:bg-[#F4F4F5] text-[#18181B]'
                   }`}
                 >
-                  Outbound Calling
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAgentMode('INBOUND')}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    agentMode === 'INBOUND'
-                      ? 'bg-[#FF6A00] text-white shadow-xs'
-                      : 'text-[#71717A] hover:text-[#121214]'
-                  }`}
-                >
-                  Inbound Reception
-                </button>
-              </div>
-            </div>
-
-            {/* Template Presets */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#121214]">
-                Quick Starter Presets (Click to Load)
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                {PROMPT_TEMPLATES.map((tmpl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setRawPrompt(tmpl.prompt);
-                      toast.info(`Loaded "${tmpl.title}" template`);
-                    }}
-                    className="p-2.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] hover:border-orange-300 hover:bg-orange-50/50 text-left transition-all"
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-mono font-semibold ${
+                      isSelected
+                        ? 'bg-[#EA580C] text-white'
+                        : step.isComplete
+                        ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#BBF7D0]'
+                        : 'bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]'
+                    }`}
                   >
-                    <span className="text-[10px] font-bold text-[#FF6A00] block uppercase">{tmpl.badge}</span>
-                    <span className="text-xs font-semibold text-[#121214] line-clamp-1 mt-0.5">{tmpl.title}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+                    {step.isComplete && !isSelected ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      step.id + 1
+                    )}
+                  </div>
 
-            {/* FIELD 1: WELCOME / OPENING MESSAGE */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                    Field 1 — Welcome / Opening Greeting (Spoken upon Call Connect)
-                  </label>
-                  <p className="text-[11px] text-[#71717A] mt-0.5">
-                    The very first message spoken when the call connects. Passed directly to the voice welcome engine without merging into the system prompt.
-                  </p>
-                </div>
-                <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                  Separate Field
-                </span>
-              </div>
-              <textarea
-                rows={2}
-                value={welcomeMessage}
-                onChange={(e) => setWelcomeMessage(e.target.value)}
-                placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से। क्या मेरी बात श्रीमान से हो रही है?"
-                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
-              />
-            </div>
-
-            {/* FIELD 2: MASTER SYSTEM PROMPT / CANVAS */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                    Field 2 — Master System Prompt / Canvas (Behavior, Rules &amp; Knowledge)
-                  </label>
-                  <p className="text-[11px] text-[#71717A] mt-0.5">
-                    Full multiline behavior, objections, instructions and compliance canvas. Preserves markdown formatting.
-                  </p>
-                </div>
-                <div className="text-[11px] text-[#71717A] flex items-center gap-3">
-                  <span>{wordCount} words</span>
-                  <span>•</span>
-                  <span>~{estimatedTokens} tokens</span>
-                </div>
-              </div>
-
-              <textarea
-                rows={12}
-                value={rawPrompt}
-                onChange={(e) => setRawPrompt(e.target.value)}
-                placeholder="You are Monica, calling from Alaska City team in a calm, soothing voice. Talk to the customer about their property enquiry. Use authentic Indore pronunciation ('इन्दौर' / 'Indaur'). Enquire about their budget (around ₹35-45 lakh) and invite for site visit..."
-                className="w-full p-4 font-mono text-xs leading-relaxed rounded-2xl border border-[#E5E7EB] bg-[#F4F5F7] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] focus:bg-white transition-all"
-              />
-            </div>
-
-            {/* FIELD 3: HANGUP / CLOSING MESSAGE */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="block text-xs font-bold text-[#121214] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                    Field 3 — Hangup / Closing Message (Final Spoken Message before End)
-                  </label>
-                  <p className="text-[11px] text-[#71717A] mt-0.5">
-                    The final message spoken aloud by the agent before terminating the call. Speaks once before hangup tool execution.
-                  </p>
-                </div>
-                <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                  Separate Field
-                </span>
-              </div>
-              <textarea
-                rows={2}
-                value={hangupMessage}
-                onChange={(e) => setHangupMessage(e.target.value)}
-                placeholder="धन्यवाद जी, आपका दिन शुभ रहे।"
-                className="w-full p-3 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00] transition-all"
-              />
-            </div>
-
-            {/* Master Prompt Guidelines Card */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-[#121214] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                  What to include in your Master Prompt:
-                </h4>
-                <button
-                  type="button"
-                  onClick={handlePreviewPromptConfig}
-                  disabled={previewingConfig}
-                  className="text-xs font-semibold text-[#FF6A00] hover:text-[#E85D00] flex items-center gap-1"
-                >
-                  {previewingConfig ? <RotateCw className="w-3 h-3 animate-spin" /> : <Info className="w-3 h-3" />}
-                  <span>Preview Generated Engine Config</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isSelected ? 'text-[#EA580C]' : 'text-[#71717A]'
+                        }`}
+                      />
+                      <span className="text-xs font-semibold truncate">{step.title}</span>
+                    </div>
+                    <p
+                      className={`text-[11px] truncate mt-0.5 ${
+                        isSelected ? 'text-[#A1A1AA]' : 'text-[#71717A]'
+                      }`}
+                    >
+                      {step.subtitle}
+                    </p>
+                  </div>
                 </button>
-              </div>
+              );
+            })}
+          </Card>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#52525B]">
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">1. Agent identity &amp; role</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">2. Inbound &amp; outbound opening</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">3. Conversation objectives</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">4. Natural pacing &amp; tone</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">5. Indic pronunciations</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">6. Objection handling</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">7. Human handoff dialogue</div>
-                <div className="p-2 rounded-lg bg-white border border-[#E5E7EB]">8. AI identity disclosure</div>
+          {/* Compact Live Summary Rail Card */}
+          <Card padding="sm" className="bg-[#18181B] text-white border-[#27272A] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                Active Engine Profile
+              </span>
+              <Badge variant="orange" size="sm">{agentMode}</Badge>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[#A1A1AA]">Voice</span>
+                <span className="font-medium text-white">{selectedVoiceObj.displayName}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#A1A1AA]">Language</span>
+                <span className="font-mono text-white">{primaryLanguage}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#A1A1AA]">LLM</span>
+                <span className="font-mono text-[11px] text-white">gpt-4.1-mini</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#A1A1AA]">Extractions</span>
+                <span className="font-mono text-white">{extractions.length} fields</span>
               </div>
             </div>
+          </Card>
+        </aside>
 
-            {/* Optional Generated Config Modal */}
-            {showConfigPreview && generatedPreviewData && (
-              <div className="p-4 rounded-2xl border border-orange-200 bg-orange-50/40 space-y-3 animate-in fade-in">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#FF6A00]" />
-                    Engine Parsing Preview (Simulated Runtime Instructions)
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setShowConfigPreview(false)}
-                    className="text-xs text-neutral-500 hover:text-neutral-800"
-                  >
-                    Close Preview
-                  </button>
+        {/* Main Step Content Card */}
+        <div className="flex-1 min-w-0 w-full space-y-5">
+          <Card padding="lg">
+            {/* ===================================================== */}
+            {/* STEP 1: IDENTITY & MODE                               */}
+            {/* ===================================================== */}
+            {activeStep === 0 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                      <Bot className="w-4 h-4 text-[#EA580C]" />
+                      Step 1 — Identity &amp; Operational Mode
+                    </h2>
+                    <p className="text-xs text-[#71717A] mt-0.5">
+                      Define your agent&apos;s persona name, business objective, calling direction, and live status.
+                    </p>
+                  </div>
+
+                  {/* Mode Selector */}
+                  <div className="flex items-center gap-1 bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] text-xs font-semibold shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAgentMode('OUTBOUND')}
+                      className={`px-3 py-1.5 rounded-lg transition-all ${
+                        agentMode === 'OUTBOUND'
+                          ? 'bg-[#EA580C] text-white shadow-xs'
+                          : 'text-[#71717A] hover:text-[#18181B]'
+                      }`}
+                    >
+                      Outbound Calling
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAgentMode('INBOUND')}
+                      className={`px-3 py-1.5 rounded-lg transition-all ${
+                        agentMode === 'INBOUND'
+                          ? 'bg-[#EA580C] text-white shadow-xs'
+                          : 'text-[#71717A] hover:text-[#18181B]'
+                      }`}
+                    >
+                      Inbound Reception
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
-                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Identified Persona</span>
-                    <span className="font-semibold text-[#121214]">{generatedPreviewData.persona?.name || 'Monica'}</span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Agent Display Name" required>
+                    <Input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Monica — Real Estate Advisor"
+                    />
+                  </FormField>
+
+                  <FormField label="Agent Type">
+                    <Select
+                      value={agentType}
+                      onChange={(e) => setAgentType(e.target.value)}
+                      options={[
+                        { value: 'sales', label: 'Sales & Lead Qualification' },
+                        { value: 'support', label: 'Customer Support & Helpline' },
+                        { value: 'appointment', label: 'Appointment & Site Visit Booking' },
+                        { value: 'feedback', label: 'Survey & Feedback Collection' },
+                        { value: 'collections', label: 'Payment Reminders & Follow-up' },
+                        { value: 'general', label: 'General Voice Assistant' },
+                      ]}
+                    />
+                  </FormField>
+                </div>
+
+                <FormField
+                  label="Primary Business Objective"
+                  required
+                  hint="Summarizes what success looks like on every call."
+                >
+                  <Input
+                    type="text"
+                    value={agentPurpose}
+                    onChange={(e) => setAgentPurpose(e.target.value)}
+                    placeholder="e.g. Lead Qualification & Appointment Booking"
+                  />
+                </FormField>
+
+                <FormField label="Description">
+                  <Textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe the agent's role, target audience, and handoff responsibilities for your team..."
+                  />
+                </FormField>
+
+                {/* Active Toggle */}
+                <div className="flex items-center justify-between p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                  <div>
+                    <div className="text-xs font-semibold text-[#18181B]">Agent Active Status</div>
+                    <div className="text-[11px] text-[#71717A] mt-0.5">
+                      Enable or pause this agent from accepting new campaign dispatches or inbound routing.
+                    </div>
                   </div>
-                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
-                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Greeting Line</span>
-                    <span className="text-[#121214] truncate block">{generatedPreviewData.greetings?.outboundWelcome || 'Namaste'}</span>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-[#E5E7EB]">
-                    <span className="text-[10px] text-[#71717A] block uppercase font-bold">Primary Target</span>
-                    <span className="font-semibold text-[#121214]">{generatedPreviewData.businessContext?.productName || 'Site Visit'}</span>
-                  </div>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isActive}
+                      onChange={(e) => setIsActive(e.target.checked)}
+                      className="w-4 h-4 accent-[#EA580C] rounded"
+                    />
+                    <Badge variant={isActive ? 'success' : 'neutral'} size="sm">
+                      {isActive ? 'Active' : 'Paused'}
+                    </Badge>
+                  </label>
                 </div>
               </div>
             )}
-          </div>
-        )}
 
-        {/* ========================================================= */}
-        {/* TAB 2: LANGUAGES & VOICE                                  */}
-        {/* ========================================================= */}
-        {activeTab === 1 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <Languages className="w-4 h-4 text-[#FF6A00]" />
-                Linguistic Settings, TTS Voice &amp; Indic Pronunciation
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Configure primary conversation language, speech provider, voice gender, and city pronunciation rules.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Primary Language</label>
-                <select
-                  value={primaryLanguage}
-                  onChange={(e) => setPrimaryLanguage(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                >
-                  <option value="hi-IN">Hindi (Default) - हिन्दी</option>
-                  <option value="en-IN">English (Indian English) - English</option>
-                </select>
-                <span className="text-[10px] text-[#71717A] mt-1 block">Language changes preserve your selected voice.</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5 flex items-center justify-between">
-                  <span>TTS Voice Provider &amp; Model</span>
-                  <span className="inline-flex items-center gap-1 text-[10px] text-[#FF6A00] font-medium bg-[#FFF7ED] px-2 py-0.5 rounded-full border border-[#FFEDD5]">
-                    <Lock className="w-2.5 h-2.5" /> Fixed
-                  </span>
-                </label>
-                <div className="p-2.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-xs space-y-1">
-                  <div className="flex items-center justify-between text-[#121214]">
-                    <span className="text-[#71717A] text-[11px]">Provider:</span>
-                    <span className="font-semibold text-[#FF6A00]">ElevenLabs</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#121214]">
-                    <span className="text-[#71717A] text-[11px]">Model:</span>
-                    <span className="font-mono text-[11px] font-medium text-[#121214]">Eleven Multilingual v2</span>
-                  </div>
+            {/* ===================================================== */}
+            {/* STEP 2: VOICE & LANGUAGE                              */}
+            {/* ===================================================== */}
+            {activeStep === 1 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <Languages className="w-4 h-4 text-[#EA580C]" />
+                    Step 2 — Voice Persona &amp; Indic Languages
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Configure primary and supported Indic languages, audition approved ElevenLabs voices, and tune speech &amp; turn cadence.
+                  </p>
                 </div>
-              </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-[#121214]">Voice Persona</label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const v = resolveApprovedVoice(voiceId);
-                      toggleAudioPreview(v.previewAudioUrl, v.id);
-                    }}
-                    className="text-[11px] font-semibold text-[#FF6A00] hover:text-[#E05D00] flex items-center gap-1 bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FFEDD5]"
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <FormField
+                    label="Primary Language"
+                    hint="Language changes preserve your selected voice."
                   >
-                    {playingVoiceId === voiceId ? (
-                      <>
-                        <Square className="w-3 h-3 fill-current" />
-                        <span>Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>Preview</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <select
-                  value={voiceId}
-                  onChange={(e) => {
-                    setVoiceId(e.target.value);
-                    if (audioRef.current) {
-                      audioRef.current.pause();
-                      setPlayingVoiceId(null);
-                    }
-                  }}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                >
-                  <optgroup label="Female">
-                    <option value={APPROVED_ELEVENLABS_VOICES.zara.id}>
-                      Zara — Soft, Professional and Gentle
-                    </option>
-                    <option value={APPROVED_ELEVENLABS_VOICES.tia_mirza.id}>
-                      Tia Mirza — Crisp and Commanding
-                    </option>
-                  </optgroup>
-                  <optgroup label="Male">
-                    <option value={APPROVED_ELEVENLABS_VOICES.hemang.id}>
-                      Hemang — Real Conversational Tone
-                    </option>
-                    <option value={APPROVED_ELEVENLABS_VOICES.vivek.id}>
-                      Vivek — Real and Natural
-                    </option>
-                  </optgroup>
-                </select>
-              </div>
-            </div>
-
-            {/* 4 Voice Audition Cards */}
-            <div className="space-y-2 pt-2">
-              <label className="block text-xs font-semibold text-[#121214]">
-                Available ElevenLabs Multilingual Voices (Click card to select or listen to sample)
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {APPROVED_VOICE_LIST.map((v) => {
-                  const isSelected = voiceId === v.id;
-                  const isAudioPlaying = playingVoiceId === v.id;
-                  return (
-                    <div
-                      key={v.id}
-                      onClick={() => {
-                        setVoiceId(v.id);
+                    <Select
+                      value={primaryLanguage}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setPrimaryLanguage(next);
+                        setSttLanguage(next.split('-')[0] || 'hi');
+                        if (!supportedLanguages.includes(next)) {
+                          setSupportedLanguages((prev) => [...prev, next]);
+                        }
                       }}
-                      className={`cursor-pointer p-3.5 rounded-xl border transition-all flex items-center justify-between ${
-                        isSelected
-                          ? 'border-[#FF6A00] bg-[#FFF7ED] ring-1 ring-[#FF6A00]'
-                          : 'border-[#E5E7EB] bg-[#F4F5F7] hover:bg-white hover:border-[#D6CBB8]'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center ${
-                            isSelected
-                              ? 'border-[#FF6A00] bg-[#FF6A00]'
-                              : 'border-[#A1A1AA] bg-white'
-                          }`}
-                        >
-                          {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#121214]">{v.displayName}</span>
-                            <span
-                              className={`text-[10px] font-medium px-1.5 py-0.2 rounded ${
-                                v.gender === 'female'
-                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              }`}
-                            >
-                              {v.gender === 'female' ? 'Female' : 'Male'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#71717A] mt-0.5">{v.description}</p>
-                        </div>
+                      options={[
+                        { value: 'hi-IN', label: 'Hindi (Default) - हिन्दी' },
+                        { value: 'en-IN', label: 'English (Indian English)' },
+                        { value: 'mr-IN', label: 'Marathi - मराठी' },
+                        { value: 'ta-IN', label: 'Tamil - தமிழ்' },
+                        { value: 'te-IN', label: 'Telugu - తెలుగు' },
+                        { value: 'or-IN', label: 'Odia - ଓଡ଼ିଆ' },
+                      ]}
+                    />
+                  </FormField>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-medium text-[#18181B]">TTS Provider &amp; Model</span>
+                      <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
+                        Fixed
+                      </Badge>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#71717A] text-[11px]">Provider:</span>
+                        <span className="font-semibold text-[#EA580C]">ElevenLabs</span>
                       </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#71717A] text-[11px]">Model:</span>
+                        <span className="font-mono text-[11px] font-medium text-[#18181B]">Eleven Multilingual v2</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-medium text-[#18181B]">Voice Persona</span>
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        onClick={() => {
+                          const v = resolveApprovedVoice(voiceId);
                           toggleAudioPreview(v.previewAudioUrl, v.id);
                         }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all ${
-                          isAudioPlaying
-                            ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
-                            : 'bg-white text-[#121214] border-[#E5E7EB] hover:border-[#FF6A00] hover:text-[#FF6A00]'
-                        }`}
-                        title={isAudioPlaying ? 'Stop Sample' : 'Play Sample'}
+                        className="text-[11px] font-semibold text-[#EA580C] hover:text-[#C2410C] flex items-center gap-1 bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]"
                       >
-                        {isAudioPlaying ? (
+                        {playingVoiceId === voiceId ? (
                           <>
-                            <Square className="w-3.5 h-3.5 fill-current" />
-                            <span className="text-[10px] font-semibold">Stop</span>
+                            <Square className="w-3 h-3 fill-current" />
+                            <span>Stop</span>
                           </>
                         ) : (
                           <>
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span className="text-[10px] font-semibold">Play Sample</span>
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>Preview</span>
                           </>
                         )}
                       </button>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Speaking Rate */}
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-[#121214]">Speech Speed Rate</span>
-                <span className="font-mono text-[#71717A]">{speakingRate}x</span>
-              </div>
-              <input
-                type="range"
-                min="0.8"
-                max="1.3"
-                step="0.05"
-                value={speakingRate}
-                onChange={(e) => setSpeakingRate(parseFloat(e.target.value))}
-                className="w-full accent-[#FF6A00]"
-              />
-              <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
-                <span>0.8x (Unhurried, Polite)</span>
-                <span>1.0x (Standard)</span>
-                <span>1.3x (Fast Paced)</span>
-              </div>
-            </div>
-
-            {/* Indic Pronunciation Dictionary */}
-            <div className="pt-4 border-t border-[#E5E7EB] space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
-                    <Volume2 className="w-4 h-4 text-[#FF6A00]" />
-                    Indian Pronunciation Engine
-                  </h4>
-                  <p className="text-[11px] text-[#71717A]">
-                    Phonetic replacement dictionary for Indian cities, currency (&quot;₹45 Lakh&quot;), numbers, and local project names.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPronunciationList([...pronunciationList, { term: '', phonetic: '' }])}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Rule</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {pronunciationList.map((item, idx) => (
-                  <div key={idx} className="p-2.5 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Word (e.g. Indore)"
-                      value={item.term}
+                    <Select
+                      value={voiceId}
                       onChange={(e) => {
-                        const val = e.target.value;
-                        setPronunciationList((prev) => prev.map((p, i) => (i === idx ? { ...p, term: val } : p)));
-                      }}
-                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E5E7EB] text-[#121214] font-mono focus:outline-none focus:border-[#FF6A00]"
-                    />
-                    <span className="text-[#71717A] text-xs">&rarr;</span>
-                    <input
-                      type="text"
-                      placeholder="Phonetic (e.g. इन्दौर)"
-                      value={item.phonetic}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setPronunciationList((prev) => prev.map((p, i) => (i === idx ? { ...p, phonetic: val } : p)));
-                      }}
-                      className="w-1/2 p-1.5 text-xs rounded-lg bg-white border border-[#E5E7EB] text-[#FF6A00] font-mono focus:outline-none focus:border-[#FF6A00]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPronunciationList(pronunciationList.filter((_, i) => i !== idx))}
-                      className="text-neutral-400 hover:text-rose-600 p-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 3: INTELLIGENCE                                       */}
-        {/* ========================================================= */}
-        {activeTab === 2 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <Brain className="w-4 h-4 text-[#FF6A00]" />
-                LLM Provider &amp; Model Configuration (Centrally Managed)
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Azure OpenAI with model &ldquo;gpt-4.1-mini cluster&rdquo; is permanently locked as the dedicated reasoning engine for enterprise voice agents.
-              </p>
-            </div>
-
-            {/* Locked Azure LLM Specification */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] relative overflow-hidden">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#121214]">LLM Provider</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-[#FF6A00] border border-orange-200">
-                    <Lock className="w-3 h-3 text-[#FF6A00]" />
-                    Fixed Platform Standard
-                  </span>
-                </div>
-                <div className="text-sm font-bold text-[#121214]">Azure</div>
-                <p className="text-[11px] text-[#71717A] mt-1">
-                  Enterprise low-latency dedicated Azure OpenAI infrastructure with secure server-side credential isolation.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] relative overflow-hidden">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#121214]">Model &amp; Deployment</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-[#FF6A00] border border-orange-200">
-                    <Lock className="w-3 h-3 text-[#FF6A00]" />
-                    Fixed Platform Standard
-                  </span>
-                </div>
-                <div className="text-sm font-bold text-[#121214] font-mono">gpt-4.1-mini cluster</div>
-                <p className="text-[11px] text-[#71717A] mt-1">
-                  Optimized for real-time natural turn-taking, prompt instruction following, and multilingual Hindi-English synthesis.
-                </p>
-              </div>
-            </div>
-
-            {/* Model Generation Parameters */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-semibold text-[#121214]">Temperature (Creativity vs Adherence)</span>
-                  <span className="font-mono text-[#71717A]">{temperature}</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.0"
-                  max="1.0"
-                  step="0.05"
-                  value={temperature}
-                  onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                  className="w-full accent-[#FF6A00]"
-                />
-                <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
-                  <span>0.0 (Strict script following)</span>
-                  <span className="text-[#FF6A00] font-medium">0.15 (Voice AI Standard)</span>
-                  <span>1.0 (Creative conversation)</span>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-semibold text-[#121214]">Maximum Tokens per LLM Output</span>
-                  <span className="font-mono text-[#71717A]">{maxTokens} tokens</span>
-                </div>
-                <input
-                  type="range"
-                  min="50"
-                  max="4000"
-                  step="25"
-                  value={maxTokens}
-                  onChange={(e) => setMaxTokens(parseInt(e.target.value))}
-                  className="w-full accent-[#FF6A00]"
-                />
-                <p className="text-[10px] text-[#71717A] mt-1">
-                  Standard: 300 tokens. Keeps phone responses concise, conversational, and eliminates caller wait times.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 4: KNOWLEDGE BASE                                     */}
-        {/* ========================================================= */}
-        {activeTab === 3 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#FF6A00]" />
-                Grounding Knowledge Base &amp; Business Documents
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Attach property brochures, company FAQs, and product URLs to ground the voice agent in verified facts.
-              </p>
-            </div>
-
-            {/* Ingest new URL */}
-            <form onSubmit={handleAddKnowledgeUrl} className="flex gap-2">
-              <input
-                type="url"
-                placeholder="https://yourcompany.com/faqs or project brochure URL..."
-                value={newUrlInput}
-                onChange={(e) => setNewUrlInput(e.target.value)}
-                className="flex-1 px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-              />
-              <button
-                type="submit"
-                disabled={addingSource || !newUrlInput.trim()}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#FF6A00] hover:bg-[#E85D00] text-white shadow-xs disabled:opacity-50"
-              >
-                {addingSource ? 'Ingesting...' : 'Add Knowledge URL'}
-              </button>
-            </form>
-
-            {/* Available knowledge sources */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#121214]">Select Attached Knowledge Documents</h4>
-              {loadingKnowledge ? (
-                <div className="p-8 text-center text-xs text-[#71717A]">Loading knowledge library...</div>
-              ) : knowledgeSources.length === 0 ? (
-                <div className="p-8 text-center border border-dashed border-[#E5E7EB] rounded-2xl bg-[#F4F5F7] text-xs text-[#71717A]">
-                  No knowledge documents uploaded yet. You can add public URLs above or configure documents via workspace knowledge.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {knowledgeSources.map((doc: any) => {
-                    const isAttached = associatedKnowledgeIds.includes(doc.id);
-                    return (
-                      <div
-                        key={doc.id}
-                        onClick={() => {
-                          setAssociatedKnowledgeIds((prev) =>
-                            isAttached ? prev.filter((id) => id !== doc.id) : [...prev, doc.id]
-                          );
-                        }}
-                        className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between transition-all ${
-                          isAttached
-                            ? 'bg-orange-50/50 border-orange-300 text-[#121214]'
-                            : 'bg-[#F4F5F7] border-[#E5E7EB] text-[#71717A] hover:bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={isAttached}
-                            onChange={() => {}}
-                            className="w-4 h-4 accent-[#FF6A00] rounded"
-                          />
-                          <div>
-                            <div className="text-xs font-bold text-[#121214]">{doc.title || doc.name || 'Document'}</div>
-                            <div className="text-[10px] text-[#71717A]">{doc.source_type || 'PDF/WEB'} • Status: {doc.status || 'READY'}</div>
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E5E7EB]">
-                          {doc.chunks_count || 12} chunks indexed
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 5: CALLING                                            */}
-        {/* ========================================================= */}
-        {activeTab === 4 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-[#FF6A00]" />
-                Calling Windows, TRAI Boundaries &amp; Telephony Routing
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Set statutory Indian calling hours (09:00 AM - 07:00 PM IST), permitted days, and automated retry limits.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Calling Timezone</label>
-                <input
-                  type="text"
-                  value={callingTimezone}
-                  disabled
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[#121214] cursor-not-allowed font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Telephony Carrier Routing</label>
-                <select
-                  value={telephonyProvider}
-                  onChange={(e) => setTelephonyProvider(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                >
-                  <option value="bolna_sip">Enterprise SIP Trunking (India Domestic)</option>
-                  <option value="twilio_in">Twilio India Regional Trunk</option>
-                  <option value="tatatele">Tata Teleservices Direct DLT</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Daily Calling Start (IST)</label>
-                <input
-                  type="time"
-                  value={callingHoursStart}
-                  onChange={(e) => setCallingHoursStart(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">Daily Calling End (IST)</label>
-                <input
-                  type="time"
-                  value={callingHoursEnd}
-                  onChange={(e) => setCallingHoursEnd(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                />
-              </div>
-            </div>
-
-            {/* Allowed Calling Days */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#121214]">
-                Permitted Calling Days (TRAI Compliance Enforced)
-              </label>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].map((day) => {
-                  const isChecked = allowedDays.includes(day);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => {
-                        if (isChecked) {
-                          setAllowedDays(allowedDays.filter((d) => d !== day));
-                        } else {
-                          setAllowedDays([...allowedDays, day]);
+                        setVoiceId(e.target.value);
+                        if (audioRef.current) {
+                          audioRef.current.pause();
+                          setPlayingVoiceId(null);
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                        isChecked
-                          ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-xs'
-                          : 'bg-[#F4F5F7] text-[#71717A] border-[#E5E7EB] hover:text-[#121214]'
-                      }`}
                     >
-                      {day.substring(0, 3)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Voicemail & Answering Machine Detection */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB]">
-              <div>
-                <div className="text-xs font-semibold text-[#121214]">Answering Machine &amp; IVR Detection</div>
-                <div className="text-[11px] text-[#71717A]">
-                  Automatically disconnect if voicemail beep or automated telco announcement is detected.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={voicemailDetection}
-                onChange={(e) => setVoicemailDetection(e.target.checked)}
-                className="w-4 h-4 accent-[#FF6A00] rounded"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 6: ENGINE                                             */}
-        {/* ========================================================= */}
-        {activeTab === 5 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <Settings2 className="w-4 h-4 text-[#FF6A00]" />
-                Voice Pipeline Engine, Interruption &amp; Latency Controls
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Enterprise low-latency voice pipeline with locked standard parameters and operational controls.
-              </p>
-            </div>
-
-            {/* Locked Standard Engine Parameters Card */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#121214] flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-[#FF6A00]" />
-                  Standard Pipeline Engine Configuration (Fixed)
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-[#FF6A00] border border-orange-200">
-                  <Lock className="w-3 h-3 text-[#FF6A00]" />
-                  System Optimized
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Audio Format</div>
-                  <div className="font-semibold text-[#121214]">WAV (PCM 16-bit)</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Audio Streaming</div>
-                  <div className="font-semibold text-[#121214]">Enabled (Stream: true)</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Buffer Size</div>
-                  <div className="font-semibold text-[#121214]">100 bytes (Ultra low-jitter)</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Latency Optimization</div>
-                  <div className="font-semibold text-[#121214]">Active (optimize_latency: true)</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Incremental Delay</div>
-                  <div className="font-semibold text-[#121214]">900ms</div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#E5E7EB]">
-                  <div className="text-[10px] text-[#71717A]">Welcome Delay</div>
-                  <div className="font-semibold text-[#121214]">800ms (Carrier click suppress)</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                  Interruption Handling Sensitivity
-                </label>
-                <select
-                  value={interruptionSensitivity}
-                  onChange={(e) => setInterruptionSensitivity(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                >
-                  <option value="low">Low (Agent rarely stops speaking)</option>
-                  <option value="medium">Medium (Standard natural conversation)</option>
-                  <option value="high">High (Instantly pauses whenever user makes a sound)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                  Endpointing Speech Pause (ms)
-                </label>
-                <input
-                  type="number"
-                  min="200"
-                  max="1500"
-                  step="50"
-                  value={endpointingDelayMs}
-                  onChange={(e) => setEndpointingDelayMs(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                />
-                <p className="text-[10px] text-[#71717A] mt-1">Recommended: 250ms - 500ms for Indian cadence.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                  Silence Check-in Timeout (ms)
-                </label>
-                <input
-                  type="number"
-                  min="1500"
-                  max="8000"
-                  step="500"
-                  value={silenceTimeout}
-                  onChange={(e) => setSilenceTimeout(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                />
-                <p className="text-[10px] text-[#71717A] mt-1">Time to wait before agent prompts &quot;Are you still there?&quot;</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                  Max Call Duration Limit (Seconds)
-                </label>
-                <input
-                  type="number"
-                  min="60"
-                  max="1800"
-                  step="60"
-                  value={maxCallDuration}
-                  onChange={(e) => setMaxCallDuration(parseInt(e.target.value))}
-                  className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                />
-                <p className="text-[10px] text-[#71717A] mt-1">600s = 10 minutes maximum duration.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB]">
-              <div>
-                <div className="text-xs font-semibold text-[#121214]">DeepFilterNet Background Noise Suppression</div>
-                <div className="text-[11px] text-[#71717A]">
-                  Filter out Indian traffic, horns, and ambient street noise from caller audio.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={noiseCancellation}
-                onChange={(e) => setNoiseCancellation(e.target.checked)}
-                className="w-4 h-4 accent-[#FF6A00] rounded"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 7: TOOLS & TRANSFER                                   */}
-        {/* ========================================================= */}
-        {activeTab === 6 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <Wrench className="w-4 h-4 text-[#FF6A00]" />
-                Call Transfer, Human Handoff &amp; Calendar Booking
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Enable live telephony transfer to human sales executives and automated calendar appointment scheduling.
-              </p>
-            </div>
-
-            {/* Call Transfer (Task 2: Real Bolna Function Tool) */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
-                      <PhoneForwarded className="w-4 h-4 text-[#FF6A00]" />
-                      Live Call Transfer to Human Manager
-                    </h4>
-                    {/* Remote Sync Status Badge */}
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                        !enableTransferTool
-                          ? 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                          : transferSyncStatus === 'SYNCED'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : transferSyncStatus === 'FAILED'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}
-                    >
-                      {enableTransferTool ? (
-                        transferSyncStatus === 'SYNCED' ? (
-                          <>
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Transfer Tool Synced
-                          </>
-                        ) : transferSyncStatus === 'FAILED' ? (
-                          <>
-                            <AlertCircle className="w-3 h-3 text-rose-600" />
-                            Sync Mismatch
-                          </>
-                        ) : (
-                          <>
-                            <RotateCw className="w-3 h-3 text-amber-600" />
-                            Pending Sync
-                          </>
-                        )
-                      ) : (
-                        'Tool Disabled'
-                      )}
-                    </span>
+                      <optgroup label="Female">
+                        <option value={APPROVED_ELEVENLABS_VOICES.zara.id}>
+                          Zara — Soft, Professional and Gentle
+                        </option>
+                        <option value={APPROVED_ELEVENLABS_VOICES.tia_mirza.id}>
+                          Tia Mirza — Crisp and Commanding
+                        </option>
+                      </optgroup>
+                      <optgroup label="Male">
+                        <option value={APPROVED_ELEVENLABS_VOICES.hemang.id}>
+                          Hemang — Real Conversational Tone
+                        </option>
+                        <option value={APPROVED_ELEVENLABS_VOICES.vivek.id}>
+                          Vivek — Real and Natural
+                        </option>
+                      </optgroup>
+                    </Select>
                   </div>
-                  <p className="text-[11px] text-[#71717A] mt-0.5">
-                    Configures the voice engine&apos;s real-time function tool to seamlessly transfer the live call to a human representative or SIP trunk.
-                  </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={enableTransferTool}
-                  onChange={(e) => setEnableTransferTool(e.target.checked)}
-                  className="w-4 h-4 accent-[#FF6A00] rounded cursor-pointer"
-                />
-              </div>
 
-              {enableTransferTool && (
-                <div className="space-y-4 pt-2 border-t border-[#E5E7EB]">
-                  {/* Quick Preset Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 pb-1">
-                    <span className="text-[11px] font-semibold text-[#121214]">Quick Presets:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTransferPrompt("Transfer the call to our sales team when the customer asks to speak with sales, asks for pricing/plot confirmation, or says 'मुझे सेल्स टीम से बात करनी है' / 'Main sales team se baat karna chahta hoon'.");
-                        setTransferPreToolMessage("बिल्कुल जी! मैं आपकी कॉल सेल्स टीम से कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।");
-                        toast.success("Loaded Sales Team (Hindi) transfer preset");
-                      }}
-                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6A00] border border-orange-200 transition-colors"
-                    >
-                      🚀 Sales Team (Hindi)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTransferPrompt("Transfer the call to our senior manager when customer insists on speaking with manager, human supervisor, or says 'अपने मैनेजर से बात कराओ' / 'Connect me to manager'.");
-                        setTransferPreToolMessage("जी ज़रूर! मैं आपकी कॉल हमारे मैनेजर से कनेक्ट कर रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।");
-                        toast.success("Loaded Manager Escalation (Hindi) preset");
-                      }}
-                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#121214] border border-[#E5E7EB] transition-colors"
-                    >
-                      👔 Manager Escalation
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTransferPrompt("Transfer the call to human representative when customer requests human support, specialist assistance, or explicit transfer.");
-                        setTransferPreToolMessage("Sure, I'll transfer the call for you right away. Please wait a moment while I connect you.");
-                        toast.success("Loaded Human Specialist (English) preset");
-                      }}
-                      className="px-2.5 py-1 text-[10px] font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#121214] border border-[#E5E7EB] transition-colors"
-                    >
-                      🌐 Human Agent (English)
-                    </button>
+                {/* Supported Indic Languages Multi-select */}
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-[#18181B]">
+                    Supported Indic Languages (Multilingual Code-Switching)
                   </div>
-
-                  {/* B. Description (Prompt) */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-semibold text-[#121214]">
-                        Tool Description &amp; LLM Transfer Instructions (Prompt)
-                      </label>
-                      <span className="text-[10px] text-[#71717A]">Evaluated by reasoning engine</span>
-                    </div>
-                    <textarea
-                      rows={3}
-                      value={transferPrompt}
-                      onChange={(e) => setTransferPrompt(e.target.value)}
-                      placeholder="Transfer the call to a human representative when the customer explicitly requests human assistance, when the customer requires a specialized representative, or when the issue cannot be resolved by the AI agent. Do not transfer without a valid reason."
-                      className="w-full p-2.5 font-sans text-xs leading-relaxed rounded-xl border border-[#E5E7EB] bg-white text-[#121214] placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FF6A00] focus:border-[#FF6A00]"
-                    />
-                    <p className="text-[10px] text-[#71717A]">
-                      Explains to the LLM agent exactly when and why to trigger the telephony transfer action during the call.
-                    </p>
+                  <div className="flex flex-wrap gap-2">
+                    {INDIC_LANGUAGE_OPTIONS.map((lang) => {
+                      const isSelected = supportedLanguages.includes(lang.code);
+                      return (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected && supportedLanguages.length > 1) {
+                              setSupportedLanguages((prev) => prev.filter((c) => c !== lang.code));
+                            } else if (!isSelected) {
+                              setSupportedLanguages((prev) => [...prev, lang.code]);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                            isSelected
+                              ? 'bg-[#FFF7ED] border-[#EA580C] text-[#C2410C]'
+                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
+                          }`}
+                        >
+                          {lang.label}
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
 
-                  {/* C. Transfer Destination & D. Pre-tool Message */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Destination Selection */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-xs font-semibold text-[#121214]">
-                          Transfer Destination
-                        </label>
-                        <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E5E7EB] text-[10px]">
+                {/* 4 Approved Voice Audition Cards */}
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-[#18181B]">
+                    Approved ElevenLabs Multilingual Voices (Select or Audition)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {APPROVED_VOICE_LIST.map((v) => {
+                      const isSelected = voiceId === v.id;
+                      const isAudioPlaying = playingVoiceId === v.id;
+                      return (
+                        <div
+                          key={v.id}
+                          onClick={() => setVoiceId(v.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setVoiceId(v.id);
+                            }
+                          }}
+                          className={`cursor-pointer p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                            isSelected
+                              ? 'border-[#EA580C] bg-[#FFF7ED] ring-1 ring-[#EA580C]'
+                              : 'border-[#E4E4E7] bg-[#F4F4F5]/70 hover:bg-white hover:border-[#D4D4D8]'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div
+                              className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                isSelected ? 'border-[#EA580C] bg-[#EA580C]' : 'border-[#A1A1AA] bg-white'
+                              }`}
+                            >
+                              {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-[#18181B]">{v.displayName}</span>
+                                <Badge variant={v.gender === 'female' ? 'error' : 'info'} size="sm">
+                                  {v.gender === 'female' ? 'Female' : 'Male'}
+                                </Badge>
+                              </div>
+                              <p className="text-[11px] text-[#71717A] mt-0.5">{v.description}</p>
+                            </div>
+                          </div>
+
                           <button
                             type="button"
-                            onClick={() => setTransferDestType('PHONE')}
-                            className={`px-2 py-0.5 rounded transition-colors ${
-                              transferDestType === 'PHONE'
-                                ? 'bg-[#FF6A00] text-white font-semibold'
-                                : 'text-[#71717A] hover:text-[#121214]'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleAudioPreview(v.previewAudioUrl, v.id);
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all shrink-0 ${
+                              isAudioPlaying
+                                ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                                : 'bg-white text-[#18181B] border-[#E4E4E7] hover:border-[#EA580C] hover:text-[#EA580C]'
                             }`}
                           >
-                            Phone Number
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTransferDestType('SIP')}
-                            className={`px-2 py-0.5 rounded transition-colors ${
-                              transferDestType === 'SIP'
-                                ? 'bg-[#FF6A00] text-white font-semibold'
-                                : 'text-[#71717A] hover:text-[#121214]'
-                            }`}
-                          >
-                            SIP Trunk URI
+                            {isAudioPlaying ? (
+                              <>
+                                <Square className="w-3 h-3 fill-current" />
+                                <span className="text-[11px] font-semibold">Stop</span>
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-3 h-3 fill-current" />
+                                <span className="text-[11px] font-semibold">Sample</span>
+                              </>
+                            )}
                           </button>
                         </div>
-                      </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-                      {transferDestType === 'PHONE' ? (
-                        <IndiaPhoneInput
-                          value={transferDestination}
-                          onChange={(val) => setTransferDestination(val)}
-                          placeholder="98765 43210"
-                        />
-                      ) : (
-                        <>
-                          <input
-                            type="text"
-                            value={transferDestination}
-                            onChange={(e) => setTransferDestination(e.target.value)}
-                            placeholder="sip:sales@sip.provider.com"
-                            className={`w-full px-3 py-2 text-xs rounded-xl bg-white border ${
-                              transferDestination && !/^sips?:.+/.test(transferDestination.trim())
-                                ? 'border-amber-400 focus:ring-amber-400'
-                                : 'border-[#E5E7EB] focus:ring-[#FF6A00]'
-                            } text-[#121214] font-mono`}
-                          />
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="text-[#71717A]">Standard SIP trunk URI (sip:user@host)</span>
-                            {transferDestination && /^sips?:.+/.test(transferDestination.trim()) ? (
-                              <span className="text-emerald-600 font-semibold flex items-center gap-0.5">
-                                <CheckCircle2 className="w-3 h-3" /> Valid SIP URI
-                              </span>
-                            ) : (
-                              <span className="text-amber-600 font-medium">Must start with sip:</span>
-                            )}
+                {/* Speech & Turn Settings */}
+                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
+                  <div className="text-xs font-semibold text-[#18181B]">Speech &amp; Turn Settings</div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-1.5">
+                      <span className="font-medium text-[#18181B]">Speech Speed Rate</span>
+                      <span className="font-mono text-[#EA580C] font-semibold">{speakingRate}x</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.8"
+                      max="1.3"
+                      step="0.05"
+                      value={speakingRate}
+                      onChange={(e) => setSpeakingRate(parseFloat(e.target.value))}
+                      className="w-full accent-[#EA580C]"
+                    />
+                    <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
+                      <span>0.8x (Unhurried, Polite)</span>
+                      <span>1.0x (Standard)</span>
+                      <span>1.3x (Fast Paced)</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      label="STT Recognition Language (Deepgram Nova-3)"
+                      hint="Matches caller accent for low-latency ASR."
+                    >
+                      <Select
+                        value={sttLanguage}
+                        onChange={(e) => setSttLanguage(e.target.value)}
+                        options={[
+                          { value: 'hi', label: 'Hindi / Hinglish (hi)' },
+                          { value: 'en', label: 'Indian English (en)' },
+                          { value: 'mr', label: 'Marathi (mr)' },
+                          { value: 'ta', label: 'Tamil (ta)' },
+                          { value: 'te', label: 'Telugu (te)' },
+                          { value: 'multi', label: 'Multilingual Auto-Detect' },
+                        ]}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Endpointing Speech Pause (ms)"
+                      hint="Recommended: 250ms – 500ms for natural Indian cadence."
+                    >
+                      <Input
+                        type="number"
+                        min={200}
+                        max={1500}
+                        step={50}
+                        value={endpointingDelayMs}
+                        onChange={(e) => setEndpointingDelayMs(parseInt(e.target.value, 10) || 500)}
+                      />
+                    </FormField>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================== */}
+            {/* STEP 3: MASTER PROMPT & TEMPLATES                     */}
+            {/* ===================================================== */}
+            {activeStep === 2 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#EA580C]" />
+                    Step 3 — Master Prompt &amp; Templates
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Use the AI Prompt Builder to auto-extract a full configuration, start from an industry preset, or refine your system prompt directly.
+                  </p>
+                </div>
+
+                {/* Integrated SinglePromptBuilder */}
+                <SinglePromptBuilder
+                  initialPrompt={rawPrompt}
+                  agentMode={agentMode}
+                  isEdit={isEdit}
+                  onApplyConfig={handleApplyGeneratedConfig}
+                />
+
+                {/* Starter Presets */}
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-[#18181B]">
+                    Quick Starter Presets (Click to Load into Canvas)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {PROMPT_TEMPLATES.map((tmpl, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setRawPrompt(tmpl.prompt);
+                          toast.info(`Loaded "${tmpl.title}" template`);
+                        }}
+                        className="p-3 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]/70 hover:border-[#EA580C] hover:bg-[#FFF7ED] text-left transition-all"
+                      >
+                        <span className="text-[10px] font-bold text-[#EA580C] block uppercase tracking-wider">
+                          {tmpl.badge}
+                        </span>
+                        <span className="text-xs font-semibold text-[#18181B] line-clamp-1 mt-0.5 block">
+                          {tmpl.title}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Master System Prompt Editor */}
+                <div className="space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <label htmlFor="master-system-prompt" className="text-xs font-semibold text-[#18181B]">
+                        Master System Prompt / Canvas (Behavior, Rules &amp; Knowledge)
+                      </label>
+                      <p className="text-[11px] text-[#71717A]">
+                        Full multiline behavior, objections, instructions and compliance canvas. Preserves markdown formatting.
+                      </p>
+                    </div>
+                    <div className="text-[11px] font-mono text-[#71717A] flex items-center gap-2 shrink-0">
+                      <span>{charCount} chars</span>
+                      <span>&bull;</span>
+                      <span>{wordCount} words</span>
+                      <span>&bull;</span>
+                      <span>~{estimatedTokens} tokens</span>
+                    </div>
+                  </div>
+
+                  <Textarea
+                    id="master-system-prompt"
+                    rows={12}
+                    value={rawPrompt}
+                    onChange={(e) => setRawPrompt(e.target.value)}
+                    placeholder="You are Monica, calling from Alaska City team in a calm, soothing voice..."
+                    className="font-mono text-xs bg-[#F4F4F5]/70 focus:bg-white leading-relaxed"
+                  />
+
+                  {/* Variable Hints */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#71717A]">
+                    <span className="font-medium text-[#18181B]">Variable hints:</span>
+                    {['{{customer_name}}', '{{phone}}', '{{company_name}}', '{{appointment_date}}'].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setRawPrompt((prev: string) => `${prev}${prev.endsWith(' ') || !prev ? '' : ' '}${v}`)}
+                        className="px-2 py-0.5 rounded-md bg-[#F4F4F5] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#FED7AA] font-mono text-[10px] text-[#18181B] transition-colors"
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Master Prompt Guidelines + Engine Preview */}
+                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+                      What to include in your Master Prompt
+                    </h4>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handlePreviewPromptConfig}
+                      loading={previewingConfig}
+                      leftIcon={!previewingConfig ? <Info className="w-3.5 h-3.5 text-[#EA580C]" /> : undefined}
+                    >
+                      Preview Parsed Engine Config
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#52525B]">
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">1. Agent identity &amp; role</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">2. Inbound &amp; outbound opening</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">3. Conversation objectives</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">4. Natural pacing &amp; tone</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">5. Indic pronunciations</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">6. Objection handling</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">7. Human handoff dialogue</div>
+                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">8. AI identity disclosure</div>
+                  </div>
+                </div>
+
+                {showConfigPreview && generatedPreviewData && (
+                  <div className="p-4 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#EA580C]" />
+                        Engine Parsing Preview
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => setShowConfigPreview(false)}
+                        className="text-xs text-[#71717A] hover:text-[#18181B]"
+                      >
+                        Close Preview
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
+                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Identified Name</span>
+                        <span className="font-semibold text-[#18181B]">
+                          {generatedPreviewData.name || generatedPreviewData.persona?.name || 'Monica'}
+                        </span>
+                      </div>
+                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
+                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Outbound Greeting</span>
+                        <span className="text-[#18181B] truncate block">
+                          {generatedPreviewData.outboundWelcomeMessage || generatedPreviewData.greetings?.outboundWelcome || 'Namaste'}
+                        </span>
+                      </div>
+                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
+                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Objective</span>
+                        <span className="font-semibold text-[#18181B] line-clamp-1">
+                          {generatedPreviewData.objective || generatedPreviewData.businessContext?.productName || 'Site Visit'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ===================================================== */}
+            {/* STEP 4: GREETINGS & CLOSING                           */}
+            {/* ===================================================== */}
+            {activeStep === 3 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-[#EA580C]" />
+                    Step 4 — Greetings &amp; Closing Messages
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Configure independent spoken openings for inbound vs outbound calls, plus closing and silence check-in fallbacks.
+                  </p>
+                </div>
+
+                {/* Outbound Welcome */}
+                <div className="p-4 rounded-xl bg-[#FFFBEB]/60 border border-[#FDE68A] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label htmlFor="outbound-welcome" className="text-xs font-semibold text-[#18181B]">
+                        Outbound Calling Greeting (Spoken upon Outbound Connect)
+                      </label>
+                      <p className="text-[11px] text-[#71717A] mt-0.5">
+                        Passed directly to the voice welcome engine without merging into the system prompt.
+                      </p>
+                    </div>
+                    <Badge variant="warning" size="sm">OUTBOUND</Badge>
+                  </div>
+                  <Textarea
+                    id="outbound-welcome"
+                    rows={2}
+                    value={welcomeMessage}
+                    onChange={(e) => setWelcomeMessage(e.target.value)}
+                    placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से। क्या मेरी बात श्रीमान से हो रही है?"
+                  />
+                </div>
+
+                {/* Inbound Welcome */}
+                <div className="p-4 rounded-xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label htmlFor="inbound-welcome" className="text-xs font-semibold text-[#18181B]">
+                        Inbound Spoken Welcome (Incoming Helpline Greeting)
+                      </label>
+                      <p className="text-[11px] text-[#71717A] mt-0.5">
+                        Spoken immediately when a customer dials your inbound number.
+                      </p>
+                    </div>
+                    <Badge variant="info" size="sm">INBOUND</Badge>
+                  </div>
+                  <Textarea
+                    id="inbound-welcome"
+                    rows={2}
+                    value={inboundWelcomeMessage}
+                    onChange={(e) => setInboundWelcomeMessage(e.target.value)}
+                    placeholder="नमस्ते जी! India Calling में आपका स्वागत है। मैं आपकी क्या सहायता कर सकती हूँ?"
+                  />
+                </div>
+
+                {/* Hangup / Closing Message */}
+                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label htmlFor="hangup-message" className="text-xs font-semibold text-[#18181B]">
+                        Closing &amp; Hangup Message (Final Spoken Message)
+                      </label>
+                      <p className="text-[11px] text-[#71717A] mt-0.5">
+                        Spoken once aloud before executing call disconnection.
+                      </p>
+                    </div>
+                    <Badge variant="success" size="sm">Separate Field</Badge>
+                  </div>
+                  <Textarea
+                    id="hangup-message"
+                    rows={2}
+                    value={hangupMessage}
+                    onChange={(e) => setHangupMessage(e.target.value)}
+                    placeholder="धन्यवाद जी, आपका दिन शुभ रहे।"
+                  />
+                </div>
+
+                {/* Fallback / Unresponsive Check-in */}
+                <FormField
+                  label="Silence / Unresponsive Check-in Fallback"
+                  hint="Spoken when caller remains silent beyond the configured silence timeout."
+                >
+                  <Input
+                    type="text"
+                    value={unresponsiveCheckMessage}
+                    onChange={(e) => setUnresponsiveCheckMessage(e.target.value)}
+                    placeholder="जी, क्या आप मुझे सुन पा रहे हैं?"
+                  />
+                </FormField>
+              </div>
+            )}
+
+            {/* ===================================================== */}
+            {/* STEP 5: KNOWLEDGE & PRONUNCIATION                     */}
+            {/* ===================================================== */}
+            {activeStep === 4 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-[#EA580C]" />
+                    Step 5 — Knowledge Grounding &amp; Indian Pronunciation
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Attach verified RAG documents or URLs and customize phonetic rules for Indian cities, currency, and brand terms.
+                  </p>
+                </div>
+
+                {/* Ingest new URL */}
+                <form onSubmit={handleAddKnowledgeUrl} className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    type="url"
+                    placeholder="https://yourcompany.com/faqs or project brochure URL..."
+                    value={newUrlInput}
+                    onChange={(e) => setNewUrlInput(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={addingSource}
+                    disabled={!newUrlInput.trim()}
+                    leftIcon={!addingSource ? <Plus className="w-3.5 h-3.5" /> : undefined}
+                  >
+                    {addingSource ? 'Ingesting...' : 'Add Knowledge URL'}
+                  </Button>
+                </form>
+
+                {/* Attached Knowledge Sources */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-[#18181B]">
+                      Linked Knowledge Base Documents ({associatedKnowledgeIds.length} selected)
+                    </h3>
+                    <Link href="/dashboard/knowledge" className="text-xs font-medium text-[#EA580C] hover:underline">
+                      Manage Full Knowledge Base &rarr;
+                    </Link>
+                  </div>
+
+                  {loadingKnowledge ? (
+                    <div className="p-6 text-center text-xs text-[#71717A]">Loading knowledge library...</div>
+                  ) : knowledgeSources.length === 0 ? (
+                    <div className="p-6 text-center border border-dashed border-[#E4E4E7] rounded-xl bg-[#F4F4F5] text-xs text-[#71717A]">
+                      No knowledge documents uploaded yet. Add a public URL above or upload PDFs from the Knowledge Base page.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {knowledgeSources.map((doc: any) => {
+                        const isAttached = associatedKnowledgeIds.includes(doc.id);
+                        const chunks = doc.chunk_count ?? doc.chunks_count ?? doc.metadata?.chunkCount ?? 0;
+                        const sType = doc.metadata?.sourceType || doc.source_type || 'document';
+                        return (
+                          <div
+                            key={doc.id}
+                            onClick={() => {
+                              setAssociatedKnowledgeIds((prev) =>
+                                isAttached ? prev.filter((id) => id !== doc.id) : [...prev, doc.id]
+                              );
+                            }}
+                            className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-3 transition-all ${
+                              isAttached
+                                ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
+                                : 'bg-[#F4F4F5]/70 border-[#E4E4E7] text-[#71717A] hover:bg-white'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={isAttached}
+                                onChange={() => {}}
+                                className="w-4 h-4 accent-[#EA580C] rounded shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-[#18181B] truncate">
+                                  {doc.title || doc.name || 'Document'}
+                                </div>
+                                <div className="text-[11px] text-[#71717A]">
+                                  {String(sType).toUpperCase()} &bull; Status: {doc.status || 'INDEXED'}
+                                </div>
+                              </div>
+                            </div>
+                            <Badge variant="neutral" size="sm" className="shrink-0">
+                              {chunks} chunks
+                            </Badge>
                           </div>
-                        </>
-                      )}
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Indic Pronunciation Dictionary */}
+                <div className="pt-4 border-t border-[#E4E4E7] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-[#18181B] flex items-center gap-2">
+                        <Volume2 className="w-4 h-4 text-[#EA580C]" />
+                        Custom Indian Pronunciation Dictionary
+                      </h3>
+                      <p className="text-[11px] text-[#71717A] mt-0.5">
+                        Phonetic replacement rules for Indian cities, currency (&ldquo;₹45 Lakh&rdquo;), and local project names.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPronunciationList([...pronunciationList, { term: '', phonetic: '' }])}
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                    >
+                      Add Rule
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {pronunciationList.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] flex items-center gap-2"
+                      >
+                        <Input
+                          type="text"
+                          placeholder="Word (e.g. Indore)"
+                          value={item.term}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPronunciationList((prev) =>
+                              prev.map((p, i) => (i === idx ? { ...p, term: val } : p))
+                            );
+                          }}
+                          inputClassName="font-mono text-xs h-8"
+                        />
+                        <span className="text-[#71717A] text-xs shrink-0">&rarr;</span>
+                        <Input
+                          type="text"
+                          placeholder="Phonetic (e.g. इन्दौर)"
+                          value={item.phonetic}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPronunciationList((prev) =>
+                              prev.map((p, i) => (i === idx ? { ...p, phonetic: val } : p))
+                            );
+                          }}
+                          inputClassName="font-mono text-xs text-[#EA580C] h-8"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Remove pronunciation rule"
+                          onClick={() => setPronunciationList(pronunciationList.filter((_, i) => i !== idx))}
+                          className="text-[#71717A] hover:text-[#DC2626] p-1 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ===================================================== */}
+            {/* STEP 6: CONVERSATION & CALLING RULES                  */}
+            {/* ===================================================== */}
+            {activeStep === 5 && (
+              <div className="space-y-8">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <Settings2 className="w-4 h-4 text-[#EA580C]" />
+                    Step 6 — Conversation, Calling Rules &amp; Tools
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Configure LLM parameters, TRAI calling windows, interruption &amp; hangup controls, live transfer, calendar booking, and lead extraction schemas.
+                  </p>
+                </div>
+
+                {/* A. LLM Configuration */}
+                <section className="space-y-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                    <Brain className="w-3.5 h-3.5 text-[#EA580C]" />
+                    LLM Reasoning Engine (Centrally Managed)
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-semibold text-[#18181B]">LLM Provider</span>
+                        <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
+                          Fixed Standard
+                        </Badge>
+                      </div>
+                      <div className="text-sm font-bold text-[#18181B]">Azure OpenAI</div>
+                      <p className="text-[11px] text-[#71717A] mt-1">
+                        Dedicated low-latency enterprise cluster with server-side credential isolation.
+                      </p>
                     </div>
 
-                    {/* D. Pre-tool Message */}
-                    <div className="space-y-2">
-                      <label className="block text-xs font-semibold text-[#121214]">
-                        Pre-tool Announcement Message (Spoken before Transfer)
-                      </label>
-                      <input
-                        type="text"
-                        value={transferPreToolMessage}
-                        onChange={(e) => setTransferPreToolMessage(e.target.value)}
-                        placeholder="Sure, I'll transfer the call for you. Please wait a moment."
-                        className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                      />
-                      <p className="text-[10px] text-[#71717A]">
-                        Delivered spoken to the customer before the telephony bridging handoff executes.
+                    <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-semibold text-[#18181B]">Model &amp; Deployment</span>
+                        <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
+                          Fixed Standard
+                        </Badge>
+                      </div>
+                      <div className="text-sm font-bold text-[#18181B] font-mono">gpt-4.1-mini cluster</div>
+                      <p className="text-[11px] text-[#71717A] mt-1">
+                        Optimized for real-time turn-taking and Hindi-English synthesis.
                       </p>
                     </div>
                   </div>
-                </div>
-              )}
-            </div>
 
-            {/* Appointment Booking */}
-            <div className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-[#121214] flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#FF6A00]" />
-                    Calendar Appointment &amp; Site Visit Scheduling
-                  </h4>
-                  <p className="text-[11px] text-[#71717A]">
-                    Allow agent to confirm meeting slots and record appointments directly into your CRM.
+                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-semibold text-[#18181B]">Temperature (Creativity vs Adherence)</span>
+                        <span className="font-mono text-[#EA580C] font-semibold">{temperature}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.0"
+                        max="1.0"
+                        step="0.05"
+                        value={temperature}
+                        onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                        className="w-full accent-[#EA580C]"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
+                        <span>0.0 (Strict script following)</span>
+                        <span className="text-[#EA580C] font-medium">0.15 (Voice AI Standard)</span>
+                        <span>1.0 (Creative)</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1.5">
+                        <span className="font-semibold text-[#18181B]">Maximum Tokens per LLM Output</span>
+                        <span className="font-mono text-[#EA580C] font-semibold">{maxTokens} tokens</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="50"
+                        max="4000"
+                        step="25"
+                        value={maxTokens}
+                        onChange={(e) => setMaxTokens(parseInt(e.target.value, 10))}
+                        className="w-full accent-[#EA580C]"
+                      />
+                      <p className="text-[10px] text-[#71717A] mt-1">
+                        Standard: 300 tokens keeps phone replies concise and eliminates caller wait times.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Strict Anti-Hallucination &amp; AI Disclosure</div>
+                        <div className="text-[11px] text-[#71717A]">
+                          Enforces factual grounding and prevents impersonating a human representative.
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={strictGuardrails}
+                        onChange={(e) => setStrictGuardrails(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* B. Calling Windows & Telephony */}
+                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                    <PhoneCall className="w-3.5 h-3.5 text-[#EA580C]" />
+                    Calling Windows, TRAI Boundaries &amp; Telephony
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Calling Timezone">
+                      <Input type="text" value={callingTimezone} disabled />
+                    </FormField>
+
+                    <FormField label="Telephony Carrier Routing">
+                      <Select
+                        value={telephonyProvider}
+                        onChange={(e) => setTelephonyProvider(e.target.value)}
+                        options={[
+                          { value: 'bolna_sip', label: 'Enterprise SIP Trunking (India Domestic)' },
+                          { value: 'twilio_in', label: 'Twilio India Regional Trunk' },
+                          { value: 'tatatele', label: 'Tata Teleservices Direct DLT' },
+                        ]}
+                      />
+                    </FormField>
+
+                    <FormField label="Daily Calling Start (IST)">
+                      <Input
+                        type="time"
+                        value={callingHoursStart}
+                        onChange={(e) => setCallingHoursStart(e.target.value)}
+                      />
+                    </FormField>
+
+                    <FormField label="Daily Calling End (IST)">
+                      <Input
+                        type="time"
+                        value={callingHoursEnd}
+                        onChange={(e) => setCallingHoursEnd(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-[#18181B]">
+                      Permitted Calling Days (TRAI Compliance Enforced)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].map((day) => {
+                        const isChecked = allowedDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              if (isChecked) {
+                                setAllowedDays(allowedDays.filter((d) => d !== day));
+                              } else {
+                                setAllowedDays([...allowedDays, day]);
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                              isChecked
+                                ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs'
+                                : 'bg-[#F4F4F5] text-[#71717A] border-[#E4E4E7] hover:text-[#18181B]'
+                            }`}
+                          >
+                            {day.substring(0, 3)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Answering Machine Detection</div>
+                        <div className="text-[11px] text-[#71717A]">Auto-disconnect on voicemail beep</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={voicemailDetection}
+                        onChange={(e) => setVoicemailDetection(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Enforce TRAI 9 AM – 7 PM IST</div>
+                        <div className="text-[11px] text-[#71717A]">Statutory commercial calling window</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={enforceTraiHours}
+                        onChange={(e) => setEnforceTraiHours(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* C. Interruption, Hangup & Pipeline Engine */}
+                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-[#EA580C]" />
+                    Interruption, Hangup &amp; Voice Pipeline Controls
+                  </h3>
+
+                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#18181B]">
+                        Standard Pipeline Engine Configuration (Fixed)
+                      </span>
+                      <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
+                        System Optimized
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Audio Format</div>
+                        <div className="font-semibold text-[#18181B]">WAV (PCM 16-bit)</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Audio Streaming</div>
+                        <div className="font-semibold text-[#18181B]">Enabled (Stream: true)</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Buffer Size</div>
+                        <div className="font-semibold text-[#18181B]">100 bytes</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Latency Mode</div>
+                        <div className="font-semibold text-[#18181B]">optimize_latency: true</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Incremental Delay</div>
+                        <div className="font-semibold text-[#18181B]">900ms</div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
+                        <div className="text-[10px] text-[#71717A]">Welcome Delay</div>
+                        <div className="font-semibold text-[#18181B]">800ms</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <FormField label="Interruption Sensitivity">
+                      <Select
+                        value={interruptionSensitivity}
+                        onChange={(e) => setInterruptionSensitivity(e.target.value)}
+                        options={[
+                          { value: 'low', label: 'Low (Rarely stops speaking)' },
+                          { value: 'medium', label: 'Medium (Natural conversation)' },
+                          { value: 'high', label: 'High (Instant barge-in pause)' },
+                        ]}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Silence Check-in Timeout (ms)"
+                      hint="Wait before asking 'Are you still there?'"
+                    >
+                      <Input
+                        type="number"
+                        min={1500}
+                        max={8000}
+                        step={500}
+                        value={silenceTimeout}
+                        onChange={(e) => setSilenceTimeout(parseInt(e.target.value, 10) || 3000)}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Max Call Duration (Seconds)"
+                      hint="600s = 10 minutes max"
+                    >
+                      <Input
+                        type="number"
+                        min={60}
+                        max={1800}
+                        step={60}
+                        value={maxCallDuration}
+                        onChange={(e) => setMaxCallDuration(parseInt(e.target.value, 10) || 600)}
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Noise Suppression</div>
+                        <div className="text-[11px] text-[#71717A]">DeepFilterNet traffic filter</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={noiseCancellation}
+                        onChange={(e) => setNoiseCancellation(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Call Recording</div>
+                        <div className="text-[11px] text-[#71717A]">Store dual-channel audio</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={callRecordingEnabled}
+                        onChange={(e) => setCallRecordingEnabled(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+                      <div>
+                        <div className="text-xs font-semibold text-[#18181B]">Live Transcript</div>
+                        <div className="text-[11px] text-[#71717A]">Turn-by-turn text log</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={transcriptEnabled}
+                        onChange={(e) => setTranscriptEnabled(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                {/* D. Call Transfer & Calendar Booking */}
+                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                    <Wrench className="w-3.5 h-3.5 text-[#EA580C]" />
+                    Live Transfer &amp; Calendar Tools
+                  </h3>
+
+                  {/* Live Call Transfer */}
+                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                            <PhoneForwarded className="w-4 h-4 text-[#EA580C]" />
+                            Live Call Transfer to Human Manager
+                          </h4>
+                          <Badge
+                            variant={
+                              !enableTransferTool
+                                ? 'neutral'
+                                : transferSyncStatus === 'SYNCED'
+                                ? 'success'
+                                : transferSyncStatus === 'FAILED'
+                                ? 'error'
+                                : 'warning'
+                            }
+                            size="sm"
+                          >
+                            {enableTransferTool
+                              ? transferSyncStatus === 'SYNCED'
+                                ? 'Transfer Tool Synced'
+                                : transferSyncStatus === 'FAILED'
+                                ? 'Sync Mismatch'
+                                : 'Pending Sync'
+                              : 'Tool Disabled'}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-[#71717A] mt-0.5">
+                          Configures the voice engine&apos;s real-time function tool to bridge the call to a human representative or SIP trunk.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={enableTransferTool}
+                        onChange={(e) => setEnableTransferTool(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded cursor-pointer shrink-0"
+                      />
+                    </div>
+
+                    {enableTransferTool && (
+                      <div className="space-y-4 pt-3 border-t border-[#E4E4E7]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-semibold text-[#18181B]">Quick Presets:</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Rocket className="w-3 h-3 text-[#EA580C]" />}
+                            onClick={() => {
+                              setTransferPrompt(
+                                "Transfer the call to our sales team when the customer asks to speak with sales, asks for pricing/plot confirmation, or says 'मुझे सेल्स टीम से बात करनी है' / 'Main sales team se baat karna chahta hoon'."
+                              );
+                              setTransferPreToolMessage(
+                                'बिल्कुल जी! मैं आपकी कॉल सेल्स टीम से कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।'
+                              );
+                              toast.success('Loaded Sales Team (Hindi) transfer preset');
+                            }}
+                          >
+                            Sales Team (Hindi)
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Briefcase className="w-3 h-3 text-[#18181B]" />}
+                            onClick={() => {
+                              setTransferPrompt(
+                                "Transfer the call to our senior manager when customer insists on speaking with manager, human supervisor, or says 'अपने मैनेजर से बात कराओ' / 'Connect me to manager'."
+                              );
+                              setTransferPreToolMessage(
+                                'जी ज़रूर! मैं आपकी कॉल हमारे मैनेजर से कनेक्ट कर रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।'
+                              );
+                              toast.success('Loaded Manager Escalation (Hindi) preset');
+                            }}
+                          >
+                            Manager Escalation
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Globe2 className="w-3 h-3 text-[#2563EB]" />}
+                            onClick={() => {
+                              setTransferPrompt(
+                                'Transfer the call to human representative when customer requests human support, specialist assistance, or explicit transfer.'
+                              );
+                              setTransferPreToolMessage(
+                                "Sure, I'll transfer the call for you right away. Please wait a moment while I connect you."
+                              );
+                              toast.success('Loaded Human Specialist (English) preset');
+                            }}
+                          >
+                            Human Agent (English)
+                          </Button>
+                        </div>
+
+                        <FormField
+                          label="Tool Description & LLM Transfer Instructions (Prompt)"
+                          hint="Explains to the reasoning engine exactly when and why to trigger the telephony transfer."
+                        >
+                          <Textarea
+                            rows={3}
+                            value={transferPrompt}
+                            onChange={(e) => setTransferPrompt(e.target.value)}
+                            placeholder="Transfer the call to a human representative when the customer explicitly requests human assistance..."
+                          />
+                        </FormField>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-[#18181B]">Transfer Destination</span>
+                              <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E4E4E7] text-[10px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setTransferDestType('PHONE')}
+                                  className={`px-2 py-0.5 rounded transition-colors ${
+                                    transferDestType === 'PHONE'
+                                      ? 'bg-[#EA580C] text-white font-semibold'
+                                      : 'text-[#71717A] hover:text-[#18181B]'
+                                  }`}
+                                >
+                                  Phone Number
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setTransferDestType('SIP')}
+                                  className={`px-2 py-0.5 rounded transition-colors ${
+                                    transferDestType === 'SIP'
+                                      ? 'bg-[#EA580C] text-white font-semibold'
+                                      : 'text-[#71717A] hover:text-[#18181B]'
+                                  }`}
+                                >
+                                  SIP Trunk URI
+                                </button>
+                              </div>
+                            </div>
+
+                            {transferDestType === 'PHONE' ? (
+                              <IndiaPhoneInput
+                                value={transferDestination}
+                                onChange={(val) => setTransferDestination(val)}
+                                placeholder="98765 43210"
+                              />
+                            ) : (
+                              <FormField
+                                hint={
+                                  transferDestination && /^sips?:.+/.test(transferDestination.trim())
+                                    ? 'Valid SIP trunk URI'
+                                    : 'Must start with sip: (e.g. sip:sales@sip.provider.com)'
+                                }
+                              >
+                                <Input
+                                  type="text"
+                                  value={transferDestination}
+                                  onChange={(e) => setTransferDestination(e.target.value)}
+                                  placeholder="sip:sales@sip.provider.com"
+                                  inputClassName="font-mono text-xs"
+                                />
+                              </FormField>
+                            )}
+                          </div>
+
+                          <FormField
+                            label="Pre-tool Announcement Message (Spoken before Transfer)"
+                            hint="Spoken aloud to the customer before telephony bridging executes."
+                          >
+                            <Input
+                              type="text"
+                              value={transferPreToolMessage}
+                              onChange={(e) => setTransferPreToolMessage(e.target.value)}
+                              placeholder="Sure, I'll transfer the call for you. Please wait a moment."
+                            />
+                          </FormField>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Calendar Appointment Booking */}
+                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                          <Calendar className="w-4 h-4 text-[#EA580C]" />
+                          Calendar Appointment &amp; Site Visit Scheduling
+                        </h4>
+                        <p className="text-[11px] text-[#71717A] mt-0.5">
+                          Allow agent to confirm meeting slots and record appointments directly into your CRM.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={enableAppointmentTool}
+                        onChange={(e) => setEnableAppointmentTool(e.target.checked)}
+                        className="w-4 h-4 accent-[#EA580C] rounded cursor-pointer shrink-0"
+                      />
+                    </div>
+
+                    {enableAppointmentTool && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#E4E4E7]">
+                        <FormField label="Working Hours Start">
+                          <Input
+                            type="time"
+                            value={calendarWorkingHoursStart}
+                            onChange={(e) => setCalendarWorkingHoursStart(e.target.value)}
+                          />
+                        </FormField>
+                        <FormField label="Working Hours End">
+                          <Input
+                            type="time"
+                            value={calendarWorkingHoursEnd}
+                            onChange={(e) => setCalendarWorkingHoursEnd(e.target.value)}
+                          />
+                        </FormField>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* E. Extraction Schema & Webhooks */}
+                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-[#EA580C]" />
+                        Post-Call Lead Extraction Schema &amp; Webhooks
+                      </h3>
+                      <p className="text-[11px] text-[#71717A] mt-0.5">
+                        Define structured keys extracted from transcripts and sent to your CRM webhook.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setExtractions([
+                          ...extractions,
+                          {
+                            key: `field_${extractions.length + 1}`,
+                            description: 'New field description',
+                            type: 'string',
+                            required: false,
+                          },
+                        ])
+                      }
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                    >
+                      Add Field
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {extractions.map((field, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs"
+                      >
+                        <div className="sm:col-span-3">
+                          <Input
+                            type="text"
+                            value={field.key}
+                            placeholder="field_key"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setExtractions((prev) =>
+                                prev.map((f, i) => (i === idx ? { ...f, key: val } : f))
+                              );
+                            }}
+                            inputClassName="font-mono text-xs h-8"
+                          />
+                        </div>
+                        <div className="sm:col-span-5">
+                          <Input
+                            type="text"
+                            value={field.description}
+                            placeholder="Field description"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setExtractions((prev) =>
+                                prev.map((f, i) => (i === idx ? { ...f, description: val } : f))
+                              );
+                            }}
+                            inputClassName="text-xs h-8"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <Select
+                            value={field.type}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setExtractions((prev) =>
+                                prev.map((f, i) => (i === idx ? { ...f, type: val } : f))
+                              );
+                            }}
+                            className="h-8 text-xs"
+                            options={[
+                              { value: 'string', label: 'String' },
+                              { value: 'number', label: 'Number' },
+                              { value: 'boolean', label: 'Boolean' },
+                            ]}
+                          />
+                        </div>
+                        <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#71717A] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.required)}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setExtractions((prev) =>
+                                  prev.map((f, i) => (i === idx ? { ...f, required: checked } : f))
+                                );
+                              }}
+                              className="w-3.5 h-3.5 accent-[#EA580C] rounded"
+                            />
+                            <span>Req</span>
+                          </label>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${field.key}`}
+                            onClick={() => setExtractions(extractions.filter((_, i) => i !== idx))}
+                            className="text-[#71717A] hover:text-[#DC2626] p-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <FormField label="Webhook Destination URL">
+                      <Input
+                        type="url"
+                        placeholder="https://crm.yourcompany.in/webhooks/call-completed"
+                        value={webhookUrl}
+                        onChange={(e) => setWebhookUrl(e.target.value)}
+                      />
+                    </FormField>
+                    <FormField label="Webhook Secret Token">
+                      <Input
+                        type="text"
+                        placeholder="whsec_abc123..."
+                        value={webhookSecret}
+                        onChange={(e) => setWebhookSecret(e.target.value)}
+                        inputClassName="font-mono"
+                      />
+                    </FormField>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* ===================================================== */}
+            {/* STEP 7: TEST & DEPLOY SUMMARY                         */}
+            {/* ===================================================== */}
+            {activeStep === 6 && (
+              <div className="space-y-6">
+                <div className="border-b border-[#E4E4E7] pb-4">
+                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+                    <Rocket className="w-4 h-4 text-[#EA580C]" />
+                    Step 7 — Readiness Checklist, Deploy &amp; Test Call
+                  </h2>
+                  <p className="text-xs text-[#71717A] mt-0.5">
+                    Review completeness across all builder steps, save and synchronize to the Voice Engine, and place a live test call.
                   </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={enableAppointmentTool}
-                  onChange={(e) => setEnableAppointmentTool(e.target.checked)}
-                  className="w-4 h-4 accent-[#FF6A00] rounded"
-                />
-              </div>
 
-              {enableAppointmentTool && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#121214] mb-1">
-                      Working Hours Start
-                    </label>
-                    <input
-                      type="time"
-                      value={calendarWorkingHoursStart}
-                      onChange={(e) => setCalendarWorkingHoursStart(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                    />
+                {/* Completeness Checklist */}
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold text-[#18181B]">
+                    Configuration Completeness Checklist
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#121214] mb-1">
-                      Working Hours End
-                    </label>
-                    <input
-                      type="time"
-                      value={calendarWorkingHoursEnd}
-                      onChange={(e) => setCalendarWorkingHoursEnd(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214]"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {[
+                      {
+                        label: 'Agent Identity & Objective',
+                        ok: Boolean(name.trim() && agentPurpose.trim()),
+                        stepIdx: 0,
+                        detail: name.trim() ? `${name} (${agentMode})` : 'Missing agent name',
+                      },
+                      {
+                        label: 'Approved ElevenLabs Voice & Language',
+                        ok: Boolean(voiceId && primaryLanguage),
+                        stepIdx: 1,
+                        detail: `${selectedVoiceObj.displayName} • ${primaryLanguage}`,
+                      },
+                      {
+                        label: 'Master System Prompt',
+                        ok: Boolean(rawPrompt.trim()),
+                        stepIdx: 2,
+                        detail: `${wordCount} words (~${estimatedTokens} tokens)`,
+                      },
+                      {
+                        label: 'Inbound, Outbound & Closing Messages',
+                        ok: Boolean(welcomeMessage.trim() && hangupMessage.trim()),
+                        stepIdx: 3,
+                        detail: welcomeMessage.trim() ? 'Greetings configured' : 'Missing opening greeting',
+                      },
+                      {
+                        label: 'Pronunciation & Knowledge Grounding',
+                        ok: pronunciationList.length > 0 || associatedKnowledgeIds.length > 0,
+                        stepIdx: 4,
+                        detail: `${pronunciationList.length} phonetic rules • ${associatedKnowledgeIds.length} docs`,
+                      },
+                      {
+                        label: 'TRAI Windows, Tools & Extractions',
+                        ok: allowedDays.length > 0 && (!enableTransferTool || Boolean(transferDestination.trim())),
+                        stepIdx: 5,
+                        detail: `${callingHoursStart}–${callingHoursEnd} IST • ${extractions.length} schema fields`,
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {item.ok ? (
+                            <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#18181B]">{item.label}</div>
+                            <div className="text-[11px] text-[#71717A] truncate">{item.detail}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveStep(item.stepIdx)}
+                          className="text-[11px] font-semibold text-[#EA580C] hover:underline shrink-0"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              )}
+
+                {/* Deploy & Sync Action Panel */}
+                <div className="p-5 rounded-2xl bg-[#18181B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#EA580C]" />
+                      <span className="text-sm font-semibold">Deploy to Voice AI Cloud</span>
+                    </div>
+                    <p className="text-xs text-[#A1A1AA]">
+                      Synchronizes system prompt, ElevenLabs voice, Azure GPT-4.1 mini parameters, and call tools.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleSave(false)}
+                      disabled={saving}
+                      className="bg-[#27272A] text-white border-[#3F3F46] hover:bg-[#3F3F46]"
+                    >
+                      Save Draft
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleSave(true)}
+                      loading={saving}
+                      leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
+                    >
+                      Save &amp; Sync to Voice Engine
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Quick Test Call Panel */}
+                <Card className="bg-[#F4F4F5]/70">
+                  <CardHeader>
+                    <div>
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <PhoneCall className="w-4 h-4 text-[#EA580C]" />
+                        Quick Test Call
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        {isEdit
+                          ? 'Place a live test call using this agent right away.'
+                          : 'Save & Sync your agent first to generate an agent ID and unlock live test calling.'}
+                      </CardDescription>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0 space-y-3">
+                    {isEdit ? (
+                      <form onSubmit={handleQuickTestCall} className="space-y-3">
+                        <div className="flex flex-col sm:flex-row gap-3 items-start">
+                          <div className="flex-1 w-full">
+                            <IndiaPhoneInput
+                              value={quickTestPhone}
+                              onChange={(val) => setQuickTestPhone(val)}
+                              required
+                            />
+                          </div>
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            loading={quickTestCalling}
+                            disabled={!quickTestPhone.trim()}
+                            leftIcon={!quickTestCalling ? <PhoneCall className="w-3.5 h-3.5" /> : undefined}
+                            className="shrink-0"
+                          >
+                            {quickTestCalling ? 'Dialing...' : 'Place Test Call'}
+                          </Button>
+                        </div>
+
+                        {quickTestError && (
+                          <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2" role="alert">
+                            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
+                            <span>{quickTestError}</span>
+                          </div>
+                        )}
+
+                        {quickTestResult && (
+                          <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs space-y-1">
+                            <div className="flex items-center gap-1.5 font-semibold">
+                              <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
+                              <span>Test Call Queued Successfully</span>
+                            </div>
+                            <div className="font-mono text-[11px] text-[#71717A]">
+                              Execution ID: {quickTestResult.callRecordId || quickTestResult.executionId || 'Dispatched'}
+                            </div>
+                          </div>
+                        )}
+                      </form>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3 text-xs text-[#71717A]">
+                        <span>Click &ldquo;Save &amp; Sync to Voice Engine&rdquo; above to create this agent and launch test calls.</span>
+                        <Link href="/dashboard/agents" className="text-[#EA580C] font-semibold hover:underline shrink-0">
+                          Back to Agents
+                        </Link>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </Card>
+
+          {/* ========================================================= */}
+          {/* STICKY BOTTOM STEP NAVIGATION & SAVE BAR                  */}
+          {/* ========================================================= */}
+          <div className="sticky bottom-3 z-20 md:mr-36 bg-white/95 backdrop-blur-sm border border-[#E4E4E7] px-4 py-3 rounded-2xl shadow-[0_6px_20px_rgba(24,24,27,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={activeStep === 0}
+                onClick={() => setActiveStep((prev) => Math.max(0, prev - 1))}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={activeStep === steps.length - 1}
+                onClick={() => setActiveStep((prev) => Math.min(steps.length - 1, prev + 1))}
+                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+              >
+                Next Step
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-2.5 justify-end flex-wrap">
+              <span className="text-xs text-[#71717A] hidden md:inline">
+                {hasUnsavedChanges ? 'Unsaved edits' : 'Synced with form state'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleSave(false)}
+                disabled={saving}
+              >
+                Save Draft
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => handleSave(true)}
+                loading={saving}
+                leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
+              >
+                {saving ? 'Synchronizing...' : 'Save & Synchronize'}
+              </Button>
             </div>
           </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 8: EXTRACTIONS & WEBHOOKS                             */}
-        {/* ========================================================= */}
-        {activeTab === 7 && (
-          <div className="space-y-6">
-            <div className="border-b border-[#E5E7EB] pb-4">
-              <h3 className="text-sm font-bold text-[#121214] flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-[#FF6A00]" />
-                Lead Data Extraction Schemas &amp; Real-time Webhooks
-              </h3>
-              <p className="text-xs text-[#71717A] mt-0.5">
-                Define structured parameters extracted from completed call transcripts and configure webhook payload delivery.
-              </p>
-            </div>
-
-            {/* Dynamic Extraction Schema Builder */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-[#121214]">Extracted Lead Schema Fields</h4>
-                  <p className="text-[11px] text-[#71717A]">The AI engine extracts these exact keys from the post-call audio transcript.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExtractions([
-                      ...extractions,
-                      { key: `field_${extractions.length + 1}`, description: 'New field description', type: 'string', required: false },
-                    ])
-                  }
-                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#F4F5F7] hover:bg-[#F4F4F5] text-[#121214] border border-[#E5E7EB] flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Field</span>
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                {extractions.map((field, idx) => (
-                  <div key={idx} className="p-3 rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={field.key}
-                        placeholder="field_key"
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, key: val } : f)));
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214] font-mono"
-                      />
-                    </div>
-                    <div className="sm:col-span-5">
-                      <input
-                        type="text"
-                        value={field.description}
-                        placeholder="Field description"
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, description: val } : f)));
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214]"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <select
-                        value={field.type}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, type: val } : f)));
-                        }}
-                        className="w-full px-2 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[#121214]"
-                      >
-                        <option value="string">String</option>
-                        <option value="number">Number</option>
-                        <option value="boolean">Boolean</option>
-                      </select>
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setExtractions(extractions.filter((_, i) => i !== idx))}
-                        className="text-neutral-400 hover:text-rose-600 p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Webhook Configuration */}
-            <div className="pt-4 border-t border-[#E5E7EB] space-y-4">
-              <h4 className="text-xs font-bold text-[#121214]">Real-time Call Completion Webhook</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                    Webhook Destination URL
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://crm.yourcompany.in/webhooks/call-completed"
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#121214] mb-1.5">
-                    Webhook Secret Token
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="whsec_abc123..."
-                    value={webhookSecret}
-                    onChange={(e) => setWebhookSecret(e.target.value)}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E5E7EB] text-[#121214] font-mono focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
-                  />
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-[11px] text-[#71717A] flex items-center gap-2">
-                <Info className="w-3.5 h-3.5 text-[#FF6A00] shrink-0" />
-                <span>Payload includes call ID, duration, audio recording URL, full transcript, sentiment score, and all extracted schema keys.</span>
-              </div>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

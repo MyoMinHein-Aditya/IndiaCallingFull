@@ -1,7 +1,8 @@
 import React from 'react';
 
-interface IndiaCallingLogoProps {
+export interface IndiaCallingLogoProps {
   size?: 'sm' | 'md' | 'lg';
+  variant?: 'light' | 'dark';
   showBadge?: boolean;
   badgeText?: string;
   className?: string;
@@ -9,14 +10,15 @@ interface IndiaCallingLogoProps {
 
 export function IndiaCallingLogo({
   size = 'md',
+  variant = 'light',
   showBadge = false,
   badgeText = 'CLIENT',
   className = '',
 }: IndiaCallingLogoProps) {
   const iconSizes = {
     sm: 'w-7 h-7 rounded-lg',
-    md: 'w-8 h-8 rounded-xl',
-    lg: 'w-10 h-10 rounded-2xl',
+    md: 'w-8 h-8 rounded-[10px]',
+    lg: 'w-10 h-10 rounded-xl',
   };
 
   const textSizes = {
@@ -25,13 +27,19 @@ export function IndiaCallingLogo({
     lg: 'text-2xl',
   };
 
+  const isDark = variant === 'dark';
+
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      {/* Black Icon Box with White Arrow & Equalizer Bars */}
+      {/* Graphite Mark with Chevron & Voice Equalizer Bars */}
       <div
-        className={`${iconSizes[size]} bg-[#0C0D11] shadow-sm flex items-center justify-center shrink-0 p-1.5 transition-transform duration-200 hover:scale-105`}
+        className={`${iconSizes[size]} ${
+          isDark
+            ? 'bg-[#27272A] border border-white/10'
+            : 'bg-[#18181B]'
+        } shadow-[0_1px_2px_rgba(24,24,27,0.12)] flex items-center justify-center shrink-0 p-1.5`}
       >
-        <svg viewBox="0 0 100 100" fill="none" className="w-full h-full">
+        <svg viewBox="0 0 100 100" fill="none" className="w-full h-full" aria-hidden="true">
           {/* Chevron Arrow */}
           <path
             d="M26 48 L50 26 L74 48"
@@ -40,28 +48,36 @@ export function IndiaCallingLogo({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Saffron / Orange bar */}
-          <rect x="34.5" y="55" width="7" height="19" rx="3.5" fill="#FF6A00" />
-          {/* White bar */}
+          {/* Equalizer Bars (clean Orange + White + Zinc) */}
+          <rect x="34.5" y="55" width="7" height="19" rx="3.5" fill="#EA580C" />
           <rect x="46.5" y="51" width="7" height="23" rx="3.5" fill="#FFFFFF" />
-          {/* Green bar */}
-          <rect x="58.5" y="55" width="7" height="19" rx="3.5" fill="#00C853" />
+          <rect x="58.5" y="55" width="7" height="19" rx="3.5" fill="#A1A1AA" />
         </svg>
       </div>
 
-      {/* Brand Name Text: IndiaCalling (Orange) .ai (Green) */}
+      {/* Brand Wordmark */}
       <div className="flex items-center tracking-tight leading-none">
-        <span className={`font-bold text-[#FF6A00] ${textSizes[size]}`}>
+        <span className={`font-semibold text-[#EA580C] ${textSizes[size]}`}>
           IndiaCalling
         </span>
-        <span className={`font-bold text-[#00C853] ${textSizes[size]}`}>
+        <span
+          className={`font-semibold ${
+            isDark ? 'text-white' : 'text-[#18181B]'
+          } ${textSizes[size]}`}
+        >
           .ai
         </span>
       </div>
 
-      {/* Optional Badge (e.g. CLIENT pill in screenshot 1) */}
+      {/* Optional Role / Environment Badge */}
       {showBadge && (
-        <span className="ml-1 px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded border border-amber-300/60 bg-[#FFF7ED] text-[#C2410C]">
+        <span
+          className={`ml-0.5 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase rounded-md border ${
+            isDark
+              ? 'border-[#EA580C]/40 bg-[#EA580C]/15 text-[#FED7AA]'
+              : 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]'
+          }`}
+        >
           {badgeText}
         </span>
       )}

@@ -27,11 +27,12 @@ export function FloatingAIAssistant() {
       <button
         type="button"
         onClick={handleToggle}
-        className="fixed bottom-6 right-6 z-40 bg-[#121214] hover:bg-neutral-800 text-white p-3.5 rounded-full shadow-2xl flex items-center gap-2 transition-all duration-200 active:scale-95 group cursor-pointer"
+        className="fixed bottom-6 right-6 z-40 bg-[#18181B] hover:bg-[#27272A] text-white px-4 py-3 rounded-full border border-[#27272A] shadow-[0_10px_28px_rgba(24,24,27,0.22)] flex items-center gap-2 transition-all duration-150 active:scale-95 group cursor-pointer"
         aria-label="Toggle AI Assistant"
+        aria-expanded={isOpen}
       >
-        <Sparkles className="w-5 h-5 text-[#FF6A00] animate-pulse" />
-        <span className="text-xs font-bold tracking-wide pr-1">AI Assistant</span>
+        <Sparkles className="w-4 h-4 text-[#EA580C]" />
+        <span className="text-xs font-semibold tracking-wide">AI Assistant</span>
       </button>
 
       {/* Floating Chat Modal Panel — Loaded on first open, preserved in DOM */}

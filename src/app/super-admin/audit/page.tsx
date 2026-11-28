@@ -1,19 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   ShieldAlert,
   RefreshCw,
-  Building2,
-  User,
-  Clock,
   CheckCircle2,
   PauseCircle,
   AlertTriangle,
   FileText,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
-import { TableSkeleton } from '@/components/ui/Skeleton';
+import {
+  PageHeader,
+  DataTable,
+  Badge,
+  Button,
+  EmptyState,
+  TableSkeleton,
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
 import { formatNumericDateTime } from '@/lib/utils/dateTime';
 
 interface AuditLogItem {
@@ -25,8 +30,51 @@ interface AuditLogItem {
   target_organization_id?: string;
   target_org_name?: string;
   reason?: string;
-  metadata?: any;
+  metadata?: unknown;
   created_at: string;
+}
+
+function renderActionBadge(action: string) {
+  if (action === 'MANAGED_PROMPT_SUPPORT_CONFIGURED') {
+    return (
+      <Badge variant="orange" icon={<Sparkles className="h-3 w-3" />}>
+        MANAGED PROMPT SUPPORT
+      </Badge>
+    );
+  }
+  if (action === 'ORG_PAUSED') {
+    return (
+      <Badge variant="warning" icon={<PauseCircle className="h-3 w-3" />}>
+        SERVICE PAUSED
+      </Badge>
+    );
+  }
+  if (action === 'ORG_RESUMED') {
+    return (
+      <Badge variant="success" icon={<CheckCircle2 className="h-3 w-3" />}>
+        SERVICE RESUMED
+      </Badge>
+    );
+  }
+  if (action === 'ORG_DEACTIVATED') {
+    return (
+      <Badge variant="error" icon={<AlertTriangle className="h-3 w-3" />}>
+        DEACTIVATED
+      </Badge>
+    );
+  }
+  if (action === 'ORG_REACTIVATED') {
+    return (
+      <Badge variant="success" icon={<CheckCircle2 className="h-3 w-3" />}>
+        REACTIVATED
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="neutral" icon={<FileText className="h-3 w-3" />}>
+      {action}
+    </Badge>
+  );
 }
 
 export default function SuperAdminAuditPage() {
@@ -34,7 +82,7 @@ export default function SuperAdminAuditPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function loadAuditLogs() {
+  const loadAuditLogs = useCallback(async () => {
     try {
       setRefreshing(true);
       const res = await fetch('/api/super-admin/audit?limit=100');
@@ -48,11 +96,11 @@ export default function SuperAdminAuditPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadAuditLogs();
-  }, []);
+  }, [loadAuditLogs]);
 
   if (loading) {
     return (
@@ -62,119 +110,96 @@ export default function SuperAdminAuditPage() {
     );
   }
 
-  function renderActionBadge(action: string) {
-    if (action === 'MANAGED_PROMPT_SUPPORT_CONFIGURED') {
-      return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6A00] border border-orange-200">
-          <Sparkles className="h-3 w-3" /> MANAGED PROMPT SUPPORT
+  const columns: DataTableColumn<AuditLogItem>[] = [
+    {
+      key: 'created_at',
+      header: 'Timestamp',
+      render: (log) => (
+        <span className="whitespace-nowrap text-[#71717A] font-mono text-xs">
+          {formatNumericDateTime(log.created_at)}
         </span>
-      );
-    }
-    if (action === 'ORG_PAUSED') {
-      return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">
-          <PauseCircle className="h-3 w-3" /> SERVICE PAUSED
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      render: (log) => renderActionBadge(log.action),
+    },
+    {
+      key: 'target_org_name',
+      header: 'Target Organization',
+      render: (log) => (
+        <div>
+          <div className="font-semibold text-xs text-[#18181B]">
+            {log.target_org_name || log.target_organization_id || 'System-wide'}
+          </div>
+          {log.target_organization_id && (
+            <div className="text-[11px] text-[#71717A] font-mono">
+              {log.target_organization_id}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'actor_name',
+      header: 'Actor',
+      render: (log) => (
+        <div>
+          <div className="text-xs text-[#18181B] font-semibold">
+            {log.actor_name || 'Super Admin'}
+          </div>
+          <div className="text-[11px] text-[#71717A]">{log.actor_email}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'reason',
+      header: 'Reason / Notes',
+      render: (log) => (
+        <span className="text-xs text-[#71717A] max-w-sm block">
+          {log.reason || 'Administrative action'}
         </span>
-      );
-    }
-    if (action === 'ORG_RESUMED') {
-      return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-          <CheckCircle2 className="h-3 w-3" /> SERVICE RESUMED
-        </span>
-      );
-    }
-    if (action === 'ORG_DEACTIVATED') {
-      return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
-          <AlertTriangle className="h-3 w-3" /> DEACTIVATED
-        </span>
-      );
-    }
-    if (action === 'ORG_REACTIVATED') {
-      return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-          <CheckCircle2 className="h-3 w-3" /> REACTIVATED
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 border border-slate-200">
-        <FileText className="h-3 w-3 text-slate-400" /> {action}
-      </span>
-    );
-  }
+      ),
+    },
+  ];
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto text-slate-900">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5 text-[#FF6A00]" />
-            Platform Regulatory Audit Trail
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Immutable log of Super Admin administrative interventions, prompt configurations, pause/resume actions, and deactivations.
-          </p>
-        </div>
-        <button
-          onClick={loadAuditLogs}
-          disabled={refreshing}
-          className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 shadow-sm transition-colors self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 text-[#FF6A00] ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <PageHeader
+        title="Platform Regulatory Audit Trail"
+        subtitle="Immutable log of Super Admin administrative interventions, prompt configurations, pause/resume actions, and deactivations."
+        badge={
+          <Badge variant="orange" icon={<ShieldAlert className="h-3 w-3" />}>
+            Immutable Ledger
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadAuditLogs}
+            loading={refreshing}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      {/* Audit Log Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">Action</th>
-                <th className="py-3 px-4">Target Organization</th>
-                <th className="py-3 px-4">Actor</th>
-                <th className="py-3 px-4">Reason / Notes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                    {formatNumericDateTime(log.created_at)}
-                  </td>
-                  <td className="py-3.5 px-4">{renderActionBadge(log.action)}</td>
-                  <td className="py-3.5 px-4">
-                    <div className="font-bold text-slate-900">{log.target_org_name || log.target_organization_id || 'System-wide'}</div>
-                    {log.target_organization_id && (
-                      <div className="text-[10px] text-slate-400 font-mono">{log.target_organization_id}</div>
-                    )}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <div className="text-slate-900 font-semibold">{log.actor_name || 'Super Admin'}</div>
-                    <div className="text-[10px] text-slate-400">{log.actor_email}</div>
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-600 max-w-sm">
-                    {log.reason || 'Administrative action'}
-                  </td>
-                </tr>
-              ))}
-
-              {logs.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
-                    No platform audit log entries recorded yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        columns={columns}
+        data={logs}
+        rowKey={(log) => log.id}
+        loading={refreshing && logs.length === 0}
+        emptyState={
+          <EmptyState
+            icon={<ShieldAlert className="w-5 h-5" />}
+            title="No platform audit log entries recorded yet"
+            description="Administrative interventions and service transitions are logged here automatically."
+          />
+        }
+      />
     </div>
   );
 }

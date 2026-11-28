@@ -1,12 +1,10 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import Link from 'next/link';
 import {
   IndianRupee,
   Search,
   CheckCircle2,
-  Clock,
   AlertTriangle,
   RefreshCw,
   FileText,
@@ -15,17 +13,27 @@ import {
   X,
   Plus,
   ShieldCheck,
-  ChevronRight,
-  TrendingUp,
   Receipt,
   Eye,
-  ArrowUpDown,
   PhoneCall,
-  Calendar,
-  ChevronLeft
 } from 'lucide-react';
+import {
+  PageHeader,
+  Card,
+  Badge,
+  Button,
+  DataTable,
+  Modal,
+  FormField,
+  Input,
+  Select,
+  Tabs,
+  EmptyState,
+  MetricCardSkeleton,
+  TableSkeleton,
+} from '@/components/ui';
+import type { DataTableColumn, TabItem } from '@/components/ui';
 import { formatEventDate, formatInOrgTimezone } from '@/lib/utils/dateTime';
-import { MetricCardSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface InvoiceItem {
   id: string;
@@ -116,7 +124,6 @@ export default function SuperAdminBillingPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters & Pagination state
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [organizationFilter, setOrganizationFilter] = useState('ALL');
@@ -125,19 +132,19 @@ export default function SuperAdminBillingPage() {
   const [page, setPage] = useState(1);
   const limit = 10;
 
-  // Real organizations list
   const [orgOptions, setOrgOptions] = useState<OrganizationOption[]>([]);
 
-  // Modals state
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
   const [viewInvoice, setViewInvoice] = useState<InvoiceItem | null>(null);
   const [paymentRef, setPaymentRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  // Generate Invoice Modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [invoiceMode, setInvoiceMode] = useState<'USAGE' | 'CUSTOM'>('USAGE');
+  const [invoiceMode, setInvoiceMode] = useState<string>('USAGE');
   const [unbilledPreview, setUnbilledPreview] = useState<UnbilledUsagePreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
 
@@ -151,7 +158,6 @@ export default function SuperAdminBillingPage() {
     description: 'Enterprise AI Telephony Usage',
   });
 
-  // Fetch real organizations for filter and modal dropdowns
   const fetchOrganizations = useCallback(async () => {
     try {
       const res = await fetch('/api/super-admin/organizations?limit=100');
@@ -186,8 +192,9 @@ export default function SuperAdminBillingPage() {
       if (!res.ok) throw new Error('Failed to load billing overview from database');
       const json = await res.json();
       setData(json);
-    } catch (err: any) {
-      setError(err.message || 'Error fetching billing overview');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error fetching billing overview';
+      setError(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -202,7 +209,6 @@ export default function SuperAdminBillingPage() {
     loadBilling();
   }, [loadBilling]);
 
-  // When changing filters, reset to page 1
   function handleStatusChange(val: string) {
     setStatusFilter(val);
     setPage(1);
@@ -213,17 +219,6 @@ export default function SuperAdminBillingPage() {
     setPage(1);
   }
 
-  function handleSortChange(field: string) {
-    if (sortBy === field) {
-      setSortOrder(prev => (prev === 'DESC' ? 'ASC' : 'DESC'));
-    } else {
-      setSortBy(field);
-      setSortOrder('DESC');
-    }
-    setPage(1);
-  }
-
-  // Fetch unbilled usage for selected org in invoice generation modal
   async function fetchUnbilledForOrg(orgId: string) {
     if (!orgId) {
       setUnbilledPreview(null);
@@ -231,12 +226,14 @@ export default function SuperAdminBillingPage() {
     }
     try {
       setLoadingPreview(true);
-      const res = await fetch(`/api/super-admin/billing?action=GET_UNBILLED_USAGE&organizationId=${orgId}`);
+      const res = await fetch(
+        `/api/super-admin/billing?action=GET_UNBILLED_USAGE&organizationId=${orgId}`
+      );
       if (res.ok) {
         const preview = await res.json();
         setUnbilledPreview(preview);
         if (preview.subtotalInr > 0) {
-          setCreateForm(prev => ({
+          setCreateForm((prev) => ({
             ...prev,
             subtotalInr: preview.subtotalInr.toString(),
             periodStart: preview.periodStart.split('T')[0],
@@ -257,7 +254,7 @@ export default function SuperAdminBillingPage() {
     setShowCreateModal(true);
     setInvoiceMode('USAGE');
     const defaultOrgId = orgOptions[0]?.id || '';
-    setCreateForm(prev => ({
+    setCreateForm((prev) => ({
       ...prev,
       organizationId: defaultOrgId,
       subtotalInr: '',
@@ -280,10 +277,14 @@ export default function SuperAdminBillingPage() {
       setSubmitting(true);
 
       if (invoiceMode === 'USAGE') {
-        // Auto-generate invoice directly from actual unbilled usage
-        const hasUnbilled = unbilledPreview && (unbilledPreview.unbilledCallsCount > 0 || (unbilledPreview.supportChargesInr || 0) > 0);
+        const hasUnbilled =
+          unbilledPreview &&
+          (unbilledPreview.unbilledCallsCount > 0 ||
+            (unbilledPreview.supportChargesInr || 0) > 0);
         if (!hasUnbilled) {
-          throw new Error('No unbilled call usage or support charges found for this organization. Choose "Custom Platform Charge" mode to issue a custom service invoice.');
+          throw new Error(
+            'No unbilled call usage or support charges found for this organization. Choose "Custom Platform Charge" mode to issue a custom service invoice.'
+          );
         }
 
         const res = await fetch('/api/super-admin/billing', {
@@ -301,10 +302,11 @@ export default function SuperAdminBillingPage() {
 
         setNotification({
           type: 'success',
-          message: `Official invoice ${d.invoice.invoice_number} (₹${parseFloat(d.invoice.total_amount_inr).toFixed(2)}) generated from ${d.invoice.total_calls} unbilled calls.`,
+          message: `Official invoice ${d.invoice.invoice_number} (₹${parseFloat(
+            d.invoice.total_amount_inr
+          ).toFixed(2)}) generated from ${d.invoice.total_calls} unbilled calls.`,
         });
       } else {
-        // Custom invoice creation
         if (!createForm.subtotalInr || parseFloat(createForm.subtotalInr) <= 0) {
           throw new Error('Valid subtotal amount is required.');
         }
@@ -325,8 +327,8 @@ export default function SuperAdminBillingPage() {
               {
                 description: createForm.description || 'Voice AI Telephony & Platform Usage',
                 amount: subtotal,
-                rate: 5.00,
-                quantity: Math.max(1, Math.round(subtotal / 5.00)),
+                rate: 5.0,
+                quantity: Math.max(1, Math.round(subtotal / 5.0)),
               },
             ],
           }),
@@ -337,14 +339,17 @@ export default function SuperAdminBillingPage() {
 
         setNotification({
           type: 'success',
-          message: `Platform invoice ${d.invoice.invoice_number} (₹${parseFloat(d.invoice.total_amount_inr).toFixed(2)}) created successfully!`,
+          message: `Platform invoice ${d.invoice.invoice_number} (₹${parseFloat(
+            d.invoice.total_amount_inr
+          ).toFixed(2)}) created successfully!`,
         });
       }
 
       setShowCreateModal(false);
       loadBilling();
-    } catch (err: any) {
-      setNotification({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error creating invoice';
+      setNotification({ type: 'error', message: msg });
     } finally {
       setSubmitting(false);
     }
@@ -376,8 +381,9 @@ export default function SuperAdminBillingPage() {
       setSelectedInvoice(null);
       setPaymentRef('');
       loadBilling();
-    } catch (err: any) {
-      setNotification({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error marking invoice paid';
+      setNotification({ type: 'error', message: msg });
     } finally {
       setSubmitting(false);
     }
@@ -386,14 +392,16 @@ export default function SuperAdminBillingPage() {
   function formatPeriod(startStr: string, endStr: string) {
     try {
       const sPart = formatInOrgTimezone(startStr, { day: 'numeric', month: 'short' });
-      const ePart = formatInOrgTimezone(endStr, { day: 'numeric', month: 'short', year: 'numeric' });
+      const ePart = formatInOrgTimezone(endStr, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
       return `${sPart} – ${ePart}`;
     } catch {
       return 'Current Period';
     }
   }
-
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / limit)) : 1;
 
   if (loading) {
     return (
@@ -409,171 +417,324 @@ export default function SuperAdminBillingPage() {
     );
   }
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto text-slate-900 pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-5">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Platform Billing & Invoices
-            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Database Connected
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Canonical multi-tenant accounts receivable, verified GST tax invoices, and live payment settlements from PostgreSQL.
-          </p>
+  const columns: DataTableColumn<InvoiceItem>[] = [
+    {
+      key: 'invoiceNumber',
+      header: 'Invoice #',
+      render: (inv) => (
+        <button
+          type="button"
+          onClick={() => setViewInvoice(inv)}
+          className="font-mono text-xs font-semibold text-[#EA580C] hover:underline"
+        >
+          {inv.invoiceNumber}
+        </button>
+      ),
+    },
+    {
+      key: 'organizationName',
+      header: 'Organization',
+      render: (inv) => (
+        <div className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-[#EA580C] shrink-0" />
+          <div>
+            <p className="font-semibold text-xs text-[#18181B]">{inv.organizationName}</p>
+            <p className="text-[11px] text-[#71717A] font-mono">{inv.organizationSlug}</p>
+          </div>
         </div>
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <button
-            onClick={openCreateInvoiceModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-4 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95 cursor-pointer"
+      ),
+    },
+    {
+      key: 'period',
+      header: 'Billing Period',
+      render: (inv) => (
+        <span className="text-xs text-[#71717A] whitespace-nowrap">
+          {formatPeriod(inv.periodStart, inv.periodEnd)}
+        </span>
+      ),
+    },
+    {
+      key: 'billableMinutes',
+      header: 'Billable Mins',
+      align: 'right',
+      render: (inv) => (
+        <span className="font-mono text-xs font-medium text-[#18181B]">
+          {inv.billableMinutes} min
+        </span>
+      ),
+    },
+    {
+      key: 'totalAmountInr',
+      header: 'Total Amount',
+      align: 'right',
+      render: (inv) => (
+        <span className="font-mono text-xs font-semibold text-[#18181B]">
+          ₹{inv.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: 'amountPaidInr',
+      header: 'Paid',
+      align: 'right',
+      render: (inv) => (
+        <span className="font-mono text-xs font-medium text-[#16A34A]">
+          ₹{inv.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: 'outstandingBalanceInr',
+      header: 'Balance Due',
+      align: 'right',
+      render: (inv) => (
+        <span className="font-mono text-xs font-semibold text-[#EA580C]">
+          ₹{inv.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      align: 'center',
+      render: (inv) => (
+        <Badge
+          variant={
+            inv.status === 'PAID'
+              ? 'success'
+              : inv.status === 'OVERDUE'
+                ? 'error'
+                : inv.status === 'PARTIALLY_PAID'
+                  ? 'info'
+                  : 'warning'
+          }
+          dot
+        >
+          {inv.status.replace('_', ' ')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'dueDate',
+      header: 'Due Date',
+      align: 'right',
+      render: (inv) => (
+        <span className="text-xs text-[#71717A] whitespace-nowrap">
+          {formatEventDate(inv.dueDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (inv) => (
+        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setViewInvoice(inv)}
+            aria-label={`View details for ${inv.invoiceNumber}`}
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
           >
-            <Plus className="h-3.5 w-3.5" />
-            Generate Platform Invoice
-          </button>
-          <button
-            onClick={loadBilling}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 text-[#FF6A00] ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+            View
+          </Button>
+          {inv.status !== 'PAID' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setSelectedInvoice(inv)}
+              leftIcon={<CreditCard className="h-3.5 w-3.5" />}
+            >
+              Mark Paid
+            </Button>
+          ) : (
+            <Badge variant="success">Settled</Badge>
+          )}
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      {/* Notifications */}
+  const modeTabs: TabItem[] = [
+    { id: 'USAGE', label: 'From Unbilled Call Usage' },
+    { id: 'CUSTOM', label: 'Custom Platform Charge' },
+  ];
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto pb-10">
+      <PageHeader
+        title="Platform Billing & Invoices"
+        subtitle="Canonical multi-tenant accounts receivable, verified GST tax invoices, and live payment settlements."
+        badge={
+          <Badge variant="success" dot>
+            Database Connected
+          </Badge>
+        }
+        actions={
+          <>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={openCreateInvoiceModal}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              Generate Platform Invoice
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadBilling}
+              loading={refreshing}
+              leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            >
+              Refresh
+            </Button>
+          </>
+        }
+      />
+
       {notification && (
-        <div className={`p-4 rounded-xl border text-xs flex items-center justify-between ${
-          notification.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-rose-50 border-rose-200 text-rose-800'
-        }`}>
+        <div
+          className={`p-4 rounded-2xl border text-xs flex items-center justify-between ${
+            notification.type === 'success'
+              ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
+              : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+          }`}
+        >
           <span>{notification.message}</span>
-          <button onClick={() => setNotification(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="text-current opacity-70 hover:opacity-100"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-700 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-rose-500 shrink-0" />
+        <div className="p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs text-[#B91C1C] flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* 4 Summary Cards (100% Dynamic from Database) */}
+      {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Total Invoiced */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Invoiced</span>
-            <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#FF6A00] border border-orange-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Total Invoiced
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
               <FileText className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">
+          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
             ₹{data?.summary.totalBilledInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {data?.summary.invoicesCount || 0} canonical invoice{data?.summary.invoicesCount === 1 ? '' : 's'} issued
+          <p className="mt-1 text-xs text-[#71717A]">
+            {data?.summary.invoicesCount || 0} canonical invoice
+            {data?.summary.invoicesCount === 1 ? '' : 's'} issued
           </p>
-        </div>
+        </Card>
 
-        {/* Total Collected */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Collected</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Total Collected
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-emerald-600">
-            ₹{data?.summary.totalCollectedInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
+          <p className="mt-3 text-2xl font-bold font-mono text-[#16A34A]">
+            ₹
+            {data?.summary.totalCollectedInr.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+            }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Verified bank payments & UTRs</p>
-        </div>
+          <p className="mt-1 text-xs text-[#71717A]">Verified bank payments &amp; UTRs</p>
+        </Card>
 
-        {/* Outstanding Balance */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Outstanding Balance</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Outstanding Balance
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
               <AlertTriangle className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-[#FF6A00]">
-            ₹{data?.summary.totalOutstandingInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
+          <p className="mt-3 text-2xl font-bold font-mono text-[#EA580C]">
+            ₹
+            {data?.summary.totalOutstandingInr.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+            }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Unsettled receivables pending</p>
-        </div>
+          <p className="mt-1 text-xs text-[#71717A]">Unsettled receivables pending</p>
+        </Card>
 
-        {/* Net Unbilled Usage */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Net Unbilled Usage</span>
-            <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Net Unbilled Usage
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold text-sky-600">
-            ₹{data?.summary.unbilledUsageInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
+          <p className="mt-3 text-2xl font-bold font-mono text-[#2563EB]">
+            ₹
+            {data?.summary.unbilledUsageInr.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+            }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Uninvoiced call minutes in flight</p>
-        </div>
+          <p className="mt-1 text-xs text-[#71717A]">Uninvoiced call minutes in flight</p>
+        </Card>
       </div>
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
-        {/* Search */}
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
-          <input
+        <div className="flex-1">
+          <Input
             type="text"
             placeholder="Search by invoice number or organization name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && loadBilling()}
-            className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF6A00] focus:outline-none transition-colors shadow-2xs"
+            leftIcon={<Search className="h-4 w-4" />}
           />
         </div>
 
-        {/* Organization Filter */}
         <div className="w-full md:w-56">
-          <select
+          <Select
             value={organizationFilter}
             onChange={(e) => handleOrgFilterChange(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
-          >
-            <option value="ALL">All Organizations</option>
-            {orgOptions.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: 'ALL', label: 'All Organizations' },
+              ...orgOptions.map((o) => ({ value: o.id, label: o.name })),
+            ]}
+          />
         </div>
 
-        {/* Status Filter */}
         <div className="w-full md:w-44">
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="ISSUED">Issued / Unpaid</option>
-            <option value="PAID">Paid</option>
-            <option value="OVERDUE">Overdue</option>
-            <option value="PARTIALLY_PAID">Partially Paid</option>
-          </select>
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'ISSUED', label: 'Issued / Unpaid' },
+              { value: 'PAID', label: 'Paid' },
+              { value: 'OVERDUE', label: 'Overdue' },
+              { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+            ]}
+          />
         </div>
 
-        {/* Sort Options */}
         <div className="w-full md:w-48">
-          <select
+          <Select
             value={`${sortBy}:${sortOrder}`}
             onChange={(e) => {
               const [field, order] = e.target.value.split(':');
@@ -581,341 +742,219 @@ export default function SuperAdminBillingPage() {
               setSortOrder(order as 'ASC' | 'DESC');
               setPage(1);
             }}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 focus:border-[#FF6A00] focus:outline-none cursor-pointer shadow-2xs"
-          >
-            <option value="issue_date:DESC">Issue Date (Newest)</option>
-            <option value="issue_date:ASC">Issue Date (Oldest)</option>
-            <option value="due_date:ASC">Due Date (Earliest)</option>
-            <option value="total_amount_inr:DESC">Amount (Highest)</option>
-            <option value="total_amount_inr:ASC">Amount (Lowest)</option>
-            <option value="billable_minutes:DESC">Billable Mins (Highest)</option>
-          </select>
+            options={[
+              { value: 'issue_date:DESC', label: 'Issue Date (Newest)' },
+              { value: 'issue_date:ASC', label: 'Issue Date (Oldest)' },
+              { value: 'due_date:ASC', label: 'Due Date (Earliest)' },
+              { value: 'total_amount_inr:DESC', label: 'Amount (Highest)' },
+              { value: 'total_amount_inr:ASC', label: 'Amount (Lowest)' },
+              { value: 'billable_minutes:DESC', label: 'Billable Mins (Highest)' },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Dynamic Invoice Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm text-slate-900">
-        <div className="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Invoices DataTable */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-[#FF6A00]" />
-              Tenant Invoices & Receivables Ledger
+            <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-[#EA580C]" />
+              Tenant Invoices &amp; Receivables Ledger
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live transactional records from PostgreSQL with audit verification
+            <p className="text-xs text-[#71717A]">
+              Live transactional records with audit verification
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold self-start sm:self-auto">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <Badge variant="success" icon={<ShieldCheck className="h-3.5 w-3.5" />}>
             Financial Audit Protected
-          </span>
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b border-slate-200 text-[10px] tracking-wider select-none">
-              <tr>
-                <th className="py-3 px-3.5">Invoice #</th>
-                <th className="py-3 px-3.5">Organization</th>
-                <th className="py-3 px-3.5">Billing Period</th>
-                <th className="py-3 px-3.5 text-right">Billable Mins</th>
-                <th className="py-3 px-3.5 text-right">Total Amount</th>
-                <th className="py-3 px-3.5 text-right">Amount Paid</th>
-                <th className="py-3 px-3.5 text-right">Balance Due</th>
-                <th className="py-3 px-3.5 text-center">Status</th>
-                <th className="py-3 px-3.5 text-right">Due Date</th>
-                <th className="py-3 px-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
-              {data?.invoices && data.invoices.length > 0 ? (
-                data.invoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
-                    {/* Invoice Number */}
-                    <td className="py-3 px-3.5 font-mono font-bold text-slate-900">
-                      <span className="text-[#FF6A00] hover:underline cursor-pointer" onClick={() => setViewInvoice(inv)}>
-                        {inv.invoiceNumber}
-                      </span>
-                    </td>
-
-                    {/* Organization */}
-                    <td className="py-3 px-3.5">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-[#FF6A00] shrink-0" />
-                        <div>
-                          <p className="font-bold text-slate-900">{inv.organizationName}</p>
-                          <p className="text-[10px] text-slate-400 font-mono">{inv.organizationSlug}</p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Billing Period */}
-                    <td className="py-3 px-3.5 text-slate-600 whitespace-nowrap">
-                      {formatPeriod(inv.periodStart, inv.periodEnd)}
-                    </td>
-
-                    {/* Billable Minutes */}
-                    <td className="py-3 px-3.5 text-right font-semibold text-slate-800">
-                      {inv.billableMinutes} min
-                    </td>
-
-                    {/* Total Amount */}
-                    <td className="py-3 px-3.5 text-right font-bold text-slate-900">
-                      ₹{inv.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-
-                    {/* Amount Paid */}
-                    <td className="py-3 px-3.5 text-right font-semibold text-emerald-700">
-                      ₹{inv.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-
-                    {/* Balance Due */}
-                    <td className="py-3 px-3.5 text-right font-bold text-[#FF6A00]">
-                      ₹{inv.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-
-                    {/* Status */}
-                    <td className="py-3 px-3.5 text-center">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        inv.status === 'PAID'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : inv.status === 'OVERDUE'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : inv.status === 'PARTIALLY_PAID'
-                          ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}>
-                        {inv.status}
-                      </span>
-                    </td>
-
-                    {/* Due Date */}
-                    <td className="py-3 px-3.5 text-right text-slate-500 whitespace-nowrap">
-                      {formatEventDate(inv.dueDate)}
-                    </td>
-
-                    {/* Actions */}
-                    <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => setViewInvoice(inv)}
-                          title="View Invoice Details"
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
-
-                        {inv.status !== 'PAID' ? (
-                          <button
-                            onClick={() => setSelectedInvoice(inv)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors shadow-2xs cursor-pointer"
-                          >
-                            <CreditCard className="h-3 w-3" />
-                            Mark Paid
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-semibold px-2">Settled</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Receipt className="h-8 w-8 text-slate-300" />
-                      <p className="font-semibold text-sm text-slate-800">No Invoices Found in Database</p>
-                      <p className="text-xs text-slate-500">
-                        {search || statusFilter !== 'ALL' || organizationFilter !== 'ALL'
-                          ? 'No invoices match your current search and filter criteria.'
-                          : 'No platform invoices have been generated yet.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Footer */}
-        {data && data.total > 0 && (
-          <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
-            <div>
-              Showing <span className="font-bold text-slate-900">{(page - 1) * limit + 1}</span> to{' '}
-              <span className="font-bold text-slate-900">{Math.min(page * limit, data.total)}</span> of{' '}
-              <span className="font-bold text-slate-900">{data.total}</span> invoices
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Previous
-              </button>
-              <span className="px-2 font-semibold text-slate-700">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
-              >
-                Next
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <DataTable
+          columns={columns}
+          data={data?.invoices || []}
+          rowKey={(inv) => inv.id}
+          loading={refreshing && !data}
+          pagination={
+            data
+              ? {
+                  page,
+                  pageSize: limit,
+                  total: data.total,
+                  onPageChange: setPage,
+                }
+              : undefined
+          }
+          emptyState={
+            <EmptyState
+              icon={<Receipt className="w-5 h-5" />}
+              title="No Invoices Found"
+              description={
+                search || statusFilter !== 'ALL' || organizationFilter !== 'ALL'
+                  ? 'No invoices match your current search and filter criteria.'
+                  : 'No platform invoices have been generated yet.'
+              }
+            />
+          }
+        />
       </div>
 
       {/* MARK PAID MODAL */}
-      {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl text-[#292524]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E7E0D5]">
-              <h3 className="text-base font-bold text-[#292524] flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-emerald-600" />
-                Confirm Payment Settlement
-              </h3>
-              <button onClick={() => setSelectedInvoice(null)} className="text-[#78716C] hover:text-[#292524] cursor-pointer">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-3 text-xs">
-              <div className="flex justify-between py-1.5 border-b border-stone-100">
-                <span className="text-[#78716C]">Invoice:</span>
-                <span className="font-mono font-bold text-[#292524]">{selectedInvoice.invoiceNumber}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-stone-100">
-                <span className="text-[#78716C]">Organization:</span>
-                <span className="font-semibold text-[#292524]">{selectedInvoice.organizationName}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-stone-100">
-                <span className="text-[#78716C]">Outstanding Due:</span>
-                <span className="font-bold text-emerald-700 text-sm">
-                  ₹{selectedInvoice.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+      <Modal
+        open={Boolean(selectedInvoice)}
+        onClose={() => setSelectedInvoice(null)}
+        size="sm"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-[#16A34A]" />
+            Confirm Payment Settlement
+          </span>
+        }
+      >
+        {selectedInvoice && (
+          <div className="space-y-4 text-xs">
+            <div className="space-y-2">
+              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
+                <span className="text-[#71717A]">Invoice</span>
+                <span className="font-mono font-semibold text-[#18181B]">
+                  {selectedInvoice.invoiceNumber}
                 </span>
               </div>
-
-              <div className="pt-2">
-                <label className="block text-[#292524] font-semibold mb-1.5">
-                  Payment Reference / UTR Number <span className="text-[#FF6A00]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. UTR1948204928, NEFT-8392, IMPS-9482"
-                  value={paymentRef}
-                  onChange={(e) => setPaymentRef(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] placeholder-stone-400 focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
-                />
-                <p className="text-[10px] text-[#78716C] mt-1">
-                  Settles this invoice in both the Super Admin console and the Organization Portal.
-                </p>
+              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
+                <span className="text-[#71717A]">Organization</span>
+                <span className="font-semibold text-[#18181B]">
+                  {selectedInvoice.organizationName}
+                </span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
+                <span className="text-[#71717A]">Outstanding Due</span>
+                <span className="font-mono font-bold text-[#16A34A] text-sm">
+                  ₹
+                  {selectedInvoice.outstandingBalanceInr.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </span>
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-[#E7E0D5]">
-              <button
-                type="button"
-                onClick={() => setSelectedInvoice(null)}
-                className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] px-4 py-2 text-xs font-semibold text-[#57534E] hover:bg-stone-200 transition-colors cursor-pointer"
-              >
+            <FormField
+              label="Payment Reference / UTR Number"
+              required
+              hint="Settles this invoice in both the Super Admin console and the Organization Portal."
+            >
+              <Input
+                type="text"
+                required
+                placeholder="e.g. UTR1948204928, NEFT-8392, IMPS-9482"
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                className="font-mono"
+              />
+            </FormField>
+
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+              <Button variant="outline" size="sm" onClick={() => setSelectedInvoice(null)}>
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={submitting}
                 onClick={handleMarkPaid}
-                disabled={submitting}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 shadow-sm cursor-pointer"
               >
                 {submitting ? 'Settling...' : 'Confirm Paid'}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* VIEW INVOICE DETAILS MODAL */}
-      {viewInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#292524]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E7E0D5]">
+      <Modal
+        open={Boolean(viewInvoice)}
+        onClose={() => setViewInvoice(null)}
+        size="lg"
+        title={
+          viewInvoice ? (
+            <span className="inline-flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-[#EA580C]" />
+              Invoice Details: {viewInvoice.invoiceNumber}
+            </span>
+          ) : undefined
+        }
+        description={
+          viewInvoice
+            ? `Issued to ${viewInvoice.organizationName} (${viewInvoice.organizationSlug})`
+            : undefined
+        }
+        footer={
+          <Button variant="outline" size="sm" onClick={() => setViewInvoice(null)}>
+            Close
+          </Button>
+        }
+      >
+        {viewInvoice && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-4 border-b border-[#E4E4E7]">
               <div>
-                <h3 className="text-base font-bold text-[#292524] flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center">
-                    <Receipt className="h-4 w-4 text-[#FF6A00]" />
-                  </div>
-                  Invoice Details: {viewInvoice.invoiceNumber}
-                </h3>
-                <p className="text-xs text-[#78716C] mt-0.5">
-                  Issued to {viewInvoice.organizationName} ({viewInvoice.organizationSlug})
-                </p>
+                <span className="text-[#71717A] block text-[11px]">Status</span>
+                <div className="mt-1">
+                  <Badge variant={viewInvoice.status === 'PAID' ? 'success' : 'warning'} dot>
+                    {viewInvoice.status}
+                  </Badge>
+                </div>
               </div>
-              <button onClick={() => setViewInvoice(null)} className="text-[#78716C] hover:text-[#292524] cursor-pointer p-1 rounded-lg hover:bg-[#F7F5F0]">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Meta Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 border-b border-[#E7E0D5] text-xs">
               <div>
-                <span className="text-[#78716C] block">Status:</span>
-                <span className={`inline-block mt-1 font-bold px-2.5 py-0.5 rounded-full text-[10px] ${
-                  viewInvoice.status === 'PAID'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}>
-                  {viewInvoice.status}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#78716C] block">Billing Period:</span>
-                <span className="font-semibold text-[#292524] block mt-1">
+                <span className="text-[#71717A] block text-[11px]">Billing Period</span>
+                <span className="font-semibold text-[#18181B] block mt-1">
                   {formatPeriod(viewInvoice.periodStart, viewInvoice.periodEnd)}
                 </span>
               </div>
               <div>
-                <span className="text-[#78716C] block">Issue Date:</span>
-                <span className="font-semibold text-[#292524] block mt-1">
+                <span className="text-[#71717A] block text-[11px]">Issue Date</span>
+                <span className="font-semibold text-[#18181B] block mt-1">
                   {formatEventDate(viewInvoice.issueDate)}
                 </span>
               </div>
               <div>
-                <span className="text-[#78716C] block">Due Date:</span>
-                <span className="font-semibold text-[#292524] block mt-1">
+                <span className="text-[#71717A] block text-[11px]">Due Date</span>
+                <span className="font-semibold text-[#18181B] block mt-1">
                   {formatEventDate(viewInvoice.dueDate)}
                 </span>
               </div>
             </div>
 
-            {/* Usage Summary */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-3 border border-[#E7E0D5] text-xs bg-[#FAF7F2] rounded-2xl px-4 my-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 border border-[#E4E4E7] bg-[#F4F4F5] rounded-xl">
               <div>
-                <span className="text-[#78716C] block text-[11px]">Total Connected Calls:</span>
-                <span className="font-bold text-[#292524] text-sm">{viewInvoice.totalCalls} calls</span>
+                <span className="text-[#71717A] block text-[11px]">Total Connected Calls</span>
+                <span className="font-bold text-[#18181B] text-sm">
+                  {viewInvoice.totalCalls} calls
+                </span>
               </div>
               <div>
-                <span className="text-[#78716C] block text-[11px]">Billable Telephony Duration:</span>
-                <span className="font-bold text-[#292524] text-sm">{viewInvoice.billableMinutes} minutes</span>
+                <span className="text-[#71717A] block text-[11px]">
+                  Billable Telephony Duration
+                </span>
+                <span className="font-bold text-[#18181B] text-sm">
+                  {viewInvoice.billableMinutes} minutes
+                </span>
               </div>
               <div>
-                <span className="text-[#78716C] block text-[11px]">Payment Reference:</span>
-                <span className="font-mono text-[#292524] text-xs font-semibold">{viewInvoice.paymentReference || 'None recorded'}</span>
+                <span className="text-[#71717A] block text-[11px]">Payment Reference</span>
+                <span className="font-mono text-[#18181B] text-xs font-semibold">
+                  {viewInvoice.paymentReference || 'None recorded'}
+                </span>
               </div>
             </div>
 
-            {/* Line Items Table */}
-            <div className="py-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#78716C] mb-2">Itemized Charges</h4>
-              <div className="border border-[#E7E0D5] rounded-2xl overflow-hidden">
+            <div>
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A] mb-2">
+                Itemized Charges
+              </h4>
+              <div className="border border-[#E4E4E7] rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F7F5F0] text-[#78716C] border-b border-[#E7E0D5] text-[10px] font-bold uppercase tracking-wider">
+                  <thead className="bg-[#FAFAFA] text-[#71717A] border-b border-[#E4E4E7] text-[10px] font-semibold uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-3">Description</th>
                       <th className="py-2.5 px-3 text-right">Units / Mins</th>
@@ -923,33 +962,59 @@ export default function SuperAdminBillingPage() {
                       <th className="py-2.5 px-3 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7E0D5] text-[#292524] bg-white">
+                  <tbody className="divide-y divide-[#E4E4E7] bg-white">
                     {viewInvoice.itemizedCharges && viewInvoice.itemizedCharges.length > 0 ? (
                       viewInvoice.itemizedCharges.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-[#FAF7F2]/60">
-                          <td className="py-2.5 px-3 font-medium text-[#292524]">
-                            {item.description || (item.callId ? `Call to ${item.recipientPhone || 'Recipient'}` : 'Telephony Usage')}
+                        <tr key={idx} className="hover:bg-[#FAFAFA]">
+                          <td className="py-2.5 px-3 font-medium text-[#18181B]">
+                            {item.description ||
+                              (item.callId
+                                ? `Call to ${item.recipientPhone || 'Recipient'}`
+                                : 'Telephony Usage')}
                           </td>
-                          <td className="py-2.5 px-3 text-right text-[#78716C]">
-                            {item.units || (item.billableMinutes ? `${item.billableMinutes} min` : item.quantity || '—')}
+                          <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                            {item.units ||
+                              (item.billableMinutes
+                                ? `${item.billableMinutes} min`
+                                : item.quantity || '—')}
                           </td>
-                          <td className="py-2.5 px-3 text-right text-[#78716C]">
-                            {item.rateInr ? `₹${item.rateInr.toFixed(2)}/min` : item.rate ? `₹${item.rate.toFixed(2)}` : '—'}
+                          <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                            {item.rateInr
+                              ? `₹${item.rateInr.toFixed(2)}/min`
+                              : item.rate
+                                ? `₹${item.rate.toFixed(2)}`
+                                : '—'}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-semibold text-[#292524]">
-                            ₹{(item.amountInr !== undefined ? item.amountInr : item.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#18181B]">
+                            ₹
+                            {(item.amountInr !== undefined
+                              ? item.amountInr
+                              : item.amount || 0
+                            ).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td className="py-2.5 px-3 font-medium text-[#292524]">Voice AI Telephony Usage</td>
-                        <td className="py-2.5 px-3 text-right text-[#78716C]">{viewInvoice.billableMinutes} min</td>
-                        <td className="py-2.5 px-3 text-right text-[#78716C]">
-                          ₹{(viewInvoice.billableMinutes > 0 ? (viewInvoice.subtotalInr / viewInvoice.billableMinutes) : 5.00).toFixed(2)}/min
+                        <td className="py-2.5 px-3 font-medium text-[#18181B]">
+                          Voice AI Telephony Usage
                         </td>
-                        <td className="py-2.5 px-3 text-right font-semibold text-[#292524]">
-                          ₹{viewInvoice.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                          {viewInvoice.billableMinutes} min
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                          ₹
+                          {(viewInvoice.billableMinutes > 0
+                            ? viewInvoice.subtotalInr / viewInvoice.billableMinutes
+                            : 5.0
+                          ).toFixed(2)}
+                          /min
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#18181B]">
+                          ₹
+                          {viewInvoice.subtotalInr.toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                          })}
                         </td>
                       </tr>
                     )}
@@ -958,256 +1023,242 @@ export default function SuperAdminBillingPage() {
               </div>
             </div>
 
-            {/* Financial Summary */}
-            <div className="pt-3 pb-1 border-t border-[#E7E0D5] space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#78716C]">
-                <span>Pre-Tax Subtotal:</span>
-                <span className="font-semibold text-[#292524]">
+            <div className="pt-3 border-t border-[#E4E4E7] space-y-1.5 text-xs">
+              <div className="flex justify-between text-[#71717A]">
+                <span>Pre-Tax Subtotal</span>
+                <span className="font-mono font-semibold text-[#18181B]">
                   ₹{viewInvoice.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between text-[#78716C]">
-                <span>GST Tax (CGST 9% + SGST 9% = 18%):</span>
-                <span className="font-semibold text-[#292524]">
+              <div className="flex justify-between text-[#71717A]">
+                <span>GST Tax (CGST 9% + SGST 9% = 18%)</span>
+                <span className="font-mono font-semibold text-[#18181B]">
                   ₹{viewInvoice.taxInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between font-bold text-sm text-[#292524] pt-1.5 border-t border-[#E7E0D5]">
-                <span>Total Invoice Amount:</span>
-                <span className="text-base text-[#292524]">₹{viewInvoice.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <div className="flex justify-between font-bold text-sm text-[#18181B] pt-1.5 border-t border-[#E4E4E7]">
+                <span>Total Invoice Amount</span>
+                <span className="font-mono">
+                  ₹
+                  {viewInvoice.totalAmountInr.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </span>
               </div>
-              <div className="flex justify-between text-emerald-700 font-semibold">
-                <span>Amount Paid / Settled:</span>
-                <span>₹{viewInvoice.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <div className="flex justify-between text-[#16A34A] font-semibold">
+                <span>Amount Paid / Settled</span>
+                <span className="font-mono">
+                  ₹{viewInvoice.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
               </div>
-              <div className="flex justify-between font-bold text-[#FF6A00] text-sm">
-                <span>Remaining Balance Due:</span>
-                <span>₹{viewInvoice.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <div className="flex justify-between font-bold text-[#EA580C] text-sm">
+                <span>Remaining Balance Due</span>
+                <span className="font-mono">
+                  ₹
+                  {viewInvoice.outstandingBalanceInr.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </span>
               </div>
-            </div>
-
-            <div className="flex justify-end pt-4 border-t border-[#E7E0D5] mt-4">
-              <button
-                type="button"
-                onClick={() => setViewInvoice(null)}
-                className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] hover:bg-stone-200 px-5 py-2 text-xs font-semibold text-[#57534E] transition-colors cursor-pointer"
-              >
-                Close
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* GENERATE PLATFORM INVOICE MODAL */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl border border-[#E7E0D5] bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#292524]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E7E0D5]">
-              <div>
-                <h3 className="text-base font-bold text-[#292524]">Generate Platform Invoice</h3>
-                <p className="text-xs text-[#78716C] mt-0.5">
-                  Persists an official invoice with GST breakdown, updating ledger & organization views.
-                </p>
+      <Modal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        size="md"
+        title="Generate Platform Invoice"
+        description="Persists an official invoice with GST breakdown, updating ledger & organization views."
+      >
+        <div className="space-y-4">
+          <Tabs
+            variant="pills"
+            items={modeTabs}
+            value={invoiceMode}
+            onChange={setInvoiceMode}
+            ariaLabel="Invoice Generation Mode"
+          />
+
+          <form onSubmit={handleCreateInvoice} className="space-y-4 text-xs">
+            <FormField label="Target Organization" required>
+              <Select
+                required
+                value={createForm.organizationId}
+                onChange={(e) => {
+                  const orgId = e.target.value;
+                  setCreateForm({ ...createForm, organizationId: orgId });
+                  fetchUnbilledForOrg(orgId);
+                }}
+                placeholder="Select an organization..."
+                options={orgOptions.map((o) => ({
+                  value: o.id,
+                  label: `${o.name} (${o.id})`,
+                }))}
+              />
+            </FormField>
+
+            {loadingPreview ? (
+              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center gap-2 text-[#71717A]">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#EA580C]" />
+                <span>Checking database for unbilled call records &amp; support fees...</span>
               </div>
-              <button onClick={() => setShowCreateModal(false)} className="text-[#78716C] hover:text-[#292524] cursor-pointer p-1 rounded-lg hover:bg-[#F7F5F0]">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Mode Toggle */}
-            <div className="flex rounded-2xl bg-[#F7F5F0] p-1 my-4 border border-[#E7E0D5]">
-              <button
-                type="button"
-                onClick={() => setInvoiceMode('USAGE')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  invoiceMode === 'USAGE'
-                    ? 'bg-white text-[#FF6A00] shadow-xs'
-                    : 'text-[#78716C] hover:text-[#292524]'
-                }`}
-              >
-                From Unbilled Call Usage
-              </button>
-              <button
-                type="button"
-                onClick={() => setInvoiceMode('CUSTOM')}
-                className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  invoiceMode === 'CUSTOM'
-                    ? 'bg-white text-[#FF6A00] shadow-xs'
-                    : 'text-[#78716C] hover:text-[#292524]'
-                }`}
-              >
-                Custom Platform Charge
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateInvoice} className="space-y-4 text-xs">
-              {/* Organization Selection */}
-              <div>
-                <label className="block text-[#292524] font-semibold mb-1">Target Organization *</label>
-                <select
-                  required
-                  value={createForm.organizationId}
-                  onChange={(e) => {
-                    const orgId = e.target.value;
-                    setCreateForm({ ...createForm, organizationId: orgId });
-                    fetchUnbilledForOrg(orgId);
-                  }}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2.5 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none cursor-pointer"
-                >
-                  <option value="" disabled>Select an organization...</option>
-                  {orgOptions.map(o => (
-                    <option key={o.id} value={o.id}>{o.name} ({o.id})</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Real Unbilled Preview Banner */}
-              {loadingPreview ? (
-                <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] flex items-center justify-center gap-2 text-[#78716C]">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" />
-                  <span>Checking database for unbilled call records &amp; support fees...</span>
+            ) : unbilledPreview ? (
+              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2">
+                <div className="flex items-center justify-between font-semibold gap-2">
+                  <span className="text-[#18181B] flex items-center gap-1.5">
+                    <PhoneCall className="h-3.5 w-3.5 text-[#EA580C]" />
+                    Unbilled Call Telephony
+                  </span>
+                  <span className="font-mono font-bold text-[#EA580C]">
+                    {unbilledPreview.unbilledCallsCount} unbilled call
+                    {unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} (
+                    {unbilledPreview.billableMinutes} min @ ₹5.00/min)
+                  </span>
                 </div>
-              ) : unbilledPreview ? (
-                <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E7E0D5] space-y-2">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-[#292524] flex items-center gap-1.5">
-                      <PhoneCall className="h-3.5 w-3.5 text-[#FF6A00]" />
-                      Unbilled Call Telephony:
+                {(unbilledPreview.supportChargesInr || 0) > 0 && (
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E4E4E7]">
+                    <span className="text-[#71717A]">
+                      Support Charge ({unbilledPreview.organization.supportCategory || 'Custom'})
                     </span>
-                    <span className="font-bold text-[#FF6A00]">
-                      {unbilledPreview.unbilledCallsCount} unbilled call{unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} ({unbilledPreview.billableMinutes} min @ ₹5.00/min)
+                    <span className="font-mono font-semibold text-[#18181B]">
+                      ₹{(unbilledPreview.supportChargesInr || 0).toFixed(2)}
                     </span>
                   </div>
-                  {(unbilledPreview.supportChargesInr || 0) > 0 && (
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E7E0D5]/60">
-                      <span className="text-[#57534E]">Support Charge ({unbilledPreview.organization.supportCategory || 'Custom'}):</span>
-                      <span className="font-semibold text-[#292524]">₹{(unbilledPreview.supportChargesInr || 0).toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#E7E0D5] text-[11px] text-[#78716C]">
-                    <div>
-                      <span>Pre-Tax Subtotal:</span>
-                      <p className="font-bold text-[#292524]">₹{unbilledPreview.subtotalInr.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <span>GST 18%:</span>
-                      <p className="font-bold text-[#292524]">₹{unbilledPreview.estimatedTaxInr.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <span>Total Invoice:</span>
-                      <p className="font-bold text-emerald-700">₹{unbilledPreview.estimatedTotalInr.toFixed(2)}</p>
-                    </div>
+                )}
+                <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-[#E4E4E7] text-[11px] text-[#71717A]">
+                  <div>
+                    <span>Pre-Tax Subtotal</span>
+                    <p className="font-mono font-bold text-[#18181B]">
+                      ₹{unbilledPreview.subtotalInr.toFixed(2)}
+                    </p>
                   </div>
-                  {unbilledPreview.unbilledCallsCount === 0 && (unbilledPreview.supportChargesInr || 0) === 0 && (
-                    <p className="text-[10px] text-amber-700 font-medium">
-                      Notice: Zero unbilled calls or support fees found for this organization. To issue a custom subscription or setup invoice, switch to &quot;Custom Platform Charge&quot;.
+                  <div>
+                    <span>GST 18%</span>
+                    <p className="font-mono font-bold text-[#18181B]">
+                      ₹{unbilledPreview.estimatedTaxInr.toFixed(2)}
+                    </p>
+                  </div>
+                  <div>
+                    <span>Total Invoice</span>
+                    <p className="font-mono font-bold text-[#16A34A]">
+                      ₹{unbilledPreview.estimatedTotalInr.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+                {unbilledPreview.unbilledCallsCount === 0 &&
+                  (unbilledPreview.supportChargesInr || 0) === 0 && (
+                    <p className="text-[11px] text-[#B45309] font-medium">
+                      Notice: Zero unbilled calls or support fees found. Switch to &quot;Custom
+                      Platform Charge&quot; to issue a custom invoice.
                     </p>
                   )}
-                </div>
-              ) : null}
-
-              {/* Mode-specific Fields */}
-              {invoiceMode === 'CUSTOM' && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[#292524] font-semibold mb-1">Subtotal Amount (₹ Excl. Tax) *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        required
-                        placeholder="e.g. 5000.00"
-                        value={createForm.subtotalInr}
-                        onChange={(e) => setCreateForm({ ...createForm, subtotalInr: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[#292524] font-semibold mb-1">Custom Invoice Number</label>
-                      <input
-                        type="text"
-                        placeholder="Auto-generated if empty"
-                        value={createForm.invoiceNumber}
-                        onChange={(e) => setCreateForm({ ...createForm, invoiceNumber: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[#292524] font-semibold mb-1">Billing Period Start *</label>
-                      <input
-                        type="date"
-                        required
-                        value={createForm.periodStart}
-                        onChange={(e) => setCreateForm({ ...createForm, periodStart: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[#292524] font-semibold mb-1">Billing Period End *</label>
-                      <input
-                        type="date"
-                        required
-                        value={createForm.periodEnd}
-                        onChange={(e) => setCreateForm({ ...createForm, periodEnd: e.target.value })}
-                        className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[#292524] font-semibold mb-1">Item Description</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Enterprise Voice AI Telephony & Platform Retainer"
-                      value={createForm.description}
-                      onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                      className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Due Date (Common) */}
-              <div>
-                <label className="block text-[#292524] font-semibold mb-1">Payment Due Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={createForm.dueDate}
-                  onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })}
-                  className="w-full rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2 text-[#292524] focus:border-[#FF6A00] focus:bg-white focus:outline-none"
-                />
               </div>
+            ) : null}
 
-              {/* Submit Buttons */}
-              <div className="flex justify-end gap-2 pt-4 border-t border-[#E7E0D5]">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="rounded-xl border border-[#E7E0D5] bg-[#F7F5F0] px-4 py-2 text-xs font-semibold text-[#57534E] hover:bg-stone-200 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting || (invoiceMode === 'USAGE' && (!unbilledPreview || (unbilledPreview.unbilledCallsCount === 0 && (unbilledPreview.supportChargesInr || 0) === 0)))}
-                  className="rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] px-5 py-2 text-xs font-bold text-white transition-colors shadow-md shadow-[#FF6A00]/20 disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting
-                    ? 'Processing...'
-                    : invoiceMode === 'USAGE'
+            {invoiceMode === 'CUSTOM' && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FormField label="Subtotal Amount (₹ Excl. Tax)" required>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      required
+                      placeholder="e.g. 5000.00"
+                      value={createForm.subtotalInr}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, subtotalInr: e.target.value })
+                      }
+                      className="font-mono"
+                    />
+                  </FormField>
+                  <FormField label="Custom Invoice Number">
+                    <Input
+                      type="text"
+                      placeholder="Auto-generated if empty"
+                      value={createForm.invoiceNumber}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, invoiceNumber: e.target.value })
+                      }
+                      className="font-mono"
+                    />
+                  </FormField>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FormField label="Billing Period Start" required>
+                    <Input
+                      type="date"
+                      required
+                      value={createForm.periodStart}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, periodStart: e.target.value })
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Billing Period End" required>
+                    <Input
+                      type="date"
+                      required
+                      value={createForm.periodEnd}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, periodEnd: e.target.value })
+                      }
+                    />
+                  </FormField>
+                </div>
+
+                <FormField label="Item Description">
+                  <Input
+                    type="text"
+                    placeholder="e.g. Enterprise Voice AI Telephony & Platform Retainer"
+                    value={createForm.description}
+                    onChange={(e) =>
+                      setCreateForm({ ...createForm, description: e.target.value })
+                    }
+                  />
+                </FormField>
+              </>
+            )}
+
+            <FormField label="Payment Due Date" required>
+              <Input
+                type="date"
+                required
+                value={createForm.dueDate}
+                onChange={(e) => setCreateForm({ ...createForm, dueDate: e.target.value })}
+              />
+            </FormField>
+
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+              <Button variant="outline" size="sm" onClick={() => setShowCreateModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={submitting}
+                disabled={
+                  submitting ||
+                  (invoiceMode === 'USAGE' &&
+                    (!unbilledPreview ||
+                      (unbilledPreview.unbilledCallsCount === 0 &&
+                        (unbilledPreview.supportChargesInr || 0) === 0)))
+                }
+              >
+                {submitting
+                  ? 'Processing...'
+                  : invoiceMode === 'USAGE'
                     ? 'Generate from Unbilled Usage'
                     : 'Issue Custom Invoice'}
-                </button>
-              </div>
-            </form>
-          </div>
+              </Button>
+            </div>
+          </form>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

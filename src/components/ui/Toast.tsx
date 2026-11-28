@@ -59,10 +59,10 @@ export const toast = {
     toastify(
       ({ closeToast }: { closeToast: () => void }) => (
         <div className="space-y-2 py-0.5 text-left">
-          <div className="font-bold text-xs text-neutral-900">
+          <div className="font-semibold text-xs text-[#18181B]">
             {options?.title || 'Confirmation Required'}
           </div>
-          <p className="text-xs text-neutral-600 leading-relaxed">{msg}</p>
+          <p className="text-xs text-[#71717A] leading-relaxed">{msg}</p>
           <div className="flex items-center gap-2 pt-1.5">
             <button
               type="button"
@@ -71,11 +71,12 @@ export const toast = {
                 closeToast();
                 try {
                   await onConfirm();
-                } catch (err: any) {
-                  toastify.error(err.message || 'Operation failed');
+                } catch (err: unknown) {
+                  const message = err instanceof Error ? err.message : 'Operation failed';
+                  toastify.error(message);
                 }
               }}
-              className="px-3 py-1 bg-[#FF6A00] hover:bg-[#e05d00] text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              className="px-3 py-1.5 bg-[#EA580C] hover:bg-[#C2410C] text-white rounded-lg text-xs font-medium shadow-xs transition-colors cursor-pointer"
             >
               {options?.confirmText || 'Confirm'}
             </button>
@@ -85,7 +86,7 @@ export const toast = {
                 e.stopPropagation();
                 closeToast();
               }}
-              className="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#18181B] rounded-lg text-xs font-medium transition-colors cursor-pointer"
             >
               {options?.cancelText || 'Cancel'}
             </button>
@@ -137,7 +138,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         pauseOnHover
         theme="light"
         style={{ zIndex: 99999 }}
-        toastClassName="shadow-lg rounded-2xl border border-[#E5E7EB] text-sm font-medium text-neutral-800"
+        toastClassName="shadow-elevated rounded-xl border border-[#E4E4E7] text-sm font-medium text-[#18181B]"
       />
     </ToastContext.Provider>
   );
@@ -146,7 +147,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast() {
   const context = useContext(ToastContext);
   if (!context) {
-    // Graceful fallback to standalone toast methods if used outside provider
     return { toast };
   }
   return context;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Plus,
@@ -16,17 +16,38 @@ import {
   HelpCircle,
   ShieldCheck,
   RefreshCw,
-  ExternalLink,
   Edit2,
   Bot,
   Filter,
   UploadCloud,
-  FileCheck,
-  Layers,
+  LayoutGrid,
+  List,
+  Eye,
 } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
-import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { DocumentListSkeleton } from '@/components/ui/Skeleton';
+import {
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+  Input,
+  Textarea,
+  Select,
+  FormField,
+  Badge,
+  Modal,
+  Tabs,
+  DataTable,
+  DataTableColumn,
+  PageHeader,
+  EmptyState,
+  DocumentListSkeleton,
+  TableSkeleton,
+  useToast,
+  useConfirm,
+} from '@/components/ui';
 import { formatEventDate, formatEventDateTime } from '@/lib/utils/dateTime';
 
 interface KnowledgeDoc {
@@ -63,10 +84,13 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filter State
+  // View & Filter State
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [selectedAgentFilter, setSelectedAgentFilter] = useState<string>('ALL');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
   const [searchFilter, setSearchFilter] = useState('');
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const dropInputRef = useRef<HTMLInputElement | null>(null);
 
   // Retrieval / Testing RAG State
   const [testQuery, setTestQuery] = useState('');
@@ -242,6 +266,7 @@ export default function KnowledgePage() {
         if (!res.ok) throw new Error(data.error || 'Policy creation failed.');
       }
 
+      toast.success('Knowledge source ingested and indexed!');
       setAddModalOpen(false);
       resetAddForm();
       await fetchDocs();
@@ -260,6 +285,14 @@ export default function KnowledgePage() {
     setFaqs([{ question: '', answer: '' }]);
     setSelectedAgentIds([]);
     setAddError(null);
+  };
+
+  const handleQuickFileChosen = (file: File) => {
+    setSelectedFile(file);
+    setTitle(file.name.replace(/\.[^/.]+$/, ''));
+    setModalTab('upload');
+    setAddError(null);
+    setAddModalOpen(true);
   };
 
   // Handle Reprocessing
@@ -316,6 +349,7 @@ export default function KnowledgePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update document.');
 
+      toast.success('Document updated and re-indexed!');
       setEditModalOpen(false);
       await fetchDocs();
     } catch (err: any) {
@@ -350,19 +384,16 @@ export default function KnowledgePage() {
 
   // Filtered documents
   const filteredDocs = documents.filter((doc) => {
-    // Type filter
     if (selectedTypeFilter !== 'ALL') {
       const docType = doc.metadata?.sourceType || 'document';
       if (docType !== selectedTypeFilter) return false;
     }
 
-    // Agent filter
     if (selectedAgentFilter !== 'ALL') {
       const associated = doc.metadata?.associatedAgentIds || [];
       if (!associated.includes(selectedAgentFilter)) return false;
     }
 
-    // Search filter
     if (searchFilter.trim()) {
       const q = searchFilter.toLowerCase();
       const matchTitle = doc.title.toLowerCase().includes(q);
@@ -373,430 +404,667 @@ export default function KnowledgePage() {
     return true;
   });
 
-  return (
-    <div className="p-8 max-w-6xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E7EB] pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
-            <BookOpen className="w-6 h-6 text-[#FF6A00]" />
-            Agent Knowledge Base
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Index business guidelines, pricing sheets, PDFs, website URLs, and FAQs for accurate voice grounding.
-          </p>
-        </div>
+  const renderStatusBadge = (doc: KnowledgeDoc, isReprocessing: boolean) => {
+    if (doc.status === 'PROCESSING' || isReprocessing) {
+      return (
+        <Badge variant="warning" size="sm" icon={<RotateCw className="w-3 h-3 animate-spin" />}>
+          PROCESSING
+        </Badge>
+      );
+    }
+    if (doc.status === 'INDEXED') {
+      const chunkCount = doc.chunk_count || doc.metadata?.chunkCount || 0;
+      return (
+        <Badge variant="success" dot size="sm">
+          INDEXED ({chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'})
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="error" dot size="sm" title={doc.metadata?.error}>
+        FAILED
+      </Badge>
+    );
+  };
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={fetchDocs}
-            disabled={loading}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-[#E5E7EB] flex items-center gap-2 transition-colors"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 transition-all"
-          >
-            <Plus className="w-4 h-4 text-white" />
-            Add Knowledge Source
-          </button>
-        </div>
-      </div>
+  const renderSourceIcon = (sourceType: string) => {
+    if (sourceType === 'url') return <Globe className="w-4 h-4 text-[#2563EB]" />;
+    if (sourceType === 'faq') return <HelpCircle className="w-4 h-4 text-[#D97706]" />;
+    if (sourceType === 'policy') return <ShieldCheck className="w-4 h-4 text-[#16A34A]" />;
+    return <FileText className="w-4 h-4 text-[#EA580C]" />;
+  };
 
-      {/* RAG Retrieval Verification Card */}
-      <div className="p-5 rounded-xl border border-[#E5E7EB] bg-white shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Search className="w-4 h-4 text-[#FF6A00]" />
-            <h3 className="text-xs font-bold text-neutral-900 uppercase tracking-wider">
-              Test Agent Grounding & Search Retrieval (RAG)
-            </h3>
-          </div>
-          <span className="text-[11px] text-neutral-500">
-            Searches only successfully indexed chunks for your organization
-          </span>
-        </div>
-
-        <form onSubmit={handleTestRetrieval} className="flex gap-2">
-          <input
-            type="text"
-            value={testQuery}
-            onChange={(e) => setTestQuery(e.target.value)}
-            placeholder="Ask a question (e.g., 'What are the 2 BHK property prices in Indore?' or 'What are the cancellation terms?')..."
-            className="flex-1 px-4 py-2.5 text-xs rounded-lg bg-white border border-[#E5E7EB] focus:border-[#FF6A00] focus:ring-1 focus:ring-[#FF6A00]/25 text-neutral-900 placeholder-neutral-400 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={searchingRAG || !testQuery.trim()}
-            className="px-4 py-2.5 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
-          >
-            {searchingRAG ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-            Search Chunks
-          </button>
-          {retrievalResults && (
-            <button
-              type="button"
-              onClick={() => {
-                setRetrievalResults(null);
-                setTestQuery('');
-              }}
-              className="px-3 py-2 text-xs rounded-lg bg-neutral-100 border border-[#E5E7EB] text-neutral-600 hover:text-neutral-900"
-            >
-              Clear
-            </button>
-          )}
-        </form>
-
-        {searchError && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-            {searchError}
-          </div>
-        )}
-
-        {retrievalResults && (
-          <div className="pt-2 space-y-2">
-            <div className="text-[11px] font-semibold text-neutral-600 uppercase">
-              Retrieved {retrievalResults.length} Chunks:
+  const tableColumns: DataTableColumn<KnowledgeDoc>[] = [
+    {
+      key: 'title',
+      header: 'Document',
+      render: (doc) => {
+        const sourceType = doc.metadata?.sourceType || 'document';
+        return (
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+              {renderSourceIcon(sourceType)}
             </div>
-            {retrievalResults.length === 0 ? (
-              <p className="text-xs text-neutral-500 italic p-3 bg-[#F4F5F7] border border-[#E5E7EB] rounded-lg">
-                No indexed chunks matched your query. Ensure relevant documents are in INDEXED status.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {retrievalResults.map((r, i) => (
-                  <div key={i} className="p-3 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-xs space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-neutral-900 truncate max-w-[200px]">{r.documentTitle}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-orange-100 text-[#FF6A00] font-mono font-semibold">
-                        Score: {r.score}%
-                      </span>
-                    </div>
-                    <p className="text-neutral-700 font-mono text-[11px] line-clamp-3 bg-white p-2 rounded border border-[#E5E7EB]">
-                      "{r.chunkText}"
-                    </p>
-                  </div>
-                ))}
+            <div className="min-w-0">
+              <div className="font-semibold text-[#18181B] truncate max-w-[260px]">{doc.title}</div>
+              <div className="text-[11px] text-[#71717A] font-mono">
+                {sourceType.toUpperCase()} &bull; {Math.round((doc.file_size || 0) / 1024)} KB
               </div>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'RAG Index Status',
+      render: (doc) => renderStatusBadge(doc, Boolean(reprocessingIds[doc.id])),
+    },
+    {
+      key: 'agents',
+      header: 'Associated Agents',
+      render: (doc) => {
+        const associated = doc.metadata?.associatedAgentIds || [];
+        if (associated.length === 0) {
+          return <span className="text-xs text-[#71717A]">All / Unbound</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1">
+            {associated.slice(0, 2).map((agentId) => {
+              const ag = agents.find((a) => a.id === agentId);
+              return (
+                <Badge key={agentId} variant="neutral" size="sm">
+                  {ag?.name || agentId.slice(0, 8)}
+                </Badge>
+              );
+            })}
+            {associated.length > 2 && (
+              <Badge variant="neutral" size="sm">+{associated.length - 2}</Badge>
             )}
           </div>
-        )}
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-xl border border-[#E5E7EB] shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="flex items-center gap-1.5 text-xs text-neutral-500 mr-2">
-            <Filter className="w-3.5 h-3.5" />
-            <span>Filter:</span>
+        );
+      },
+    },
+    {
+      key: 'created_at',
+      header: 'Added',
+      render: (doc) => (
+        <span className="text-xs text-[#71717A]">{formatEventDate(doc.created_at)}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (doc) => {
+        const isReprocessing = Boolean(reprocessingIds[doc.id]);
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleReprocess(doc.id)}
+              loading={isReprocessing}
+              leftIcon={!isReprocessing ? <RefreshCw className="w-3.5 h-3.5" /> : undefined}
+            >
+              Reprocess
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openEditModal(doc)}
+              leftIcon={<Edit2 className="w-3.5 h-3.5" />}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setInspectDoc(doc)}
+              leftIcon={<Eye className="w-3.5 h-3.5" />}
+            >
+              Inspect
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={`Delete ${doc.title}`}
+              onClick={() => handleDeleteDoc(doc.id, doc.title)}
+              className="text-[#71717A] hover:text-[#DC2626] hover:bg-[#FEF2F2] px-2"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
           </div>
+        );
+      },
+    },
+  ];
 
-          {/* Type Filter */}
-          <select
-            value={selectedTypeFilter}
-            onChange={(e) => setSelectedTypeFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700 focus:outline-none focus:border-[#FF6A00]"
-          >
-            <option value="ALL">All Source Types</option>
-            <option value="document">PDF & Files</option>
-            <option value="url">Website URLs</option>
-            <option value="faq">Manual FAQs</option>
-            <option value="policy">Business Policies</option>
-          </select>
-
-          {/* Agent Association Filter */}
-          <select
-            value={selectedAgentFilter}
-            onChange={(e) => setSelectedAgentFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-700 focus:outline-none focus:border-[#FF6A00]"
-          >
-            <option value="ALL">All Agents</option>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                Agent: {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
-            placeholder="Search documents..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#FF6A00]"
-          />
-        </div>
-      </div>
-
-      {/* Error state */}
-      {error && (
-        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Document Grid */}
-      {loading ? (
-        <DocumentListSkeleton count={6} />
-      ) : filteredDocs.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-xl bg-white space-y-3 shadow-xs">
-          <Database className="w-12 h-12 text-neutral-400 mx-auto" />
-          <h3 className="text-base font-semibold text-neutral-900">No knowledge sources found</h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-            {documents.length === 0
-              ? 'Upload PDFs, index website URLs, or add FAQs to ground your voice agents in verified facts.'
-              : 'No documents match your active filter criteria.'}
-          </p>
-          <button
-            type="button"
-            onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm mt-2"
-          >
-            Add First Source
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredDocs.map((doc) => {
-            const meta = doc.metadata || {};
-            const sourceType = meta.sourceType || 'document';
-            const chunkCount = doc.chunk_count || meta.chunkCount || 0;
-            const isReprocessing = reprocessingIds[doc.id];
-            const associated = meta.associatedAgentIds || [];
-
-            return (
-              <div
-                key={doc.id}
-                className="p-5 rounded-xl border border-[#E5E7EB] bg-white space-y-3 hover:border-neutral-400 transition-colors flex flex-col justify-between shadow-sm"
+  return (
+    <div className="min-h-screen bg-[#F4F4F5]">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+        {/* Top Header */}
+        <PageHeader
+          title="Agent Knowledge Base"
+          subtitle="Index business guidelines, pricing sheets, PDFs, website URLs, and FAQs for accurate real-time voice grounding."
+          badge={
+            <Badge variant="orange" icon={<BookOpen className="w-3 h-3" />}>
+              {documents.length} Sources
+            </Badge>
+          }
+          actions={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={fetchDocs}
+                disabled={loading}
+                leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#EA580C]' : ''}`} />}
               >
-                <div>
-                  {/* Card Header */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      {sourceType === 'url' ? (
-                        <Globe className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                      ) : sourceType === 'faq' ? (
-                        <HelpCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                      ) : sourceType === 'policy' ? (
-                        <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <FileText className="w-5 h-5 text-fuchsia-600 shrink-0 mt-0.5" />
-                      )}
-                      <div>
-                        <h3 className="font-semibold text-neutral-900 text-sm line-clamp-1">{doc.title}</h3>
-                        <div className="text-[11px] text-neutral-500 font-mono mt-0.5">
-                          {sourceType.toUpperCase()} • {Math.round((doc.file_size || 0) / 1024)} KB
+                Refresh
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setAddModalOpen(true)}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Add Knowledge Source
+              </Button>
+            </>
+          }
+        />
+
+        {/* Quick Upload Dropzone & Live RAG Retrieval Playground Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Upload Dropzone Card */}
+          <Card className="lg:col-span-4 flex flex-col justify-between">
+            <CardHeader>
+              <div>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <UploadCloud className="w-4 h-4 text-[#EA580C]" />
+                  Quick Document Ingestion
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Drop PDF, TXT, MD, CSV, JSON, or DOCX up to 10MB.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-0 flex-1 flex flex-col justify-between gap-3">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingOver(true);
+                }}
+                onDragLeave={() => setIsDraggingOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingOver(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleQuickFileChosen(file);
+                }}
+                onClick={() => dropInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    dropInputRef.current?.click();
+                  }
+                }}
+                className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all flex-1 flex flex-col items-center justify-center ${
+                  isDraggingOver
+                    ? 'border-[#EA580C] bg-[#FFF7ED]'
+                    : 'border-[#E4E4E7] bg-[#F4F4F5]/70 hover:border-[#EA580C]/60 hover:bg-[#FFF7ED]/50'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-xl bg-white border border-[#E4E4E7] flex items-center justify-center text-[#EA580C] mb-2.5 shadow-xs">
+                  <UploadCloud className="w-5 h-5" />
+                </div>
+                <div className="text-xs font-semibold text-[#18181B]">
+                  Drop file here or click to browse
+                </div>
+                <p className="text-[11px] text-[#71717A] mt-1">
+                  Auto-chunks &amp; indexes into vector RAG store
+                </p>
+                <input
+                  ref={dropInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.md,.json,.csv,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleQuickFileChosen(file);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setModalTab('url');
+                    setAddModalOpen(true);
+                  }}
+                  leftIcon={<Globe className="w-3 h-3 text-[#2563EB]" />}
+                  className="text-[11px] px-2"
+                >
+                  URL
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setModalTab('faq');
+                    setAddModalOpen(true);
+                  }}
+                  leftIcon={<HelpCircle className="w-3 h-3 text-[#D97706]" />}
+                  className="text-[11px] px-2"
+                >
+                  FAQ
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setModalTab('policy');
+                    setAddModalOpen(true);
+                  }}
+                  leftIcon={<ShieldCheck className="w-3 h-3 text-[#16A34A]" />}
+                  className="text-[11px] px-2"
+                >
+                  Policy
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Live RAG Retrieval Test Playground */}
+          <Card className="lg:col-span-8 flex flex-col">
+            <CardHeader>
+              <div>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Search className="w-4 h-4 text-[#EA580C]" />
+                  Live RAG Retrieval Test Playground
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Verify how your voice agents retrieve indexed chunks for real customer queries.
+                </CardDescription>
+              </div>
+              <Badge variant="neutral" size="sm">
+                {selectedAgentFilter === 'ALL' ? 'All Agents Scope' : 'Filtered Agent Scope'}
+              </Badge>
+            </CardHeader>
+
+            <CardContent className="pt-0 space-y-4 flex-1">
+              <form onSubmit={handleTestRetrieval} className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  type="text"
+                  value={testQuery}
+                  onChange={(e) => setTestQuery(e.target.value)}
+                  placeholder="Ask a question (e.g., 'What are the 2 BHK property prices in Indore?' or 'What are the cancellation terms?')..."
+                  leftIcon={<Search className="w-4 h-4" />}
+                  className="flex-1"
+                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={searchingRAG}
+                    disabled={!testQuery.trim()}
+                    leftIcon={!searchingRAG ? <Search className="w-3.5 h-3.5" /> : undefined}
+                  >
+                    Search Chunks
+                  </Button>
+                  {retrievalResults && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setRetrievalResults(null);
+                        setTestQuery('');
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </form>
+
+              {searchError && (
+                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2" role="alert">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
+                  <span>{searchError}</span>
+                </div>
+              )}
+
+              {retrievalResults ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#71717A] uppercase tracking-wider">
+                    <span>Retrieved {retrievalResults.length} Chunks</span>
+                  </div>
+                  {retrievalResults.length === 0 ? (
+                    <div className="text-xs text-[#71717A] p-4 bg-[#F4F4F5] border border-[#E4E4E7] rounded-xl">
+                      No indexed chunks matched your query. Ensure relevant documents are in INDEXED status.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {retrievalResults.map((r, i) => (
+                        <div key={i} className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[#18181B] truncate">{r.documentTitle}</span>
+                            <Badge variant="orange" size="sm" className="font-mono">
+                              Score: {r.score}%
+                            </Badge>
+                          </div>
+                          <p className="text-[#18181B] font-mono text-[11px] line-clamp-3 bg-white p-2.5 rounded-lg border border-[#E4E4E7]">
+                            &ldquo;{r.chunkText}&rdquo;
+                          </p>
                         </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-[#F4F4F5]/70 border border-[#E4E4E7] text-xs text-[#71717A] flex items-center justify-between gap-3">
+                  <span>Enter a realistic caller question above to inspect top-4 matching chunks and similarity scores.</span>
+                  <Badge variant="neutral" size="sm">Top-4 Retrieval</Badge>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Filter and Search Bar */}
+        <Card padding="sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#71717A]">
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters:</span>
+              </div>
+
+              <div className="w-44">
+                <Select
+                  value={selectedTypeFilter}
+                  onChange={(e) => setSelectedTypeFilter(e.target.value)}
+                  options={[
+                    { value: 'ALL', label: 'All Source Types' },
+                    { value: 'document', label: 'PDF & Files' },
+                    { value: 'url', label: 'Website URLs' },
+                    { value: 'faq', label: 'Manual FAQs' },
+                    { value: 'policy', label: 'Business Policies' },
+                  ]}
+                />
+              </div>
+
+              <div className="w-48">
+                <Select
+                  value={selectedAgentFilter}
+                  onChange={(e) => setSelectedAgentFilter(e.target.value)}
+                  options={[
+                    { value: 'ALL', label: 'All Agents' },
+                    ...agents.map((a) => ({ value: a.id, label: `Agent: ${a.name}` })),
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="w-full sm:w-64">
+                <Input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  placeholder="Search documents..."
+                  leftIcon={<Search className="w-3.5 h-3.5" />}
+                />
+              </div>
+
+              <div className="flex items-center bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cards')}
+                  aria-label="Card View"
+                  aria-pressed={viewMode === 'cards'}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    viewMode === 'cards' ? 'bg-white text-[#EA580C] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                  }`}
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  aria-label="Table View"
+                  aria-pressed={viewMode === 'table'}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    viewMode === 'table' ? 'bg-white text-[#EA580C] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                  }`}
+                >
+                  <List className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* Error state */}
+        {error && (
+          <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-3" role="alert">
+            <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Document Grid / Table */}
+        {loading ? (
+          viewMode === 'table' ? (
+            <TableSkeleton rows={5} cols={5} />
+          ) : (
+            <DocumentListSkeleton count={6} />
+          )
+        ) : filteredDocs.length === 0 ? (
+          <EmptyState
+            icon={<Database className="w-5 h-5 text-[#EA580C]" />}
+            title="No knowledge sources found"
+            description={
+              documents.length === 0
+                ? 'Upload PDFs, index website URLs, or add FAQs to ground your voice agents in verified facts.'
+                : 'No documents match your active filter criteria.'
+            }
+            action={
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setAddModalOpen(true)}
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Add First Source
+              </Button>
+            }
+          />
+        ) : viewMode === 'table' ? (
+          <DataTable
+            columns={tableColumns}
+            data={filteredDocs}
+            rowKey={(doc) => doc.id}
+            emptyTitle="No knowledge sources found"
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {filteredDocs.map((doc) => {
+              const meta = doc.metadata || {};
+              const sourceType = meta.sourceType || 'document';
+              const isReprocessing = Boolean(reprocessingIds[doc.id]);
+              const associated = meta.associatedAgentIds || [];
+
+              return (
+                <Card key={doc.id} hoverable className="flex flex-col justify-between">
+                  <CardContent className="p-5 space-y-3.5">
+                    {/* Card Header */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                          {renderSourceIcon(sourceType)}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-[#18181B] text-sm line-clamp-1">{doc.title}</h3>
+                          <div className="text-[11px] text-[#71717A] font-mono mt-0.5">
+                            {sourceType.toUpperCase()} &bull; {Math.round((doc.file_size || 0) / 1024)} KB
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {renderStatusBadge(doc, isReprocessing)}
                       </div>
                     </div>
 
-                    {/* Accurate Status Badge */}
-                    <div className="flex flex-col items-end gap-1">
-                      {doc.status === 'INDEXED' ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          INDEXED ({chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'})
-                        </span>
-                      ) : doc.status === 'PROCESSING' || isReprocessing ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-                          <RotateCw className="w-3 h-3 animate-spin text-amber-600" />
-                          PROCESSING
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1" title={meta.error}>
-                          <AlertCircle className="w-3 h-3 text-rose-600" />
-                          FAILED
-                        </span>
-                      )}
+                    {/* Error display if failed */}
+                    {doc.status === 'FAILED' && meta.error && (
+                      <div className="p-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[11px] flex items-center gap-2">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#DC2626]" />
+                        <span className="truncate">{meta.error}</span>
+                      </div>
+                    )}
+
+                    {/* Excerpt */}
+                    <div className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B] line-clamp-3 font-mono leading-relaxed">
+                      {doc.content_text}
                     </div>
-                  </div>
 
-                  {/* Error display if failed */}
-                  {doc.status === 'FAILED' && meta.error && (
-                    <div className="mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-center gap-2">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
-                      <span className="truncate">{meta.error}</span>
+                    {/* Associated Agents */}
+                    {associated.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="text-[#71717A] flex items-center gap-1">
+                          <Bot className="w-3.5 h-3.5 text-[#EA580C]" />
+                          Associated:
+                        </span>
+                        {associated.map((agentId) => {
+                          const ag = agents.find((a) => a.id === agentId);
+                          return (
+                            <Badge key={agentId} variant="neutral" size="sm">
+                              {ag?.name || agentId}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+
+                  {/* Card Footer Actions */}
+                  <CardFooter className="flex-wrap gap-2">
+                    <span className="text-[#71717A] text-[11px]">
+                      {formatEventDate(doc.created_at)}
+                    </span>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleReprocess(doc.id)}
+                        loading={isReprocessing}
+                        leftIcon={!isReprocessing ? <RefreshCw className="w-3 h-3" /> : undefined}
+                      >
+                        Reprocess
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditModal(doc)}
+                        leftIcon={<Edit2 className="w-3 h-3" />}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setInspectDoc(doc)}
+                        leftIcon={<Eye className="w-3 h-3" />}
+                      >
+                        Inspect
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${doc.title}`}
+                        onClick={() => handleDeleteDoc(doc.id, doc.title)}
+                        className="text-[#71717A] hover:text-[#DC2626] hover:bg-[#FEF2F2] px-2"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
-                  )}
+                  </CardFooter>
+                </Card>
+              );
+            })}
+          </div>
+        )}
 
-                  {/* Excerpt */}
-                  <div className="p-3 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] mt-3 text-xs text-neutral-700 line-clamp-3 font-mono">
-                    {doc.content_text}
-                  </div>
-
-                  {/* Associated Agents */}
-                  {associated.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="text-neutral-500 flex items-center gap-1">
-                        <Bot className="w-3 h-3" />
-                        Associated:
-                      </span>
-                      {associated.map((agentId) => {
-                        const ag = agents.find((a) => a.id === agentId);
-                        return (
-                          <span key={agentId} className="px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-[#E5E7EB] font-medium">
-                            {ag?.name || agentId}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Footer Actions */}
-                <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
-                  <span className="text-neutral-500 text-[11px]">
-                    {formatEventDate(doc.created_at)}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleReprocess(doc.id)}
-                      disabled={isReprocessing}
-                      className="px-2 py-1 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-[#E5E7EB] text-[11px] flex items-center gap-1"
-                      title="Reprocess and re-index document"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${isReprocessing ? 'animate-spin' : ''}`} />
-                      Reprocess
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(doc)}
-                      className="px-2 py-1 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-[#E5E7EB] text-[11px] flex items-center gap-1"
-                      title="Edit source"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInspectDoc(doc)}
-                      className="px-2 py-1 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-[#E5E7EB] text-[11px]"
-                    >
-                      Inspect
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteDoc(doc.id, doc.title)}
-                      className="p-1 rounded text-neutral-400 hover:text-rose-600 transition-colors"
-                      title="Delete document and chunks"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ADD KNOWLEDGE SOURCE MODAL */}
-      {addModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setAddModalOpen(false);
-                resetAddForm();
-              }}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-semibold text-neutral-900 text-base mb-1">Add Knowledge Source</h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Ingest verified business information for accurate voice agent grounding.
-            </p>
-
-            {/* Ingestion Mode Tabs */}
-            <div className="flex items-center gap-1.5 border-b border-[#E5E7EB] pb-3 mb-4 text-xs overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setModalTab('upload')}
-                className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'upload' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-neutral-600 hover:text-neutral-900 hover:bg-[#F4F5F7] border border-[#E5E7EB]'
-                }`}
-              >
-                <UploadCloud className="w-3.5 h-3.5" />
-                Upload PDF / File
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalTab('url')}
-                className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'url' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-neutral-600 hover:text-neutral-900 hover:bg-[#F4F5F7] border border-[#E5E7EB]'
-                }`}
-              >
-                <Globe className="w-3.5 h-3.5" />
-                Website URL
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalTab('faq')}
-                className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'faq' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-neutral-600 hover:text-neutral-900 hover:bg-[#F4F5F7] border border-[#E5E7EB]'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                Manual FAQs
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalTab('policy')}
-                className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 ${
-                  modalTab === 'policy' ? 'bg-[#FF6A00] text-white font-semibold shadow-sm' : 'text-neutral-600 hover:text-neutral-900 hover:bg-[#F4F5F7] border border-[#E5E7EB]'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Policies & Guidelines
-              </button>
-            </div>
+        {/* ADD KNOWLEDGE SOURCE MODAL */}
+        <Modal
+          open={addModalOpen}
+          onClose={() => {
+            setAddModalOpen(false);
+            resetAddForm();
+          }}
+          size="lg"
+          title="Add Knowledge Source"
+          description="Ingest verified business information for accurate voice agent grounding."
+        >
+          <div className="space-y-4">
+            <Tabs
+              variant="pills"
+              value={modalTab}
+              onChange={(id) => setModalTab(id as any)}
+              items={[
+                { id: 'upload', label: 'Upload File', icon: <UploadCloud className="w-3.5 h-3.5" /> },
+                { id: 'url', label: 'Website URL', icon: <Globe className="w-3.5 h-3.5" /> },
+                { id: 'faq', label: 'Manual FAQs', icon: <HelpCircle className="w-3.5 h-3.5" /> },
+                { id: 'policy', label: 'Policies & Guidelines', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+              ]}
+            />
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
-              {/* Common Title Field */}
-              <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1">
-                  Source Title <span className="text-neutral-500">(Optional for URLs & Files)</span>
-                </label>
-                <input
+              <FormField label="Source Title" hint="Optional for URLs & Files">
+                <Input
                   type="text"
                   placeholder="e.g. Prestige Group 3BHK Amenities & Pricing"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
-              </div>
+              </FormField>
 
-              {/* 1. UPLOAD FILE TAB */}
               {modalTab === 'upload' && (
-                <div className="space-y-3">
-                  <label className="block text-xs font-medium text-neutral-700">
-                    Select Document (PDF, TXT, MD, CSV, JSON — Max 10MB)
-                  </label>
-                  <div className="border-2 border-dashed border-[#E5E7EB] rounded-xl p-6 text-center hover:border-[#FF6A00] transition-colors bg-[#F4F5F7]">
-                    <UploadCloud className="w-8 h-8 text-neutral-400 mx-auto mb-2" />
+                <FormField label="Select Document (PDF, TXT, MD, CSV, JSON, DOCX — Max 10MB)">
+                  <div className="border-2 border-dashed border-[#E4E4E7] rounded-xl p-6 text-center hover:border-[#EA580C] transition-colors bg-[#F4F4F5]/70">
+                    <UploadCloud className="w-8 h-8 text-[#71717A] mx-auto mb-2" />
                     {selectedFile ? (
-                      <div className="text-xs text-neutral-900">
-                        <span className="font-semibold text-[#FF6A00]">{selectedFile.name}</span>
-                        <div className="text-neutral-500 text-[11px] mt-0.5">
+                      <div className="text-xs text-[#18181B]">
+                        <span className="font-semibold text-[#EA580C]">{selectedFile.name}</span>
+                        <div className="text-[#71717A] text-[11px] mt-0.5">
                           {(selectedFile.size / 1024).toFixed(1)} KB
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-[#71717A]">
                         Drag and drop or click to choose document
                       </p>
                     )}
@@ -809,41 +1077,36 @@ export default function KnowledgePage() {
                           if (!title) setTitle(e.target.files[0].name.replace(/\.[^/.]+$/, ''));
                         }
                       }}
-                      className="mt-3 text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-neutral-100 file:text-neutral-700 hover:file:bg-neutral-200"
+                      className="mt-3 text-xs text-[#71717A] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#E4E4E7] file:text-xs file:font-semibold file:bg-white file:text-[#18181B] hover:file:bg-[#F4F4F5]"
                     />
                   </div>
-                </div>
+                </FormField>
               )}
 
-              {/* 2. WEBSITE URL TAB */}
               {modalTab === 'url' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">Website URL</label>
-                    <input
-                      type="url"
-                      required
-                      placeholder="https://amanrealty.com/projects/green-valley"
-                      value={sourceUrl}
-                      onChange={(e) => setSourceUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
-                    />
-                  </div>
-                  <p className="text-[11px] text-neutral-500">
-                    The URL will be crawled, stripped of HTML markup, chunked, and indexed. Private IPs are protected.
-                  </p>
-                </div>
+                <FormField
+                  label="Website URL"
+                  required
+                  hint="The URL will be crawled, stripped of HTML markup, chunked, and indexed. Private IPs are protected."
+                >
+                  <Input
+                    type="url"
+                    required
+                    placeholder="https://amanrealty.com/projects/green-valley"
+                    value={sourceUrl}
+                    onChange={(e) => setSourceUrl(e.target.value)}
+                  />
+                </FormField>
               )}
 
-              {/* 3. FAQ BUILDER TAB */}
               {modalTab === 'faq' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-neutral-700">
-                    <span className="font-medium">FAQ Question & Answer Pairs</span>
+                  <div className="flex items-center justify-between text-xs text-[#18181B]">
+                    <span className="font-medium">FAQ Question &amp; Answer Pairs</span>
                     <button
                       type="button"
                       onClick={() => setFaqs((prev) => [...prev, { question: '', answer: '' }])}
-                      className="text-[#FF6A00] hover:underline text-[11px] font-medium"
+                      className="text-[#EA580C] hover:underline text-xs font-semibold"
                     >
                       + Add Question
                     </button>
@@ -851,17 +1114,18 @@ export default function KnowledgePage() {
 
                   <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
                     {faqs.map((faq, idx) => (
-                      <div key={idx} className="p-3 rounded-lg bg-[#F4F5F7] border border-[#E5E7EB] space-y-2 relative">
+                      <div key={idx} className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2 relative">
                         {faqs.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setFaqs((prev) => prev.filter((_, i) => i !== idx))}
-                            className="absolute top-2 right-2 text-neutral-400 hover:text-rose-600"
+                            aria-label="Remove FAQ pair"
+                            className="absolute top-2.5 right-2.5 text-[#71717A] hover:text-[#DC2626]"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        <input
+                        <Input
                           type="text"
                           placeholder={`Question ${idx + 1}`}
                           value={faq.question}
@@ -869,9 +1133,8 @@ export default function KnowledgePage() {
                             const val = e.target.value;
                             setFaqs((prev) => prev.map((f, i) => (i === idx ? { ...f, question: val } : f)));
                           }}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-[#E5E7EB] text-neutral-900 focus:border-[#FF6A00]"
                         />
-                        <textarea
+                        <Textarea
                           rows={2}
                           placeholder={`Answer ${idx + 1}`}
                           value={faq.answer}
@@ -879,7 +1142,6 @@ export default function KnowledgePage() {
                             const val = e.target.value;
                             setFaqs((prev) => prev.map((f, i) => (i === idx ? { ...f, answer: val } : f)));
                           }}
-                          className="w-full px-2.5 py-1.5 text-xs rounded bg-white border border-[#E5E7EB] text-neutral-900 focus:border-[#FF6A00]"
                         />
                       </div>
                     ))}
@@ -887,41 +1149,35 @@ export default function KnowledgePage() {
                 </div>
               )}
 
-              {/* 4. POLICIES & GUIDELINES TAB */}
               {modalTab === 'policy' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
-                      Business Policy or Pricing Guidelines Content
-                    </label>
-                    <textarea
-                      rows={6}
-                      required
-                      placeholder="Paste business operating guidelines, refund rules, warranty terms, or site visit procedures..."
-                      value={contentText}
-                      onChange={(e) => setContentText(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00] font-mono"
-                    />
-                  </div>
-                </div>
+                <FormField label="Business Policy or Pricing Guidelines Content" required>
+                  <Textarea
+                    rows={6}
+                    required
+                    placeholder="Paste business operating guidelines, refund rules, warranty terms, or site visit procedures..."
+                    value={contentText}
+                    onChange={(e) => setContentText(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </FormField>
               )}
 
               {/* Agent Association Checkboxes */}
               {agents.length > 0 && (
-                <div className="pt-2 border-t border-[#E5E7EB]">
-                  <label className="block text-xs font-medium text-neutral-700 mb-2">
-                    Associate with Specific Voice Agents:
-                  </label>
+                <div className="pt-2 border-t border-[#E4E4E7]">
+                  <div className="text-xs font-medium text-[#18181B] mb-2">
+                    Associate with Specific Voice Agents
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
                     {agents.map((agent) => {
                       const isChecked = selectedAgentIds.includes(agent.id);
                       return (
                         <label
                           key={agent.id}
-                          className={`p-2 rounded-lg border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                          className={`p-2 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-orange-50 border-[#FF6A00]/40 text-neutral-900'
-                              : 'bg-[#F4F5F7] border-[#E5E7EB] text-neutral-600 hover:text-neutral-900'
+                              ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
+                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
                           }`}
                         >
                           <input
@@ -934,9 +1190,9 @@ export default function KnowledgePage() {
                                 setSelectedAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-[#E5E7EB] text-[#FF6A00] focus:ring-0"
+                            className="rounded border-[#E4E4E7] accent-[#EA580C]"
                           />
-                          <span className="truncate">{agent.name}</span>
+                          <span className="truncate font-medium">{agent.name}</span>
                         </label>
                       );
                     })}
@@ -945,97 +1201,75 @@ export default function KnowledgePage() {
               )}
 
               {addError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs" role="alert">
                   {addError}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5E7EB]">
-                <button
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setAddModalOpen(false);
                     resetAddForm();
                   }}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-neutral-600 hover:text-neutral-900"
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
-                >
-                  {saving ? (
-                    <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      Ingesting & Indexing...
-                    </>
-                  ) : (
-                    'Ingest & Index Source'
-                  )}
-                </button>
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={saving}>
+                  {saving ? 'Ingesting & Indexing...' : 'Ingest & Index Source'}
+                </Button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </Modal>
 
-      {/* EDIT DOCUMENT MODAL */}
-      {editModalOpen && editingDoc && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <button
-              type="button"
-              onClick={() => setEditModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-semibold text-neutral-900 text-base mb-1">Edit Knowledge Source</h3>
-            <p className="text-xs text-neutral-500 mb-4">
-              Updating content will automatically re-chunk and re-index this document.
-            </p>
-
+        {/* EDIT DOCUMENT MODAL */}
+        <Modal
+          open={Boolean(editModalOpen && editingDoc)}
+          onClose={() => setEditModalOpen(false)}
+          size="md"
+          title="Edit Knowledge Source"
+          description="Updating content will automatically re-chunk and re-index this document."
+        >
+          {editingDoc && (
             <form onSubmit={handleEditSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1">Title</label>
-                <input
+              <FormField label="Title" required>
+                <Input
                   type="text"
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1">Content Text</label>
-                <textarea
+              <FormField label="Content Text" required>
+                <Textarea
                   rows={8}
                   required
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00] font-mono"
+                  className="font-mono text-xs"
                 />
-              </div>
+              </FormField>
 
               {agents.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-2">
-                    Associated Voice Agents:
-                  </label>
+                  <div className="text-xs font-medium text-[#18181B] mb-2">
+                    Associated Voice Agents
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
                     {agents.map((agent) => {
                       const isChecked = editAgentIds.includes(agent.id);
                       return (
                         <label
                           key={agent.id}
-                          className={`p-2 rounded-lg border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                          className={`p-2 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-orange-50 border-[#FF6A00]/40 text-neutral-900'
-                              : 'bg-[#F4F5F7] border-[#E5E7EB] text-neutral-600 hover:text-neutral-900'
+                              ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
+                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
                           }`}
                         >
                           <input
@@ -1048,9 +1282,9 @@ export default function KnowledgePage() {
                                 setEditAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-[#E5E7EB] text-[#FF6A00] focus:ring-0"
+                            className="rounded border-[#E4E4E7] accent-[#EA580C]"
                           />
-                          <span className="truncate">{agent.name}</span>
+                          <span className="truncate font-medium">{agent.name}</span>
                         </label>
                       );
                     })}
@@ -1059,73 +1293,52 @@ export default function KnowledgePage() {
               )}
 
               {editError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs" role="alert">
                   {editError}
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E5E7EB]">
-                <button
-                  type="button"
-                  onClick={() => setEditModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-neutral-600 hover:text-neutral-900"
-                >
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditModalOpen(false)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editSaving}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm flex items-center gap-2 disabled:opacity-50"
-                >
-                  {editSaving ? (
-                    <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      Saving & Re-indexing...
-                    </>
-                  ) : (
-                    'Save Changes'
-                  )}
-                </button>
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={editSaving}>
+                  {editSaving ? 'Saving & Re-indexing...' : 'Save Changes'}
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          )}
+        </Modal>
 
-      {/* INSPECTOR MODAL */}
-      {inspectDoc && (
-        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
-            <button
-              type="button"
-              onClick={() => setInspectDoc(null)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-semibold text-neutral-900 text-base mb-1">{inspectDoc.title}</h3>
-            <div className="text-xs text-neutral-500 font-mono mb-4">
-              ID: {inspectDoc.id} • Status: {inspectDoc.status} • Chunks: {inspectDoc.chunk_count || inspectDoc.metadata?.chunkCount || 0}
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-xs font-mono text-neutral-800 overflow-y-auto flex-1 whitespace-pre-wrap">
+        {/* INSPECTOR MODAL */}
+        <Modal
+          open={Boolean(inspectDoc)}
+          onClose={() => setInspectDoc(null)}
+          size="lg"
+          title={inspectDoc?.title}
+          description={
+            inspectDoc
+              ? `ID: ${inspectDoc.id} • Status: ${inspectDoc.status} • Chunks: ${inspectDoc.chunk_count || inspectDoc.metadata?.chunkCount || 0}`
+              : undefined
+          }
+          footer={
+            inspectDoc ? (
+              <div className="w-full flex items-center justify-between text-xs text-[#71717A]">
+                <span>Created {formatEventDateTime(inspectDoc.created_at)}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => setInspectDoc(null)}>
+                  Close Inspector
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          {inspectDoc && (
+            <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs font-mono text-[#18181B] whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto">
               {inspectDoc.content_text}
             </div>
-
-            <div className="pt-4 border-t border-[#E5E7EB] flex items-center justify-between text-xs text-neutral-500">
-              <span>Created {formatEventDateTime(inspectDoc.created_at)}</span>
-              <button
-                type="button"
-                onClick={() => setInspectDoc(null)}
-                className="px-4 py-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-[#E5E7EB]"
-              >
-                Close Inspector
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          )}
+        </Modal>
+      </div>
     </div>
   );
 }

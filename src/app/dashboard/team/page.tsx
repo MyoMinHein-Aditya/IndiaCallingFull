@@ -1,12 +1,31 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import { ShieldCheck, Users, KeyRound } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { UserRole } from '@/lib/auth/rbac';
-import { TableSkeleton } from '@/components/ui/Skeleton';
+import {
+  PageHeader,
+  DataTable,
+  Badge,
+  Button,
+  Select,
+  EmptyState,
+  TableSkeleton,
+  useToast,
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
 import { formatEventDate } from '@/lib/utils/dateTime';
+
+interface TeamMember {
+  member_id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  created_at: string;
+}
 
 const ROLES_LIST: UserRole[] = [
   'ORGANIZATION_OWNER',
@@ -16,34 +35,39 @@ const ROLES_LIST: UserRole[] = [
   'VIEWER',
 ];
 
+function getRoleBadgeVariant(role: UserRole): 'warning' | 'orange' | 'neutral' {
+  if (role === 'ORGANIZATION_OWNER') return 'warning';
+  if (role === 'ORGANIZATION_ADMIN') return 'orange';
+  return 'neutral';
+}
+
 export default function TeamPage() {
   const { user, organization, membership, loading: authLoading } = useAuth();
   const { toast } = useToast();
-  const [members, setMembers] = useState<any[]>([]);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [dateRange, setDateRange] = useState<'today' | '7d' | '30d' | 'all'>('30d');
 
-  const fetchMembers = async () => {
+  const fetchMembers = useCallback(async () => {
     if (!organization) return;
     try {
       const memRes = await fetch('/api/organization/members');
       if (memRes.ok) {
         const memData = await memRes.json();
-        setMembers(memData.members);
+        setMembers(memData.members || []);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Fetch members error:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [organization]);
 
   useEffect(() => {
     if (organization) {
       fetchMembers();
     }
-  }, [organization]);
+  }, [organization, fetchMembers]);
 
   const handleRoleChange = async (memberId: string, newRole: UserRole) => {
     setUpdatingId(memberId);
@@ -61,8 +85,9 @@ export default function TeamPage() {
 
       toast.success('Member role updated successfully');
       await fetchMembers();
-    } catch (err: any) {
-      toast.error(err.message || 'Error updating role');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating role';
+      toast.error(msg);
     } finally {
       setUpdatingId(null);
     }
@@ -79,104 +104,125 @@ export default function TeamPage() {
   const isOwner = membership.role === 'ORGANIZATION_OWNER';
   const isAdmin = membership.role === 'ORGANIZATION_ADMIN' || isOwner;
 
+  const columns: DataTableColumn<TeamMember>[] = [
+    {
+      key: 'full_name',
+      header: 'Member',
+      render: (m) => (
+        <div className="flex items-center gap-2.5 min-w-[200px]">
+          <div className="w-8 h-8 rounded-full bg-[#18181B] text-white flex items-center justify-center text-[11px] font-semibold uppercase shrink-0">
+            {m.full_name?.substring(0, 2) || 'U'}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-semibold text-xs text-[#18181B]">{m.full_name}</span>
+            {m.role === 'ORGANIZATION_OWNER' && <Badge variant="warning">Owner</Badge>}
+            {m.user_id === user.id && <Badge variant="orange">You</Badge>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'email',
+      header: 'Email Address',
+      render: (m) => <span className="text-xs text-[#71717A]">{m.email}</span>,
+    },
+    {
+      key: 'role',
+      header: 'Assigned Role',
+      render: (m) => (
+        <Badge variant={getRoleBadgeVariant(m.role)}>
+          {m.role.replace('ORGANIZATION_', '')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: () => (
+        <Badge variant="success" dot>
+          Active
+        </Badge>
+      ),
+    },
+    {
+      key: 'created_at',
+      header: 'Joined At',
+      render: (m) => (
+        <span className="text-xs text-[#71717A] whitespace-nowrap">
+          {formatEventDate(m.created_at)}
+        </span>
+      ),
+    },
+    ...(isAdmin
+      ? [
+          {
+            key: 'actions',
+            header: 'Role Assignment',
+            align: 'right' as const,
+            render: (m: TeamMember) => {
+              if (m.user_id === user.id) {
+                return (
+                  <span className="text-[#71717A] text-xs italic">Your Role (Locked)</span>
+                );
+              }
+              if (m.role === 'ORGANIZATION_OWNER' && !isOwner) {
+                return (
+                  <span className="text-[#71717A] text-xs italic">Owner (Protected)</span>
+                );
+              }
+              return (
+                <div className="inline-block w-40 text-left">
+                  <Select
+                    disabled={updatingId === m.member_id}
+                    value={m.role}
+                    aria-label={`Change role for ${m.full_name}`}
+                    onChange={(e) => handleRoleChange(m.member_id, e.target.value as UserRole)}
+                    options={ROLES_LIST.map((r) => ({
+                      value: r,
+                      label: r.replace('ORGANIZATION_', ''),
+                      disabled: r === 'ORGANIZATION_OWNER' && !isOwner,
+                    }))}
+                  />
+                </div>
+              );
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-[#121214] flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-[#FF6A00]" />
-          Team Members &amp; Role-Based Access Control
-        </h2>
-        <p className="text-xs text-[#71717A] mt-1">
-          Manage organization memberships, seat permissions, and access privileges.
-        </p>
-      </div>
+      <PageHeader
+        title="Team Members & Access Control"
+        subtitle="Manage organization memberships, seat permissions, and tenant-scoped access privileges."
+        badge={
+          <Badge variant="neutral" icon={<ShieldCheck className="w-3 h-3 text-[#EA580C]" />}>
+            {members.length} Active {members.length === 1 ? 'Member' : 'Members'}
+          </Badge>
+        }
+        actions={
+          <Link href="/dashboard/team/roles">
+            <Button variant="outline" size="sm" leftIcon={<KeyRound className="w-3.5 h-3.5" />}>
+              View RBAC Matrix
+            </Button>
+          </Link>
+        }
+      />
 
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between">
-              <span className="text-sm font-semibold text-neutral-900">Active Members ({members.length})</span>
-              <span className="text-xs text-neutral-400">Tenant-Scoped Isolation</span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="text-neutral-500 border-b border-[#E5E7EB] uppercase tracking-wider font-semibold bg-[#F4F5F7]">
-                  <tr>
-                    <th className="py-3 px-4">Member Name</th>
-                    <th className="py-3 px-4">Email Address</th>
-                    <th className="py-3 px-4">Assigned Role</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Joined At</th>
-                    {isAdmin && <th className="py-3 px-4 text-right">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB] text-neutral-700">
-                  {members.map((m) => (
-                    <tr key={m.member_id} className="hover:bg-[#F4F5F7] transition-colors">
-                      <td className="py-3 px-4 font-semibold text-neutral-900 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-[#18181B] text-white flex items-center justify-center text-[11px] font-semibold uppercase">
-                          {m.full_name?.substring(0, 2) || 'U'}
-                        </div>
-                        <span>{m.full_name}</span>
-                        {m.role === 'ORGANIZATION_OWNER' && (
-                          <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-semibold border border-amber-200">
-                            Account Owner
-                          </span>
-                        )}
-                        {m.user_id === user.id && (
-                          <span className="text-[10px] bg-[#FFF2E5] text-[#C2410C] px-2 py-0.5 rounded-full font-semibold border border-[#FED7AA]">
-                            You
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-neutral-500">{m.email}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${
-                          m.role === 'ORGANIZATION_OWNER'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : m.role === 'ORGANIZATION_ADMIN'
-                            ? 'bg-purple-50 text-purple-700 border-purple-200'
-                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                        }`}>
-                          {m.role.replace('ORGANIZATION_', '')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-[#00B853] flex items-center gap-1 font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#00B853]" />
-                          Active
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-neutral-400">
-                        {formatEventDate(m.created_at)}
-                      </td>
-                      {isAdmin && (
-                        <td className="py-3 px-4 text-right">
-                          {m.user_id === user.id ? (
-                            <span className="text-neutral-400 text-[11px] italic font-medium">Your Role (Locked)</span>
-                          ) : m.role === 'ORGANIZATION_OWNER' && !isOwner ? (
-                            <span className="text-neutral-400 text-[11px] italic">Owner (Protected)</span>
-                          ) : (
-                            <select
-                              disabled={updatingId === m.member_id}
-                              value={m.role}
-                              onChange={(e) => handleRoleChange(m.member_id, e.target.value as UserRole)}
-                              className="bg-[#F4F5F7] border border-[#E5E7EB] rounded-lg px-2.5 py-1 text-xs text-neutral-800 focus:outline-none focus:border-[#FF6A00]"
-                            >
-                              {ROLES_LIST.map((r) => (
-                                <option key={r} value={r} disabled={r === 'ORGANIZATION_OWNER' && !isOwner}>
-                                  {r.replace('ORGANIZATION_', '')}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+      <DataTable
+        columns={columns}
+        data={members}
+        rowKey={(m) => m.member_id}
+        loading={loading}
+        emptyState={
+          <EmptyState
+            icon={<Users className="w-5 h-5" />}
+            title="No team members found"
+            description="Organization members assigned to this workspace will appear here."
+          />
+        }
+      />
     </div>
   );
 }

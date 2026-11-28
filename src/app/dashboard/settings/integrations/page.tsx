@@ -1,36 +1,39 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Building2,
-  ArrowLeft,
   CheckCircle2,
   Bot,
-  Calendar,
   Webhook,
   Key,
   ShieldCheck,
   RotateCw,
-  ExternalLink,
   Copy,
   Edit,
   Save,
   AlertCircle,
-  X,
   Send,
   History,
   Check,
   RefreshCw,
-  AlertTriangle,
-  Radio,
-  Eye,
-  Sliders,
   Power,
-  ChevronRight,
 } from 'lucide-react';
-import { useToast } from '@/components/ui/Toast';
-import { ListSkeleton } from '@/components/ui/Skeleton';
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Badge,
+  Button,
+  FormField,
+  Input,
+  Modal,
+  EmptyState,
+  ListSkeleton,
+  useToast,
+} from '@/components/ui';
 import { formatEventTime } from '@/lib/utils/dateTime';
 
 interface CrmWebhookConfig {
@@ -66,7 +69,7 @@ interface WebhookDelivery {
 export default function IntegrationsPage() {
   const { toast } = useToast();
 
-  // Inbound Bolna Telephony State
+  // Inbound Telephony Gateway State
   const [testingBolna, setTestingBolna] = useState(false);
   const [bolnaStatus, setBolnaStatus] = useState<string | null>(null);
   const [copiedInbound, setCopiedInbound] = useState(false);
@@ -95,7 +98,6 @@ export default function IntegrationsPage() {
 
   // Test Webhook State
   const [testingCrm, setTestingCrm] = useState(false);
-  const [testResult, setTestResult] = useState<any | null>(null);
 
   // Delivery History State
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
@@ -104,7 +106,6 @@ export default function IntegrationsPage() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [inspectingDelivery, setInspectingDelivery] = useState<WebhookDelivery | null>(null);
 
-  // Load Inbound Key & CRM Webhook Config
   useEffect(() => {
     async function loadData() {
       try {
@@ -157,12 +158,15 @@ export default function IntegrationsPage() {
       setKeySaveMessage(data.message || 'API key updated and verified!');
       setMaskedKey(data.maskedKey || 'gw-••••••••');
       setNewApiKey('');
+      toast.success('Telephony API Key updated');
       setTimeout(() => {
         setIsEditingKey(false);
         setKeySaveMessage(null);
       }, 1500);
-    } catch (err: any) {
-      setKeySaveError(err.message || 'Error updating API Key');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating API Key';
+      setKeySaveError(msg);
+      toast.error(msg);
     } finally {
       setSavingKey(false);
     }
@@ -213,9 +217,10 @@ export default function IntegrationsPage() {
       }
       setIsEditingCrm(false);
       toast.success('CRM Webhook endpoint saved and verified with SSRF check!');
-    } catch (err: any) {
-      setCrmSaveError(err.message || 'Error saving webhook');
-      toast.error(err.message || 'Error saving webhook');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error saving webhook';
+      setCrmSaveError(msg);
+      toast.error(msg);
     } finally {
       setSavingCrm(false);
     }
@@ -235,33 +240,32 @@ export default function IntegrationsPage() {
 
       setCrmConfig((prev) => (prev ? { ...prev, isActive: nextActive } : null));
       toast.success(`CRM webhook integration ${nextActive ? 'enabled' : 'disabled'}`);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to toggle status');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to toggle status';
+      toast.error(msg);
     }
   };
 
   const handleSendTestWebhook = async () => {
     try {
       setTestingCrm(true);
-      setTestResult(null);
-
       const res = await fetch('/api/settings/integrations/crm/test', { method: 'POST' });
       const data = await res.json();
 
-      setTestResult(data);
       if (res.ok && data.dispatched) {
         toast.success('Test webhook delivered successfully!');
       } else {
         toast.error(data.error || 'Test webhook delivery failed');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to dispatch test webhook');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to dispatch test webhook';
+      toast.error(msg);
     } finally {
       setTestingCrm(false);
     }
   };
 
-  const fetchDeliveries = async () => {
+  const fetchDeliveries = useCallback(async () => {
     try {
       setLoadingDeliveries(true);
       const res = await fetch('/api/settings/integrations/crm/deliveries?limit=50');
@@ -274,7 +278,7 @@ export default function IntegrationsPage() {
     } finally {
       setLoadingDeliveries(false);
     }
-  };
+  }, []);
 
   const openHistoryDrawer = () => {
     setHistoryDrawerOpen(true);
@@ -284,14 +288,17 @@ export default function IntegrationsPage() {
   const handleRetryDelivery = async (id: string) => {
     try {
       setRetryingId(id);
-      const res = await fetch(`/api/settings/integrations/crm/deliveries/${id}/retry`, { method: 'POST' });
+      const res = await fetch(`/api/settings/integrations/crm/deliveries/${id}/retry`, {
+        method: 'POST',
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to retry delivery');
 
       toast.success('Delivery retried successfully!');
       fetchDeliveries();
-    } catch (err: any) {
-      toast.error(err.message || 'Retry error');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Retry error';
+      toast.error(msg);
     } finally {
       setRetryingId(null);
     }
@@ -301,236 +308,266 @@ export default function IntegrationsPage() {
     const url = `${window.location.origin}/api/webhooks/voice`;
     navigator.clipboard.writeText(url);
     setCopiedInbound(true);
+    toast.success('Inbound webhook URL copied');
     setTimeout(() => setCopiedInbound(false), 2000);
   };
 
   const copySigningSecret = (sec: string) => {
     navigator.clipboard.writeText(sec);
     setCopiedSecret(true);
+    toast.success('Signing secret copied');
     setTimeout(() => setCopiedSecret(false), 2000);
   };
 
   const allAvailableEvents = [
-    { id: 'lead.created', label: 'Lead Created', desc: 'Dispatched whenever a new prospective lead is created' },
-    { id: 'call.completed', label: 'Call Completed', desc: 'Dispatched when call ends with transcript, duration, charges' },
-    { id: 'appointment.created', label: 'Appointment Created', desc: 'Dispatched when a consultation slot is booked' },
-    { id: 'appointment.rescheduled', label: 'Appointment Rescheduled', desc: 'Dispatched when a slot is moved' },
-    { id: 'appointment.cancelled', label: 'Appointment Cancelled', desc: 'Dispatched when a booking is cancelled' },
+    {
+      id: 'lead.created',
+      label: 'Lead Created',
+      desc: 'Dispatched whenever a new prospective lead is created',
+    },
+    {
+      id: 'call.completed',
+      label: 'Call Completed',
+      desc: 'Dispatched when call ends with transcript, duration, charges',
+    },
+    {
+      id: 'appointment.created',
+      label: 'Appointment Created',
+      desc: 'Dispatched when a consultation slot is booked',
+    },
+    {
+      id: 'appointment.rescheduled',
+      label: 'Appointment Rescheduled',
+      desc: 'Dispatched when a slot is moved',
+    },
+    {
+      id: 'appointment.cancelled',
+      label: 'Appointment Cancelled',
+      desc: 'Dispatched when a booking is cancelled',
+    },
   ];
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6">
-      {/* Navigation breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-neutral-500">
-        <Link href="/dashboard/settings" className="hover:text-neutral-900 flex items-center gap-1 transition-colors">
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Settings
-        </Link>
-        <span>/</span>
-        <span className="text-neutral-900 font-medium">Integrations &amp; CRM Webhooks</span>
-      </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
+      <PageHeader
+        title="Integrations & CRM Webhooks"
+        subtitle="Configure outgoing real-time CRM webhooks with HMAC signatures, retry policies, and SSRF security."
+        breadcrumbs={[
+          { label: 'Settings', href: '/dashboard/settings' },
+          { label: 'Integrations & CRM Webhooks' },
+        ]}
+        badge={
+          <Badge variant="orange" icon={<Webhook className="w-3 h-3" />}>
+            HMAC-SHA256
+          </Badge>
+        }
+      />
 
-      <div className="border-b border-[#E5E7EB] pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2.5">
-          <Building2 className="w-6 h-6 text-sky-500" />
-          Integrations &amp; CRM Webhooks
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Configure outgoing real-time CRM webhooks with HMAC signatures, retry policies, and SSRF security.
-        </p>
-      </div>
-
-      <div className="space-y-6">
-        {/* ============================================================== */}
-        {/* MODULE 1: CUSTOMER CRM OUTGOING WEBHOOK (PRIMARY FOCUS)        */}
-        {/* ============================================================== */}
-        <div className="p-6 rounded-2xl border-2 border-orange-200 bg-white shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-[#FF6A00]">
-                <Webhook className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-neutral-900 text-base">Customer CRM Webhook (Outgoing)</h3>
-                <p className="text-xs text-neutral-500">
-                  Sends signed real-time events to your CRM (HubSpot, Salesforce, Zoho, LeadSquared, Zapier, Custom API)
-                </p>
-              </div>
+      {/* MODULE 1: CUSTOMER CRM OUTGOING WEBHOOK */}
+      <Card className="border-[#FED7AA]">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
+              <Webhook className="w-5 h-5" />
             </div>
-
-            <div className="flex items-center gap-2">
-              {crmConfig ? (
-                <>
-                  <button
-                    onClick={handleToggleCrmActive}
-                    className={`px-3 py-1 text-xs font-semibold rounded-full border transition-colors flex items-center gap-1.5 ${
-                      crmConfig.isActive
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                        : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
-                    }`}
-                  >
-                    <Power className="w-3 h-3" />
-                    {crmConfig.isActive ? 'ACTIVE' : 'DISABLED'}
-                  </button>
-                  <button
-                    onClick={openHistoryDrawer}
-                    className="px-3 py-1 text-xs font-semibold rounded-xl bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 flex items-center gap-1.5 shadow-sm"
-                  >
-                    <History className="w-3.5 h-3.5 text-neutral-500" />
-                    Delivery Logs
-                  </button>
-                </>
-              ) : (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-500">
-                  NOT CONFIGURED
-                </span>
-              )}
+            <div>
+              <CardTitle>Customer CRM Webhook (Outgoing)</CardTitle>
+              <CardDescription>
+                Sends signed real-time events to HubSpot, Salesforce, Zoho, LeadSquared, Zapier, or
+                your custom API.
+              </CardDescription>
             </div>
           </div>
 
-          {/* Config Summary Card */}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {loadingCrm ? (
+              <Badge variant="neutral">Loading...</Badge>
+            ) : crmConfig ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleToggleCrmActive}
+                  leftIcon={
+                    <Power
+                      className={`w-3.5 h-3.5 ${
+                        crmConfig.isActive ? 'text-[#16A34A]' : 'text-[#71717A]'
+                      }`}
+                    />
+                  }
+                >
+                  {crmConfig.isActive ? 'Active' : 'Disabled'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={openHistoryDrawer}
+                  leftIcon={<History className="w-3.5 h-3.5" />}
+                >
+                  Delivery Logs
+                </Button>
+              </>
+            ) : (
+              <Badge variant="neutral">Not Configured</Badge>
+            )}
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-5">
           {crmConfig && !isEditingCrm && (
-            <div className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <span className="text-neutral-400 block text-[10px] uppercase font-bold">Destination URL</span>
-                  <div className="font-mono text-neutral-900 font-semibold mt-0.5 truncate" title={crmConfig.url}>
+                  <span className="text-[#71717A] block text-[10px] uppercase font-semibold tracking-wider">
+                    Destination URL
+                  </span>
+                  <div
+                    className="font-mono text-[#18181B] font-semibold mt-0.5 truncate"
+                    title={crmConfig.url}
+                  >
                     {crmConfig.url}
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-neutral-400 block text-[10px] uppercase font-bold">Signing Secret (HMAC-SHA256)</span>
-                  <div className="font-mono text-neutral-600 mt-0.5 flex items-center gap-2">
+                  <span className="text-[#71717A] block text-[10px] uppercase font-semibold tracking-wider">
+                    Signing Secret (HMAC-SHA256)
+                  </span>
+                  <div className="font-mono text-[#18181B] mt-0.5 flex items-center gap-2">
                     <span>{crmConfig.secretPrefix}</span>
-                    <span className="text-[10px] text-neutral-400 font-sans">(Encrypted via AES-256-GCM)</span>
+                    <span className="text-[11px] text-[#71717A] font-sans">
+                      (Encrypted via AES-256-GCM)
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Subscribed Events List */}
-              <div className="pt-2 border-t border-[#E5E7EB]/80">
-                <span className="text-neutral-400 block text-[10px] uppercase font-bold mb-1.5">Subscribed Event Triggers</span>
+              <div className="pt-3 border-t border-[#E4E4E7]">
+                <span className="text-[#71717A] block text-[10px] uppercase font-semibold tracking-wider mb-1.5">
+                  Subscribed Event Triggers
+                </span>
                 <div className="flex flex-wrap gap-1.5">
                   {crmConfig.events.map((evt) => (
-                    <span
-                      key={evt}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-white border border-[#E5E7EB] text-neutral-800"
-                    >
-                      <Check className="w-3 h-3 text-emerald-500" />
+                    <Badge key={evt} variant="neutral" icon={<Check className="w-3 h-3 text-[#16A34A]" />}>
                       {evt}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#E5E7EB]/80 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 text-[11px] text-neutral-500">
-                  <span>Rate Limit: <strong>{crmConfig.rateLimitPerMinute} req/min</strong></span>
+              <div className="pt-3 border-t border-[#E4E4E7] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[#71717A]">
+                  <span>
+                    Rate Limit: <strong className="text-[#18181B]">{crmConfig.rateLimitPerMinute} req/min</strong>
+                  </span>
                   <span>•</span>
                   <span>
                     Last Delivery:{' '}
-                    <strong>
+                    <strong className="text-[#18181B]">
                       {crmConfig.lastDeliveryAt ? formatEventTime(crmConfig.lastDeliveryAt) : 'Never'}
                     </strong>
                   </span>
                   {crmConfig.lastDeliveryStatus && (
-                    <span
-                      className={`font-semibold ${
-                        crmConfig.lastDeliveryStatus === 'DELIVERED' ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
+                    <Badge
+                      variant={crmConfig.lastDeliveryStatus === 'DELIVERED' ? 'success' : 'error'}
                     >
-                      ({crmConfig.lastDeliveryStatus})
-                    </span>
+                      {crmConfig.lastDeliveryStatus}
+                    </Badge>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={handleSendTestWebhook}
-                    disabled={testingCrm || !crmConfig.isActive}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-[#E5E7EB] hover:bg-neutral-50 text-neutral-700 font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                    loading={testingCrm}
+                    disabled={!crmConfig.isActive}
+                    leftIcon={!testingCrm ? <Send className="w-3.5 h-3.5" /> : undefined}
                   >
-                    <Send className={`w-3.5 h-3.5 ${testingCrm ? 'animate-spin text-[#FF6A00]' : 'text-neutral-500'}`} />
                     {testingCrm ? 'Sending...' : 'Send Test Ping'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setIsEditingCrm(true)}
-                    className="px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
                   >
                     Edit Configuration
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* New Secret Reveal Alert (Only shown once upon creation/rotation) */}
           {revealedSecret && (
-            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
-              <div className="font-bold text-amber-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600" />
+            <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs space-y-2">
+              <div className="font-semibold text-[#B45309] flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-[#D97706]" />
                 Store Your Webhook Signing Secret Securely
               </div>
-              <p className="text-amber-700 text-[11px]">
-                This signing secret is used to verify the <code>x-indiacalling-signature</code> header. It will not be shown again.
+              <p className="text-[#92400E] text-xs">
+                This signing secret is used to verify the{' '}
+                <code className="font-mono">x-indiacalling-signature</code> header. It will not be
+                shown again.
               </p>
-              <div className="p-2.5 rounded-lg bg-white border border-amber-300 font-mono text-neutral-900 flex items-center justify-between">
-                <span>{revealedSecret}</span>
-                <button
+              <div className="p-2.5 rounded-lg bg-white border border-[#FDE68A] font-mono text-[#18181B] flex items-center justify-between gap-2">
+                <span className="truncate">{revealedSecret}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => copySigningSecret(revealedSecret)}
-                  className="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-[11px] flex items-center gap-1"
+                  leftIcon={<Copy className="w-3 h-3" />}
                 >
-                  <Copy className="w-3 h-3" />
                   {copiedSecret ? 'Copied!' : 'Copy Secret'}
-                </button>
+                </Button>
               </div>
             </div>
           )}
 
-          {/* Edit / Setup Webhook Form */}
-          {(isEditingCrm || !crmConfig) && (
-            <form onSubmit={handleSaveCrmWebhook} className="space-y-4 pt-2 border-t border-[#E5E7EB] text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Webhook Name</label>
-                  <input
+          {(isEditingCrm || !crmConfig) && !loadingCrm && (
+            <form onSubmit={handleSaveCrmWebhook} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormField label="Webhook Name">
+                  <Input
                     type="text"
                     value={crmName}
                     onChange={(e) => setCrmName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
                     placeholder="e.g. Production Salesforce Webhook"
                   />
-                </div>
+                </FormField>
+
                 <div className="md:col-span-2">
-                  <label className="block font-semibold text-neutral-700 mb-1">
-                    Destination HTTPS URL (with SSRF Defense) *
-                  </label>
-                  <input
-                    type="url"
+                  <FormField
+                    label="Destination HTTPS URL (with SSRF Defense)"
                     required
-                    value={crmUrl}
-                    onChange={(e) => setCrmUrl(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] text-neutral-900 font-mono focus:outline-none focus:border-[#FF6A00]"
-                    placeholder="https://api.yourcrm.com/v1/indiacalling-webhook"
-                  />
-                  <span className="text-[10px] text-neutral-400 mt-1 block">
-                    Must use HTTPS. Internal RFC1918 subnets, 127.0.0.1, and cloud metadata IPs are strictly blocked.
-                  </span>
+                    hint="Must use HTTPS. Internal RFC1918 subnets, 127.0.0.1, and cloud metadata IPs are strictly blocked."
+                  >
+                    <Input
+                      type="url"
+                      required
+                      value={crmUrl}
+                      onChange={(e) => setCrmUrl(e.target.value)}
+                      className="font-mono"
+                      placeholder="https://api.yourcrm.com/v1/indiacalling-webhook"
+                    />
+                  </FormField>
                 </div>
               </div>
 
-              {/* Event Subscriptions Checkboxes */}
               <div>
-                <label className="block font-semibold text-neutral-700 mb-2">Subscribe to Events</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <span className="block text-xs font-medium text-[#18181B] mb-2">
+                  Subscribe to Events
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {allAvailableEvents.map((evt) => {
                     const isChecked = crmEvents.includes(evt.id);
                     return (
                       <label
                         key={evt.id}
                         className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors ${
-                          isChecked ? 'bg-orange-50/50 border-[#FF6A00]/40' : 'bg-white border-[#E5E7EB]'
+                          isChecked
+                            ? 'bg-[#FFF7ED] border-[#FED7AA]'
+                            : 'bg-white border-[#E4E4E7] hover:bg-[#FAFAFA]'
                         }`}
                       >
                         <input
@@ -543,11 +580,13 @@ export default function IntegrationsPage() {
                               setCrmEvents(crmEvents.filter((x) => x !== evt.id));
                             }
                           }}
-                          className="mt-0.5 rounded text-[#FF6A00] focus:ring-[#FF6A00]"
+                          className="mt-0.5 rounded accent-[#EA580C]"
                         />
                         <div>
-                          <span className="font-semibold text-neutral-900 block font-mono text-[11px]">{evt.id}</span>
-                          <span className="text-[10px] text-neutral-500">{evt.desc}</span>
+                          <span className="font-semibold text-[#18181B] block font-mono text-xs">
+                            {evt.id}
+                          </span>
+                          <span className="text-[11px] text-[#71717A]">{evt.desc}</span>
                         </div>
                       </label>
                     );
@@ -556,332 +595,360 @@ export default function IntegrationsPage() {
               </div>
 
               {crmSaveError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{crmSaveError}</span>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-2">
                 {crmConfig && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setIsEditingCrm(false)}
-                    className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="submit"
-                  disabled={savingCrm || !crmUrl.trim()}
-                  className="px-4 py-2 rounded-xl bg-[#18181B] hover:bg-black text-white font-semibold flex items-center gap-1.5 shadow"
+                  variant="secondary"
+                  size="sm"
+                  loading={savingCrm}
+                  disabled={!crmUrl.trim()}
+                  leftIcon={!savingCrm ? <Save className="w-3.5 h-3.5" /> : undefined}
                 >
-                  {savingCrm ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   Save Webhook Configuration
-                </button>
+                </Button>
               </div>
             </form>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* ============================================================== */}
-        {/* MODULE 2: INBOUND TELEPHONY (BOLNA VOICE AI ENGINE)            */}
-        {/* ============================================================== */}
-        <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-sm space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
-                <Bot className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-neutral-900 text-base">Voice AI Telephony Engine</h3>
-                <p className="text-xs text-neutral-500">Outbound voice carrier & speech intelligence provider</p>
-              </div>
+      {/* MODULE 2: INBOUND TELEPHONY (VOICE AI GATEWAY) */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
+              <Bot className="w-5 h-5" />
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              LIVE CONNECTED
-            </span>
+            <div>
+              <CardTitle>Voice AI Telephony Engine</CardTitle>
+              <CardDescription>
+                Outbound voice carrier &amp; speech intelligence provider
+              </CardDescription>
+            </div>
           </div>
+          <Badge variant="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+            LIVE CONNECTED
+          </Badge>
+        </CardHeader>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-[#E5E7EB]">
-            <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between">
-              <div>
-                <div className="text-neutral-400 text-[10px] uppercase font-semibold">Active Telephony Gateway API Key</div>
-                <div className="font-mono text-neutral-800 mt-1">{maskedKey}</div>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[#71717A] text-[10px] uppercase font-semibold tracking-wider">
+                  Active Telephony Gateway API Key
+                </div>
+                <div className="font-mono text-[#18181B] mt-1 truncate">{maskedKey}</div>
               </div>
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setIsEditingKey(!isEditingKey);
                   setKeySaveError(null);
                   setKeySaveMessage(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-medium flex items-center gap-1"
+                leftIcon={<Edit className="w-3 h-3" />}
               >
-                <Edit className="w-3 h-3" />
                 {isEditingKey ? 'Cancel' : 'Change Key'}
-              </button>
+              </Button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB]">
-              <div className="text-neutral-400 text-[10px] uppercase font-semibold">Telephony Gateway Whitelist</div>
-              <div className="font-mono text-neutral-800 mt-1">13.203.39.153, 13.126.9.249, 13.202.133.53</div>
+            <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
+              <div className="text-[#71717A] text-[10px] uppercase font-semibold tracking-wider">
+                Telephony Gateway Whitelist
+              </div>
+              <div className="font-mono text-[#18181B] mt-1">
+                13.203.39.153, 13.126.9.249, 13.202.133.53
+              </div>
             </div>
           </div>
 
           {isEditingKey && (
-            <form onSubmit={handleSaveApiKey} className="p-4 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-3">
-              <div className="text-xs font-semibold text-neutral-900 flex items-center gap-2">
-                <Key className="w-3.5 h-3.5 text-[#FF6A00]" />
+            <form
+              onSubmit={handleSaveApiKey}
+              className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3"
+            >
+              <div className="text-xs font-semibold text-[#18181B] flex items-center gap-2">
+                <Key className="w-3.5 h-3.5 text-[#EA580C]" />
                 Enter New Gateway API Key
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <Input
+                  type="password"
                   required
                   placeholder="gw-xxxxxxxxxxxxxxxxxxxxxxxx"
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
-                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-[#E5E7EB] text-neutral-900 focus:outline-none focus:border-[#FF6A00]"
+                  className="font-mono flex-1"
                 />
-                <button
+                <Button
                   type="submit"
-                  disabled={savingKey || !newApiKey.trim()}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#18181B] hover:bg-black text-white shadow flex items-center gap-1.5 shrink-0"
+                  variant="secondary"
+                  size="sm"
+                  loading={savingKey}
+                  disabled={!newApiKey.trim()}
+                  leftIcon={!savingKey ? <Save className="w-3.5 h-3.5" /> : undefined}
                 >
-                  {savingKey ? <RotateCw className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
                   Verify &amp; Save
-                </button>
+                </Button>
               </div>
 
+              {keySaveMessage && (
+                <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs">
+                  {keySaveMessage}
+                </div>
+              )}
+
               {keySaveError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-xs">
+                <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs">
                   {keySaveError}
                 </div>
               )}
             </form>
           )}
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-xs text-emerald-600">{bolnaStatus || 'Ready for outbound call dispatches.'}</span>
-            <button
-              onClick={testBolnaConnection}
-              disabled={testingBolna}
-              className="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center gap-2"
-            >
-              {testingBolna ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-              Test Gateway Connection
-            </button>
-          </div>
-        </div>
-
-        {/* ============================================================== */}
-        {/* MODULE 3: INBOUND WEBHOOK INGESTION (INBOUND BOLNA RECEIVER)    */}
-        {/* ============================================================== */}
-        <div className="p-6 rounded-2xl border border-[#E5E7EB] bg-white shadow-sm space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-                <Webhook className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-neutral-900 text-base">Inbound Telephony Webhook Endpoint</h3>
-                <p className="text-xs text-neutral-500">
-                  Receives call completion executions, audio recordings, and computes standard ₹5.00/min telephony billing
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              INGESTION READY
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-[#16A34A] font-medium">
+              {bolnaStatus || 'Ready for outbound call dispatches.'}
             </span>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] flex items-center justify-between text-xs">
-            <div className="font-mono text-neutral-700 truncate mr-3">
-              /api/webhooks/voice
-            </div>
-            <button
-              onClick={copyInboundWebhookUrl}
-              className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-semibold flex items-center gap-1 shrink-0"
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={testBolnaConnection}
+              loading={testingBolna}
+              leftIcon={!testingBolna ? <ShieldCheck className="w-3.5 h-3.5" /> : undefined}
             >
-              <Copy className="w-3 h-3" />
-              {copiedInbound ? 'Copied!' : 'Copy Relative URL'}
-            </button>
+              Test Gateway Connection
+            </Button>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* ============================================================== */}
-      {/* DELIVERY HISTORY DRAWER / INSPECTOR MODAL                      */}
-      {/* ============================================================== */}
-      {historyDrawerOpen && (
-        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex justify-end">
-          <div className="bg-white border-l border-[#E5E7EB] w-full max-w-2xl h-full flex flex-col shadow-2xl relative animate-in slide-in-from-right duration-200">
-            {/* Header */}
-            <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F4F5F7]">
-              <div>
-                <h3 className="font-bold text-neutral-900 text-base flex items-center gap-2">
-                  <History className="w-4 h-4 text-[#FF6A00]" />
-                  CRM Webhook Delivery History
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  Real-time audit trail of outgoing webhook dispatches, HTTP statuses, and retry attempts
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={fetchDeliveries}
-                  disabled={loadingDeliveries}
-                  className="p-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
-                  title="Refresh deliveries"
-                >
-                  <RotateCw className={`w-3.5 h-3.5 ${loadingDeliveries ? 'animate-spin' : ''}`} />
-                </button>
-                <button
-                  onClick={() => setHistoryDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      {/* MODULE 3: INBOUND WEBHOOK INGESTION */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-center text-[#D97706] shrink-0">
+              <Webhook className="w-5 h-5" />
             </div>
+            <div>
+              <CardTitle>Inbound Telephony Webhook Endpoint</CardTitle>
+              <CardDescription>
+                Receives call completion executions, audio recordings, and computes standard
+                ₹5.00/min telephony billing.
+              </CardDescription>
+            </div>
+          </div>
+          <Badge variant="success">INGESTION READY</Badge>
+        </CardHeader>
 
-            {/* Content List */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
-              {loadingDeliveries ? (
-                <ListSkeleton count={5} />
-              ) : deliveries.length === 0 ? (
-                <div className="py-16 text-center border border-dashed border-[#E5E7EB] rounded-2xl bg-[#F4F5F7] text-xs text-neutral-500">
-                  <Webhook className="w-8 h-8 text-neutral-400 mx-auto mb-2" />
-                  No webhook deliveries recorded yet.
-                </div>
-              ) : (
-                deliveries.map((del) => (
-                  <div
-                    key={del.id}
-                    className="p-4 rounded-xl border border-[#E5E7EB] bg-white hover:border-orange-200 space-y-2 transition-all shadow-sm text-xs"
+        <CardContent>
+          <div className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3 text-xs">
+            <div className="font-mono text-[#18181B] truncate">/api/webhooks/voice</div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={copyInboundWebhookUrl}
+              leftIcon={<Copy className="w-3 h-3" />}
+            >
+              {copiedInbound ? 'Copied!' : 'Copy Full URL'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* DELIVERY HISTORY MODAL */}
+      <Modal
+        open={historyDrawerOpen}
+        onClose={() => setHistoryDrawerOpen(false)}
+        size="lg"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <History className="w-4 h-4 text-[#EA580C]" />
+            CRM Webhook Delivery History
+          </span>
+        }
+        description="Real-time audit trail of outgoing webhook dispatches, HTTP statuses, and retry attempts."
+        footer={
+          <div className="w-full flex items-center justify-between">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchDeliveries}
+              loading={loadingDeliveries}
+              leftIcon={!loadingDeliveries ? <RotateCw className="w-3.5 h-3.5" /> : undefined}
+            >
+              Refresh Logs
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setHistoryDrawerOpen(false)}>
+              Close
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {loadingDeliveries ? (
+            <ListSkeleton count={5} />
+          ) : deliveries.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<Webhook className="w-5 h-5" />}
+              title="No webhook deliveries recorded yet"
+              description="Triggered events and test pings will appear here with status and payload details."
+            />
+          ) : (
+            deliveries.map((del) => (
+              <div
+                key={del.id}
+                className="p-4 rounded-xl border border-[#E4E4E7] bg-white hover:border-[#FED7AA] space-y-2 transition-colors text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono font-semibold text-[#18181B] truncate">
+                      {del.eventType}
+                    </span>
+                    <span className="text-[11px] text-[#71717A] font-mono shrink-0">
+                      {formatEventTime(del.createdAt)}
+                    </span>
+                  </div>
+                  <Badge
+                    variant={
+                      del.status === 'DELIVERED'
+                        ? 'success'
+                        : del.status === 'PENDING_RETRY'
+                          ? 'warning'
+                          : 'error'
+                    }
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-neutral-900">{del.eventType}</span>
-                        <span className="text-[10px] text-neutral-400 font-mono">
-                          {formatEventTime(del.createdAt)}
-                        </span>
-                      </div>
+                    {del.status}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-[#71717A] gap-2">
+                  <span className="truncate font-mono">{del.destinationUrl}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {del.responseStatus && (
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          del.status === 'DELIVERED'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : del.status === 'PENDING_RETRY'
-                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        className={`font-mono font-semibold ${
+                          del.responseStatus >= 200 && del.responseStatus < 300
+                            ? 'text-[#16A34A]'
+                            : 'text-[#DC2626]'
                         }`}
                       >
-                        {del.status}
+                        HTTP {del.responseStatus}
                       </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-neutral-500">
-                      <span className="truncate max-w-[280px] font-mono">{del.destinationUrl}</span>
-                      <div className="flex items-center gap-2">
-                        {del.responseStatus && (
-                          <span
-                            className={`font-mono font-semibold ${
-                              del.responseStatus >= 200 && del.responseStatus < 300
-                                ? 'text-emerald-600'
-                                : 'text-rose-600'
-                            }`}
-                          >
-                            HTTP {del.responseStatus}
-                          </span>
-                        )}
-                        {del.durationMs !== undefined && (
-                          <span className="text-neutral-400 font-mono">{del.durationMs}ms</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {del.errorMessage && (
-                      <p className="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-lg font-mono">
-                        {del.errorMessage}
-                      </p>
                     )}
-
-                    <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px]">
-                      <span className="text-neutral-400">
-                        Attempt {del.attemptNumber} of {del.maxAttempts}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {del.status !== 'DELIVERED' && (
-                          <button
-                            onClick={() => handleRetryDelivery(del.id)}
-                            disabled={retryingId === del.id}
-                            className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6A00] font-semibold border border-orange-200 transition-colors flex items-center gap-1"
-                          >
-                            <RefreshCw className={`w-3 h-3 ${retryingId === del.id ? 'animate-spin' : ''}`} />
-                            Retry Now
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setInspectingDelivery(del)}
-                          className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
-                        >
-                          Inspect Payload
-                        </button>
-                      </div>
-                    </div>
+                    {del.durationMs !== undefined && del.durationMs !== null && (
+                      <span className="text-[#71717A] font-mono">{del.durationMs}ms</span>
+                    )}
                   </div>
-                ))
-              )}
-            </div>
-          </div>
+                </div>
+
+                {del.errorMessage && (
+                  <p className="text-[11px] text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] p-2 rounded-lg font-mono">
+                    {del.errorMessage}
+                  </p>
+                )}
+
+                <div className="pt-2 border-t border-[#E4E4E7] flex items-center justify-between text-[11px]">
+                  <span className="text-[#71717A]">
+                    Attempt {del.attemptNumber} of {del.maxAttempts}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {del.status !== 'DELIVERED' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRetryDelivery(del.id)}
+                        loading={retryingId === del.id}
+                        leftIcon={
+                          retryingId !== del.id ? (
+                            <RefreshCw className="w-3 h-3 text-[#EA580C]" />
+                          ) : undefined
+                        }
+                      >
+                        Retry Now
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInspectingDelivery(del)}
+                    >
+                      Inspect Payload
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
-      )}
+      </Modal>
 
       {/* INSPECT DELIVERY MODAL */}
-      {inspectingDelivery && (
-        <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl max-w-xl w-full p-6 shadow-2xl relative max-h-[85vh] overflow-y-auto text-xs space-y-4">
-            <button
-              onClick={() => setInspectingDelivery(null)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-bold text-neutral-900 text-base">Webhook Dispatch Inspector</h3>
-
+      <Modal
+        open={Boolean(inspectingDelivery)}
+        onClose={() => setInspectingDelivery(null)}
+        size="md"
+        title="Webhook Dispatch Inspector"
+      >
+        {inspectingDelivery && (
+          <div className="space-y-4 text-xs">
             <div>
-              <span className="text-neutral-400 text-[10px] uppercase font-bold block mb-1">Event Metadata</span>
-              <div className="p-3 rounded-xl bg-[#F4F5F7] border border-[#E5E7EB] space-y-1 font-mono text-[11px]">
+              <span className="text-[#71717A] text-[10px] uppercase font-semibold block mb-1">
+                Event Metadata
+              </span>
+              <div className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-1 font-mono text-[11px] text-[#18181B]">
                 <div>Event ID: {inspectingDelivery.eventId}</div>
                 <div>Event Type: {inspectingDelivery.eventType}</div>
-                <div>Destination: {inspectingDelivery.destinationUrl}</div>
-                <div>Status: {inspectingDelivery.status} (HTTP {inspectingDelivery.responseStatus || 'N/A'})</div>
+                <div className="truncate">Destination: {inspectingDelivery.destinationUrl}</div>
+                <div>
+                  Status: {inspectingDelivery.status} (HTTP{' '}
+                  {inspectingDelivery.responseStatus || 'N/A'})
+                </div>
               </div>
             </div>
 
             {inspectingDelivery.responseBody && (
               <div>
-                <span className="text-neutral-400 text-[10px] uppercase font-bold block mb-1">Receiver Response Body</span>
-                <pre className="p-3 rounded-xl bg-neutral-900 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-40">
+                <span className="text-[#71717A] text-[10px] uppercase font-semibold block mb-1">
+                  Receiver Response Body
+                </span>
+                <pre className="p-3 rounded-xl bg-[#18181B] text-[#4ADE80] font-mono text-[11px] overflow-x-auto max-h-48">
                   {inspectingDelivery.responseBody}
                 </pre>
               </div>
             )}
 
-            <div className="pt-2 flex justify-end">
-              <button
+            <div className="pt-2 flex justify-end border-t border-[#E4E4E7]">
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setInspectingDelivery(null)}
-                className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold"
               >
                 Close Inspector
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

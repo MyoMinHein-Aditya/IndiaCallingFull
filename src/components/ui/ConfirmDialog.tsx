@@ -1,7 +1,16 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { AlertTriangle, AlertCircle, HelpCircle, X } from 'lucide-react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  ReactNode,
+} from 'react';
+import { AlertTriangle, AlertCircle, X } from 'lucide-react';
 
 export interface ConfirmOptions {
   title?: string;
@@ -26,12 +35,24 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
     cancelText: 'Cancel',
     variant: 'danger',
   });
-  const [resolver, setResolver] = useState<((val: boolean) => void) | null>(null);
+  const resolverRef = useRef<((val: boolean) => void) | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const messageId = useId();
+
+  const settle = useCallback((result: boolean) => {
+    setIsOpen(false);
+    const resolve = resolverRef.current;
+    resolverRef.current = null;
+    if (resolve) resolve(result);
+  }, []);
 
   const confirm = useCallback((options: string | ConfirmOptions): Promise<boolean> => {
     return new Promise((resolve) => {
       if (typeof options === 'string') {
-        const isDelete = options.toLowerCase().includes('delete') || options.toLowerCase().includes('permanently');
+        const isDelete =
+          options.toLowerCase().includes('delete') ||
+          options.toLowerCase().includes('permanently');
         setConfig({
           title: isDelete ? 'Confirm Deletion' : 'Confirmation Required',
           message: options,
@@ -48,91 +69,149 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
           variant: options.variant || 'primary',
         });
       }
-      setResolver(() => resolve);
+      resolverRef.current = resolve;
       setIsOpen(true);
     });
   }, []);
 
-  const handleConfirm = () => {
-    setIsOpen(false);
-    if (resolver) resolver(true);
-  };
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-  const handleCancel = () => {
-    setIsOpen(false);
-    if (resolver) resolver(false);
-  };
+    if (isOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  // Fallback light-dismiss when native closedby attribute is unsupported
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+
+    const isOutside = (e: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const handlePointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        settle(false);
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', handlePointerDown);
+    dialog.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', handlePointerDown);
+      dialog.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [isOpen, settle]);
+
+  const handleConfirm = () => settle(true);
+  const handleCancel = () => settle(false);
 
   return (
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
-      {isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div
-            className="w-full max-w-md bg-white rounded-2xl border border-[#E5E7EB] shadow-2xl p-6 transform transition-all animate-in zoom-in-95 duration-200"
-            role="dialog"
-            aria-modal="true"
-          >
+      <dialog
+        ref={dialogRef}
+        {...({ closedby: 'any' } as Record<string, string>)}
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        onCancel={(e) => {
+          e.preventDefault();
+          handleCancel();
+        }}
+        onClose={() => {
+          if (isOpen) handleCancel();
+        }}
+        className="m-auto w-[calc(100vw-2rem)] max-w-md p-0 rounded-2xl bg-white text-[#18181B] border border-[#E4E4E7] shadow-[0_20px_50px_-12px_rgba(24,24,27,0.22)] overflow-hidden"
+      >
+        {isOpen && (
+          <div className="p-6">
             <div className="flex items-start gap-4">
               <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
                   config.variant === 'danger'
-                    ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                    ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
                     : config.variant === 'warning'
-                    ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                    : 'bg-orange-50 text-orange-600 border border-orange-200'
+                    ? 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]'
+                    : 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
                 }`}
               >
                 {config.variant === 'danger' ? (
-                  <AlertCircle className="w-6 h-6" />
+                  <AlertCircle className="w-5 h-5" aria-hidden="true" />
                 ) : (
-                  <AlertTriangle className="w-6 h-6" />
+                  <AlertTriangle className="w-5 h-5" aria-hidden="true" />
                 )}
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-neutral-900 leading-snug">
+                <h1
+                  id={titleId}
+                  className="text-base font-semibold text-[#18181B] leading-snug"
+                >
                   {config.title}
-                </h3>
-                <p className="mt-1.5 text-sm text-neutral-600 whitespace-pre-wrap leading-relaxed">
+                </h1>
+                <p
+                  id={messageId}
+                  className="mt-1.5 text-sm text-[#71717A] whitespace-pre-wrap leading-relaxed"
+                >
                   {config.message}
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={handleCancel}
-                className="text-neutral-400 hover:text-neutral-600 p-1 rounded-lg transition-colors"
-                aria-label="Close"
+                className="text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] p-1 rounded-lg transition-colors"
+                aria-label="Close confirmation dialog"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
+            <div className="mt-6 flex items-center justify-end gap-2.5 pt-4 border-t border-[#E4E4E7]">
               <button
                 type="button"
+                autoFocus={config.variant === 'danger'}
                 onClick={handleCancel}
-                className="px-4 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-all duration-150 active:scale-95"
+                className="h-9 px-4 text-sm font-medium text-[#18181B] bg-white border border-[#E4E4E7] hover:bg-[#F4F4F5] rounded-[10px] transition-colors duration-150"
               >
                 {config.cancelText}
               </button>
               <button
                 type="button"
                 onClick={handleConfirm}
-                className={`px-4 py-2 text-sm font-semibold text-white rounded-xl shadow-sm transition-all duration-150 active:scale-95 ${
+                className={`h-9 px-4 text-sm font-medium text-white rounded-[10px] shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors duration-150 ${
                   config.variant === 'danger'
-                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-200'
+                    ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
                     : config.variant === 'warning'
-                    ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-200'
-                    : 'bg-[#18181B] hover:bg-black shadow-neutral-300'
+                    ? 'bg-[#D97706] hover:bg-[#B45309]'
+                    : 'bg-[#EA580C] hover:bg-[#C2410C]'
                 }`}
               >
                 {config.confirmText}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </ConfirmContext.Provider>
   );
 }

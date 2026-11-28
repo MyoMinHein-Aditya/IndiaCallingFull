@@ -1,39 +1,210 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
-  Bot,
+  PhoneCall,
   Megaphone,
-  Database,
+  ListChecks,
   Users2,
   CalendarCheck,
-  PhoneCall,
+  Bot,
+  PlusCircle,
+  Database,
+  BarChart3,
+  Sparkles,
+  Mic,
+  FileText,
+  Users,
   CreditCard,
-  Settings2,
+  Plug,
+  ShieldCheck,
+  Settings,
+  ChevronLeft,
   ChevronRight,
   LogOut,
+  X,
 } from 'lucide-react';
 import { UserRole } from '@/lib/auth/rbac';
+import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import { Tooltip } from '@/components/ui/Tooltip';
 
-interface SubmenuItem {
-  name: string;
-  href: string;
-  activePattern?: RegExp;
-  badge?: string;
-}
-
-interface NavItemConfig {
+export interface SidebarNavItem {
   id: string;
-  name: string;
-  subtitle: string;
+  label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  activePattern: RegExp;
-  submenu?: SubmenuItem[];
+  match: (pathname: string) => boolean;
 }
+
+export interface SidebarSection {
+  title: string;
+  items: SidebarNavItem[];
+}
+
+export const SIDEBAR_SECTIONS: SidebarSection[] = [
+  {
+    title: 'OVERVIEW',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        href: '/dashboard',
+        icon: LayoutDashboard,
+        match: (p) => p === '/dashboard' || p === '/dashboard/',
+      },
+    ],
+  },
+  {
+    title: 'CALLING',
+    items: [
+      {
+        id: 'call-history',
+        label: 'Call History & Logs',
+        href: '/dashboard/call-history',
+        icon: PhoneCall,
+        match: (p) => p.startsWith('/dashboard/call-history') || p === '/dashboard/calls',
+      },
+      {
+        id: 'campaigns',
+        label: 'Campaigns',
+        href: '/dashboard/campaigns',
+        icon: Megaphone,
+        match: (p) =>
+          p.startsWith('/dashboard/campaigns') && !p.startsWith('/dashboard/campaigns/queue'),
+      },
+      {
+        id: 'campaigns-queue',
+        label: 'Queue & Execution',
+        href: '/dashboard/campaigns/queue',
+        icon: ListChecks,
+        match: (p) => p.startsWith('/dashboard/campaigns/queue'),
+      },
+      {
+        id: 'leads',
+        label: 'Leads & Contacts',
+        href: '/dashboard/leads',
+        icon: Users2,
+        match: (p) =>
+          p.startsWith('/dashboard/leads') && !p.startsWith('/dashboard/leads/analysis'),
+      },
+      {
+        id: 'appointments',
+        label: 'Appointments',
+        href: '/dashboard/appointments',
+        icon: CalendarCheck,
+        match: (p) => p.startsWith('/dashboard/appointments'),
+      },
+    ],
+  },
+  {
+    title: 'AI WORKSPACE',
+    items: [
+      {
+        id: 'agents',
+        label: 'AI Agents',
+        href: '/dashboard/agents',
+        icon: Bot,
+        match: (p) =>
+          p.startsWith('/dashboard/agents') && !p.startsWith('/dashboard/agents/create'),
+      },
+      {
+        id: 'agents-create',
+        label: 'Agent Builder',
+        href: '/dashboard/agents/create',
+        icon: PlusCircle,
+        match: (p) => p.startsWith('/dashboard/agents/create'),
+      },
+      {
+        id: 'knowledge',
+        label: 'Knowledge Base',
+        href: '/dashboard/knowledge',
+        icon: Database,
+        match: (p) => p.startsWith('/dashboard/knowledge'),
+      },
+    ],
+  },
+  {
+    title: 'ANALYTICS & MEDIA',
+    items: [
+      {
+        id: 'reports',
+        label: 'Analytics & Reports',
+        href: '/dashboard/reports',
+        icon: BarChart3,
+        match: (p) => p.startsWith('/dashboard/reports'),
+      },
+      {
+        id: 'leads-analysis',
+        label: 'AI Lead Analysis',
+        href: '/dashboard/leads/analysis',
+        icon: Sparkles,
+        match: (p) => p.startsWith('/dashboard/leads/analysis'),
+      },
+      {
+        id: 'recordings',
+        label: 'Audio Recordings',
+        href: '/dashboard/calls/recordings',
+        icon: Mic,
+        match: (p) => p.startsWith('/dashboard/calls/recordings'),
+      },
+      {
+        id: 'transcripts',
+        label: 'Call Transcripts',
+        href: '/dashboard/calls/transcripts',
+        icon: FileText,
+        match: (p) => p.startsWith('/dashboard/calls/transcripts'),
+      },
+    ],
+  },
+  {
+    title: 'WORKSPACE',
+    items: [
+      {
+        id: 'team',
+        label: 'Team Members',
+        href: '/dashboard/team',
+        icon: Users,
+        match: (p) => p.startsWith('/dashboard/team'),
+      },
+      {
+        id: 'billing',
+        label: 'Billing & Credits',
+        href: '/dashboard/billing',
+        icon: CreditCard,
+        match: (p) => p.startsWith('/dashboard/billing'),
+      },
+      {
+        id: 'integrations',
+        label: 'Integrations',
+        href: '/dashboard/settings/integrations',
+        icon: Plug,
+        match: (p) => p.startsWith('/dashboard/settings/integrations'),
+      },
+      {
+        id: 'compliance',
+        label: 'Compliance',
+        href: '/dashboard/settings/compliance',
+        icon: ShieldCheck,
+        match: (p) => p.startsWith('/dashboard/settings/compliance'),
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        href: '/dashboard/settings',
+        icon: Settings,
+        match: (p) =>
+          p.startsWith('/dashboard/settings') &&
+          !p.startsWith('/dashboard/settings/integrations') &&
+          !p.startsWith('/dashboard/settings/compliance'),
+      },
+    ],
+  },
+];
+
+const STORAGE_KEY = 'ic_sidebar_collapsed';
 
 interface SidebarProps {
   user: {
@@ -51,373 +222,290 @@ interface SidebarProps {
   role: UserRole;
   permissions?: string[];
   onCloseMobile?: () => void;
+  isMobile?: boolean;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
-
-// Grouped Navigation Structure: 9 Parent Icons matching existing routes (hoisted for performance)
-const NAV_ITEMS: NavItemConfig[] = [
-  {
-    id: 'dashboard',
-    name: 'Dashboard',
-    subtitle: 'Workspace & Overview',
-    href: '/dashboard',
-    icon: LayoutDashboard,
-    activePattern: /^\/dashboard(\/(?:reports)?)?$/,
-    submenu: [
-      { name: 'Dashboard Overview', href: '/dashboard', activePattern: /^\/dashboard$/ },
-      { name: 'Reports & Analytics', href: '/dashboard/reports', activePattern: /^\/dashboard\/reports$/ },
-      { name: 'Activity Logs', href: '/dashboard/reports?tab=activity', activePattern: /^\/dashboard\/reports\?tab=activity/ },
-    ],
-  },
-  {
-    id: 'agents',
-    name: 'AI Agents',
-    subtitle: 'Voice & Language Engines',
-    href: '/dashboard/agents',
-    icon: Bot,
-    activePattern: /^\/dashboard\/agents/,
-    submenu: [
-      { name: 'All Agents', href: '/dashboard/agents', activePattern: /^\/dashboard\/agents$/ },
-      { name: '+ Create AI Agent', href: '/dashboard/agents/create', activePattern: /^\/dashboard\/agents\/create/ },
-      { name: 'Sub-Agents', href: '/dashboard/agents?filter=subagents' },
-      { name: 'Voice & Language', href: '/dashboard/agents?tab=voice' },
-      { name: 'Agent Configuration', href: '/dashboard/agents?tab=config' },
-    ],
-  },
-  {
-    id: 'campaigns',
-    name: 'Campaigns',
-    subtitle: 'Outbound Queues & Results',
-    href: '/dashboard/campaigns',
-    icon: Megaphone,
-    activePattern: /^\/dashboard\/campaigns/,
-    submenu: [
-      { name: 'All Campaigns', href: '/dashboard/campaigns', activePattern: /^\/dashboard\/campaigns$/ },
-      { name: 'Queue & Execution', href: '/dashboard/campaigns/queue', activePattern: /^\/dashboard\/campaigns\/queue/ },
-      { name: 'Campaign Results', href: '/dashboard/campaigns?tab=results' },
-    ],
-  },
-  {
-    id: 'knowledge',
-    name: 'Knowledge Base',
-    subtitle: 'Grounding Documents & RAG',
-    href: '/dashboard/knowledge',
-    icon: Database,
-    activePattern: /^\/dashboard\/knowledge/,
-    submenu: [
-      { name: 'Knowledge Documents', href: '/dashboard/knowledge', activePattern: /^\/dashboard\/knowledge$/ },
-      { name: 'Retrieval & RAG Grounding', href: '/dashboard/knowledge#rag' },
-    ],
-  },
-  {
-    id: 'leads',
-    name: 'Leads & CRM',
-    subtitle: 'Pipeline & Qualified Prospects',
-    href: '/dashboard/leads',
-    icon: Users2,
-    activePattern: /^\/dashboard\/leads/,
-    submenu: [
-      { name: 'Leads Pipeline', href: '/dashboard/leads', activePattern: /^\/dashboard\/leads$/ },
-      { name: 'Hot & Qualified Leads', href: '/dashboard/leads?temp=HOT' },
-      { name: 'AI Lead Analysis', href: '/dashboard/leads/analysis', activePattern: /^\/dashboard\/leads\/analysis/ },
-    ],
-  },
-  {
-    id: 'appointments',
-    name: 'Appointments',
-    subtitle: 'Calendar & Bookings',
-    href: '/dashboard/appointments',
-    icon: CalendarCheck,
-    activePattern: /^\/dashboard\/appointments/,
-    submenu: [
-      { name: 'Appointment Calendar', href: '/dashboard/appointments', activePattern: /^\/dashboard\/appointments$/ },
-      { name: 'Scheduled Visits', href: '/dashboard/appointments?status=SCHEDULED' },
-      { name: "Today's Appointments", href: '/dashboard/appointments?status=TODAY' },
-      { name: 'Past Appointments', href: '/dashboard/appointments?status=COMPLETED' },
-    ],
-  },
-  {
-    id: 'calls',
-    name: 'Calling Operations',
-    subtitle: 'Call History, Recordings & Audio',
-    href: '/dashboard/call-history',
-    icon: PhoneCall,
-    activePattern: /^\/dashboard\/(call-history|calls)/,
-    submenu: [
-      { name: 'Call History', href: '/dashboard/call-history', activePattern: /^\/dashboard\/call-history$/ },
-      { name: 'Audio Recordings', href: '/dashboard/calls/recordings', activePattern: /^\/dashboard\/calls\/recordings/ },
-      { name: 'Call Transcripts', href: '/dashboard/calls/transcripts', activePattern: /^\/dashboard\/calls\/transcripts/ },
-    ],
-  },
-  {
-    id: 'billing',
-    name: 'Billing',
-    subtitle: 'Usage, Invoices & Ledger',
-    href: '/dashboard/billing',
-    icon: CreditCard,
-    activePattern: /^\/dashboard\/billing/,
-    submenu: [
-      { name: 'Billing & Usage', href: '/dashboard/billing', activePattern: /^\/dashboard\/billing$/ },
-      { name: 'Tax Invoices', href: '/dashboard/billing/invoices', activePattern: /^\/dashboard\/billing\/invoices/ },
-      { name: 'Call-Wise Ledger', href: '/dashboard/billing/usage', activePattern: /^\/dashboard\/billing\/usage/ },
-    ],
-  },
-  {
-    id: 'settings',
-    name: 'Settings',
-    subtitle: 'Profile, Workspace & Legal',
-    href: '/dashboard/settings',
-    icon: Settings2,
-    activePattern: /^\/dashboard\/(settings|team|terms)/,
-    submenu: [
-      { name: 'Profile', href: '/dashboard/settings?tab=profile' },
-      { name: 'Organization Settings', href: '/dashboard/settings?tab=organization' },
-      { name: 'Team Members & Roles', href: '/dashboard/team', activePattern: /^\/dashboard\/team/ },
-      { name: 'Telecom Compliance', href: '/dashboard/settings/compliance', activePattern: /^\/dashboard\/settings\/compliance/ },
-      { name: 'Integrations', href: '/dashboard/settings/integrations', activePattern: /^\/dashboard\/settings\/integrations/ },
-      { name: 'Terms & Conditions', href: '/dashboard/terms', activePattern: /^\/dashboard\/terms/ },
-    ],
-  },
-];
 
 export function Sidebar({
   user,
-  organization,
   role,
   onCloseMobile,
+  isMobile = false,
+  collapsed: controlledCollapsed,
+  onToggleCollapse,
 }: SidebarProps) {
-  const pathname = usePathname();
-  const [hoveredNavId, setHoveredNavId] = useState<string | null>(null);
-  const [mobileExpandedId, setMobileExpandedId] = useState<string | null>(null);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const sidebarRef = useRef<HTMLDivElement | null>(null);
+  const pathname = usePathname() || '/dashboard';
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
-  // Active route matching
-  const isNavActive = (item: NavItemConfig) => {
-    if (item.id === 'dashboard') {
-      return pathname === '/dashboard' || pathname === '/dashboard/' || pathname === '/dashboard/reports';
-    }
-    return item.activePattern.test(pathname);
-  };
-
-  const isSubmenuActive = (sub: SubmenuItem) => {
-    const search = typeof window !== 'undefined' ? window.location.search : '';
-    if (sub.activePattern) {
-      if (!sub.activePattern.test(pathname)) return false;
-      if (sub.href.includes('?')) {
-        const query = sub.href.split('?')[1];
-        return search.includes(query);
-      }
-      return !search || search === '';
-    }
-    if (sub.href.includes('?')) {
-      const [base, query] = sub.href.split('?');
-      if (pathname !== base) return false;
-      return search.includes(query);
-    }
-    return pathname === sub.href && (!search || search === '');
-  };
-
-  // Close flyout on outside click or escape
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (sidebarRef.current && !sidebarRef.current.contains(event.target as Node)) {
-        setHoveredNavId(null);
-        setMobileExpandedId(null);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setHoveredNavId(null);
-        setMobileExpandedId(null);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
-  // Hover handlers with debounce / anti-flicker grace period (200ms)
-  const handleMouseEnterNav = (id: string) => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
+    if (controlledCollapsed !== undefined || isMobile) return;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === 'true') setInternalCollapsed(true);
+    } catch {
+      // ignore storage access issues
     }
-    setHoveredNavId(id);
-  };
+  }, [controlledCollapsed, isMobile]);
 
-  const handleMouseLeaveNav = () => {
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    closeTimeoutRef.current = setTimeout(() => {
-      setHoveredNavId(null);
-    }, 200);
-  };
+  const isCollapsed = isMobile ? false : (controlledCollapsed ?? internalCollapsed);
 
-  const handleMouseEnterSubmenu = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
+  const handleToggleCollapse = () => {
+    if (onToggleCollapse) {
+      onToggleCollapse();
+      return;
     }
+    setInternalCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   };
 
-  const handleMouseLeaveSubmenu = () => {
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    closeTimeoutRef.current = setTimeout(() => {
-      setHoveredNavId(null);
-    }, 200);
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    window.location.href = '/login?logout=1';
   };
 
-  // Vertical placement of flyout to stay within viewport bounds
-  const getSubmenuPositionClass = (index: number, total: number) => {
-    if (index <= 1) return 'top-0';
-    if (index >= total - 2) return 'bottom-0';
-    return 'top-1/2 -translate-y-1/2';
-  };
+  const initials = user?.fullName
+    ? user.fullName
+        .trim()
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'IC';
 
-  const activeFlyoutId = mobileExpandedId || hoveredNavId;
+  const formattedRole = role
+    ? role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'Member';
 
   return (
-    <div ref={sidebarRef} className="relative select-none z-50 my-auto py-2">
-      {/* Compact Vertical Icon Rail (Matching Super Admin aesthetic) */}
-      <aside className="w-[72px] bg-white/95 backdrop-blur-2xl border border-slate-200/90 rounded-3xl py-4 px-2.5 flex flex-col items-center justify-between shadow-lg shadow-slate-200/60">
-        {/* Navigation Items Stack */}
-        <div className="flex flex-col items-center gap-2.5 w-full">
-          {NAV_ITEMS.map((item, index) => {
-            const active = isNavActive(item);
-            const isHovered = activeFlyoutId === item.id;
-            const Icon = item.icon;
-            const hasSubmenu = Boolean(item.submenu && item.submenu.length > 0);
-
-            return (
-              <div
-                key={item.id}
-                className="relative flex items-center justify-center w-full"
-                onMouseEnter={() => handleMouseEnterNav(item.id)}
-                onMouseLeave={handleMouseLeaveNav}
-              >
-                {/* Compact Icon Button */}
-                <Link
-                  href={item.href}
-                  onClick={(e) => {
-                    // On touch / small screens, toggle submenu
-                    if (window.innerWidth < 768 && hasSubmenu) {
-                      e.preventDefault();
-                      setMobileExpandedId(mobileExpandedId === item.id ? null : item.id);
-                    } else if (onCloseMobile) {
-                      setHoveredNavId(null);
-                      setMobileExpandedId(null);
-                      onCloseMobile();
-                    }
-                  }}
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-200 relative group cursor-pointer ${
-                    active
-                      ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] scale-105 shadow-2xs font-bold'
-                      : isHovered
-                      ? 'bg-slate-100 text-slate-900 scale-105'
-                      : 'text-slate-400 hover:text-slate-800 hover:bg-slate-50'
-                  }`}
-                  title={item.name}
-                >
-                  <Icon className="w-[18px] h-[18px] shrink-0 transition-transform group-hover:scale-110" />
-
-                  {/* Active Orange Pill Indicator */}
-                  {active && (
-                    <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1 h-3.5 rounded-r-full bg-[#FF6A00]" />
-                  )}
-                </Link>
-
-                {/* Submenu Flyout Menu (Adjacent Pop-Up) */}
-                {isHovered && hasSubmenu && item.submenu && (
-                  <div
-                    className={`absolute left-full ml-3.5 w-64 bg-white border border-slate-200 rounded-3xl p-3.5 shadow-2xl z-[100] text-slate-900 animate-in fade-in slide-in-from-left-2 duration-150 before:absolute before:-left-3.5 before:top-0 before:w-3.5 before:h-full ${getSubmenuPositionClass(
-                      index,
-                      NAV_ITEMS.length
-                    )}`}
-                    onMouseEnter={handleMouseEnterSubmenu}
-                    onMouseLeave={handleMouseLeaveSubmenu}
-                  >
-                    {/* Header */}
-                    <Link
-                      href={item.href}
-                      onClick={() => {
-                        setHoveredNavId(null);
-                        setMobileExpandedId(null);
-                        if (onCloseMobile) onCloseMobile();
-                      }}
-                      className="block group/head pb-2.5 border-b border-slate-100 mb-2.5"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-xl bg-orange-50 text-[#FF6A00] border border-orange-200/60 flex items-center justify-center shrink-0">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-900 group-hover/head:text-[#FF6A00] transition-colors truncate">
-                            {item.name}
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-medium truncate">
-                            {item.subtitle}
-                          </div>
-                        </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover/head:text-[#FF6A00] transition-colors shrink-0" />
-                      </div>
-                    </Link>
-
-                    {/* Submenu Items List */}
-                    <div className="space-y-1 text-xs">
-                      {item.submenu.map((sub, idx) => {
-                        const isSubActive = isSubmenuActive(sub);
-                        return (
-                          <Link
-                            key={idx}
-                            href={sub.href}
-                            onClick={() => {
-                              setHoveredNavId(null);
-                              setMobileExpandedId(null);
-                              if (onCloseMobile) onCloseMobile();
-                            }}
-                            className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                              isSubActive
-                                ? 'bg-orange-50 border border-orange-200 text-[#FF6A00] font-bold shadow-2xs'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                            }`}
-                          >
-                            <span className="truncate">{sub.name}</span>
-                            {isSubActive && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0" />
-                            )}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Bottom Logout Button */}
-        <div className="pt-3 border-t border-slate-100 mt-2 w-full flex justify-center">
-          <button
-            onClick={async () => {
-              try {
-                await fetch('/api/auth/logout', { method: 'POST' });
-              } catch {
-                // ignore
-              }
-              window.location.href = '/login';
-            }}
-            title="Sign out of India Calling"
-            className="w-9 h-9 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-500 flex items-center justify-center transition-colors cursor-pointer"
+    <aside
+      aria-label="Primary Navigation"
+      className={`h-full bg-[#18181B] text-white flex flex-col border-r border-[#27272A] select-none transition-[width] duration-200 ease-out ${
+        isMobile ? 'w-72' : isCollapsed ? 'w-[72px]' : 'w-64'
+      }`}
+    >
+      {/* Top Brand Header + Collapse / Close Control */}
+      <div
+        className={`h-16 px-3.5 border-b border-[#27272A] flex items-center shrink-0 ${
+          isCollapsed ? 'justify-center' : 'justify-between'
+        }`}
+      >
+        {isCollapsed ? (
+          <Link
+            href="/dashboard"
+            aria-label="IndiaCalling.ai Dashboard"
+            className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
           >
-            <LogOut className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-[10px] bg-[#27272A] border border-white/10 flex items-center justify-center p-1.5">
+              <svg viewBox="0 0 100 100" fill="none" className="w-full h-full" aria-hidden="true">
+                <path
+                  d="M26 48 L50 26 L74 48"
+                  stroke="#FFFFFF"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <rect x="34.5" y="55" width="7" height="19" rx="3.5" fill="#EA580C" />
+                <rect x="46.5" y="51" width="7" height="23" rx="3.5" fill="#FFFFFF" />
+                <rect x="58.5" y="55" width="7" height="19" rx="3.5" fill="#A1A1AA" />
+              </svg>
+            </div>
+          </Link>
+        ) : (
+          <Link
+            href="/dashboard"
+            onClick={onCloseMobile}
+            className="flex items-center min-w-0"
+          >
+            <IndiaCallingLogo size="sm" variant="dark" showBadge={false} />
+          </Link>
+        )}
+
+        {isMobile ? (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#27272A] transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
           </button>
+        ) : (
+          !isCollapsed && (
+            <button
+              type="button"
+              onClick={handleToggleCollapse}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#27272A] transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )
+        )}
+      </div>
+
+      {/* Expand Toggle Button when collapsed */}
+      {!isMobile && isCollapsed && (
+        <div className="px-3 pt-3 pb-1 flex justify-center shrink-0">
+          <Tooltip content="Expand sidebar" placement="right">
+            <button
+              type="button"
+              onClick={handleToggleCollapse}
+              aria-label="Expand sidebar"
+              className="w-10 h-8 rounded-lg bg-[#27272A]/70 hover:bg-[#27272A] text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer border border-white/5"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </Tooltip>
         </div>
-      </aside>
-    </div>
+      )}
+
+      {/* Navigation Sections */}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-4 space-y-5">
+        {SIDEBAR_SECTIONS.map((section, sectionIdx) => (
+          <div key={section.title} className="space-y-1">
+            {isCollapsed ? (
+              sectionIdx > 0 && <div className="mx-3 my-2 border-t border-[#27272A]" />
+            ) : (
+              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {section.title}
+              </div>
+            )}
+
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const active = item.match(pathname);
+                const Icon = item.icon;
+
+                const linkElement = (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => {
+                      if (onCloseMobile) onCloseMobile();
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative group flex items-center rounded-xl transition-colors duration-150 ${
+                      isCollapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2'
+                    } ${
+                      active
+                        ? 'bg-[#27272A] text-white font-medium'
+                        : 'text-zinc-400 hover:text-white hover:bg-[#27272A]/60 font-medium'
+                    }`}
+                  >
+                    {/* Active #EA580C Left Indicator Bar */}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#EA580C]"
+                      />
+                    )}
+
+                    <Icon
+                      className={`w-[18px] h-[18px] shrink-0 transition-colors ${
+                        active ? 'text-[#EA580C]' : 'text-zinc-400 group-hover:text-zinc-200'
+                      }`}
+                    />
+
+                    {!isCollapsed && (
+                      <span className="text-[13px] truncate leading-snug">{item.label}</span>
+                    )}
+                  </Link>
+                );
+
+                if (isCollapsed) {
+                  return (
+                    <div key={item.id} className="flex justify-center">
+                      <Tooltip content={item.label} placement="right">
+                        {linkElement}
+                      </Tooltip>
+                    </div>
+                  );
+                }
+
+                return linkElement;
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom Profile Footer */}
+      <div className="p-3 border-t border-[#27272A] bg-[#18181B] shrink-0">
+        {isCollapsed ? (
+          <div className="flex flex-col items-center gap-2">
+            <Tooltip content={`${user.fullName || 'Settings'} (${formattedRole})`} placement="right">
+              <Link
+                href="/dashboard/settings"
+                className="w-9 h-9 rounded-xl bg-[#27272A] hover:bg-[#3F3F46] border border-white/10 text-white flex items-center justify-center text-xs font-semibold transition-colors"
+                aria-label="Account Settings"
+              >
+                {initials}
+              </Link>
+            </Tooltip>
+            <Tooltip content="Sign Out" placement="right">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                aria-label="Sign Out"
+                className="w-9 h-9 rounded-xl text-zinc-400 hover:text-[#DC2626] hover:bg-[#27272A] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </Tooltip>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#27272A]/70 border border-white/5">
+            <Link
+              href="/dashboard/settings"
+              onClick={onCloseMobile}
+              className="w-8 h-8 rounded-lg bg-[#EA580C]/15 border border-[#EA580C]/30 text-[#FED7AA] flex items-center justify-center text-xs font-semibold shrink-0 hover:bg-[#EA580C]/25 transition-colors"
+              title="Open Settings"
+            >
+              {initials}
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              onClick={onCloseMobile}
+              className="min-w-0 flex-1 group"
+            >
+              <div className="text-xs font-semibold text-white truncate group-hover:text-[#FED7AA] transition-colors">
+                {user.fullName || user.email}
+              </div>
+              <div className="text-[11px] text-zinc-400 truncate">{formattedRole}</div>
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#3F3F46] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }
 

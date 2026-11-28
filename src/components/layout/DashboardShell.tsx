@@ -5,11 +5,13 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { FloatingAIAssistant } from './FloatingAIAssistant';
-import { RotateCw, AlertTriangle, IndianRupee, X, Sparkles, Wrench, Clock } from 'lucide-react';
+import { RotateCw, AlertTriangle, IndianRupee, Sparkles, Wrench, Clock } from 'lucide-react';
 import { UserRole } from '@/lib/auth/rbac';
 import { useToast } from '@/components/ui/Toast';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 import { DashboardSkeleton } from '@/components/ui/Skeleton';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, organization, membership, loading } = useAuth();
@@ -20,7 +22,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // Chargeable Support Modal State
   const [showChargeModal, setShowChargeModal] = useState(false);
   const [chargeAmount, setChargeAmount] = useState(1500);
-  const [chargeDescription, setChargeDescription] = useState('Managed Workspace & Voice Agent Configuration Support');
+  const [chargeDescription, setChargeDescription] = useState(
+    'Managed Workspace & Voice Agent Configuration Support'
+  );
   const [charging, setCharging] = useState(false);
 
   // Global Maintenance Mode State
@@ -32,7 +36,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [checkingMaintenance, setCheckingMaintenance] = useState(false);
 
   const impersonation = (user as any)?.impersonation || (membership as any)?.impersonation;
-  const isSuperAdmin = (user as any)?.isSuperAdmin === true || (user as any)?.role === 'SUPER_ADMIN' || impersonation?.isImpersonating === true;
+  const isSuperAdmin =
+    (user as any)?.isSuperAdmin === true ||
+    (user as any)?.role === 'SUPER_ADMIN' ||
+    impersonation?.isImpersonating === true;
 
   const checkMaintenanceStatus = async (isManualClick = false) => {
     try {
@@ -58,13 +65,27 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const idleId = (window as any).requestIdleCallback(() => checkMaintenanceStatus(false), { timeout: 3000 });
+      const idleId = (window as any).requestIdleCallback(() => checkMaintenanceStatus(false), {
+        timeout: 3000,
+      });
       return () => (window as any).cancelIdleCallback(idleId);
     } else {
       const timer = setTimeout(() => checkMaintenanceStatus(false), 1000);
       return () => clearTimeout(timer);
     }
   }, []);
+
+  // Accessible Escape-key dismiss for mobile drawer
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
 
   const handleExitImpersonation = async () => {
     try {
@@ -93,7 +114,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to bill support fee');
 
-      toast.success(data.message || `₹${chargeAmount} charged to ${impersonation?.targetOrganizationName || organization?.name} ledger`);
+      toast.success(
+        data.message ||
+          `₹${chargeAmount} charged to ${impersonation?.targetOrganizationName || organization?.name} ledger`
+      );
       setShowChargeModal(false);
     } catch (err: any) {
       toast.error(err.message || 'Error billing support fee');
@@ -104,25 +128,33 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FDFCFB] flex flex-col">
-        {/* Skeleton Top Header */}
-        <div className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-[#EFEAE2]/80 bg-white/70 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-orange-100 flex items-center justify-center">
-              <span className="w-3.5 h-3.5 rounded-full bg-[#FF6A00]" />
+      <div className="min-h-screen bg-[#F4F4F5] flex">
+        {/* Desktop Graphite Sidebar Skeleton */}
+        <div className="hidden md:flex w-64 bg-[#18181B] border-r border-[#27272A] p-4 flex-col justify-between shrink-0">
+          <div className="space-y-6">
+            <div className="h-8 w-36 bg-[#27272A] rounded-lg animate-pulse" />
+            <div className="space-y-2">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-9 w-full bg-[#27272A]/80 rounded-xl animate-pulse" />
+              ))}
             </div>
-            <div className="h-5 w-32 bg-slate-200/80 rounded-lg animate-pulse" />
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-24 bg-slate-100 rounded-full animate-pulse hidden sm:block" />
-            <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
-            <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
-          </div>
+          <div className="h-12 w-full bg-[#27272A] rounded-xl animate-pulse" />
         </div>
 
-        {/* Skeleton Dashboard Body */}
-        <div className="flex-1 w-full">
-          <DashboardSkeleton />
+        {/* Right Column Skeleton */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-[#E4E4E7] bg-white">
+            <div className="h-7 w-44 bg-[#F4F4F5] rounded-lg animate-pulse" />
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-24 bg-[#F4F4F5] rounded-[10px] animate-pulse hidden sm:block" />
+              <div className="h-8 w-8 rounded-[10px] bg-[#F4F4F5] animate-pulse" />
+              <div className="h-8 w-8 rounded-[10px] bg-[#F4F4F5] animate-pulse" />
+            </div>
+          </div>
+          <div className="flex-1 p-4 sm:p-6 lg:p-8">
+            <DashboardSkeleton />
+          </div>
         </div>
       </div>
     );
@@ -130,13 +162,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (!user || !organization) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#F8FAFC]">
-        <div className="p-8 bg-white border border-slate-200/90 rounded-3xl max-w-sm text-center shadow-xl text-slate-900">
-          <h3 className="text-sm font-bold text-slate-900">Authentication Required</h3>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
+      <div className="flex h-screen w-screen items-center justify-center bg-[#F4F4F5] p-4">
+        <div className="p-8 bg-white border border-[#E4E4E7] rounded-2xl max-w-sm w-full text-center shadow-sm text-[#18181B]">
+          <div className="flex justify-center mb-4">
+            <IndiaCallingLogo size="md" showBadge={false} />
+          </div>
+          <h3 className="text-base font-semibold text-[#18181B]">Authentication Required</h3>
+          <p className="text-xs text-[#71717A] mt-1.5 mb-5 leading-relaxed">
             Please log in to your India Calling workspace to continue.
           </p>
-          <button
+          <Button
+            type="button"
+            variant="primary"
+            fullWidth
             onClick={async () => {
               try {
                 await fetch('/api/auth/logout', { method: 'POST' });
@@ -146,10 +184,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               document.cookie = 'ic_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
               window.location.href = '/login?logout=1';
             }}
-            className="inline-block px-5 py-2.5 text-xs font-bold rounded-full bg-[#FF6A00] hover:bg-[#E85D00] text-white transition-all shadow-sm active:scale-95 cursor-pointer"
           >
             Go to Login
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -160,48 +197,53 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (maintenance?.enabled && !isSuperAdmin) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col items-center justify-center p-4 selection:bg-[#FF6A00]/20 selection:text-slate-900 relative">
-        <div className="w-full max-w-lg bg-white border border-slate-200/90 rounded-3xl p-8 sm:p-10 shadow-xl shadow-slate-200/50 text-center space-y-6 relative z-10 animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex justify-center mb-2">
+      <div className="min-h-screen bg-[#F4F4F5] text-[#18181B] flex flex-col items-center justify-center p-4 selection:bg-[#EA580C]/20 selection:text-[#18181B]">
+        <div className="w-full max-w-lg bg-white border border-[#E4E4E7] rounded-2xl p-8 sm:p-10 shadow-sm text-center space-y-6">
+          <div className="flex justify-center">
             <IndiaCallingLogo size="md" showBadge={false} />
           </div>
 
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF6A00] shadow-sm">
-            <Wrench className="w-8 h-8" />
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+            <Wrench className="w-7 h-7" />
           </div>
 
-          <div className="space-y-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          <div className="space-y-2.5">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#18181B]">
               We&apos;re Under Maintenance
             </h1>
-            <div className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto whitespace-pre-line font-medium">
-              {maintenance.message || "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly."}
+            <div className="text-sm text-[#71717A] leading-relaxed max-w-md mx-auto whitespace-pre-line">
+              {maintenance.message ||
+                "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly."}
             </div>
           </div>
 
           {maintenance.estimatedEndTime && (
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold shadow-xs">
-              <Clock className="w-4 h-4 text-[#FF6A00]" />
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B] font-medium">
+              <Clock className="w-4 h-4 text-[#EA580C]" />
               <span>
-                Estimated Restoration: {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+                Estimated Restoration:{' '}
+                {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                })}{' '}
+                IST
               </span>
             </div>
           )}
 
-          <div className="pt-2">
-            <button
+          <div className="pt-1">
+            <Button
               type="button"
+              variant="primary"
               onClick={() => checkMaintenanceStatus(true)}
-              disabled={checkingMaintenance}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#FF6A00] hover:bg-[#E85D00] text-white font-bold text-xs shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 mx-auto active:scale-95 disabled:opacity-60"
+              loading={checkingMaintenance}
+              leftIcon={!checkingMaintenance ? <RotateCw className="w-4 h-4" /> : undefined}
             >
-              <RotateCw className={`w-3.5 h-3.5 ${checkingMaintenance ? 'animate-spin' : ''}`} />
-              <span>{checkingMaintenance ? 'Checking Status...' : 'Refresh / Check Again'}</span>
-            </button>
+              {checkingMaintenance ? 'Checking Status...' : 'Refresh / Check Again'}
+            </Button>
           </div>
 
-          <p className="text-[11px] text-slate-400 font-medium">
-            India Calling Platform Telephony & Infrastructure Operations
+          <p className="text-xs text-[#71717A]">
+            India Calling Platform Telephony &amp; Infrastructure Operations
           </p>
         </div>
       </div>
@@ -209,241 +251,240 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-slate-900 relative overflow-x-hidden flex flex-col selection:bg-[#FF6A00]/20 selection:text-slate-900">
-      {/* Super Admin Controlled Impersonation Sticky Banner */}
-      {impersonation?.isImpersonating && (
-        <div className="bg-[#0F172A] text-white px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-40 border-b border-orange-500/30">
-          <div className="flex items-center gap-2.5 text-xs font-semibold">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>
-              Acting as <strong className="text-white font-bold">{impersonation.targetOrganizationName || organization.name}</strong> — Super Admin Access
-            </span>
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] uppercase font-bold tracking-wider">
-              Support Mode
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowChargeModal(true)}
-              className="bg-white/10 hover:bg-white/15 text-amber-300 border border-amber-500/30 text-xs font-bold px-3 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5"
-              title="Charge support fee to this client's billing ledger"
-            >
-              <IndianRupee className="w-3.5 h-3.5" />
-              <span>Bill Support Fee</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExitImpersonation}
-              disabled={exitingImpersonation}
-              className="bg-[#FF6A00] hover:bg-[#E85D00] text-white text-xs font-bold px-4 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {exitingImpersonation ? (
-                <>
-                  <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                  Returning...
-                </>
-              ) : (
-                'Return to Super Admin'
-              )}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Top Header */}
-      <div className="relative z-30">
-        <Header
+    <div className="min-h-screen bg-[#F4F4F5] text-[#18181B] flex selection:bg-[#EA580C]/15 selection:text-[#18181B]">
+      {/* Desktop Permanent Graphite Sidebar */}
+      <div className="hidden md:block shrink-0 sticky top-0 h-screen z-40">
+        <Sidebar
+          user={user}
           organization={organization}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          role={role}
+          permissions={permissions}
         />
       </div>
 
-      {/* Platform Service Suspension / Pause Notice Banner */}
-      {organization.callingSuspended && (
-        <div className="bg-amber-50 border-y border-amber-200 px-6 py-2.5 flex items-center justify-between text-amber-900 relative z-20">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-            <p className="text-xs font-medium">
-              <span className="font-bold">Telephony Paused:</span>{' '}
-              {organization.suspensionReason || 'Outbound calling is paused by platform administration.'}
-            </p>
-          </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100 px-2.5 py-0.5 rounded-full text-amber-800 border border-amber-300">
-            Calling Paused
-          </span>
-        </div>
-      )}
-
-      {/* Main Container: Fixed Sidebar on Left, Dynamic Content on Right */}
-      <div className="flex-1 flex min-w-0 px-4 sm:px-6 pb-6 gap-5">
-        {/* Desktop Floating Pill Sidebar - Viewport Vertically Centered (Fixed) */}
-        <div className="hidden md:flex shrink-0 w-[72px]">
-          <div className="fixed top-1/2 -translate-y-1/2 left-4 sm:left-6 z-30">
+      {/* Mobile Accessible Slide-Over Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation drawer"
+        >
+          <div
+            className="fixed inset-0 bg-[#18181B]/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 h-full">
             <Sidebar
               user={user}
               organization={organization}
               role={role}
               permissions={permissions}
+              isMobile
+              onCloseMobile={() => setMobileMenuOpen(false)}
             />
           </div>
         </div>
+      )}
 
-        {/* Mobile Drawer Overlay */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex">
-            <div
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity"
-              onClick={() => setMobileMenuOpen(false)}
-            />
-            <div className="relative z-10 p-4">
-              <Sidebar
-                user={user}
-                organization={organization}
-                role={role}
-                permissions={permissions}
-                onCloseMobile={() => setMobileMenuOpen(false)}
-              />
+      {/* Main Content Column (Right of Sidebar) */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+        {/* Super Admin Controlled Impersonation Banner */}
+        {impersonation?.isImpersonating && (
+          <div className="bg-[#18181B] text-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-[#27272A] z-40">
+            <div className="flex items-center gap-2.5 text-xs font-medium">
+              <span className="inline-block w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+              <span>
+                Acting as{' '}
+                <strong className="text-white font-semibold">
+                  {impersonation.targetOrganizationName || organization.name}
+                </strong>{' '}
+                — Super Admin Access
+              </span>
+              <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#27272A] text-[#FED7AA] border border-[#EA580C]/40 text-[10px] uppercase font-semibold tracking-wider">
+                Support Mode
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowChargeModal(true)}
+                className="bg-[#27272A] text-[#FED7AA] border-[#EA580C]/40 hover:bg-[#3F3F46] hover:text-white"
+                leftIcon={<IndianRupee className="w-3.5 h-3.5" />}
+                title="Charge support fee to this client's billing ledger"
+              >
+                Bill Support Fee
+              </Button>
+
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleExitImpersonation}
+                loading={exitingImpersonation}
+              >
+                {exitingImpersonation ? 'Returning...' : 'Return to Super Admin'}
+              </Button>
             </div>
           </div>
         )}
 
-        {/* Dynamic Nested Page Content Canvas */}
-        <main className="flex-1 min-w-0 overflow-y-auto">
-          {children}
-        </main>
+        {/* Sticky White Top Header */}
+        <Header
+          organization={organization}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
+
+        {/* Platform Service Suspension / Pause Notice Banner */}
+        {organization.callingSuspended && (
+          <div className="bg-[#FFFBEB] border-b border-[#FDE68A] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[#B45309]">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-[#D97706] shrink-0" />
+              <p className="text-xs font-medium">
+                <span className="font-semibold text-[#18181B]">Telephony Paused:</span>{' '}
+                {organization.suspensionReason ||
+                  'Outbound calling is paused by platform administration.'}
+              </p>
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider bg-white px-2.5 py-0.5 rounded-lg text-[#B45309] border border-[#FDE68A]">
+              Calling Paused
+            </span>
+          </div>
+        )}
+
+        {/* Main Workspace Canvas */}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
 
       <FloatingAIAssistant />
 
       {/* Charge Managed Support Fee Modal */}
-      {showChargeModal && (
-        <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-6 space-y-5 text-slate-900 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-orange-50 text-[#FF6A00] border border-orange-200 flex items-center justify-center font-bold">
-                  <IndianRupee className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Bill Managed Support Fee</h3>
-                  <p className="text-[11px] text-slate-500">
-                    For {impersonation?.targetOrganizationName || organization.name}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowChargeModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        open={showChargeModal}
+        onClose={() => setShowChargeModal(false)}
+        size="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA] flex items-center justify-center">
+              <IndianRupee className="w-4 h-4" />
             </div>
-
-            <form onSubmit={handleApplyCharge} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Pre-set Service Packages
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { amount: 500, label: 'Quick Setup Support' },
-                    { amount: 1500, label: 'Standard Support' },
-                    { amount: 3000, label: 'Special Support' },
-                  ].map((pkg) => (
-                    <button
-                      key={pkg.amount}
-                      type="button"
-                      onClick={() => setChargeAmount(pkg.amount)}
-                      className={`p-2.5 rounded-2xl border text-center transition-all ${
-                        chargeAmount === pkg.amount
-                          ? 'border-[#FF6A00] bg-orange-50 text-[#FF6A00] font-bold shadow-xs'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs'
-                      }`}
-                    >
-                      <div className="font-bold text-xs">₹{pkg.amount}</div>
-                      <div className="text-[10px] text-slate-500">{pkg.label}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Custom Amount (INR)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs">₹</span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={chargeAmount}
-                    onChange={(e) => setChargeAmount(parseFloat(e.target.value) || 0)}
-                    className="w-full pl-7 pr-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#FF6A00]"
-                    placeholder="1500"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Service Description &amp; Invoice Line Item
-                </label>
-                <textarea
-                  rows={3}
-                  value={chargeDescription}
-                  onChange={(e) => setChargeDescription(e.target.value)}
-                  className="w-full p-3 text-xs border border-slate-200 rounded-xl bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#FF6A00]"
-                  placeholder="Describe the operations or support provided..."
-                  required
-                />
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-[11px] text-slate-600 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-amber-700">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                  Ledger Impact Notice
-                </div>
-                <p className="text-[10px] text-slate-500">
-                  This fee will be billed directly to <strong>{impersonation?.targetOrganizationName || organization.name}</strong>&apos;s unbilled telephony ledger and will automatically appear on their next tax invoice.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowChargeModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={charging || chargeAmount <= 0}
-                  className="px-4 py-2 text-xs font-bold text-white bg-[#FF6A00] hover:bg-[#E85D00] rounded-xl transition-all shadow-sm disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {charging ? (
-                    <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      Charging Ledger...
-                    </>
-                  ) : (
-                    <>
-                      <IndianRupee className="w-3.5 h-3.5" />
-                      Apply Charge (₹{chargeAmount})
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            <span>Bill Managed Support Fee</span>
           </div>
-        </div>
-      )}
+        }
+        description={`For ${impersonation?.targetOrganizationName || organization.name}`}
+      >
+        <form onSubmit={handleApplyCharge} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#18181B] mb-2">
+              Pre-set Service Packages
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { amount: 500, label: 'Quick Setup' },
+                { amount: 1500, label: 'Standard Support' },
+                { amount: 3000, label: 'Special Support' },
+              ].map((pkg) => (
+                <button
+                  key={pkg.amount}
+                  type="button"
+                  onClick={() => setChargeAmount(pkg.amount)}
+                  className={`p-2.5 rounded-xl border text-center transition-colors cursor-pointer ${
+                    chargeAmount === pkg.amount
+                      ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] font-semibold'
+                      : 'border-[#E4E4E7] bg-[#F4F4F5] text-[#18181B] hover:bg-[#E4E4E7]/60'
+                  }`}
+                >
+                  <div className="font-semibold text-xs">₹{pkg.amount}</div>
+                  <div className="text-[11px] text-[#71717A] mt-0.5">{pkg.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="charge-amount-input"
+              className="block text-xs font-semibold text-[#18181B] mb-1.5"
+            >
+              Custom Amount (INR)
+            </label>
+            <div className="relative">
+              <span className="absolute left-3 top-2.5 text-[#71717A] font-semibold text-xs">
+                ₹
+              </span>
+              <input
+                id="charge-amount-input"
+                type="number"
+                min="1"
+                step="1"
+                value={chargeAmount}
+                onChange={(e) => setChargeAmount(parseFloat(e.target.value) || 0)}
+                className="w-full pl-7 pr-3 py-2 text-xs font-medium border border-[#E4E4E7] rounded-[10px] bg-white text-[#18181B] placeholder-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                placeholder="1500"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="charge-desc-input"
+              className="block text-xs font-semibold text-[#18181B] mb-1.5"
+            >
+              Service Description &amp; Invoice Line Item
+            </label>
+            <textarea
+              id="charge-desc-input"
+              rows={3}
+              value={chargeDescription}
+              onChange={(e) => setChargeDescription(e.target.value)}
+              className="w-full p-3 text-xs border border-[#E4E4E7] rounded-[10px] bg-white text-[#18181B] placeholder-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+              placeholder="Describe the operations or support provided..."
+              required
+            />
+          </div>
+
+          <div className="p-3 bg-[#FFF7ED] rounded-xl border border-[#FED7AA] text-xs space-y-1">
+            <div className="font-semibold flex items-center gap-1.5 text-[#C2410C]">
+              <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>Ledger Impact Notice</span>
+            </div>
+            <p className="text-[11px] text-[#71717A] leading-relaxed">
+              This fee will be billed directly to{' '}
+              <strong className="text-[#18181B]">
+                {impersonation?.targetOrganizationName || organization.name}
+              </strong>
+              &apos;s unbilled telephony ledger and will automatically appear on their next tax
+              invoice.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowChargeModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={charging}
+              disabled={chargeAmount <= 0}
+              leftIcon={!charging ? <IndianRupee className="w-3.5 h-3.5" /> : undefined}
+            >
+              {charging ? 'Charging Ledger...' : `Apply Charge (₹${chargeAmount})`}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Building2,
@@ -14,15 +14,27 @@ import {
   CheckCircle2,
   XCircle,
   PauseCircle,
-  Bot,
   Sparkles,
-  FileText,
-  Sliders,
   ChevronRight,
-  ArrowUpRight
 } from 'lucide-react';
+import {
+  PageHeader,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Badge,
+  Button,
+  DataTable,
+  Tabs,
+  EmptyState,
+  MetricCardSkeleton,
+  ChartSkeleton,
+  TableSkeleton,
+} from '@/components/ui';
+import type { DataTableColumn, TabItem } from '@/components/ui';
 import { SupportPromptConfigModal } from '@/components/super-admin/SupportPromptConfigModal';
-import { MetricCardSkeleton, ChartSkeleton, TableSkeleton } from '@/components/ui/Skeleton';
 
 interface OrganizationPricingItem {
   id: string;
@@ -85,12 +97,11 @@ export default function SuperAdminMonitoringPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [timeframe, setTimeframe] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [timeframe, setTimeframe] = useState<string>('daily');
 
-  // Support Configuration Modal State
   const [supportOrg, setSupportOrg] = useState<{ id: string; name: string } | null>(null);
 
-  async function fetchMetrics() {
+  const fetchMetrics = useCallback(async () => {
     try {
       setRefreshing(true);
       setError(null);
@@ -101,17 +112,18 @@ export default function SuperAdminMonitoringPage() {
       }
       const data = await res.json();
       setMetrics(data);
-    } catch (err: any) {
-      setError(err.message || 'Error loading platform telemetry');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error loading platform telemetry';
+      setError(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     fetchMetrics();
-  }, []);
+  }, [fetchMetrics]);
 
   if (loading) {
     return (
@@ -128,386 +140,456 @@ export default function SuperAdminMonitoringPage() {
     );
   }
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto text-slate-900">
-      {/* Header and Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-5">
+  const orgColumns: DataTableColumn<OrganizationPricingItem>[] = [
+    {
+      key: 'name',
+      header: 'Organization',
+      render: (org) => (
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Platform Monitoring & Telemetry
-            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Live System
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Centrally oversee cross-organization operations, per-organization pricing, and financial health.
-          </p>
+          <div className="font-semibold text-xs text-[#18181B]">{org.name}</div>
+          <div className="text-[11px] text-[#71717A]">{org.industry}</div>
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={fetchMetrics}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 shadow-2xs transition-colors self-start sm:self-auto"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 text-[#FF6A00] ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh Metrics
-          </button>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (org) =>
+        org.callingSuspended ? (
+          <Badge variant="warning" dot>
+            Paused
+          </Badge>
+        ) : org.isActive ? (
+          <Badge variant="success" dot>
+            Active
+          </Badge>
+        ) : (
+          <Badge variant="error" dot>
+            Inactive
+          </Badge>
+        ),
+    },
+    {
+      key: 'agentsCount',
+      header: 'Agents',
+      render: (org) => (
+        <span className="text-xs font-medium text-[#18181B]">
+          {org.agentsCount} {org.agentsCount === 1 ? 'agent' : 'agents'}
+        </span>
+      ),
+    },
+    {
+      key: 'calls',
+      header: 'Calls (Disp/Conn)',
+      render: (org) => (
+        <div>
+          <span className="text-xs font-semibold text-[#18181B]">{org.totalCalls} calls</span>
+          <span className="text-[11px] text-[#71717A] block">
+            {org.successfulCalls} conn • {org.failedCalls} fail
+          </span>
         </div>
-      </div>
+      ),
+    },
+    {
+      key: 'billableMinutes',
+      header: 'Billable Mins',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-semibold text-[#18181B]">
+          {org.billableMinutes} mins
+        </span>
+      ),
+    },
+    {
+      key: 'telephonyRatePerMin',
+      header: 'Rate / Min',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs text-[#71717A]">
+          ₹{org.telephonyRatePerMin.toFixed(2)}/min
+        </span>
+      ),
+    },
+    {
+      key: 'subtotalInr',
+      header: 'Subtotal',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-medium text-[#18181B]">
+          ₹{org.subtotalInr.toFixed(2)}
+        </span>
+      ),
+    },
+    {
+      key: 'taxInr',
+      header: 'GST (18%)',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs text-[#71717A]">₹{org.taxInr.toFixed(2)}</span>
+      ),
+    },
+    {
+      key: 'outstandingBalanceInr',
+      header: 'Outstanding',
+      align: 'right',
+      render: (org) => (
+        <span className="font-mono text-xs font-bold text-[#EA580C]">
+          ₹{org.outstandingBalanceInr.toFixed(2)}
+        </span>
+      ),
+    },
+    {
+      key: 'support',
+      header: 'Support & Tuning',
+      align: 'right',
+      render: (org) => (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setSupportOrg({ id: org.id, name: org.name })}
+          leftIcon={<Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />}
+        >
+          Prompt Support
+        </Button>
+      ),
+    },
+  ];
 
-      {/* Privacy Shield Banner */}
-      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-800 shadow-2xs">
-        <ShieldCheck className="h-5 w-5 flex-shrink-0 text-emerald-600 mt-0.5" />
+  const trendTabs: TabItem[] = [
+    { id: 'daily', label: 'Daily' },
+    { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' },
+  ];
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <PageHeader
+        title="Platform Monitoring & Telemetry"
+        subtitle="Centrally oversee cross-organization operations, per-organization pricing, and financial health."
+        badge={
+          <Badge variant="success" dot>
+            Live System
+          </Badge>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchMetrics}
+            loading={refreshing}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+          >
+            Refresh Metrics
+          </Button>
+        }
+      />
+
+      {/* Zero-PII Privacy Shield Banner */}
+      <div className="flex items-start gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-4 text-xs text-[#166534]">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-[#16A34A] mt-0.5" />
         <div>
-          <span className="font-bold text-emerald-900">Zero-PII Privacy Shield Enforced:</span> Super Admin telemetry displays macro-aggregates and organization-level billing metrics. End-customer phone numbers, raw conversational transcripts, and audio recordings remain strictly protected within tenant silos.
+          <span className="font-semibold text-[#15803D]">Zero-PII Privacy Shield Enforced:</span>{' '}
+          Super Admin telemetry displays macro-aggregates and organization-level billing metrics.
+          End-customer phone numbers, raw conversational transcripts, and audio recordings remain
+          strictly protected within tenant silos.
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700 flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" /> {error}
+        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Top 4 KPI Cards (Platform-Wide Aggregates across all created organizations) */}
+      {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Orgs */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Organizations</span>
-            <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-[#FF6A00] border border-orange-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Organizations
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
               <Building2 className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
             {metrics?.organizations.total || 0}
           </div>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
+            <span className="inline-flex items-center gap-1 text-[#16A34A] font-medium">
               <CheckCircle2 className="h-3 w-3" /> {metrics?.organizations.active || 0} Active
             </span>
             <span>•</span>
-            <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+            <span className="inline-flex items-center gap-1 text-[#D97706] font-medium">
               <PauseCircle className="h-3 w-3" /> {metrics?.organizations.paused || 0} Paused
             </span>
             <span>•</span>
-            <span className="inline-flex items-center gap-1 text-rose-600 font-medium">
+            <span className="inline-flex items-center gap-1 text-[#DC2626] font-medium">
               <XCircle className="h-3 w-3" /> {metrics?.organizations.deactivated || 0} Inactive
             </span>
           </div>
-        </div>
+        </Card>
 
-        {/* Total Call Dispatches */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Call Dispatches</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Total Call Dispatches
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
               <PhoneCall className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
             {(metrics?.dispatches.total || 0).toLocaleString()}
           </div>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="text-emerald-600 font-semibold">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
+            <span className="text-[#16A34A] font-semibold">
               {metrics?.dispatches.successRatePercent || 0}% Success
             </span>
             <span>•</span>
-            <span className="text-slate-700">{metrics?.dispatches.successful || 0} Connected</span>
+            <span className="text-[#18181B]">{metrics?.dispatches.successful || 0} Conn</span>
             <span>•</span>
-            <span className="text-rose-600">{metrics?.dispatches.failed || 0} Failed</span>
+            <span className="text-[#DC2626]">{metrics?.dispatches.failed || 0} Fail</span>
           </div>
-        </div>
+        </Card>
 
-        {/* Telephony Duration */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Aggregate Call Duration</span>
-            <div className="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 border border-sky-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Aggregate Call Duration
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
             {(metrics?.duration.totalMinutes || 0).toLocaleString()}{' '}
-            <span className="text-sm font-normal text-slate-500">mins</span>
+            <span className="text-sm font-normal text-[#71717A]">mins</span>
           </div>
-          <div className="mt-3 text-[11px] text-slate-500">
-            Total Telephony: ~{((metrics?.duration.totalMinutes || 0) / 60).toFixed(1)} billed hours across platform
+          <div className="mt-2.5 text-[11px] text-[#71717A]">
+            ~{((metrics?.duration.totalMinutes || 0) / 60).toFixed(1)} billed hours across platform
           </div>
-        </div>
+        </Card>
 
-        {/* Financial Aggregates */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm text-slate-900">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Platform Receivables</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-200/60">
+        <Card padding="md" hoverable>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Platform Receivables
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
-            ₹{(metrics?.billing.totalOutstandingInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
+            ₹
+            {(metrics?.billing.totalOutstandingInr || 0).toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+            })}
           </div>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="text-emerald-600 font-medium">
-              ₹{(metrics?.billing.totalPaidInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} Paid
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
+            <span className="text-[#16A34A] font-medium">
+              ₹
+              {(metrics?.billing.totalPaidInr || 0).toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+              })}{' '}
+              Paid
             </span>
             <span>•</span>
-            <span className="text-sky-600 font-medium">
-              ₹{(metrics?.billing.netUnbilledUsageInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} Unbilled
+            <span className="text-[#2563EB] font-medium">
+              ₹
+              {(metrics?.billing.netUnbilledUsageInr || 0).toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+              })}{' '}
+              Unbilled
             </span>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Organization-Wise Telephony & Pricing Breakdown */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm text-slate-900">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-orange-50 flex items-center justify-center text-[#FF6A00] border border-orange-200/60">
-                <IndianRupee className="h-4 w-4" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                Organization-Wise Telephony & Pricing Breakdown
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Per-organization billing rate, call volume, duration, subtotal, 18% GST, and outstanding receivables (1:1 aligned with Organization Portals).
+            <h3 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
+              <IndianRupee className="h-4 w-4 text-[#EA580C]" />
+              Organization-Wise Telephony &amp; Pricing Breakdown
+            </h3>
+            <p className="text-xs text-[#71717A] mt-0.5">
+              Per-organization billing rate, call volume, duration, subtotal, 18% GST, and
+              outstanding receivables.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/super-admin/billing"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 border border-slate-200 transition-colors"
+          <Link href="/super-admin/billing">
+            <Button
+              variant="outline"
+              size="sm"
+              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
             >
-              <span>Manage Invoices</span>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-            </Link>
-          </div>
+              Manage Invoices
+            </Button>
+          </Link>
         </div>
 
-        {/* Organizations Pricing Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-3">Organization</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Agents</th>
-                <th className="py-3 px-3">Calls (Disp/Conn)</th>
-                <th className="py-3 px-3">Billable Mins</th>
-                <th className="py-3 px-3">Rate / Min</th>
-                <th className="py-3 px-3">Subtotal (₹)</th>
-                <th className="py-3 px-3">GST (18%)</th>
-                <th className="py-3 px-3">Outstanding (₹)</th>
-                <th className="py-3 px-3 text-right">Support & Tuning</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(metrics?.organizationPricingBreakdown || []).map((org) => {
-                return (
-                  <tr key={org.id} className="hover:bg-slate-50/80 transition-colors">
-                    {/* Organization details */}
-                    <td className="py-3.5 px-3">
-                      <div className="font-bold text-slate-900 text-xs">{org.name}</div>
-                      <div className="text-[10px] text-slate-500">{org.industry}</div>
-                    </td>
-
-                    {/* Status badge */}
-                    <td className="py-3.5 px-3">
-                      {org.callingSuspended ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          Paused
-                        </span>
-                      ) : org.isActive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          Inactive
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Agents */}
-                    <td className="py-3.5 px-3 font-semibold text-slate-900">
-                      {org.agentsCount} {org.agentsCount === 1 ? 'agent' : 'agents'}
-                    </td>
-
-                    {/* Calls */}
-                    <td className="py-3.5 px-3">
-                      <span className="font-semibold text-slate-900">{org.totalCalls} calls</span>
-                      <span className="text-[10px] text-slate-500 block">
-                        {org.successfulCalls} conn • {org.failedCalls} fail
-                      </span>
-                    </td>
-
-                    {/* Billable Minutes */}
-                    <td className="py-3.5 px-3 font-semibold text-slate-900">
-                      {org.billableMinutes} mins
-                    </td>
-
-                    {/* Rate */}
-                    <td className="py-3.5 px-3 text-slate-600">
-                      ₹{org.telephonyRatePerMin.toFixed(2)}/min
-                    </td>
-
-                    {/* Subtotal */}
-                    <td className="py-3.5 px-3 font-semibold text-slate-900">
-                      ₹{org.subtotalInr.toFixed(2)}
-                    </td>
-
-                    {/* Tax */}
-                    <td className="py-3.5 px-3 text-slate-600">
-                      ₹{org.taxInr.toFixed(2)}
-                    </td>
-
-                    {/* Outstanding */}
-                    <td className="py-3.5 px-3 font-bold text-[#FF6A00]">
-                      ₹{org.outstandingBalanceInr.toFixed(2)}
-                    </td>
-
-                    {/* Support Action */}
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        onClick={() => setSupportOrg({ id: org.id, name: org.name })}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 px-3 py-1.5 text-xs font-bold text-[#FF6A00] border border-orange-200 transition-all shadow-2xs"
-                        title="Manage prompts and configurations for this organization (Chargeable Support Service)"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#FF6A00]" />
-                        <span>Prompt Support</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-
-              {(!metrics?.organizationPricingBreakdown || metrics.organizationPricingBreakdown.length === 0) && (
-                <tr>
-                  <td colSpan={10} className="py-8 text-center text-slate-500">
-                    No organization records available.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={orgColumns}
+          data={metrics?.organizationPricingBreakdown || []}
+          rowKey={(org) => org.id}
+          emptyState={
+            <EmptyState
+              compact
+              icon={<Building2 className="w-5 h-5" />}
+              title="No organization records available"
+              description="Provision client organizations to view per-tenant telemetry and receivables."
+            />
+          }
+        />
       </div>
 
-      {/* Dispatches & Telephony Trends Chart & Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm text-slate-900">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      {/* Dispatches & Telephony Trends */}
+      <Card>
+        <CardHeader className="flex-col sm:flex-row sm:items-center">
           <div>
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[#FF6A00]" />
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-[#EA580C]" />
               Telephony Activity Trends
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">Historical call dispatches and usage distribution across all organizations</p>
+            </CardTitle>
+            <CardDescription>
+              Historical call dispatches and usage distribution across all organizations
+            </CardDescription>
           </div>
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-            {(['daily', 'weekly', 'monthly'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setTimeframe(tab)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition-all ${
-                  timeframe === tab
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+          <div className="w-auto">
+            <Tabs
+              variant="pills"
+              items={trendTabs}
+              value={timeframe}
+              onChange={setTimeframe}
+              ariaLabel="Trend Timeframe"
+            />
           </div>
-        </div>
+        </CardHeader>
 
-        {/* Timeline Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-3">Period</th>
-                <th className="py-3 px-3">Total Dispatches</th>
-                <th className="py-3 px-3">Duration (Mins)</th>
-                {timeframe === 'daily' && <th className="py-3 px-3">Usage Amount (₹)</th>}
-                <th className="py-3 px-3 text-right">Intensity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {timeframe === 'daily' &&
-                (metrics?.trends.daily || []).map((row) => (
-                  <tr key={row.date} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-semibold text-slate-900">{row.date}</td>
-                    <td className="py-3 px-3 text-slate-900 font-bold">{row.calls} calls</td>
-                    <td className="py-3 px-3 text-slate-500">{row.durationMinutes}m</td>
-                    <td className="py-3 px-3 text-emerald-600 font-semibold">₹{row.amountInr.toFixed(2)}</td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="inline-block h-2 w-28 rounded-full bg-slate-100 border border-slate-200 overflow-hidden align-middle">
-                        <div
-                          className="h-full bg-[#FF6A00] rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.max(8, (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-              {timeframe === 'weekly' &&
-                (metrics?.trends.weekly || []).map((row) => (
-                  <tr key={row.week} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-semibold text-slate-900">{row.week}</td>
-                    <td className="py-3 px-3 text-slate-900 font-bold">{row.calls} calls</td>
-                    <td className="py-3 px-3 text-slate-500">{row.durationMinutes}m</td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="inline-block h-2 w-28 rounded-full bg-slate-100 border border-slate-200 overflow-hidden align-middle">
-                        <div
-                          className="h-full bg-[#FF6A00] rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.max(8, (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-              {timeframe === 'monthly' &&
-                (metrics?.trends.monthly || []).map((row) => (
-                  <tr key={row.month} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-semibold text-slate-900">{row.month}</td>
-                    <td className="py-3 px-3 text-slate-900 font-bold">{row.calls} calls</td>
-                    <td className="py-3 px-3 text-slate-500">{row.durationMinutes}m</td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="inline-block h-2 w-28 rounded-full bg-slate-100 border border-slate-200 overflow-hidden align-middle">
-                        <div
-                          className="h-full bg-[#FF6A00] rounded-full"
-                          style={{
-                            width: `${Math.min(100, Math.max(8, (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-              {((timeframe === 'daily' && (!metrics?.trends.daily || metrics.trends.daily.length === 0)) ||
-                (timeframe === 'weekly' && (!metrics?.trends.weekly || metrics.trends.weekly.length === 0)) ||
-                (timeframe === 'monthly' && (!metrics?.trends.monthly || metrics.trends.monthly.length === 0))) && (
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#FAFAFA] text-[#71717A] border-b border-[#E4E4E7] uppercase font-semibold text-[11px] tracking-wider">
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
-                    No trend activity recorded for this timeframe yet.
-                  </td>
+                  <th className="py-3 px-4">Period</th>
+                  <th className="py-3 px-4">Total Dispatches</th>
+                  <th className="py-3 px-4">Duration (Mins)</th>
+                  {timeframe === 'daily' && <th className="py-3 px-4">Usage Amount (₹)</th>}
+                  <th className="py-3 px-4 text-right">Intensity</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E7]">
+                {timeframe === 'daily' &&
+                  (metrics?.trends.daily || []).map((row) => (
+                    <tr key={row.date} className="hover:bg-[#FAFAFA] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.date}</td>
+                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                        {row.calls} calls
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                        {row.durationMinutes}m
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#16A34A] font-semibold">
+                        ₹{row.amountInr.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                          <div
+                            className="h-full bg-[#EA580C] rounded-full"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  8,
+                                  (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
 
-      {/* Support Prompt Configuration Modal */}
+                {timeframe === 'weekly' &&
+                  (metrics?.trends.weekly || []).map((row) => (
+                    <tr key={row.week} className="hover:bg-[#FAFAFA] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.week}</td>
+                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                        {row.calls} calls
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                        {row.durationMinutes}m
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                          <div
+                            className="h-full bg-[#EA580C] rounded-full"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  8,
+                                  (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                {timeframe === 'monthly' &&
+                  (metrics?.trends.monthly || []).map((row) => (
+                    <tr key={row.month} className="hover:bg-[#FAFAFA] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.month}</td>
+                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                        {row.calls} calls
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                        {row.durationMinutes}m
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                          <div
+                            className="h-full bg-[#EA580C] rounded-full"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  8,
+                                  (row.calls / Math.max(1, metrics?.dispatches.total || 1)) * 100
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                {((timeframe === 'daily' &&
+                  (!metrics?.trends.daily || metrics.trends.daily.length === 0)) ||
+                  (timeframe === 'weekly' &&
+                    (!metrics?.trends.weekly || metrics.trends.weekly.length === 0)) ||
+                  (timeframe === 'monthly' &&
+                    (!metrics?.trends.monthly || metrics.trends.monthly.length === 0))) && (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-[#71717A]">
+                      No trend activity recorded for this timeframe yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
       {supportOrg && (
         <SupportPromptConfigModal
           organizationId={supportOrg.id}
