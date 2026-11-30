@@ -61,6 +61,17 @@ import {
   FIXED_TTS_MODEL,
   resolveApprovedVoice,
 } from '@/lib/services/voiceRegistry';
+import {
+  SUPPORTED_LANGUAGES,
+  SUPPORTED_LLM_PROVIDERS,
+  SUPPORTED_TTS_PROVIDERS,
+  SUPPORTED_STT_PROVIDERS,
+  SUPPORTED_TELEPHONY_PROVIDERS,
+  getLlmModelsForProvider,
+  getTtsModelsForProvider,
+  getVoicesForProvider,
+  getSttModelsForProvider,
+} from '@/lib/services/providerCatalog';
 
 const PROMPT_TEMPLATES = [
   {
@@ -157,15 +168,25 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       ? initialData.canonical_config.supportedLanguages
       : ['hi-IN', 'en-IN']
   );
-  const voiceProvider = FIXED_TTS_PROVIDER;
-  const voiceModel = FIXED_TTS_MODEL;
+  const [voiceProvider, setVoiceProvider] = useState<string>(
+    initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs'
+  );
+  const [voiceModel, setVoiceModel] = useState<string>(
+    initialData?.voice_model || initialData?.canonical_config?.voiceModel || 'eleven_multilingual_v2'
+  );
   const [voiceId, setVoiceId] = useState(() => {
     const raw = initialData?.voice_id || initialData?.canonical_config?.voiceId;
-    return resolveApprovedVoice(raw).id;
+    return raw ? resolveApprovedVoice(raw).id : 'zara';
   });
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [speakingRate, setSpeakingRate] = useState(initialData?.canonical_config?.speakingRate || 1.0);
+  const [sttProvider, setSttProvider] = useState<string>(
+    initialData?.stt_provider || initialData?.canonical_config?.sttProvider || 'deepgram'
+  );
+  const [sttModel, setSttModel] = useState<string>(
+    initialData?.stt_model || initialData?.canonical_config?.sttModel || 'nova-3'
+  );
   const [sttLanguage, setSttLanguage] = useState(initialData?.canonical_config?.sttLanguage || 'hi');
   const [endpointingDelayMs, setEndpointingDelayMs] = useState(
     initialData?.canonical_config?.endpointingMs || 500
@@ -240,10 +261,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   // -------------------------------------------------------------
   // STEP 6: CONVERSATION & CALLING RULES
   // -------------------------------------------------------------
-  const [llmProvider] = useState(
+  const [llmProvider, setLlmProvider] = useState<string>(
     initialData?.llm_provider || initialData?.canonical_config?.llmProvider || 'openai'
   );
-  const [llmModel] = useState(
+  const [llmModel, setLlmModel] = useState<string>(
     initialData?.llm_model === 'gpt-4.1-mini cluster'
       ? 'gpt-4o-mini'
       : (initialData?.llm_model || initialData?.canonical_config?.llmModel || 'gpt-4o-mini')
@@ -603,6 +624,54 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     },
   ];
 
+  // Reverse Sync (Pull from Bolna) Handler
+  const [pullingFromBolna, setPullingFromBolna] = useState(false);
+
+  const handlePullFromBolna = async () => {
+    if (!agentId) return;
+    try {
+      setPullingFromBolna(true);
+      setSaveError(null);
+      setSaveSuccess(null);
+      const res = await fetch(`/api/agents/${agentId}/sync?direction=reverse`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || data.message || 'Failed to sync from Bolna Cloud');
+      }
+
+      if (data.extractedConfig) {
+        const ext = data.extractedConfig;
+        if (ext.name) setName(ext.name);
+        if (ext.primaryLanguage) setPrimaryLanguage(ext.primaryLanguage);
+        if (ext.voiceProvider) setVoiceProvider(ext.voiceProvider);
+        if (ext.voiceModel) setVoiceModel(ext.voiceModel);
+        if (ext.voiceId) setVoiceId(ext.voiceId);
+        if (ext.llmProvider) setLlmProvider(ext.llmProvider);
+        if (ext.llmModel) setLlmModel(ext.llmModel);
+        if (ext.sttProvider) setSttProvider(ext.sttProvider);
+        if (ext.sttModel) setSttModel(ext.sttModel);
+        if (ext.telephonyProvider) setTelephonyProvider(ext.telephonyProvider);
+        if (ext.temperature !== undefined) setTemperature(ext.temperature);
+        if (ext.maxTokens !== undefined) setMaxTokens(ext.maxTokens);
+        if (ext.welcomeMessage) {
+          setWelcomeMessage(ext.welcomeMessage);
+        }
+        if (ext.systemPrompt) setRawPrompt(ext.systemPrompt);
+        if (ext.silenceTimeout !== undefined) setSilenceTimeout(ext.silenceTimeout * 1000);
+      }
+
+      toast.success('Successfully synchronized latest configuration from Bolna Cloud!');
+      setSaveSuccess('Agent configuration refreshed from Bolna Cloud.');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to sync from Bolna');
+      setSaveError(err.message || 'Failed to sync from Bolna');
+    } finally {
+      setPullingFromBolna(false);
+    }
+  };
+
   // Save Agent Handler
   const handleSave = async (shouldSync = false) => {
     if (!name.trim()) {
@@ -661,7 +730,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       });
 
       const approvedVoice = resolveApprovedVoice(voiceId);
-      const voiceGender = approvedVoice.gender === 'female' ? 'Female' : 'Male';
+      const voiceGender = approvedVoice?.gender === 'male' ? 'Male' : 'Female';
 
       const canonicalConfig = {
         name: name.trim(),
@@ -677,13 +746,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         speakingRate,
         primaryLanguage,
         supportedLanguages,
-        voiceProvider: FIXED_TTS_PROVIDER,
-        voiceModel: FIXED_TTS_MODEL,
-        ttsProvider: FIXED_TTS_PROVIDER,
-        ttsModel: FIXED_TTS_MODEL,
-        voiceId: approvedVoice.id,
-        voiceDisplayName: approvedVoice.displayName,
+        voiceProvider,
+        voiceModel,
+        ttsProvider: voiceProvider,
+        ttsModel: voiceModel,
+        voiceId,
+        voiceDisplayName: voiceId,
         voiceGender,
+        sttProvider,
+        sttModel,
         sttLanguage,
         maxDuration: maxCallDuration,
         silenceTimeout,
@@ -741,14 +812,25 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         systemPrompt: rawPrompt.trim(),
         primaryLanguage,
         supportedLanguages,
-        voiceProvider: FIXED_TTS_PROVIDER,
-        voiceModel: FIXED_TTS_MODEL,
-        ttsModel: FIXED_TTS_MODEL,
-        voiceId: approvedVoice.id,
-        voiceDisplayName: approvedVoice.displayName,
+        voiceProvider,
+        voice_provider: voiceProvider,
+        voiceModel,
+        voice_model: voiceModel,
+        ttsModel: voiceModel,
+        voiceId,
+        voice_id: voiceId,
+        voiceDisplayName: voiceId,
         voiceGender,
-        llmProvider: llmProvider === 'azure' ? 'azure' : 'openai',
-        llmModel: llmModel === 'gpt-4.1-mini cluster' ? 'gpt-4o-mini' : (llmModel || 'gpt-4o-mini'),
+        llmProvider,
+        llm_provider: llmProvider,
+        llmModel,
+        llm_model: llmModel,
+        sttProvider,
+        stt_provider: sttProvider,
+        sttModel,
+        stt_model: sttModel,
+        telephonyProvider,
+        telephony_provider: telephonyProvider,
         temperature,
         maxTokens,
         welcomeMessage: welcomeMessage.trim(),
@@ -960,12 +1042,27 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             {hasUnsavedChanges ? 'Unsaved changes' : 'All saved'}
           </Badge>
 
+          {agentId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handlePullFromBolna}
+              disabled={pullingFromBolna || saving}
+              loading={pullingFromBolna}
+              leftIcon={<RotateCw className={`w-3.5 h-3.5 ${pullingFromBolna ? 'animate-spin text-[#EA580C]' : ''}`} />}
+              title="Pull and synchronize the latest configuration from Bolna Cloud"
+            >
+              {pullingFromBolna ? 'Syncing...' : 'Sync from Bolna'}
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => handleSave(false)}
-            disabled={saving}
+            disabled={saving || pullingFromBolna}
           >
             Save Draft
           </Button>
@@ -976,6 +1073,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             size="sm"
             onClick={() => handleSave(true)}
             loading={saving}
+            disabled={pullingFromBolna}
             leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
           >
             {saving ? 'Synchronizing...' : 'Save & Sync'}
@@ -1263,10 +1361,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <FormField
                     label="Primary Language"
-                    hint="Language changes preserve your selected voice."
+                    hint="Full Indic & Global languages supported on Bolna."
                   >
                     <Select
                       value={primaryLanguage}
@@ -1278,59 +1376,73 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           setSupportedLanguages((prev) => [...prev, next]);
                         }
                       }}
-                      options={[
-                        { value: 'hi-IN', label: 'Hindi (Default) - हिन्दी' },
-                        { value: 'en-IN', label: 'English (Indian English)' },
-                        { value: 'mr-IN', label: 'Marathi - मराठी' },
-                        { value: 'ta-IN', label: 'Tamil - தமிழ்' },
-                        { value: 'te-IN', label: 'Telugu - తెలుగు' },
-                        { value: 'or-IN', label: 'Odia - ଓଡ଼ିଆ' },
-                      ]}
+                      options={SUPPORTED_LANGUAGES.map((lang) => ({
+                        value: lang.code,
+                        label: `${lang.name} (${lang.nativeName}) • ${lang.region === 'India' ? 'Indic' : 'Global'}`,
+                      }))}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="TTS Synthesizer Provider"
+                    hint="Voice synthesis provider on Bolna."
+                  >
+                    <Select
+                      value={voiceProvider}
+                      onChange={(e) => {
+                        const nextProvider = e.target.value;
+                        setVoiceProvider(nextProvider);
+                        const models = getTtsModelsForProvider(nextProvider);
+                        if (models.length > 0) setVoiceModel(models[0].id);
+                        const voices = getVoicesForProvider(nextProvider);
+                        if (voices.length > 0) setVoiceId(voices[0].id);
+                      }}
+                      options={SUPPORTED_TTS_PROVIDERS.map((p) => ({
+                        value: p.id,
+                        label: p.description ? `${p.name} — ${p.description}` : p.name,
+                      }))}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="TTS Model"
+                    hint="Voice model deployment."
+                  >
+                    <Select
+                      value={voiceModel}
+                      onChange={(e) => setVoiceModel(e.target.value)}
+                      options={getTtsModelsForProvider(voiceProvider).map((m) => ({
+                        value: m.id,
+                        label: m.name,
+                      }))}
                     />
                   </FormField>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-medium text-[#18181B]">TTS Provider &amp; Model</span>
-                      <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
-                        Fixed
-                      </Badge>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#71717A] text-[11px]">Provider:</span>
-                        <span className="font-semibold text-[#EA580C]">ElevenLabs</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#71717A] text-[11px]">Model:</span>
-                        <span className="font-mono text-[11px] font-medium text-[#18181B]">Eleven Multilingual v2</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-medium text-[#18181B]">Voice Persona</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const v = resolveApprovedVoice(voiceId);
-                          toggleAudioPreview(v.previewAudioUrl, v.id);
-                        }}
-                        className="text-[11px] font-semibold text-[#EA580C] hover:text-[#C2410C] flex items-center gap-1 bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]"
-                      >
-                        {playingVoiceId === voiceId ? (
-                          <>
-                            <Square className="w-3 h-3 fill-current" />
-                            <span>Stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3 h-3 fill-current" />
-                            <span>Preview</span>
-                          </>
-                        )}
-                      </button>
+                      {voiceProvider === 'elevenlabs' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const v = resolveApprovedVoice(voiceId);
+                            toggleAudioPreview(v.previewAudioUrl, v.id);
+                          }}
+                          className="text-[11px] font-semibold text-[#EA580C] hover:text-[#C2410C] flex items-center gap-1 bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]"
+                        >
+                          {playingVoiceId === voiceId ? (
+                            <>
+                              <Square className="w-3 h-3 fill-current" />
+                              <span>Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3 h-3 fill-current" />
+                              <span>Preview</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
                     <Select
                       value={voiceId}
@@ -1341,24 +1453,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           setPlayingVoiceId(null);
                         }
                       }}
-                    >
-                      <optgroup label="Female">
-                        <option value={APPROVED_ELEVENLABS_VOICES.zara.id}>
-                          Zara — Soft, Professional and Gentle
-                        </option>
-                        <option value={APPROVED_ELEVENLABS_VOICES.tia_mirza.id}>
-                          Tia Mirza — Crisp and Commanding
-                        </option>
-                      </optgroup>
-                      <optgroup label="Male">
-                        <option value={APPROVED_ELEVENLABS_VOICES.hemang.id}>
-                          Hemang — Real Conversational Tone
-                        </option>
-                        <option value={APPROVED_ELEVENLABS_VOICES.vivek.id}>
-                          Vivek — Real and Natural
-                        </option>
-                      </optgroup>
-                    </Select>
+                      options={getVoicesForProvider(voiceProvider).map((v) => ({
+                        value: v.id,
+                        label: `${v.name}${v.gender ? ` (${v.gender})` : ''}${v.language ? ` • ${v.language}` : ''}`,
+                      }))}
+                    />
                   </div>
                 </div>
 
@@ -1984,31 +2083,77 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-semibold text-[#18181B]">LLM Provider</span>
-                        <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
-                          Fixed Standard
-                        </Badge>
-                      </div>
-                      <div className="text-sm font-bold text-[#18181B]">{llmProvider === 'azure' ? 'Azure OpenAI' : 'OpenAI'}</div>
-                      <p className="text-[11px] text-[#71717A] mt-1">
-                        High-performance low-latency voice model with conversational streaming.
-                      </p>
-                    </div>
+                    <FormField
+                      label="LLM Reasoning Provider"
+                      hint="Select cloud AI reasoning engine."
+                    >
+                      <Select
+                        value={llmProvider}
+                        onChange={(e) => {
+                          const nextProvider = e.target.value;
+                          setLlmProvider(nextProvider);
+                          const models = getLlmModelsForProvider(nextProvider);
+                          if (models.length > 0) {
+                            setLlmModel(models[0].id);
+                          }
+                        }}
+                        options={SUPPORTED_LLM_PROVIDERS.map((p) => ({
+                          value: p.id,
+                          label: `${p.name} — ${p.description}`,
+                        }))}
+                      />
+                    </FormField>
 
-                    <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-semibold text-[#18181B]">Model &amp; Deployment</span>
-                        <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
-                          Active Model
-                        </Badge>
-                      </div>
-                      <div className="text-sm font-bold text-[#18181B] font-mono">{llmModel || 'gpt-4o-mini'}</div>
-                      <p className="text-[11px] text-[#71717A] mt-1">
-                        Optimized for real-time turn-taking and Hindi-English synthesis.
-                      </p>
-                    </div>
+                    <FormField
+                      label="LLM Model"
+                      hint="Conversational turn taking and reasoning model."
+                    >
+                      <Select
+                        value={llmModel}
+                        onChange={(e) => setLlmModel(e.target.value)}
+                        options={getLlmModelsForProvider(llmProvider).map((m) => ({
+                          value: m.id,
+                          label: `${m.name}${m.description ? ` (${m.description})` : ''}`,
+                        }))}
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      label="STT Speech-to-Text Provider"
+                      hint="Streaming audio transcription provider."
+                    >
+                      <Select
+                        value={sttProvider}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setSttProvider(next);
+                          const models = getSttModelsForProvider(next);
+                          if (models.length > 0) {
+                            setSttModel(models[0].id);
+                          }
+                        }}
+                        options={SUPPORTED_STT_PROVIDERS.map((s) => ({
+                          value: s.id,
+                          label: `${s.name} — ${s.description}`,
+                        }))}
+                      />
+                    </FormField>
+
+                    <FormField
+                      label="Transcriber Model"
+                      hint="Model optimized for Indian & multi-accented speech."
+                    >
+                      <Select
+                        value={sttModel}
+                        onChange={(e) => setSttModel(e.target.value)}
+                        options={getSttModelsForProvider(sttProvider).map((m) => ({
+                          value: m.id,
+                          label: `${m.name}${m.description ? ` (${m.description})` : ''}`,
+                        }))}
+                      />
+                    </FormField>
                   </div>
 
                   <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
@@ -2081,15 +2226,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       <Input type="text" value={callingTimezone} disabled />
                     </FormField>
 
-                    <FormField label="Telephony Carrier Routing">
+                    <FormField label="Telephony Carrier Routing" hint="Carrier gateway for outbound / inbound calling.">
                       <Select
                         value={telephonyProvider}
                         onChange={(e) => setTelephonyProvider(e.target.value)}
-                        options={[
-                          { value: 'bolna_sip', label: 'Enterprise SIP Trunking (India Domestic)' },
-                          { value: 'twilio_in', label: 'Twilio India Regional Trunk' },
-                          { value: 'tatatele', label: 'Tata Teleservices Direct DLT' },
-                        ]}
+                        options={SUPPORTED_TELEPHONY_PROVIDERS.map((t) => ({
+                          value: t.id,
+                          label: `${t.name} — ${t.description}`,
+                        }))}
                       />
                     </FormField>
 
@@ -2692,10 +2836,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         detail: name.trim() ? `${name} (${agentMode})` : 'Missing agent name',
                       },
                       {
-                        label: 'Approved ElevenLabs Voice & Language',
+                        label: 'Voice & Language Pipeline',
                         ok: Boolean(voiceId && primaryLanguage),
                         stepIdx: 1,
-                        detail: `${selectedVoiceObj.displayName} • ${primaryLanguage}`,
+                        detail: `${voiceProvider.toUpperCase()} (${voiceId}) • ${primaryLanguage}`,
                       },
                       {
                         label: 'Master System Prompt',

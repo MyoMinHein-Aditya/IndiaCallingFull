@@ -96,57 +96,22 @@ export async function PUT(
     const objective = body.objective !== undefined ? body.objective : (incomingCanonical.objective ?? currentAgent.objective);
     const agentMode = body.agentMode !== undefined ? body.agentMode : (incomingCanonical.agentMode ?? currentAgent.agent_mode);
     const primaryLanguage = body.primaryLanguage !== undefined ? body.primaryLanguage : (incomingCanonical.primaryLanguage ?? currentAgent.primary_language);
-    // 1. Enforce Fixed TTS Provider (ElevenLabs only)
+    // 1. Resolve TTS Provider & Model (Dynamic across ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI)
     const rawVoiceProvider = body.voiceProvider || incomingCanonical.voiceProvider || body.ttsProvider || incomingCanonical.ttsProvider;
-    if (rawVoiceProvider && !isApprovedTtsProvider(rawVoiceProvider)) {
-      return NextResponse.json(
-        { error: 'Invalid TTS provider. Only ElevenLabs is supported.' },
-        { status: 400 }
-      );
-    }
-
-    // 2. Enforce Fixed TTS Model (Eleven Multilingual v2 only)
     const rawVoiceModel = body.ttsModel || body.voiceModel || incomingCanonical.ttsModel || incomingCanonical.voiceModel;
-    if (rawVoiceModel && !isApprovedTtsModel(rawVoiceModel)) {
-      return NextResponse.json(
-        { error: 'Invalid TTS model. Only Eleven Multilingual v2 (eleven_multilingual_v2) is supported.' },
-        { status: 400 }
-      );
-    }
-
-    // 3. Enforce Approved Voices (Zara, Tia Mirza, Hemang, Vivek)
     const rawVoiceId = body.voiceId !== undefined ? body.voiceId : (incomingCanonical.voiceId ?? currentAgent.voice_id);
-    if (rawVoiceId && !isApprovedVoice(rawVoiceId)) {
-      return NextResponse.json(
-        { error: 'Invalid voice. Allowed voices are Zara, Tia Mirza, Hemang, and Vivek.' },
-        { status: 400 }
-      );
-    }
 
-    const approvedVoice = resolveApprovedVoice(rawVoiceId);
-    const voiceProvider = FIXED_TTS_PROVIDER;
-    const voiceModel = FIXED_TTS_MODEL;
-    const voiceId = approvedVoice.id;
-    const voiceDisplayName = approvedVoice.displayName;
-    const voiceGender = approvedVoice.gender === 'female' ? 'Female' : 'Male';
+    const voiceProvider = rawVoiceProvider || currentAgent.voice_provider || 'elevenlabs';
+    const voiceModel = rawVoiceModel || currentAgent.voice_model || 'eleven_multilingual_v2';
+    const voiceId = rawVoiceId || currentAgent.voice_id || 'zara';
+    const voiceDisplayName = body.voiceDisplayName || incomingCanonical.voiceDisplayName || voiceId;
+    const voiceGender = body.voiceGender || (currentAgent.voice_gender || 'Female');
 
-    // 4. Enforce Fixed LLM Provider (Azure OpenAI only)
+    // 2. Resolve LLM Provider & Model (Dynamic across OpenAI, Anthropic, Groq, DeepSeek, Together, Azure)
     const rawLlmProvider = body.llmProvider ?? incomingCanonical.llmProvider;
-    if (rawLlmProvider && !isApprovedLlmProvider(rawLlmProvider)) {
-      return NextResponse.json(
-        { error: 'Invalid LLM provider. Only Azure OpenAI (azure) is supported.' },
-        { status: 400 }
-      );
-    }
-
-    // 5. Enforce Fixed LLM Model (GPT-4.1 mini only)
     const rawLlmModel = body.llmModel ?? incomingCanonical.llmModel;
-    if (rawLlmModel && !isApprovedLlmModel(rawLlmModel)) {
-      return NextResponse.json(
-        { error: 'Invalid LLM model. Only Azure GPT-4.1 mini is supported.' },
-        { status: 400 }
-      );
-    }
+    const llmProvider = rawLlmProvider || currentAgent.llm_provider || 'openai';
+    const llmModel = rawLlmModel || currentAgent.llm_model || 'gpt-4o-mini';
 
     // 6. Validate and enforce Transfer Call configuration (Task 2)
     const effectiveTools = incomingCanonical.tools || body.toolsConfig || existingCanonical.tools || {};
@@ -226,8 +191,6 @@ export async function PUT(
       temperature: incomingCanonical.temperature ?? body.temperature ?? existingCanonical.temperature,
       maxTokens: incomingCanonical.maxTokens ?? body.maxTokens ?? existingCanonical.maxTokens,
     });
-    const llmProvider = FIXED_LLM_PROVIDER;
-    const llmModel = getFixedLlmDeployment();
 
     const canvasSections =
       incomingCanonical.canvasSections ||

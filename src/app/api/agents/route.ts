@@ -151,57 +151,22 @@ export async function POST(req: NextRequest) {
     const objective = body.objective || incomingCanonical.objective || '';
     const agentMode = body.agentMode || incomingCanonical.agentMode || 'OUTBOUND';
     const primaryLanguage = body.primaryLanguage || incomingCanonical.primaryLanguage || 'hi-IN';
-    // 1. Enforce Fixed TTS Provider (ElevenLabs only)
+    // 1. Resolve TTS Provider & Model (Dynamic across ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI)
     const rawVoiceProvider = body.voiceProvider || incomingCanonical.voiceProvider || body.ttsProvider || incomingCanonical.ttsProvider;
-    if (rawVoiceProvider && !isApprovedTtsProvider(rawVoiceProvider)) {
-      return NextResponse.json(
-        { error: 'Invalid TTS provider. Only ElevenLabs is supported.' },
-        { status: 400 }
-      );
-    }
-
-    // 2. Enforce Fixed TTS Model (Eleven Multilingual v2 only)
     const rawVoiceModel = body.ttsModel || body.voiceModel || incomingCanonical.ttsModel || incomingCanonical.voiceModel;
-    if (rawVoiceModel && !isApprovedTtsModel(rawVoiceModel)) {
-      return NextResponse.json(
-        { error: 'Invalid TTS model. Only Eleven Multilingual v2 (eleven_multilingual_v2) is supported.' },
-        { status: 400 }
-      );
-    }
-
-    // 3. Enforce Approved Voices (Zara, Tia Mirza, Hemang, Vivek)
     const rawVoiceId = body.voiceId || incomingCanonical.voiceId;
-    if (rawVoiceId && !isApprovedVoice(rawVoiceId)) {
-      return NextResponse.json(
-        { error: 'Invalid voice. Allowed voices are Zara, Tia Mirza, Hemang, and Vivek.' },
-        { status: 400 }
-      );
-    }
 
-    const approvedVoice = resolveApprovedVoice(rawVoiceId);
-    const voiceProvider = FIXED_TTS_PROVIDER;
-    const voiceModel = FIXED_TTS_MODEL;
-    const voiceId = approvedVoice.id;
-    const voiceDisplayName = approvedVoice.displayName;
-    const voiceGender = approvedVoice.gender === 'female' ? 'Female' : 'Male';
+    const voiceProvider = rawVoiceProvider || 'elevenlabs';
+    const voiceModel = rawVoiceModel || 'eleven_multilingual_v2';
+    const voiceId = rawVoiceId || 'zara';
+    const voiceDisplayName = body.voiceDisplayName || incomingCanonical.voiceDisplayName || voiceId;
+    const voiceGender = body.voiceGender || 'Female';
 
-    // 4. Enforce Approved LLM Provider
+    // 2. Resolve LLM Provider & Model (Dynamic across OpenAI, Anthropic, Groq, DeepSeek, Together, Azure)
     const rawLlmProvider = body.llmProvider || incomingCanonical.llmProvider;
-    if (rawLlmProvider && !isApprovedLlmProvider(rawLlmProvider)) {
-      return NextResponse.json(
-        { error: 'Invalid LLM provider. Supported providers include OpenAI and Azure OpenAI.' },
-        { status: 400 }
-      );
-    }
-
-    // 5. Enforce Approved LLM Model
     const rawLlmModel = body.llmModel || incomingCanonical.llmModel;
-    if (rawLlmModel && !isApprovedLlmModel(rawLlmModel)) {
-      return NextResponse.json(
-        { error: 'Invalid LLM model. Supported models include gpt-4o-mini and Azure deployments.' },
-        { status: 400 }
-      );
-    }
+    const llmProvider = rawLlmProvider || 'openai';
+    const llmModel = rawLlmModel || 'gpt-4o-mini';
 
     // 6. Validate and enforce Transfer Call configuration (Task 2)
     const effectiveTools = incomingCanonical.tools || body.toolsConfig || {};
@@ -279,8 +244,6 @@ export async function POST(req: NextRequest) {
       temperature: incomingCanonical.temperature ?? body.temperature,
       maxTokens: incomingCanonical.maxTokens ?? body.maxTokens,
     });
-    const llmProvider = FIXED_LLM_PROVIDER;
-    const llmModel = getFixedLlmDeployment();
 
     const canvasSections =
       incomingCanonical.canvasSections ||

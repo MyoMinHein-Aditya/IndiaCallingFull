@@ -173,6 +173,38 @@ export default function AgentsPage() {
     }
   }, [toast]);
 
+  const [syncingAllWithBolna, setSyncingAllWithBolna] = useState(false);
+
+  const handleSyncAllWithBolna = async () => {
+    try {
+      setSyncingAllWithBolna(true);
+      const bolnaAgents = agents.filter(
+        (a) => a.bolna_agent_id && !a.bolna_agent_id.startsWith('local-') && !a.bolna_agent_id.startsWith('mock-')
+      );
+      if (bolnaAgents.length === 0) {
+        toast.info('No external Bolna agents found to synchronize.');
+        return;
+      }
+
+      let syncedCount = 0;
+      for (const ag of bolnaAgents) {
+        try {
+          const res = await fetch(`/api/agents/${ag.id}/sync?direction=reverse`, { method: 'POST' });
+          if (res.ok) syncedCount++;
+        } catch {
+          // continue
+        }
+      }
+
+      await fetchAgents(statusFilter === 'SUBAGENTS');
+      toast.success(`Successfully synchronized ${syncedCount} agent(s) from Bolna Cloud!`);
+    } catch (err: any) {
+      toast.error(err.message || 'Error syncing with Bolna');
+    } finally {
+      setSyncingAllWithBolna(false);
+    }
+  };
+
   // Read initial query params safely on client mount
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -585,10 +617,22 @@ export default function AgentsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => fetchAgents(statusFilter === 'SUBAGENTS')}
-                disabled={loading}
+                disabled={loading || syncingAllWithBolna}
                 leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#EA580C]' : ''}`} />}
               >
                 Refresh
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSyncAllWithBolna}
+                disabled={loading || syncingAllWithBolna}
+                loading={syncingAllWithBolna}
+                leftIcon={<RotateCw className={`w-3.5 h-3.5 ${syncingAllWithBolna ? 'animate-spin text-[#EA580C]' : ''}`} />}
+                title="Synchronize all agents bidirectionally with Bolna Cloud"
+              >
+                {syncingAllWithBolna ? 'Syncing...' : 'Sync with Bolna'}
               </Button>
               <Button
                 type="button"

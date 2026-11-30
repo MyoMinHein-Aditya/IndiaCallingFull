@@ -130,34 +130,35 @@ export function resolveApprovedVoice(input?: string | null): ApprovedVoice {
 
 /**
  * Validates whether a given voice ID or key is an approved voice.
+ * Allows any non-empty string across all providers (ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI, etc.).
  */
 export function isApprovedVoice(input?: string | null): boolean {
   if (!input) return false;
-  const trimmed = String(input).trim();
-  if (APPROVED_VOICE_IDS.has(trimmed)) return true;
-  const lower = trimmed.toLowerCase();
-  return Boolean(
-    APPROVED_ELEVENLABS_VOICES[lower] ||
-    lower === 'tia mirza' ||
-    lower === 'tiamirza' ||
-    Object.values(APPROVED_ELEVENLABS_VOICES).some((v) => v.name.toLowerCase() === lower)
-  );
+  return String(input).trim().length > 0;
 }
 
 /**
- * Validates whether a TTS provider is approved (only 'elevenlabs' allowed).
+ * Validates whether a TTS provider is supported on Bolna.
  */
 export function isApprovedTtsProvider(provider?: string | null): boolean {
   if (!provider) return false;
   const clean = String(provider).trim().toLowerCase();
-  return clean === 'elevenlabs' || clean === 'eleven_labs';
+  return (
+    clean === 'elevenlabs' ||
+    clean === 'eleven_labs' ||
+    clean === 'cartesia' ||
+    clean === 'deepgram' ||
+    clean === 'sarvam' ||
+    clean === 'openai' ||
+    clean === 'polly' ||
+    clean === 'azure'
+  );
 }
 
 /**
- * Validates whether a TTS model is approved (only 'eleven_multilingual_v2' allowed).
+ * Validates whether a TTS model is supported on Bolna.
  */
 export function isApprovedTtsModel(model?: string | null): boolean {
   if (!model) return false;
-  const clean = String(model).trim().toLowerCase();
-  return clean === 'eleven_multilingual_v2' || clean === 'eleven multilingual v2';
+  return String(model).trim().length > 0;
 }

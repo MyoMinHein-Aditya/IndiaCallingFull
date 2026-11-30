@@ -306,11 +306,12 @@ async function ensureSchemaOnce(): Promise<void> {
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'projects') AS has_projects,
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'demo_invoices') AS has_invoices,
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'transcript_lead_analyses') AS has_tla,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'organizations' AND column_name = 'billing_mode') AS has_bm,
           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_super_admin') AS has_isa;
       `);
 
       const row = checkRes.rows[0] as any;
-      if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_isa) {
+      if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_bm && row?.has_isa) {
         // Ensure default seed users exist
         await ensureSeedUsers(driver);
         globalForDb.__dbSchemaEnsured = true;
@@ -578,16 +579,12 @@ async function ensureSchemaOnce(): Promise<void> {
  */
 async function ensureSeedUsers(driver: 'pg' | 'pglite') {
   try {
-    const userCountRes = await executeRawQuery(driver, 'SELECT count(*) as count FROM public.users;');
-    const count = parseInt((userCountRes.rows[0] as any)?.count || '0', 10);
-    if (count > 0) return;
-
-    // Seed default Super Admin (Password: Admin@123)
+    // 1. Seed default Super Admin (Password: Admin@123)
     await executeRawQuery(
       driver,
       `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
-       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'superadmin@indiacalling.ai', '$2b$10$4GGXtlhbFAQj4mTCLeo37u3vVMJD2AqZM09X8k1x5i8R0Avuey0Ry', 'India Calling Super Admin', TRUE, TRUE)
-       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, is_super_admin = TRUE;`
+       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'superadmin@indiacalling.ai', '$2b$10$fV2hXo0tZ.6W5KmszB25KupfTf10e42HkQ37b7qE3vOaJv8wS1dsq', 'India Calling Super Admin', TRUE, TRUE)
+       ON CONFLICT (email) DO UPDATE SET is_super_admin = TRUE, is_active = TRUE;`
     );
 
     // Seed platform admin entry
@@ -598,27 +595,50 @@ async function ensureSeedUsers(driver: 'pg' | 'pglite') {
        ON CONFLICT DO NOTHING;`
     );
 
-    // Seed default Demo Organization
+    // 2. Seed RSRE Enterprise Organization
     await executeRawQuery(
       driver,
-      `INSERT INTO public.organizations (id, name, slug, industry, telephony_rate_per_min, balance_inr, is_active)
-       VALUES ('org_edutech_mwnim9e6', 'EduTech Global', 'edutech-global', 'Education and EdTech', 3.50, 5000.0000, TRUE)
-       ON CONFLICT DO NOTHING;`
+      `INSERT INTO public.organizations (id, name, display_name, slug, industry, telephony_rate_per_min, balance_inr, billing_mode, is_active)
+       VALUES ('org_1795860088334_40ocat', 'RSRE Real Estate', 'RSRE Real Estate', 'rsre-real-estate', 'Real Estate & Property', 5.00, 25000.0000, 'POSTPAID', TRUE)
+       ON CONFLICT (id) DO UPDATE SET name = 'RSRE Real Estate', display_name = 'RSRE Real Estate', billing_mode = 'POSTPAID', is_active = TRUE;`
     );
 
-    // Seed default Org Owner (Password: Demo@123)
+    // Seed RSRE Org Owner (Email: admin_verify@indiacalling.ai, Password: SecurePassword123!)
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
+       VALUES ('11111111-2222-3333-4444-555555555555', 'admin_verify@indiacalling.ai', '$2b$10$DWPJB2//lb6ylum35P1TDOUB2UVH1AAYa43ABbZyQdaSE8uX8xTNe', 'RSRE Admin', TRUE, FALSE)
+       ON CONFLICT (email) DO UPDATE SET is_active = TRUE;`
+    );
+
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.organization_members (organization_id, user_id, role, is_active)
+       VALUES ('org_1795860088334_40ocat', '11111111-2222-3333-4444-555555555555', 'ORGANIZATION_OWNER', TRUE)
+       ON CONFLICT (organization_id, user_id) DO UPDATE SET role = 'ORGANIZATION_OWNER', is_active = TRUE;`
+    );
+
+    // 3. Seed EduTech Demo Organization
+    await executeRawQuery(
+      driver,
+      `INSERT INTO public.organizations (id, name, slug, industry, telephony_rate_per_min, balance_inr, billing_mode, is_active)
+       VALUES ('org_edutech_mwnim9e6', 'EduTech Global', 'edutech-global', 'Education and EdTech', 5.00, 5000.0000, 'POSTPAID', TRUE)
+       ON CONFLICT (id) DO UPDATE SET billing_mode = 'POSTPAID', is_active = TRUE;`
+    );
+
+    // Seed EduTech Org Owner (Email: admin@edutech.io, Password: Demo@123)
     await executeRawQuery(
       driver,
       `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
        VALUES ('ddf5c356-146b-4f55-9e5a-c1a23a6ee9f6', 'admin@edutech.io', '$2b$10$DWPJB2//lb6ylum35P1TDOUB2UVH1AAYa43ABbZyQdaSE8uX8xTNe', 'EduTech Administrator', TRUE, FALSE)
-       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash;`
+       ON CONFLICT (email) DO UPDATE SET is_active = TRUE;`
     );
 
     await executeRawQuery(
       driver,
       `INSERT INTO public.organization_members (organization_id, user_id, role, is_active)
        VALUES ('org_edutech_mwnim9e6', 'ddf5c356-146b-4f55-9e5a-c1a23a6ee9f6', 'ORGANIZATION_OWNER', TRUE)
-       ON CONFLICT DO NOTHING;`
+       ON CONFLICT (organization_id, user_id) DO UPDATE SET role = 'ORGANIZATION_OWNER', is_active = TRUE;`
     );
   } catch (err) {
     console.warn('[db] Seed users initialization notice:', err instanceof Error ? err.message : err);

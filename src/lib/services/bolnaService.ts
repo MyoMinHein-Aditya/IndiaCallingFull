@@ -522,7 +522,7 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     systemPrompt += `\n\n# 5. KNOWLEDGE AND INFORMATION\n${agentData.injectedKnowledge}`;
   }
 
-  // Inject Closing & Hangup Protocol (MANDATORY FOR AUTOMATIC TERMINATION)
+  // Inject Closing & Hangup Protocol (MANDATORY FOR NATURAL CALL FLOW)
   const effectiveHangupMessage = hangupMessage || 'Aapka bahut-bahut dhanyawad, shukriya, alvida.';
   systemPrompt += `\n\n# MANDATORY CLOSING & HANGUP PROTOCOL
 - Configured Spoken Closing Message: "${effectiveHangupMessage}"
@@ -530,8 +530,7 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
   1. Exception Check: Do NOT hang up if a live sales-team transfer is currently in progress, or if appointment booking details are being collected.
   2. Speak the configured closing message aloud clearly: "${effectiveHangupMessage}".
   3. Speak it ONCE. Do NOT repeat or modify the closing message.
-  4. Immediately after speaking the closing message, invoke the hangup_call tool to terminate the call.
-  5. NEVER invoke hangup_call before speaking the closing message aloud.`;
+  4. Never hang up prematurely after answering just one question. Maintain natural dialogue until the user indicates they are done or ready to disconnect.`;
 
   // Inject Silence & Inactivity Protocol
   const rawSilenceVal = Number(
@@ -541,15 +540,18 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     agentData.canonicalConfig?.sectionD_calling?.hangupSilence ??
     15
   );
-  const silenceSecs = Math.max(10, Math.min(60, rawSilenceVal > 100 ? Math.round(rawSilenceVal / 1000) : (rawSilenceVal < 8 ? 15 : rawSilenceVal)));
-  const repromptSecs = Math.max(8, Math.min(silenceSecs - 3, 12));
+  const silenceSecs = Math.max(15, Math.min(60, rawSilenceVal > 100 ? Math.round(rawSilenceVal / 1000) : (rawSilenceVal < 10 ? 15 : rawSilenceVal)));
+  const repromptSecs = Math.max(8, Math.min(silenceSecs - 4, 12));
   const repromptText = String(
     agentData.checkUserOnlineMessage ||
     agentData.canonicalConfig?.checkUserOnlineMessage ||
     'Haanji, kya aap mujhe sun pa rahe hain?'
   );
 
-  systemPrompt += `\n\n# MANDATORY SILENCE & INACTIVITY PROTOCOL\n- If the customer remains silent or does not respond for ${repromptSecs} seconds, reprompt politely once: "${repromptText}".\n- If the customer still does not respond after ${silenceSecs} seconds of total silence, speak a brief polite exit: "Lagta hai humari baat cut gayi hai. Shukriya, alvida." and gracefully end the call.`;
+  systemPrompt += `\n\n# MANDATORY SILENCE & INACTIVITY PROTOCOL
+- If the customer remains silent or does not respond for ${repromptSecs} seconds, reprompt politely once: "${repromptText}".
+- If the customer still does not respond after ${silenceSecs} seconds of total continuous silence, speak a brief polite exit: "Lagta hai humari baat cut gayi hai. Shukriya, alvida." and conclude the call gracefully.
+- NEVER disconnect if the customer speaks or responds, even with short utterances like "Haanji", "Hello", "Theek hai", or "Boliye". Always acknowledge them warmly and continue the conversation.`;
 
   // 4. Resolve Tools & Function Calling
   const tools: any[] = [];
@@ -739,18 +741,42 @@ Step 3: Transfer Failure Fallback
     keywordsText = rawKeywords.filter(Boolean).join(', ');
   }
 
-  // 5. Resolve Voice & Synthesis (Strictly Fixed to ElevenLabs + Eleven Multilingual v2)
-  const rawVoiceInput =
+  // 5. Resolve Voice & Synthesis (Dynamic across ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI)
+  const rawVoiceProvider = String(
+    agentData.voiceProvider ||
+    agentData.voice_provider ||
+    agentData.ttsProvider ||
+    agentData.canonicalConfig?.voiceProvider ||
+    agentData.canonicalConfig?.sectionC_languages?.voiceProvider ||
+    'elevenlabs'
+  ).toLowerCase().trim();
+
+  const rawVoiceInput = String(
     agentData.voiceId ||
     agentData.voice_id ||
     agentData.ttsVoiceId ||
     agentData.canonicalConfig?.voiceId ||
     agentData.canonicalConfig?.sectionC_languages?.voiceId ||
-    'zara';
+    'zara'
+  ).trim();
 
-  const resolvedVoice = resolveBolnaVoice(rawVoiceInput);
-  const resolvedVoiceId = resolvedVoice.id;
-  const resolvedVoiceName = resolvedVoice.name;
+  let resolvedVoiceName = rawVoiceInput;
+  let resolvedVoiceId = rawVoiceInput;
+
+  if (rawVoiceProvider === 'elevenlabs') {
+    const resolvedVoice = resolveBolnaVoice(rawVoiceInput);
+    resolvedVoiceId = resolvedVoice.id;
+    resolvedVoiceName = resolvedVoice.name;
+  }
+
+  const rawVoiceModel = String(
+    agentData.voiceModel ||
+    agentData.voice_model ||
+    agentData.ttsModel ||
+    agentData.canonicalConfig?.voiceModel ||
+    agentData.canonicalConfig?.sectionC_languages?.voiceModel ||
+    (rawVoiceProvider === 'sarvam' ? 'bulbul:v1' : rawVoiceProvider === 'cartesia' ? 'sonic-multilingual' : rawVoiceProvider === 'openai' ? 'tts-1' : 'eleven_multilingual_v2')
+  ).trim();
 
   const ttsSpeed = Number(
     agentData.speakingRate ??
@@ -759,7 +785,7 @@ Step 3: Transfer Failure Fallback
     1.0
   );
 
-  // 6. Resolve LLM Configuration (OpenAI by default on Bolna Cloud, or Azure if configured)
+  // 6. Resolve LLM Configuration (Dynamic across OpenAI, Anthropic, Groq, DeepSeek, Together, Azure)
   const azureConfig = getAzureOpenAiConfig();
   const hasAzure = Boolean(azureConfig.hasAzure);
 
@@ -773,12 +799,12 @@ Step 3: Transfer Failure Fallback
   let llmProvider: string;
   let bolnaModel: string;
 
-  if (hasAzure) {
-    llmProvider = 'azure';
-    bolnaModel = azureConfig.model || 'gpt-4o-mini';
-  } else if (rawProvider && rawProvider !== 'azure' && isApprovedLlmProvider(rawProvider)) {
+  if (rawProvider && isApprovedLlmProvider(rawProvider)) {
     llmProvider = rawProvider;
     bolnaModel = agentData.llmModel || agentData.llm_model || 'gpt-4o-mini';
+  } else if (hasAzure) {
+    llmProvider = 'azure';
+    bolnaModel = azureConfig.model || 'gpt-4o-mini';
   } else {
     // Default to Bolna Cloud built-in OpenAI provider
     llmProvider = 'openai';
@@ -804,7 +830,13 @@ Step 3: Transfer Failure Fallback
       agentData.canonicalConfig?.sectionB_intelligence?.maxTokens,
   });
 
-  const bolnaFamily = FIXED_LLM_FAMILY;   // 'openai'
+  const bolnaFamily = (
+    llmProvider === 'anthropic' ? 'anthropic' :
+    llmProvider === 'groq' ? 'groq' :
+    llmProvider === 'deepseek' ? 'deepseek' :
+    llmProvider === 'together' || llmProvider === 'together_ai' ? 'together' :
+    'openai'
+  );
   const maxTokens = validatedLlmParams.maxTokens;
   const temperature = validatedLlmParams.temperature;
 
@@ -999,11 +1031,11 @@ Step 3: Transfer Failure Fallback
               tools: tools,
             },
             synthesizer: {
-              provider: FIXED_TTS_PROVIDER,
+              provider: rawVoiceProvider,
               provider_config: {
                 voice: resolvedVoiceName,
                 voice_id: resolvedVoiceId,
-                model: FIXED_TTS_MODEL,
+                model: rawVoiceModel,
                 extra_body: {
                   speed: ttsSpeed,
                   ...(agentData.ttsExtraBody || {}),
@@ -1013,16 +1045,42 @@ Step 3: Transfer Failure Fallback
               buffer_size: Number(agentData.engineBufferSize || 100),
               audio_format: 'wav',
             },
-            transcriber: {
-              provider: agentData.sttProvider || agentData.canonicalConfig?.sectionC_languages?.sttProvider || 'deepgram',
-              model: agentData.sttModel || agentData.canonicalConfig?.sectionC_languages?.sttModel || 'nova-3',
-              language: sttLanguage,
-              stream: true,
-              encoding: 'linear16',
-              sampling_rate: 16000,
-              endpointing: endpointingMs,
-              ...(keywordsText ? { keywords: keywordsText } : {}),
-            },
+            transcriber: (() => {
+              const prov = String(
+                agentData.sttProvider ||
+                agentData.stt_provider ||
+                agentData.canonicalConfig?.sttProvider ||
+                agentData.canonicalConfig?.sectionC_languages?.sttProvider ||
+                'deepgram'
+              ).toLowerCase().trim();
+
+              let mdl = String(
+                agentData.sttModel ||
+                agentData.stt_model ||
+                agentData.canonicalConfig?.sttModel ||
+                agentData.canonicalConfig?.sectionC_languages?.sttModel ||
+                (sttLanguage.startsWith('hi') || sttLanguage !== 'en' ? 'nova-2' : 'nova-3')
+              ).trim();
+
+              // CRITICAL: Deepgram nova-3 ONLY supports English. For Hindi / Indic / Global languages, force nova-2!
+              if (prov === 'deepgram' && sttLanguage !== 'en' && mdl === 'nova-3') {
+                mdl = 'nova-2';
+              }
+              if (prov === 'sarvam' && (!mdl || mdl === 'nova-3' || mdl === 'nova-2')) {
+                mdl = 'saarika:v1';
+              }
+
+              return {
+                provider: prov,
+                model: mdl,
+                language: sttLanguage,
+                stream: true,
+                encoding: 'linear16',
+                sampling_rate: 16000,
+                endpointing: endpointingMs,
+                ...(keywordsText ? { keywords: keywordsText } : {}),
+              };
+            })(),
             input: { provider: telephonyProvider, format: 'wav' },
             output: { provider: telephonyProvider, format: 'wav' },
           },
@@ -1032,8 +1090,8 @@ Step 3: Transfer Failure Fallback
             call_summary_enabled: agentData.engineCallSummary !== false,
             optimize_latency: true,
             interruption_backoff_period: interruptionBackoff,
-            ignore_user_speech_before_welcome_message: true,
-            welcome_message_delay: Number(agentData.welcomeMessageDelay || 800),
+            ignore_user_speech_before_welcome_message: false,
+            welcome_message_delay: Number(agentData.welcomeMessageDelay || 500),
             agent_welcome_message: welcomeMessage,
             check_if_user_online: true,
             trigger_user_online_message_after: Math.max(8, Math.min(silenceTimeout - 3, 15)),
@@ -1042,6 +1100,7 @@ Step 3: Transfer Failure Fallback
               agentData.canonicalConfig?.checkUserOnlineMessage ||
               (sttLanguage.startsWith('hi') ? 'Haanji, kya aap mujhe sun pa rahe hain?' : 'Hello, are you still there?')
             ),
+            user_online_message_in_llm_history: true,
             ...(extractionDetails ? { extraction_details: extractionDetails } : {}),
           },
         },
@@ -2200,14 +2259,19 @@ export class BolnaService {
       name: b.agent_name || '',
       welcomeMessage: b.agent_welcome_message || '',
       llmProvider: llm.provider || 'openai',
-      llmModel: llm.model ? llm.model.replace(/^(groq|openai|anthropic|together_ai|deepseek)\//i, '') : 'gpt-4.1-mini',
-      temperature: llm.temperature ?? 0.2,
-      maxTokens: llm.max_tokens ?? 150,
+      llmModel: llm.model ? llm.model.replace(/^(groq|openai|anthropic|together_ai|deepseek)\//i, '') : 'gpt-4o-mini',
+      temperature: llm.temperature ?? 0.15,
+      maxTokens: llm.max_tokens ?? 300,
       voiceProvider: toolsConfig.synthesizer?.provider || 'elevenlabs',
-      voiceId: synth.voice_id || synth.voice || 'swara',
-      primaryLanguage: trans.language || 'hi',
+      voiceModel: synth.model || 'eleven_multilingual_v2',
+      voiceId: synth.voice_id || synth.voice || 'zara',
+      speakingRate: synth.extra_body?.speed ?? 1.0,
+      sttProvider: trans.provider || 'deepgram',
+      sttModel: trans.model || 'nova-3',
+      primaryLanguage: trans.language || 'hi-IN',
+      telephonyProvider: toolsConfig.input?.provider || 'plivo',
       maxDuration: taskConfig.call_terminate ?? 600,
-      silenceTimeout: taskConfig.hangup_after_silence ?? 10,
+      silenceTimeout: taskConfig.hangup_after_silence ?? 15,
       endpointingMs: trans.endpointing ?? 250,
       systemPrompt: prompts.system_prompt || '',
       tools: toolsConfig.llm_agent?.tools || [],

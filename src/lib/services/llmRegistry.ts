@@ -69,7 +69,7 @@ export function getAzureOpenAiConfig() {
 
 /**
  * Validates whether an LLM provider identifier is approved for Bolna voice agents.
- * Supports 'openai', 'azure', 'azure-openai', 'azure_openai', 'groq', 'together'.
+ * Supports 'openai', 'azure', 'anthropic', 'groq', 'deepseek', 'together'.
  */
 export function isApprovedLlmProvider(provider?: string | null): boolean {
   if (!provider) return false;
@@ -79,7 +79,9 @@ export function isApprovedLlmProvider(provider?: string | null): boolean {
     clean === 'azure' ||
     clean === 'azure-openai' ||
     clean === 'azure_openai' ||
+    clean === 'anthropic' ||
     clean === 'groq' ||
+    clean === 'deepseek' ||
     clean === 'together' ||
     clean === 'together_ai'
   );
@@ -87,26 +89,12 @@ export function isApprovedLlmProvider(provider?: string | null): boolean {
 
 /**
  * Validates whether an LLM model identifier or deployment is approved.
+ * Permits any non-empty string so users can choose freely across all Bolna-supported models.
  */
 export function isApprovedLlmModel(model?: string | null): boolean {
   if (!model) return false;
-  const clean = String(model).trim().toLowerCase();
-  const configured = getFixedLlmDeployment().toLowerCase();
-  return (
-    clean === 'gpt-4o-mini' ||
-    clean === 'gpt-4o' ||
-    clean === 'gpt-4.1-mini cluster' ||
-    clean === 'gpt-4.1-mini' ||
-    clean === 'gpt-4.1mini' ||
-    clean === 'azure/gpt-4.1-mini cluster' ||
-    clean === 'azure/gpt-4.1-mini' ||
-    clean === 'azure/gpt-4o-mini' ||
-    clean === 'openai/gpt-4o-mini' ||
-    clean === 'openai/gpt-4o' ||
-    clean === configured ||
-    clean === `azure/${configured}` ||
-    clean === `openai/${configured}`
-  );
+  const clean = String(model).trim();
+  return clean.length > 0;
 }
 
 /**
