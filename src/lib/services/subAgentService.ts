@@ -48,7 +48,7 @@ export class SubAgentService {
     const effectiveVoiceProvider = overrides.voiceProvider || parentAgent.voice_provider || 'elevenlabs';
     const effectiveVoiceId = overrides.voiceId || parentAgent.voice_id || 'swara';
     const effectiveLlmProvider = overrides.llmProvider || parentAgent.llm_provider || 'openai';
-    const effectiveLlmModel = overrides.llmModel || parentAgent.llm_model || 'gpt-4.1-mini';
+    const effectiveLlmModel = overrides.llmModel || parentAgent.llm_model || 'gpt-4o-mini';
     const effectiveTemp = overrides.temperature ?? parentCanonical.temperature ?? 0.3;
 
     // Filter tools: Only explicitly authorized tools are permitted (strict security boundary)

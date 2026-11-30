@@ -1084,7 +1084,7 @@ export class AiToolsService {
               provider: FIXED_LLM_PROVIDER,
               model: getFixedLlmDeployment(),
               family: FIXED_LLM_FAMILY,
-              description: 'Dedicated enterprise Azure OpenAI GPT-4.1 mini platform standard for Voice Agents',
+              description: 'Low-latency conversational LLM platform standard for Voice Agents',
             },
           ];
           return { success: true, toolName: name, data: { models } };
@@ -1164,7 +1164,7 @@ export class AiToolsService {
               voiceId,
               voiceGender,
               config.llmProvider || 'openai',
-              config.llmModel || 'gpt-4.1-mini',
+              config.llmModel || 'gpt-4o-mini',
               args.prompt.trim(),
               config.inboundWelcomeMessage,
               config.outboundWelcomeMessage,

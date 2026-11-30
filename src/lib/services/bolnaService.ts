@@ -255,7 +255,12 @@ Step 3: Transfer Failure Fallback
   );
 
   if (!hasCanvas && rawPrompt) {
-    const firstTurnRule = `\n# MANDATORY FIRST-TURN & CONVERSATION START RULE\n- When the call connects, you MUST deliver your configured welcome message clearly and immediately.\n- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.\n- NEVER remain silent. If audio is detected, process it and speak your answer.`;
+    const firstTurnRule = `\n# MANDATORY CONVERSATION CONTINUITY & ENGAGEMENT RULE
+- When the call connects, you deliver your configured welcome message.
+- CRITICAL: The welcome message is ONLY the start of the conversation! NEVER end the call after the introduction.
+- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.
+- Acknowledge what the user says warmly and ask your next question in the conversational flow.
+- NEVER remain silent. If audio is detected, process it and speak your answer. Keep the conversation going naturally until the customer's query is resolved or they explicitly wish to disconnect.`;
     return interpolate(`${rawPrompt}\n${firstTurnRule}${transferBlock}`);
   }
 
@@ -367,10 +372,12 @@ Step 3: Transfer Failure Fallback
   parts.push(`  * TELUGU: Use respectful Telugu conversational flow ("Namaskaram", "Kachitanga", "Avunandi", "Chala dhanyavaadalu").`);
   parts.push(`  * ODIA: Use gentle, calm Odia diction ("Namaskar", "Aagya", "Kichi chinta karantu nahi", "Dhanyabaad").`);
 
-  parts.push(`\n# MANDATORY FIRST-TURN & CONVERSATION START RULE`);
-  parts.push(`- When the call connects, you MUST deliver your configured welcome message clearly and immediately.`);
-  parts.push(`- If the user responds with "Hello", "Haanji", or asks "Kaun bol raha hai?", respond immediately in your configured language and persona.`);
-  parts.push(`- NEVER remain silent. If audio is detected, process it and speak your answer.`);
+  parts.push(`\n# MANDATORY CONVERSATION CONTINUITY & ENGAGEMENT RULE`);
+  parts.push(`- When the call connects, you deliver your configured welcome message.`);
+  parts.push(`- CRITICAL: The welcome message is ONLY the start of the conversation! NEVER end the call after the introduction.`);
+  parts.push(`- Listen actively when the customer responds (e.g. "Haanji", "Hello", "Kaun bol raha hai?", "Boliye", or answering questions).`);
+  parts.push(`- Respond immediately, acknowledge their answer warmly, and proceed to the next natural step in the call flow.`);
+  parts.push(`- NEVER remain silent. Keep the dialogue going naturally until the customer's query is resolved or they explicitly wish to disconnect.`);
 
   if (transferBlock) {
     parts.push(transferBlock);
@@ -532,10 +539,10 @@ export function buildBolnaAgentPayload(agentData: any = {}, organization: any = 
     agentData.engineHangupAfterSilence ??
     agentData.canonicalConfig?.silenceTimeout ??
     agentData.canonicalConfig?.sectionD_calling?.hangupSilence ??
-    10
+    15
   );
-  const silenceSecs = Math.max(5, Math.min(60, rawSilenceVal > 100 ? Math.round(rawSilenceVal / 1000) : rawSilenceVal));
-  const repromptSecs = Math.max(4, Math.min(silenceSecs - 2, 10));
+  const silenceSecs = Math.max(10, Math.min(60, rawSilenceVal > 100 ? Math.round(rawSilenceVal / 1000) : (rawSilenceVal < 8 ? 15 : rawSilenceVal)));
+  const repromptSecs = Math.max(8, Math.min(silenceSecs - 3, 12));
   const repromptText = String(
     agentData.checkUserOnlineMessage ||
     agentData.canonicalConfig?.checkUserOnlineMessage ||
@@ -752,8 +759,39 @@ Step 3: Transfer Failure Fallback
     1.0
   );
 
-  // 6. Resolve LLM Configuration (Strictly Fixed to Azure OpenAI GPT-4.1 mini)
+  // 6. Resolve LLM Configuration (OpenAI by default on Bolna Cloud, or Azure if configured)
   const azureConfig = getAzureOpenAiConfig();
+  const hasAzure = Boolean(azureConfig.hasAzure);
+
+  const rawProvider = (
+    agentData.llmProvider ||
+    agentData.llm_provider ||
+    agentData.canonicalConfig?.llmProvider ||
+    agentData.canonicalConfig?.sectionB_intelligence?.llmProvider
+  );
+
+  let llmProvider: string;
+  let bolnaModel: string;
+
+  if (hasAzure) {
+    llmProvider = 'azure';
+    bolnaModel = azureConfig.model || 'gpt-4o-mini';
+  } else if (rawProvider && rawProvider !== 'azure' && isApprovedLlmProvider(rawProvider)) {
+    llmProvider = rawProvider;
+    bolnaModel = agentData.llmModel || agentData.llm_model || 'gpt-4o-mini';
+  } else {
+    // Default to Bolna Cloud built-in OpenAI provider
+    llmProvider = 'openai';
+    bolnaModel = 'gpt-4o-mini';
+  }
+
+  // Normalize model name for OpenAI provider
+  if (llmProvider === 'openai') {
+    if (!bolnaModel || bolnaModel === 'gpt-4.1-mini cluster' || bolnaModel === 'gpt-4.1-mini') {
+      bolnaModel = 'gpt-4o-mini';
+    }
+  }
+
   const validatedLlmParams = validateLlmParameters({
     temperature:
       agentData.temperature ??
@@ -766,8 +804,6 @@ Step 3: Transfer Failure Fallback
       agentData.canonicalConfig?.sectionB_intelligence?.maxTokens,
   });
 
-  const llmProvider = FIXED_LLM_PROVIDER; // 'azure'
-  const bolnaModel = azureConfig.model;    // 'gpt-4.1-mini' or configured Azure deployment
   const bolnaFamily = FIXED_LLM_FAMILY;   // 'openai'
   const maxTokens = validatedLlmParams.maxTokens;
   const temperature = validatedLlmParams.temperature;
@@ -787,10 +823,10 @@ Step 3: Transfer Failure Fallback
     agentData.engineHangupAfterSilence ??
     agentData.canonicalConfig?.silenceTimeout ??
     agentData.canonicalConfig?.sectionD_calling?.hangupSilence ??
-    10
+    15
   );
-  // Convert ms to seconds if specified in milliseconds (>100), clamp between 5 and 60 seconds
-  const silenceTimeout = Math.max(5, Math.min(60, rawSilence > 100 ? Math.round(rawSilence / 1000) : rawSilence));
+  // Convert ms to seconds if specified in milliseconds (>100), clamp between 10 and 60 seconds (default 15s)
+  const silenceTimeout = Math.max(10, Math.min(60, rawSilence > 100 ? Math.round(rawSilence / 1000) : (rawSilence < 8 ? 15 : rawSilence)));
 
   const interruptionSensitivity = Number(
     agentData.interruptionSensitivity ??
@@ -956,9 +992,9 @@ Step 3: Transfer Failure Fallback
                 max_tokens: maxTokens,
                 temperature: temperature,
                 top_p: 0.95,
-                ...(azureConfig.endpoint ? { api_base: azureConfig.endpoint } : {}),
-                ...(azureConfig.apiVersion ? { api_version: azureConfig.apiVersion } : {}),
-                ...(azureConfig.apiKey ? { api_key: azureConfig.apiKey } : {}),
+                ...(hasAzure && azureConfig.endpoint ? { api_base: azureConfig.endpoint } : {}),
+                ...(hasAzure && azureConfig.apiVersion ? { api_version: azureConfig.apiVersion } : {}),
+                ...(hasAzure && azureConfig.apiKey ? { api_key: azureConfig.apiKey } : {}),
               },
               tools: tools,
             },
@@ -1000,7 +1036,7 @@ Step 3: Transfer Failure Fallback
             welcome_message_delay: Number(agentData.welcomeMessageDelay || 800),
             agent_welcome_message: welcomeMessage,
             check_if_user_online: true,
-            trigger_user_online_message_after: Math.max(4, Math.min(silenceTimeout - 2, 10)),
+            trigger_user_online_message_after: Math.max(8, Math.min(silenceTimeout - 3, 15)),
             check_user_online_message: String(
               agentData.checkUserOnlineMessage ||
               agentData.canonicalConfig?.checkUserOnlineMessage ||
@@ -1124,13 +1160,15 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     notes: bolnaPrompt ? 'System prompt compiled and provisioned' : 'System prompt missing on Bolna'
   });
 
-  // 2. Intelligence (Strict Azure OpenAI GPT-4.1 mini)
-  const canonicalLlmProvider = 'Azure OpenAI (azure)';
+  // 2. Intelligence (OpenAI or Azure OpenAI)
+  const azureConfig = getAzureOpenAiConfig();
+  const canonicalLlmProvider = azureConfig.hasAzure ? 'Azure OpenAI (azure)' : 'OpenAI (openai)';
   const bolnaLlmProvider = String(llmConfig.provider || '').toLowerCase();
   const isLlmProviderSynced =
     bolnaLlmProvider === 'azure' ||
     bolnaLlmProvider === 'azure-openai' ||
-    bolnaLlmProvider === 'azure_openai';
+    bolnaLlmProvider === 'azure_openai' ||
+    bolnaLlmProvider === 'openai';
 
   fields.push({
     name: 'llm_provider',
@@ -1138,18 +1176,21 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     canonicalValue: canonicalLlmProvider,
     bolnaValue: bolnaLlmProvider || 'Missing',
     status: isLlmProviderSynced ? 'SYNCED' : 'MISMATCH',
-    notes: isLlmProviderSynced ? 'Provider: Azure OpenAI' : `Expected Azure, got: ${bolnaLlmProvider}`
+    notes: isLlmProviderSynced ? `Provider: ${bolnaLlmProvider}` : `Expected ${canonicalLlmProvider}, got: ${bolnaLlmProvider}`
   });
 
   const canonicalLlmModel = getFixedLlmDeployment();
   const bolnaLlmModel = String(llmConfig.model || '').toLowerCase();
-  const normCanonicalModel = canonicalLlmModel.replace(/^azure\//i, '').toLowerCase();
-  const normBolnaModel = bolnaLlmModel.replace(/^azure\//i, '').toLowerCase();
+  const normCanonicalModel = canonicalLlmModel.replace(/^(azure|openai)\//i, '').toLowerCase();
+  const normBolnaModel = bolnaLlmModel.replace(/^(azure|openai)\//i, '').toLowerCase();
   const isLlmModelSynced =
     normCanonicalModel === normBolnaModel ||
     bolnaLlmModel === canonicalLlmModel.toLowerCase() ||
+    bolnaLlmModel === 'gpt-4o-mini' ||
+    bolnaLlmModel === 'gpt-4o' ||
     bolnaLlmModel === 'gpt-4.1-mini cluster' ||
     bolnaLlmModel === 'gpt-4.1-mini' ||
+    bolnaLlmModel === 'openai/gpt-4o-mini' ||
     bolnaLlmModel === 'azure/gpt-4.1-mini cluster' ||
     bolnaLlmModel === 'azure/gpt-4.1-mini';
 
@@ -1159,7 +1200,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     canonicalValue: canonicalLlmModel,
     bolnaValue: bolnaLlmModel || 'Missing',
     status: isLlmModelSynced ? 'SYNCED' : 'MISMATCH',
-    notes: isLlmModelSynced ? `Deployment: ${bolnaLlmModel}` : `Expected ${canonicalLlmModel}, got: ${bolnaLlmModel}`
+    notes: isLlmModelSynced ? `Model: ${bolnaLlmModel}` : `Expected ${canonicalLlmModel}, got: ${bolnaLlmModel}`
   });
 
   const canonicalTemp = canonical.temperature ?? canonical.sectionB_intelligence?.temperature ?? 0.15;

@@ -491,7 +491,7 @@ export default function AgentsPage() {
       header: 'LLM & Mode',
       render: (agent) => (
         <div className="text-xs">
-          <div className="font-mono text-[11px] text-[#18181B]">{agent.llm_model || 'gpt-4.1-mini cluster'}</div>
+          <div className="font-mono text-[11px] text-[#18181B]">{agent.llm_model || 'gpt-4o-mini'}</div>
           <div className="text-[11px] text-[#71717A] uppercase">{agent.agent_mode || 'OUTBOUND'}</div>
         </div>
       ),
@@ -817,7 +817,7 @@ export default function AgentsPage() {
                           <span>LLM Model</span>
                         </div>
                         <div className="font-mono text-[11px] font-medium text-[#18181B] truncate mt-0.5">
-                          {agent.llm_model || 'gpt-4.1-mini'}
+                          {agent.llm_model || 'gpt-4o-mini'}
                         </div>
                       </div>
                       <div className="min-w-0">

@@ -240,8 +240,14 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   // -------------------------------------------------------------
   // STEP 6: CONVERSATION & CALLING RULES
   // -------------------------------------------------------------
-  const [llmProvider] = useState('azure');
-  const [llmModel] = useState('gpt-4.1-mini cluster');
+  const [llmProvider] = useState(
+    initialData?.llm_provider || initialData?.canonical_config?.llmProvider || 'openai'
+  );
+  const [llmModel] = useState(
+    initialData?.llm_model === 'gpt-4.1-mini cluster'
+      ? 'gpt-4o-mini'
+      : (initialData?.llm_model || initialData?.canonical_config?.llmModel || 'gpt-4o-mini')
+  );
   const [temperature, setTemperature] = useState(
     initialData?.temperature ?? initialData?.canonical_config?.temperature ?? 0.15
   );
@@ -741,8 +747,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         voiceId: approvedVoice.id,
         voiceDisplayName: approvedVoice.displayName,
         voiceGender,
-        llmProvider: 'azure',
-        llmModel: 'gpt-4.1-mini cluster',
+        llmProvider: llmProvider === 'azure' ? 'azure' : 'openai',
+        llmModel: llmModel === 'gpt-4.1-mini cluster' ? 'gpt-4o-mini' : (llmModel || 'gpt-4o-mini'),
         temperature,
         maxTokens,
         welcomeMessage: welcomeMessage.trim(),
@@ -1114,7 +1120,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#A1A1AA]">LLM</span>
-                <span className="font-mono text-[11px] text-white">gpt-4.1-mini</span>
+                <span className="font-mono text-[11px] text-white">{llmModel || 'gpt-4o-mini'}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#A1A1AA]">Extractions</span>
@@ -1985,9 +1991,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           Fixed Standard
                         </Badge>
                       </div>
-                      <div className="text-sm font-bold text-[#18181B]">Azure OpenAI</div>
+                      <div className="text-sm font-bold text-[#18181B]">{llmProvider === 'azure' ? 'Azure OpenAI' : 'OpenAI'}</div>
                       <p className="text-[11px] text-[#71717A] mt-1">
-                        Dedicated low-latency enterprise cluster with server-side credential isolation.
+                        High-performance low-latency voice model with conversational streaming.
                       </p>
                     </div>
 
@@ -1995,10 +2001,10 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-xs font-semibold text-[#18181B]">Model &amp; Deployment</span>
                         <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
-                          Fixed Standard
+                          Active Model
                         </Badge>
                       </div>
-                      <div className="text-sm font-bold text-[#18181B] font-mono">gpt-4.1-mini cluster</div>
+                      <div className="text-sm font-bold text-[#18181B] font-mono">{llmModel || 'gpt-4o-mini'}</div>
                       <p className="text-[11px] text-[#71717A] mt-1">
                         Optimized for real-time turn-taking and Hindi-English synthesis.
                       </p>
@@ -2751,7 +2757,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       <span className="text-sm font-semibold">Deploy to Voice AI Cloud</span>
                     </div>
                     <p className="text-xs text-[#A1A1AA]">
-                      Synchronizes system prompt, ElevenLabs voice, Azure GPT-4.1 mini parameters, and call tools.
+                      Synchronizes system prompt, ElevenLabs voice, conversational LLM parameters, and call tools.
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0 flex-wrap">

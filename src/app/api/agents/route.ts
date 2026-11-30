@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
            'Engage property leads, discover plot and budget requirements, and book site visits.',
            'sales', 'OUTBOUND', TRUE, 'SYNCED', $3,
            'hi-IN', '["hi-IN", "en-IN"]'::jsonb, 'elevenlabs', 'swara', 'Female',
-           'openai', 'gpt-4.1-mini',
+           'openai', 'gpt-4o-mini',
            'Aap India Calling ke AI Voice Assistant ho. Customer se polite aur professional tone me baat karein, unka plot requirement, budget aur site visit ke liye interest confirm karein.',
            'Namaste ji, main India Calling se Monica baat kar rahi hoon. Kya meri baat customer se ho rahi hai?',
            'Namaste ji, India Calling mein aapka swagat hai. Main aapki kya sahayata kar sakti hoon?',
@@ -185,20 +185,20 @@ export async function POST(req: NextRequest) {
     const voiceDisplayName = approvedVoice.displayName;
     const voiceGender = approvedVoice.gender === 'female' ? 'Female' : 'Male';
 
-    // 4. Enforce Fixed LLM Provider (Azure OpenAI only)
+    // 4. Enforce Approved LLM Provider
     const rawLlmProvider = body.llmProvider || incomingCanonical.llmProvider;
     if (rawLlmProvider && !isApprovedLlmProvider(rawLlmProvider)) {
       return NextResponse.json(
-        { error: 'Invalid LLM provider. Only Azure OpenAI (azure) is supported.' },
+        { error: 'Invalid LLM provider. Supported providers include OpenAI and Azure OpenAI.' },
         { status: 400 }
       );
     }
 
-    // 5. Enforce Fixed LLM Model (GPT-4.1 mini only)
+    // 5. Enforce Approved LLM Model
     const rawLlmModel = body.llmModel || incomingCanonical.llmModel;
     if (rawLlmModel && !isApprovedLlmModel(rawLlmModel)) {
       return NextResponse.json(
-        { error: 'Invalid LLM model. Only Azure GPT-4.1 mini is supported.' },
+        { error: 'Invalid LLM model. Supported models include gpt-4o-mini and Azure deployments.' },
         { status: 400 }
       );
     }

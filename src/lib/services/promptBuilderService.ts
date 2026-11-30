@@ -606,11 +606,11 @@ export function buildAgentFromPrompt(input: PromptBuilderInput): ExtractedAgentC
   const voiceGender = 'Female';
   const speakingRate = 0.95; // Slightly unhurried for maximum calm diction
   const llmProvider = 'openai';
-  const llmModel = 'gpt-4.1-mini';
+  const llmModel = 'gpt-4o-mini';
   const temperature = 0.2;
   const maxTokens = 200;
   const maxCallDuration = 600;
-  const silenceTimeout = 10;
+  const silenceTimeout = 15;
   const endpointingMs = 250;
   const interruptionSensitivity = 0.5;
   const wordsBeforeInterruption = 2;
