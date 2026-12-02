@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSuperAdminSession, signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
-import { query } from '@/lib/db/db';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { db } from '@/lib/db/db';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify target organization exists
-    const orgRes = await query(
+    const orgRes = await db.query(
       `SELECT id, name, slug, industry, is_active FROM public.organizations WHERE id = $1 LIMIT 1`,
       [organizationId]
     );
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const org = orgRes.rows[0];
 
     // Find the primary owner or administrator user for this organization
-    const memberRes = await query(
+    const memberRes = await db.query(
       `SELECT om.user_id, om.role, om.permissions, u.id, u.email, u.full_name, u.phone
        FROM public.organization_members om
        JOIN public.users u ON om.user_id = u.id
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     // Record audit log entry in public.super_admin_audit_logs
     try {
-      await query(
+      await db.query(
         `INSERT INTO public.super_admin_audit_logs (
           actor_user_id, action, target_organization_id, reason, metadata, created_at
         ) VALUES ($1, $2, $3, $4, $5, NOW())`,
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: any) {
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 403 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/super-admin/impersonate',
         method: 'POST',

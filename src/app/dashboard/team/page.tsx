@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Users, KeyRound, Link2, Copy, Check, AlertTriangle, Info, UserPlus, UserMinus } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { UserRole, PERMISSIONS, hasPermission } from '@/lib/auth/rbac';
+import { UserRole, PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import {
   PageHeader,
   DataTable,
@@ -291,9 +291,9 @@ export default function TeamPage() {
   const myCustom = membership.permissions || [];
   const isOwner = myRole === 'ORGANIZATION_OWNER';
   // Mirrors the backend: PATCH /api/organization/members requires org:manage_roles.
-  const canChangeRoles = hasPermission(myRole, PERMISSIONS.ORG_MANAGE_ROLES, myCustom);
+  const canChangeRoles = rolePolicy.hasPermission(myRole, PERMISSIONS.ORG_MANAGE_ROLES, myCustom);
   // Invites, removal and reset links need org:manage_members (owners and admins).
-  const canManageMembers = hasPermission(myRole, PERMISSIONS.ORG_MANAGE_MEMBERS, myCustom);
+  const canManageMembers = rolePolicy.hasPermission(myRole, PERMISSIONS.ORG_MANAGE_MEMBERS, myCustom);
   const canCreateResetLinks = canManageMembers;
   const showActions = canChangeRoles || canManageMembers;
   // Mirrors the invite API: admins can invite up to Manager; only the owner can invite admins.

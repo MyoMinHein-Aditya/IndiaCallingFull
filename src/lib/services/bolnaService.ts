@@ -7,23 +7,8 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns';
 import { telecomCompliance } from '../compliance/telecomCompliance';
-import {
-  FIXED_TTS_PROVIDER,
-  FIXED_TTS_MODEL,
-  APPROVED_ELEVENLABS_VOICES,
-  resolveApprovedVoice,
-  isApprovedVoice,
-} from './voiceRegistry';
-import {
-  FIXED_LLM_PROVIDER,
-  FIXED_LLM_FAMILY,
-  FIXED_LLM_MODEL_FAMILY_NAME,
-  getFixedLlmDeployment,
-  getAzureOpenAiConfig,
-  validateLlmParameters,
-  isApprovedLlmProvider,
-  isApprovedLlmModel,
-} from './llmRegistry';
+import { FIXED_TTS_PROVIDER, FIXED_TTS_MODEL, APPROVED_ELEVENLABS_VOICES, voiceRegistry } from './voiceRegistry';
+import { llmRegistry } from './llmRegistry';
 
 // Optimize DNS resolution for Node 18+ to prevent IPv6 undici connection timeouts
 try {
@@ -93,8 +78,8 @@ export function resolveBolnaVoice(rawInput?: string | null): { id: string; name:
   }
 
   // 1. Direct approved voice match
-  if (isApprovedVoice(trimmed)) {
-    const approved = resolveApprovedVoice(trimmed);
+  if (voiceRegistry.isApprovedVoice(trimmed)) {
+    const approved = voiceRegistry.resolveApprovedVoice(trimmed);
     return { id: approved.id, name: `${approved.displayName} - ${approved.description}` };
   }
 
@@ -786,7 +771,7 @@ Step 3: Transfer Failure Fallback
   );
 
   // 6. Resolve LLM Configuration (Dynamic across OpenAI, Anthropic, Groq, DeepSeek, Together, Azure)
-  const azureConfig = getAzureOpenAiConfig();
+  const azureConfig = llmRegistry.getAzureOpenAiConfig();
   const hasAzure = Boolean(azureConfig.hasAzure);
 
   const rawProvider = (
@@ -799,7 +784,7 @@ Step 3: Transfer Failure Fallback
   let llmProvider: string;
   let bolnaModel: string;
 
-  if (rawProvider && isApprovedLlmProvider(rawProvider)) {
+  if (rawProvider && llmRegistry.isApprovedLlmProvider(rawProvider)) {
     llmProvider = rawProvider;
     bolnaModel = agentData.llmModel || agentData.llm_model || 'gpt-4o-mini';
   } else if (hasAzure) {
@@ -818,7 +803,7 @@ Step 3: Transfer Failure Fallback
     }
   }
 
-  const validatedLlmParams = validateLlmParameters({
+  const validatedLlmParams = llmRegistry.validateLlmParameters({
     temperature:
       agentData.temperature ??
       agentData.canonicalConfig?.temperature ??
@@ -1220,7 +1205,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
   });
 
   // 2. Intelligence (OpenAI or Azure OpenAI)
-  const azureConfig = getAzureOpenAiConfig();
+  const azureConfig = llmRegistry.getAzureOpenAiConfig();
   const canonicalLlmProvider = azureConfig.hasAzure ? 'Azure OpenAI (azure)' : 'OpenAI (openai)';
   const bolnaLlmProvider = String(llmConfig.provider || '').toLowerCase();
   const isLlmProviderSynced =
@@ -1238,7 +1223,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     notes: isLlmProviderSynced ? `Provider: ${bolnaLlmProvider}` : `Expected ${canonicalLlmProvider}, got: ${bolnaLlmProvider}`
   });
 
-  const canonicalLlmModel = getFixedLlmDeployment();
+  const canonicalLlmModel = llmRegistry.getFixedLlmDeployment();
   const bolnaLlmModel = String(llmConfig.model || '').toLowerCase();
   const normCanonicalModel = canonicalLlmModel.replace(/^(azure|openai)\//i, '').toLowerCase();
   const normBolnaModel = bolnaLlmModel.replace(/^(azure|openai)\//i, '').toLowerCase();

@@ -1,5 +1,5 @@
 import { db } from '@/lib/db/db';
-import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
+import { cacheService } from '@/lib/redis/cache';
 
 export type CriterionCategory =
   | 'Qualification'
@@ -745,8 +745,8 @@ export class LeadScoringService {
       throw new Error('organizationId is required');
     }
 
-    const cacheKey = buildCacheKey(organizationId, 'scoring_config');
-    const cached = await getCachedOrFetch(
+    const cacheKey = cacheService.buildCacheKey(organizationId, 'scoring_config');
+    const cached = await cacheService.getCachedOrFetch(
       cacheKey,
       async () => {
         // 1. Fetch organization industry
@@ -947,7 +947,7 @@ export class LeadScoringService {
     const row = res.rows[0];
 
     // Invalidate cached scoring configuration
-    await invalidateTenantCache(organizationId, 'scoring_config');
+    await cacheService.invalidateTenantCache(organizationId, 'scoring_config');
 
     return {
       id: row.id,
@@ -1380,8 +1380,8 @@ export class LeadScoringService {
       }
 
       // Invalidate Redis and in-memory caches for organization leads & dashboard
-      await invalidateTenantCache(organizationId, 'leads');
-      await invalidateTenantCache(organizationId, 'dashboard');
+      await cacheService.invalidateTenantCache(organizationId, 'leads');
+      await cacheService.invalidateTenantCache(organizationId, 'dashboard');
 
       // Insert audit log entry for this recalculation
       try {

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { getDashboardMetrics } from '@/lib/services/dashboardService';
-import { invalidateTenantCache } from '@/lib/redis/cache';
+import { dashboardService } from '@/lib/services/dashboardService';
+import { cacheService } from '@/lib/redis/cache';
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.ANALYTICS_VIEW);
@@ -22,10 +22,10 @@ export async function GET(req: NextRequest) {
   try {
     if (refresh) {
       // Invalidate existing dashboard cache for this tenant
-      await invalidateTenantCache(auth.organization.id, 'dashboard');
+      await cacheService.invalidateTenantCache(auth.organization.id, 'dashboard');
     }
 
-    const { metrics, source, latencyMs } = await getDashboardMetrics(
+    const { metrics, source, latencyMs } = await dashboardService.getDashboardMetrics(
       auth.organization.id,
       dateRange,
       refresh

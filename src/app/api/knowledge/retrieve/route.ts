@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { searchKnowledgeChunks } from '@/lib/services/knowledgeService';
+import { knowledgeService } from '@/lib/services/knowledgeService';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Search query is required.' }, { status: 400 });
     }
 
-    const results = await searchKnowledgeChunks({
+    const results = await knowledgeService.searchKnowledgeChunks({
       organizationId: session.organizationId,
       query: query.trim(),
       agentId,
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'query parameter is required.' }, { status: 400 });
     }
 
-    const results = await searchKnowledgeChunks({
+    const results = await knowledgeService.searchKnowledgeChunks({
       organizationId: session.organizationId,
       query: query.trim(),
       agentId,

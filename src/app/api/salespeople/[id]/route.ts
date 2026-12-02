@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { salespersonService } from '@/lib/services/salespersonService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(
   request: NextRequest,
@@ -43,7 +43,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Salesperson not found' }, { status: 404 });
     }
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: `/api/salespeople/${(await params).id}`,
         method: 'PATCH',

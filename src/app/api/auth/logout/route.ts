@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, getAuthContext } from '@/lib/auth/session';
-import { logAudit } from '@/lib/services/auditService';
-import { query } from '@/lib/db/db';
+import { auditService } from '@/lib/services/auditService';
+import { db } from '@/lib/db/db';
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     if (auth) {
       if (auth.user?.isSuperAdmin || (auth.membership?.role as string) === 'SUPER_ADMIN') {
         try {
-          await query(
+          await db.query(
             `INSERT INTO public.super_admin_audit_logs (actor_user_id, action, reason, metadata)
              VALUES ($1, 'SUPER_ADMIN_LOGOUT', 'Super Admin logged out', $2);`,
             [
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
         }
       } else if (auth.organization?.id && auth.organization.id !== 'platform') {
         try {
-          await logAudit({
+          await auditService.logAudit({
             organizationId: auth.organization.id,
             userId: auth.user.id,
             action: 'USER_LOGGED_OUT',

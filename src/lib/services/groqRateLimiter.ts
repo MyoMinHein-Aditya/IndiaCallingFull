@@ -11,7 +11,7 @@
  * - Bounded Request Queue with Timeout
  */
 
-import { redis, isRedisAvailable, memoryCache } from '@/lib/redis/redis';
+import { redisConnection } from '@/lib/redis/redis';
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -111,7 +111,7 @@ class GroqRateLimiter {
     this.inMemoryTokenHistory = this.inMemoryTokenHistory.filter((entry) => entry.timestamp > windowStart);
     const inMemTpm = this.inMemoryTokenHistory.reduce((sum, e) => sum + e.tokens, 0);
 
-    if (!isRedisAvailable()) {
+    if (!redisConnection.isAvailable()) {
       return inMemTpm;
     }
 
@@ -122,8 +122,8 @@ class GroqRateLimiter {
       const keyPrev = `groq:tpm:${prevMinute}`;
 
       const [valCurr, valPrev] = await Promise.all([
-        redis.get(keyCurr),
-        redis.get(keyPrev),
+        redisConnection.client.get(keyCurr),
+        redisConnection.client.get(keyPrev),
       ]);
 
       const currCount = parseInt(valCurr || '0', 10);
@@ -151,12 +151,12 @@ class GroqRateLimiter {
     this.inMemoryTokenHistory.push({ timestamp: now, tokens });
 
     // 2. Redis record with 120s TTL
-    if (isRedisAvailable()) {
+    if (redisConnection.isAvailable()) {
       try {
         const currentMinute = Math.floor(now / 60000);
         const key = `groq:tpm:${currentMinute}`;
-        await redis.incrby(key, tokens);
-        await redis.expire(key, 120);
+        await redisConnection.client.incrby(key, tokens);
+        await redisConnection.client.expire(key, 120);
       } catch (err: any) {
         // Silently fall back to in-memory
       }

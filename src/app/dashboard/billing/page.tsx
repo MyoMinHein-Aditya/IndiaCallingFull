@@ -33,7 +33,7 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn } from '@/components/ui';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import { formatEventDate } from '@/lib/utils/dateTime';
 
 interface BillingSummary {
@@ -162,7 +162,7 @@ export default function BillingPage() {
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
 
   const canManageBilling = membership
-    ? hasPermission(membership.role, PERMISSIONS.BILLING_MANAGE, membership.permissions || [])
+    ? rolePolicy.hasPermission(membership.role, PERMISSIONS.BILLING_MANAGE, membership.permissions || [])
     : false;
 
   const fetchBillingData = useCallback(async () => {

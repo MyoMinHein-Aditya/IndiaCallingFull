@@ -66,99 +66,103 @@ export const APPROVED_VOICE_IDS = new Set(
 
 export const APPROVED_VOICE_LIST = Object.values(APPROVED_ELEVENLABS_VOICES);
 
-/**
- * Resolves any incoming voice identifier (key, display name, or exact voice ID)
- * to its canonical ApprovedVoice object.
- * Returns default Zara if input is empty.
- * Throws an Error if an unknown, unapproved voice is provided.
- */
-export function resolveApprovedVoice(input?: string | null): ApprovedVoice {
-  if (!input || !String(input).trim()) {
+export class VoiceRegistry {
+  /**
+   * Resolves any incoming voice identifier (key, display name, or exact voice ID)
+   * to its canonical ApprovedVoice object.
+   * Returns default Zara if input is empty.
+   * Throws an Error if an unknown, unapproved voice is provided.
+   */
+  resolveApprovedVoice(input?: string | null): ApprovedVoice {
+    if (!input || !String(input).trim()) {
+      return APPROVED_ELEVENLABS_VOICES.zara;
+    }
+
+    const trimmed = String(input).trim();
+    const lower = trimmed.toLowerCase();
+
+    // 1. Direct key match (e.g., 'zara', 'tia_mirza', 'hemang', 'vivek')
+    if (APPROVED_ELEVENLABS_VOICES[lower]) {
+      return APPROVED_ELEVENLABS_VOICES[lower];
+    }
+
+    // Handle common key aliases
+    if (lower === 'tiamirza' || lower === 'tia mirza' || lower === 'tia') {
+      return APPROVED_ELEVENLABS_VOICES.tia_mirza;
+    }
+    // Legacy aliases mapped to Zara
+    if (lower === 'swara' || lower === 'aisha' || lower === 'angelica' || lower === 'priya' || lower === 'sneha' || lower === 'sarah' || lower === 'charlotte' || lower === 'bulbul') {
+      return APPROVED_ELEVENLABS_VOICES.zara;
+    }
+    // Legacy aliases mapped to Hemang or Vivek
+    if (lower === 'shaan' || lower === 'pradeep' || lower === 'george' || lower === 'charlie') {
+      return APPROVED_ELEVENLABS_VOICES.hemang;
+    }
+    if (lower === 'aarav' || lower === 'daniel' || lower === 'callum') {
+      return APPROVED_ELEVENLABS_VOICES.vivek;
+    }
+
+    // 2. Exact Voice ID match (e.g. 'OtEfb2LVzIE45wdYe54M')
+    const byId = Object.values(APPROVED_ELEVENLABS_VOICES).find((v) => v.id === trimmed);
+    if (byId) {
+      return byId;
+    }
+
+    // Case-insensitive ID match
+    const byIdCaseInsensitive = Object.values(APPROVED_ELEVENLABS_VOICES).find(
+      (v) => v.id.toLowerCase() === lower
+    );
+    if (byIdCaseInsensitive) {
+      return byIdCaseInsensitive;
+    }
+
+    // 3. Match by name or description
+    const byName = Object.values(APPROVED_ELEVENLABS_VOICES).find(
+      (v) => v.name.toLowerCase() === lower || v.description.toLowerCase().includes(lower)
+    );
+    if (byName) {
+      return byName;
+    }
+
+    // If input doesn't match any approved voice, return default Zara for backward compatibility
+    // but log a warning.
     return APPROVED_ELEVENLABS_VOICES.zara;
   }
 
-  const trimmed = String(input).trim();
-  const lower = trimmed.toLowerCase();
-
-  // 1. Direct key match (e.g., 'zara', 'tia_mirza', 'hemang', 'vivek')
-  if (APPROVED_ELEVENLABS_VOICES[lower]) {
-    return APPROVED_ELEVENLABS_VOICES[lower];
+  /**
+   * Validates whether a given voice ID or key is an approved voice.
+   * Allows any non-empty string across all providers (ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI, etc.).
+   */
+  isApprovedVoice(input?: string | null): boolean {
+    if (!input) return false;
+    return String(input).trim().length > 0;
   }
 
-  // Handle common key aliases
-  if (lower === 'tiamirza' || lower === 'tia mirza' || lower === 'tia') {
-    return APPROVED_ELEVENLABS_VOICES.tia_mirza;
-  }
-  // Legacy aliases mapped to Zara
-  if (lower === 'swara' || lower === 'aisha' || lower === 'angelica' || lower === 'priya' || lower === 'sneha' || lower === 'sarah' || lower === 'charlotte' || lower === 'bulbul') {
-    return APPROVED_ELEVENLABS_VOICES.zara;
-  }
-  // Legacy aliases mapped to Hemang or Vivek
-  if (lower === 'shaan' || lower === 'pradeep' || lower === 'george' || lower === 'charlie') {
-    return APPROVED_ELEVENLABS_VOICES.hemang;
-  }
-  if (lower === 'aarav' || lower === 'daniel' || lower === 'callum') {
-    return APPROVED_ELEVENLABS_VOICES.vivek;
-  }
-
-  // 2. Exact Voice ID match (e.g. 'OtEfb2LVzIE45wdYe54M')
-  const byId = Object.values(APPROVED_ELEVENLABS_VOICES).find((v) => v.id === trimmed);
-  if (byId) {
-    return byId;
+  /**
+   * Validates whether a TTS provider is supported on voice engine.
+   */
+  isApprovedTtsProvider(provider?: string | null): boolean {
+    if (!provider) return false;
+    const clean = String(provider).trim().toLowerCase();
+    return (
+      clean === 'elevenlabs' ||
+      clean === 'eleven_labs' ||
+      clean === 'cartesia' ||
+      clean === 'deepgram' ||
+      clean === 'sarvam' ||
+      clean === 'openai' ||
+      clean === 'polly' ||
+      clean === 'azure'
+    );
   }
 
-  // Case-insensitive ID match
-  const byIdCaseInsensitive = Object.values(APPROVED_ELEVENLABS_VOICES).find(
-    (v) => v.id.toLowerCase() === lower
-  );
-  if (byIdCaseInsensitive) {
-    return byIdCaseInsensitive;
+  /**
+   * Validates whether a TTS model is supported on voice engine.
+   */
+  isApprovedTtsModel(model?: string | null): boolean {
+    if (!model) return false;
+    return String(model).trim().length > 0;
   }
-
-  // 3. Match by name or description
-  const byName = Object.values(APPROVED_ELEVENLABS_VOICES).find(
-    (v) => v.name.toLowerCase() === lower || v.description.toLowerCase().includes(lower)
-  );
-  if (byName) {
-    return byName;
-  }
-
-  // If input doesn't match any approved voice, return default Zara for backward compatibility
-  // but log a warning.
-  return APPROVED_ELEVENLABS_VOICES.zara;
 }
 
-/**
- * Validates whether a given voice ID or key is an approved voice.
- * Allows any non-empty string across all providers (ElevenLabs, Sarvam, Cartesia, Deepgram, OpenAI, etc.).
- */
-export function isApprovedVoice(input?: string | null): boolean {
-  if (!input) return false;
-  return String(input).trim().length > 0;
-}
-
-/**
- * Validates whether a TTS provider is supported on voice engine.
- */
-export function isApprovedTtsProvider(provider?: string | null): boolean {
-  if (!provider) return false;
-  const clean = String(provider).trim().toLowerCase();
-  return (
-    clean === 'elevenlabs' ||
-    clean === 'eleven_labs' ||
-    clean === 'cartesia' ||
-    clean === 'deepgram' ||
-    clean === 'sarvam' ||
-    clean === 'openai' ||
-    clean === 'polly' ||
-    clean === 'azure'
-  );
-}
-
-/**
- * Validates whether a TTS model is supported on voice engine.
- */
-export function isApprovedTtsModel(model?: string | null): boolean {
-  if (!model) return false;
-  return String(model).trim().length > 0;
-}
+export const voiceRegistry = new VoiceRegistry();

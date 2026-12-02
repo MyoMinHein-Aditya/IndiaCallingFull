@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { campaignSequentialQueueService } from '@/lib/services/campaignSequentialQueueService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import { resolveCallingHoursBypass } from '@/lib/auth/platform';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
+import { platformPolicy } from '@/lib/auth/platform';
 
 export async function POST(
   request: NextRequest,
@@ -13,7 +13,7 @@ export async function POST(
     const { id: campaignId } = await params;
     const body = await request.json().catch(() => ({}));
 
-    if (!hasPermission(session.role, PERMISSIONS.CAMPAIGN_DISPATCH, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CAMPAIGN_DISPATCH, session.permissions)) {
       return NextResponse.json(
         { error: 'Forbidden: Insufficient permissions to dispatch campaigns' },
         { status: 403 }
@@ -24,7 +24,7 @@ export async function POST(
       campaignId,
       organizationId: session.organizationId,
       // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
-      bypassCallingHours: await resolveCallingHoursBypass({
+      bypassCallingHours: await platformPolicy.resolveCallingHoursBypass({
         session,
         requested: body.bypassCallingHours,
         resourceType: 'CAMPAIGN',

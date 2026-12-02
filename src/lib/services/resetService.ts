@@ -89,7 +89,7 @@ export class ResetService {
       },
     };
 
-    await db.withTransaction(async (client) => {
+    await db.transaction(async (client) => {
       // 1. AI Manager messages, actions, and conversations
       const delAiMsgs = await client.query(
         `DELETE FROM public.ai_messages WHERE organization_id = $1`,

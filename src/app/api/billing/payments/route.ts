@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { billingService } from '@/lib/billing/billingService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 
 export async function GET(request: NextRequest) {
   try {
     const session = await requireSession(request);
     await billingService.ensureSchema();
 
-    if (!hasPermission(session.role, PERMISSIONS.BILLING_VIEW, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.BILLING_VIEW, session.permissions)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 

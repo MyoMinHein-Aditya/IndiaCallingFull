@@ -3,13 +3,13 @@ import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 import { bolnaService, compareConfiguration } from '@/lib/services/bolnaService';
-import { generateCorrelationId, logServerError, logServerInfo } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync_check');
+  const correlationId = request.headers.get('x-correlation-id') || structuredLogger.generateCorrelationId('sync_check');
 
   try {
     const session = await requireSession(request, PERMISSIONS.AGENT_VIEW);
@@ -78,7 +78,7 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync');
+  const correlationId = request.headers.get('x-correlation-id') || structuredLogger.generateCorrelationId('sync');
 
   try {
     const session = await requireSession(request, PERMISSIONS.AGENT_SYNC);
@@ -253,7 +253,7 @@ export async function POST(
         parity = compareConfiguration(canonicalConfig, verifyRes.agent);
       }
 
-      logServerInfo({
+      structuredLogger.logServerInfo({
         correlationId,
         route: `/api/agents/${agentId}/sync`,
         method: 'POST',
@@ -295,7 +295,7 @@ export async function POST(
       [effectiveStatus, effectiveError, syncResult.bolnaAgentId || null, agentId, session.organizationId]
     );
 
-    logServerError({
+    structuredLogger.logServerError({
       correlationId,
       route: `/api/agents/${agentId}/sync`,
       method: 'POST',

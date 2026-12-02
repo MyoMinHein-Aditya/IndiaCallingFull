@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { aiManagerService } from '@/lib/services/aiManagerService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(req: NextRequest) {
   // Campaign dispatch or activation requires campaign dispatch permission
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       error: result.error,
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/ai-manager/approve',
         method: req.method,

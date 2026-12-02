@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { salespersonService } from '@/lib/services/salespersonService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/salespeople',
         method: 'GET',
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/salespeople',
         method: 'POST',

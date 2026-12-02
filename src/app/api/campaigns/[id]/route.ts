@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { campaignService } from '@/lib/services/campaignService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 
 export async function GET(
   request: NextRequest,
@@ -35,7 +35,7 @@ export async function PATCH(
     const session = await requireSession(request);
     const { id } = await params;
 
-    if (!hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
       return NextResponse.json(
         { error: 'Forbidden: Insufficient permissions to edit campaigns' },
         { status: 403 }
@@ -93,7 +93,7 @@ export async function DELETE(
     const session = await requireSession(request);
     const { id } = await params;
 
-    if (!hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CAMPAIGN_UPDATE, session.permissions)) {
       return NextResponse.json(
         { error: 'Forbidden: Insufficient permissions to delete campaigns' },
         { status: 403 }

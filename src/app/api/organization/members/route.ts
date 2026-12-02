@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
 import { PERMISSIONS, UserRole, ROLES } from '@/lib/auth/rbac';
-import {
-  getOrganizationMembers,
-  updateMemberRole,
-} from '@/lib/services/organizationService';
-import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
+import { organizationService } from '@/lib/services/organizationService';
+import { cacheService } from '@/lib/redis/cache';
 import { z } from 'zod';
-import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
+import { requestValidator } from '@/lib/http/validation';
 
 const ROLE_VALUES = Object.keys(ROLES) as [UserRole, ...UserRole[]];
 
@@ -29,12 +26,12 @@ export async function GET(req: NextRequest) {
   }
 
   const { auth } = authResult;
-  const cacheKey = buildCacheKey(auth.organization.id, 'members');
+  const cacheKey = cacheService.buildCacheKey(auth.organization.id, 'members');
 
   try {
-    const { data: members, source, latencyMs } = await getCachedOrFetch(
+    const { data: members, source, latencyMs } = await cacheService.getCachedOrFetch(
       cacheKey,
-      () => getOrganizationMembers(auth.organization.id),
+      () => organizationService.getOrganizationMembers(auth.organization.id),
       { ttlSeconds: 60 }
     );
 
@@ -43,7 +40,7 @@ export async function GET(req: NextRequest) {
     response.headers.set('X-Response-Time', `${latencyMs}ms`);
     return response;
   } catch (error: any) {
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       error,
       { route: '/api/organization/members', method: 'GET', organizationId: auth.organization.id },
       'Failed to fetch members.'
@@ -60,13 +57,13 @@ export async function PATCH(req: NextRequest) {
   const { auth } = authResult;
 
   try {
-    const parsed = await parseJsonBody(req, roleUpdateSchema);
+    const parsed = await requestValidator.parseJsonBody(req, roleUpdateSchema);
     if (parsed.response) return parsed.response;
     const { memberId, newRole } = parsed.data;
 
     // Hierarchy rules (no self-change, no escalation above own role, last owner protected)
     // are enforced inside updateMemberRole.
-    const updated = await updateMemberRole(
+    const updated = await organizationService.updateMemberRole(
       auth.organization.id,
       memberId,
       newRole,
@@ -75,7 +72,7 @@ export async function PATCH(req: NextRequest) {
     );
 
     // Invalidate member cache and the target's cached auth context on role change
-    await invalidateTenantCache(auth.organization.id, 'members');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'members');
     if (updated?.user_id) invalidateAuthCache(updated.user_id);
 
     return NextResponse.json({
@@ -93,7 +90,7 @@ export async function PATCH(req: NextRequest) {
         { status: error.statusCode }
       );
     }
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       error,
       { route: '/api/organization/members', method: 'PATCH', organizationId: auth.organization.id, userId: auth.user.id },
       'Failed to update member role.'

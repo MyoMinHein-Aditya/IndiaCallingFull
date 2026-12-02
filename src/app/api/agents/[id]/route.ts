@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { bolnaService } from '@/lib/services/bolnaService';
-import { logAudit } from '@/lib/services/auditService';
-import { invalidateTenantCache } from '@/lib/redis/cache';
-import { logServerError } from '@/lib/utils/structuredLogger';
-import {
-  FIXED_TTS_PROVIDER,
-  FIXED_TTS_MODEL,
-  resolveApprovedVoice,
-  isApprovedVoice,
-  isApprovedTtsProvider,
-  isApprovedTtsModel,
-} from '@/lib/services/voiceRegistry';
-import {
-  FIXED_LLM_PROVIDER,
-  FIXED_LLM_FAMILY,
-  FIXED_LLM_MODEL_FAMILY_NAME,
-  getFixedLlmDeployment,
-  isApprovedLlmProvider,
-  isApprovedLlmModel,
-  validateLlmParameters,
-} from '@/lib/services/llmRegistry';
+import { auditService } from '@/lib/services/auditService';
+import { cacheService } from '@/lib/redis/cache';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
+import { FIXED_LLM_FAMILY, llmRegistry } from '@/lib/services/llmRegistry';
 
 export async function GET(
   req: NextRequest,
@@ -34,7 +18,7 @@ export async function GET(
   const { auth } = authResult;
 
   try {
-    const res = await query(
+    const res = await db.query(
       `
       SELECT * FROM public.agents
       WHERE id = $1 AND organization_id = $2;
@@ -51,7 +35,7 @@ export async function GET(
       agent: res.rows[0],
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: req.nextUrl?.pathname || `/api/agents/${id}`,
         method: req.method,
@@ -78,7 +62,7 @@ export async function PUT(
 
   try {
     const body = await req.json();
-    const existing = await query(
+    const existing = await db.query(
       `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
       [id, auth.organization.id]
     );
@@ -187,7 +171,7 @@ export async function PUT(
       }
     }
 
-    const { temperature, maxTokens } = validateLlmParameters({
+    const { temperature, maxTokens } = llmRegistry.validateLlmParameters({
       temperature: incomingCanonical.temperature ?? body.temperature ?? existingCanonical.temperature,
       maxTokens: incomingCanonical.maxTokens ?? body.maxTokens ?? existingCanonical.maxTokens,
     });
@@ -387,7 +371,7 @@ export async function PUT(
       ? (syncRes.synced ? 'SYNCED' : (syncRes.error ? 'FAILED' : 'PENDING_SYNC'))
       : 'DISABLED';
 
-    const updated = await withTransaction(async (client) => {
+    const updated = await db.transaction(async (client) => {
       const upRes = await client.query(
         `
         UPDATE public.agents
@@ -499,7 +483,7 @@ export async function PUT(
       return upRes.rows[0];
     });
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId: auth.organization.id,
       userId: auth.user.id,
       action: 'AGENT_UPDATED',
@@ -508,7 +492,7 @@ export async function PUT(
       details: { name, bolnaAgentId, syncStatus },
     });
 
-    await invalidateTenantCache(auth.organization.id, 'dashboard');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'dashboard');
 
     return NextResponse.json({
       success: true,
@@ -518,7 +502,7 @@ export async function PUT(
       agent: updated,
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: req.nextUrl?.pathname || `/api/agents/${id}`,
         method: req.method,
@@ -544,7 +528,7 @@ export async function DELETE(
   const { auth } = authResult;
 
   try {
-    const existing = await query(
+    const existing = await db.query(
       `SELECT bolna_agent_id FROM public.agents WHERE id = $1 AND organization_id = $2;`,
       [id, auth.organization.id]
     );
@@ -556,7 +540,7 @@ export async function DELETE(
     const bolnaAgentId = existing.rows[0].bolna_agent_id;
 
     // Check for active campaigns
-    const activeCampaigns = await query(
+    const activeCampaigns = await db.query(
       `SELECT id, name, status FROM public.campaigns 
        WHERE agent_id = $1 AND organization_id = $2 AND status IN ('RUNNING', 'SCHEDULED');`,
       [id, auth.organization.id]
@@ -582,18 +566,18 @@ export async function DELETE(
     }
 
     // Clean up dependent inactive campaigns
-    await query(
+    await db.query(
       `DELETE FROM public.campaigns WHERE agent_id = $1 AND organization_id = $2;`,
       [id, auth.organization.id]
     );
 
     // Delete in DB
-    await query(`DELETE FROM public.agents WHERE id = $1 AND organization_id = $2;`, [
+    await db.query(`DELETE FROM public.agents WHERE id = $1 AND organization_id = $2;`, [
       id,
       auth.organization.id,
     ]);
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId: auth.organization.id,
       userId: auth.user.id,
       action: 'AGENT_DELETED',
@@ -602,14 +586,14 @@ export async function DELETE(
       details: { bolnaAgentId },
     });
 
-    await invalidateTenantCache(auth.organization.id, 'dashboard');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'dashboard');
 
     return NextResponse.json({
       success: true,
       message: 'Agent deleted successfully.',
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: req.nextUrl?.pathname || `/api/agents/${id}`,
         method: req.method,

@@ -13,7 +13,6 @@ import {
   CalendarCheck,
   PhoneCall,
   Clock,
-  RotateCw,
   AlertCircle,
   MapPin,
   Plus,

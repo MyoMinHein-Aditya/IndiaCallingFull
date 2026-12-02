@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { aiManagerService } from '@/lib/services/aiManagerService';
-import { query } from '@/lib/db/db';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { db } from '@/lib/db/db';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.AGENT_VIEW);
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       ...data,
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/ai-manager/history',
         method: req.method,
@@ -55,12 +55,12 @@ export async function DELETE(req: NextRequest) {
     const conversationId = searchParams.get('conversationId');
 
     if (conversationId) {
-      await query(
+      await db.query(
         `DELETE FROM public.ai_conversations WHERE id = $1 AND organization_id = $2;`,
         [conversationId, auth.organization.id]
       );
     } else {
-      await query(
+      await db.query(
         `DELETE FROM public.ai_conversations WHERE organization_id = $1 AND user_id = $2;`,
         [auth.organization.id, auth.user.id]
       );

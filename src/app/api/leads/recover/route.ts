@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import { leadRecoveryService } from '@/lib/services/leadRecoveryService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
 
-    if (!hasPermission(session.role, PERMISSIONS.LEAD_VIEW, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.LEAD_VIEW, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/leads/recover',
         method: 'POST',

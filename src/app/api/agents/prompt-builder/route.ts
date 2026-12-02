@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { buildAgentFromPrompt } from '@/lib/services/promptBuilderService';
-import { logAudit } from '@/lib/services/auditService';
+import { promptBuilderService } from '@/lib/services/promptBuilderService';
+import { auditService } from '@/lib/services/auditService';
 
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.AGENT_CREATE);
@@ -20,14 +20,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const config = buildAgentFromPrompt({
+    const config = promptBuilderService.buildAgentFromPrompt({
       prompt: prompt.trim(),
       organization: auth.organization,
       agentMode: body.agentMode,
     });
 
     // Audit the prompt builder generation event
-    await logAudit({
+    await auditService.logAudit({
       organizationId: auth.organization.id,
       userId: auth.user.id,
       action: 'AGENT_PROMPT_BUILT',

@@ -37,7 +37,7 @@ import {
 } from '@/components/ui';
 import { SinglePromptBuilder } from '@/components/agents/SinglePromptBuilder';
 import { GeneratedAgentConfig } from '@/lib/services/promptBuilderService';
-import { APPROVED_VOICE_LIST, resolveApprovedVoice } from '@/lib/services/voiceRegistry';
+import { APPROVED_VOICE_LIST, voiceRegistry } from '@/lib/services/voiceRegistry';
 import {
   StudioSectionHeader,
   StudioGroup,
@@ -48,17 +48,7 @@ import {
   Notice,
 } from '@/components/agents/studio/StudioPrimitives';
 import { voiceLabel, languageLabel, syncStatusMeta } from '@/components/agents/agentDisplay';
-import {
-  SUPPORTED_LANGUAGES,
-  SUPPORTED_LLM_PROVIDERS,
-  SUPPORTED_TTS_PROVIDERS,
-  SUPPORTED_STT_PROVIDERS,
-  SUPPORTED_TELEPHONY_PROVIDERS,
-  getLlmModelsForProvider,
-  getTtsModelsForProvider,
-  getVoicesForProvider,
-  getSttModelsForProvider,
-} from '@/lib/services/providerCatalog';
+import { SUPPORTED_LANGUAGES, SUPPORTED_LLM_PROVIDERS, SUPPORTED_TTS_PROVIDERS, SUPPORTED_STT_PROVIDERS, SUPPORTED_TELEPHONY_PROVIDERS, providerCatalog } from '@/lib/services/providerCatalog';
 
 const PROMPT_TEMPLATES = [
   {
@@ -181,7 +171,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
     const provider = initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs';
     if (!raw) return 'zara';
     // Only ElevenLabs ids are normalised through the approved registry; other providers keep their own ids.
-    return provider === 'elevenlabs' ? resolveApprovedVoice(raw).id : raw;
+    return provider === 'elevenlabs' ? voiceRegistry.resolveApprovedVoice(raw).id : raw;
   });
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -213,14 +203,14 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
   const [inboundWelcomeMessage, setInboundWelcomeMessage] = useState(
     initialData?.inbound_welcome_message ||
       initialData?.canonical_config?.inboundWelcomeMessage ||
-      'नमस्ते जी! India Calling में आपका स्वागत है। मैं आपकी क्या सहायता कर सकती हूँ?'
+      'नमस्ते जी! TI Education में आपका स्वागत है। मैं आदित्य बोल रहा हूँ, एक AI सहायक। मैं आपकी क्या सहायता कर सकता हूँ?'
   );
   const [welcomeMessage, setWelcomeMessage] = useState(
     initialData?.outbound_welcome_message ||
       initialData?.welcome_message ||
       initialData?.canonical_config?.outboundWelcomeMessage ||
       initialData?.canonical_config?.welcomeMessage ||
-      'नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से।'
+      'नमस्ते जी! मैं आदित्य, TI Education, भुवनेश्वर से बोल रहा हूँ। मैं एक AI सहायक हूँ और यह कॉल गुणवत्ता के लिए रिकॉर्ड हो रही है।'
   );
   const [hangupMessage, setHangupMessage] = useState(
     initialData?.hangup_message ||
@@ -510,7 +500,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
       setSupportedLanguages(config.supportedLanguages);
     }
     if (config.voiceId) {
-      setVoiceId(resolveApprovedVoice(config.voiceId).id);
+      setVoiceId(voiceRegistry.resolveApprovedVoice(config.voiceId).id);
     }
     if (typeof config.speakingRate === 'number') setSpeakingRate(config.speakingRate);
     if (typeof config.temperature === 'number') setTemperature(config.temperature);
@@ -735,7 +725,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
         if (item.term.trim()) pronunciationDictObj[item.term.trim()] = item.phonetic.trim();
       });
 
-      const approvedVoice = resolveApprovedVoice(voiceId);
+      const approvedVoice = voiceRegistry.resolveApprovedVoice(voiceId);
       const voiceGender = approvedVoice?.gender === 'male' ? 'Male' : 'Female';
 
       const canonicalConfig = {
@@ -1350,9 +1340,9 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                         onChange={(e) => {
                           const nextProvider = e.target.value;
                           setVoiceProvider(nextProvider);
-                          const models = getTtsModelsForProvider(nextProvider);
+                          const models = providerCatalog.getTtsModelsForProvider(nextProvider);
                           if (models.length > 0) setVoiceModel(models[0].id);
-                          const voices = getVoicesForProvider(nextProvider);
+                          const voices = providerCatalog.getVoicesForProvider(nextProvider);
                           if (voices.length > 0) setVoiceId(voices[0].id);
                           if (audioRef.current) {
                             audioRef.current.pause();
@@ -1367,7 +1357,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                       <Select
                         value={voiceModel}
                         onChange={(e) => setVoiceModel(e.target.value)}
-                        options={getTtsModelsForProvider(voiceProvider).map((m) => ({
+                        options={providerCatalog.getTtsModelsForProvider(voiceProvider).map((m) => ({
                           value: m.id,
                           label: m.name,
                         }))}
@@ -1384,7 +1374,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                             setPlayingVoiceId(null);
                           }
                         }}
-                        options={getVoicesForProvider(voiceProvider).map((v) => ({
+                        options={providerCatalog.getVoicesForProvider(voiceProvider).map((v) => ({
                           value: v.id,
                           label: `${v.name}${v.gender ? `, ${v.gender}` : ''}${v.language ? ` (${v.language})` : ''}`,
                         }))}
@@ -1624,7 +1614,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                       rows={2}
                       value={welcomeMessage}
                       onChange={(e) => setWelcomeMessage(e.target.value)}
-                      placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से।"
+                      placeholder="नमस्ते जी! मैं आदित्य, TI Education, भुवनेश्वर से बोल रहा हूँ। मैं एक AI सहायक हूँ और यह कॉल गुणवत्ता के लिए रिकॉर्ड हो रही है।"
                     />
                   </FormField>
                   <FormField label="Inbound welcome" hint="Spoken when a caller dials your inbound number.">
@@ -1633,7 +1623,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                       rows={2}
                       value={inboundWelcomeMessage}
                       onChange={(e) => setInboundWelcomeMessage(e.target.value)}
-                      placeholder="नमस्ते जी! India Calling में आपका स्वागत है।"
+                      placeholder="नमस्ते जी! TI Education में आपका स्वागत है।"
                     />
                   </FormField>
                   <FormField label="Closing line" hint="Spoken once before the call ends.">
@@ -2317,7 +2307,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                         onChange={(e) => {
                           const nextProvider = e.target.value;
                           setLlmProvider(nextProvider);
-                          const models = getLlmModelsForProvider(nextProvider);
+                          const models = providerCatalog.getLlmModelsForProvider(nextProvider);
                           if (models.length > 0) setLlmModel(models[0].id);
                         }}
                         options={SUPPORTED_LLM_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))}
@@ -2327,7 +2317,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                       <Select
                         value={llmModel}
                         onChange={(e) => setLlmModel(e.target.value)}
-                        options={getLlmModelsForProvider(llmProvider).map((m) => ({
+                        options={providerCatalog.getLlmModelsForProvider(llmProvider).map((m) => ({
                           value: m.id,
                           label: `${m.name}${m.description ? `, ${m.description}` : ''}`,
                         }))}
@@ -2376,7 +2366,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                         onChange={(e) => {
                           const next = e.target.value;
                           setSttProvider(next);
-                          const models = getSttModelsForProvider(next);
+                          const models = providerCatalog.getSttModelsForProvider(next);
                           if (models.length > 0) setSttModel(models[0].id);
                         }}
                         options={SUPPORTED_STT_PROVIDERS.map((s) => ({ value: s.id, label: s.name }))}
@@ -2386,7 +2376,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                       <Select
                         value={sttModel}
                         onChange={(e) => setSttModel(e.target.value)}
-                        options={getSttModelsForProvider(sttProvider).map((m) => ({
+                        options={providerCatalog.getSttModelsForProvider(sttProvider).map((m) => ({
                           value: m.id,
                           label: `${m.name}${m.description ? `, ${m.description}` : ''}`,
                         }))}

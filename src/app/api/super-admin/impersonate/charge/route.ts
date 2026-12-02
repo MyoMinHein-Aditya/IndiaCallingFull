@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { query } from '@/lib/db/db';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { db } from '@/lib/db/db';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const paise = Math.round(feeInr * 100);
 
     // 1. Insert billing ledger entry
-    await query(
+    await db.query(
       `INSERT INTO public.billing_ledger (
         id, organization_id, transaction_type, amount_inr, amount_paise, description, metadata, created_at
       ) VALUES ($1, $2, 'USAGE_CHARGE', $3, $4, $5, $6, NOW())`,
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     // 2. Update unbilled usage on target organization
     try {
-      await query(
+      await db.query(
         `UPDATE public.organizations 
          SET unbilled_usage_inr = COALESCE(unbilled_usage_inr, 0) + $1, updated_at = NOW() 
          WHERE id = $2`,
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     // 3. Log audit entry
     try {
-      await query(
+      await db.query(
         `INSERT INTO public.super_admin_audit_logs (
           actor_user_id, action, target_organization_id, reason, metadata, created_at
         ) VALUES ($1, $2, $3, $4, $5, NOW())`,
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     const statusCode = error.statusCode || 500;
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/super-admin/impersonate/charge',
         method: 'POST',

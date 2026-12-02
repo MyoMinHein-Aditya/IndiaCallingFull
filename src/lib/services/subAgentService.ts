@@ -11,7 +11,7 @@
  * - Multi-agent delegation support.
  */
 
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { bolnaService } from './bolnaService';
 
 export interface SubAgentCreationInput {
@@ -122,7 +122,7 @@ export class SubAgentService {
     const { organizationId, parentAgentId } = input;
 
     // Verify parent agent exists within the same organization
-    const parentRes = await query(
+    const parentRes = await db.query(
       `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
       [parentAgentId, organizationId]
     );
@@ -153,7 +153,7 @@ export class SubAgentService {
     const bolnaAgentId = syncRes.bolnaAgentId || null;
     const syncStatus = syncRes.synced ? 'SYNCED' : 'FAILED';
 
-    const insertRes = await query(
+    const insertRes = await db.query(
       `INSERT INTO public.agents (
          id, organization_id, parent_agent_id, is_subagent, agent_role,
          bolna_agent_id, name, description, objective, agent_mode,
@@ -199,7 +199,7 @@ export class SubAgentService {
    * Retrieves all sub-agents linked to a parent agent
    */
   async getSubAgentsForParent(parentAgentId: string, organizationId: string) {
-    const res = await query(
+    const res = await db.query(
       `SELECT * FROM public.agents
        WHERE parent_agent_id = $1 AND organization_id = $2
        ORDER BY created_at DESC;`,

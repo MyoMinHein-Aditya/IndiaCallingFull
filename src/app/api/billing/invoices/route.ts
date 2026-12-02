@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { billingService } from '@/lib/billing/billingService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import { isPlatformOperatorSession } from '@/lib/auth/platform';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
+import { platformPolicy } from '@/lib/auth/platform';
 
 export async function GET(request: NextRequest) {
   try {
     const session = await requireSession(request);
     await billingService.ensureSchema();
 
-    if (!hasPermission(session.role, PERMISSIONS.BILLING_VIEW, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.BILLING_VIEW, session.permissions)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 
@@ -143,9 +143,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const { action = 'generate', invoiceId, amount, paymentMethod, paymentReference, notes, billingCycle } = body;
-    const isPlatformOperator = isPlatformOperatorSession(session);
+    const isPlatformOperator = platformPolicy.isPlatformOperatorSession(session);
 
-    if (!isPlatformOperator && !hasPermission(session.role, PERMISSIONS.BILLING_MANAGE, session.permissions)) {
+    if (!isPlatformOperator && !rolePolicy.hasPermission(session.role, PERMISSIONS.BILLING_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
-import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
+import { cacheService } from '@/lib/redis/cache';
 
 export interface Salesperson {
   id: string;
@@ -49,9 +49,9 @@ export class SalespersonService {
    * List all salespeople for an organization with assigned lead & appointment counts
    */
   async listSalespeople(organizationId: string, onlyActive = false): Promise<Salesperson[]> {
-    const cacheKey = buildCacheKey(organizationId, 'salespeople', { onlyActive: String(onlyActive) });
+    const cacheKey = cacheService.buildCacheKey(organizationId, 'salespeople', { onlyActive: String(onlyActive) });
 
-    const result = await getCachedOrFetch(
+    const result = await cacheService.getCachedOrFetch(
       cacheKey,
       async () => {
         let queryStr = `
@@ -116,7 +116,7 @@ export class SalespersonService {
       ]
     );
 
-    await invalidateTenantCache(input.organizationId, 'salespeople');
+    await cacheService.invalidateTenantCache(input.organizationId, 'salespeople');
     return res.rows[0];
   }
 
@@ -170,7 +170,7 @@ export class SalespersonService {
       values
     );
 
-    await invalidateTenantCache(organizationId, 'salespeople');
+    await cacheService.invalidateTenantCache(organizationId, 'salespeople');
     return res.rows[0];
   }
 

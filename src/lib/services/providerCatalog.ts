@@ -263,34 +263,38 @@ export const SUPPORTED_TELEPHONY_PROVIDERS: TelephonyProviderOption[] = [
   { id: 'sip-trunk', name: 'Custom SIP Trunk', description: 'Bring your own PBX, Asterisk, or FreeSWITCH gateway' },
 ];
 
-/**
- * Returns model options for a given LLM provider.
- */
-export function getLlmModelsForProvider(providerId?: string): ModelOption[] {
-  const provider = SUPPORTED_LLM_PROVIDERS.find((p) => p.id === (providerId || 'openai'));
-  return provider ? provider.models : SUPPORTED_LLM_PROVIDERS[0].models;
+export class ProviderCatalog {
+  /**
+   * Returns model options for a given LLM provider.
+   */
+  getLlmModelsForProvider(providerId?: string): ModelOption[] {
+    const provider = SUPPORTED_LLM_PROVIDERS.find((p) => p.id === (providerId || 'openai'));
+    return provider ? provider.models : SUPPORTED_LLM_PROVIDERS[0].models;
+  }
+
+  /**
+   * Returns TTS models for a given TTS provider.
+   */
+  getTtsModelsForProvider(providerId?: string): ModelOption[] {
+    const provider = SUPPORTED_TTS_PROVIDERS.find((p) => p.id === (providerId || 'elevenlabs'));
+    return provider ? provider.models : SUPPORTED_TTS_PROVIDERS[0].models;
+  }
+
+  /**
+   * Returns voices for a given TTS provider.
+   */
+  getVoicesForProvider(providerId?: string): VoiceOption[] {
+    const provider = SUPPORTED_TTS_PROVIDERS.find((p) => p.id === (providerId || 'elevenlabs'));
+    return provider ? provider.voices : SUPPORTED_TTS_PROVIDERS[0].voices;
+  }
+
+  /**
+   * Returns STT models for a given STT provider.
+   */
+  getSttModelsForProvider(providerId?: string): ModelOption[] {
+    const provider = SUPPORTED_STT_PROVIDERS.find((p) => p.id === (providerId || 'deepgram'));
+    return provider ? provider.models : SUPPORTED_STT_PROVIDERS[0].models;
+  }
 }
 
-/**
- * Returns TTS models for a given TTS provider.
- */
-export function getTtsModelsForProvider(providerId?: string): ModelOption[] {
-  const provider = SUPPORTED_TTS_PROVIDERS.find((p) => p.id === (providerId || 'elevenlabs'));
-  return provider ? provider.models : SUPPORTED_TTS_PROVIDERS[0].models;
-}
-
-/**
- * Returns voices for a given TTS provider.
- */
-export function getVoicesForProvider(providerId?: string): VoiceOption[] {
-  const provider = SUPPORTED_TTS_PROVIDERS.find((p) => p.id === (providerId || 'elevenlabs'));
-  return provider ? provider.voices : SUPPORTED_TTS_PROVIDERS[0].voices;
-}
-
-/**
- * Returns STT models for a given STT provider.
- */
-export function getSttModelsForProvider(providerId?: string): ModelOption[] {
-  const provider = SUPPORTED_STT_PROVIDERS.find((p) => p.id === (providerId || 'deepgram'));
-  return provider ? provider.models : SUPPORTED_STT_PROVIDERS[0].models;
-}
+export const providerCatalog = new ProviderCatalog();

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { leadService } from '@/lib/services/leadService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import { resolveCallingHoursBypass } from '@/lib/auth/platform';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
+import { platformPolicy } from '@/lib/auth/platform';
 
 export async function POST(
   request: NextRequest,
@@ -11,7 +11,7 @@ export async function POST(
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient call dispatch permission' }, { status: 403 });
     }
 
@@ -24,7 +24,7 @@ export async function POST(
       agentId: body.agentId || null,
       actorUserId: session.userId,
       // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
-      bypassCallingHours: await resolveCallingHoursBypass({
+      bypassCallingHours: await platformPolicy.resolveCallingHoursBypass({
         session,
         requested: body.bypassCallingHours,
         resourceType: 'LEAD',

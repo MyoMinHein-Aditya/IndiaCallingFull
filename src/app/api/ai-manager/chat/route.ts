@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { aiManagerService } from '@/lib/services/aiManagerService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 // In-flight request deduplication map to prevent double-clicks & rapid repeats
 declare global {
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       inFlightRequests.delete(dedupKey);
     }
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/ai-manager/chat',
         method: req.method,

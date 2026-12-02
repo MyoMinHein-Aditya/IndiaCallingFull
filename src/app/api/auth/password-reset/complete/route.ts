@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJsonBody, passwordSchema, internalErrorResponse } from '@/lib/http/validation';
-import { completePasswordReset } from '@/lib/services/passwordResetService';
+import { passwordSchema, requestValidator } from '@/lib/http/validation';
+import { passwordResetService } from '@/lib/services/passwordResetService';
 
 const completeSchema = z.object({
   token: z
@@ -13,11 +13,11 @@ const completeSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const parsed = await parseJsonBody(request, completeSchema);
+  const parsed = await requestValidator.parseJsonBody(request, completeSchema);
   if (parsed.response) return parsed.response;
 
   try {
-    await completePasswordReset(parsed.data.token, parsed.data.password);
+    await passwordResetService.completePasswordReset(parsed.data.token, parsed.data.password);
     return NextResponse.json({
       success: true,
       message: 'Your password has been reset. You can now sign in with your new password.',
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     if (err?.name === 'HttpError') {
       return NextResponse.json({ error: err.message, message: err.message }, { status: err.statusCode });
     }
-    return internalErrorResponse(err, {
+    return requestValidator.internalErrorResponse(err, {
       route: '/api/auth/password-reset/complete',
       method: 'POST',
       category: 'AUTH',

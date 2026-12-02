@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { billingService } from '@/lib/billing/billingService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(overview);
   } catch (error: any) {
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: request.nextUrl?.pathname || '/api/billing',
         method: request.method,

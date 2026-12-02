@@ -11,11 +11,10 @@
  * - Transparent response metadata: engine ('groq' vs 'local'), model, fallbackUsed, providerError.
  */
 
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { groqService, ChatMessage, ProviderErrorDetail, ToolDefinition } from '@/lib/services/groqService';
 import { aiToolsService, AI_TOOL_DEFINITIONS, ToolExecutionResult } from '@/lib/services/aiToolsService';
-import { logAudit } from '@/lib/services/auditService';
-import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
+import { auditService } from '@/lib/services/auditService';
 import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
 
 export interface ProcessMessageInput {
@@ -165,7 +164,7 @@ export class AiManagerService {
     // 1. Resolve or create persistent conversation session with tenant and user scoping
     let conversationId: string = input.conversationId || '';
     if (!conversationId || conversationId === 'new') {
-      const convRes = await query(
+      const convRes = await db.query(
         `
         INSERT INTO public.ai_conversations (
           organization_id, user_id, title, status, context, created_at, updated_at
@@ -177,13 +176,13 @@ export class AiManagerService {
       conversationId = convRes.rows[0].id;
     } else {
       // Anti-IDOR: Verify conversation belongs strictly to caller's organization and user
-      const checkRes = await query(
+      const checkRes = await db.query(
         `SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2 AND user_id = $3;`,
         [conversationId, organizationId, userId]
       );
       if (checkRes.rowCount === 0) {
         // Fall back to creating a new conversation
-        const convRes = await query(
+        const convRes = await db.query(
           `
           INSERT INTO public.ai_conversations (
             organization_id, user_id, title, status, context, created_at, updated_at
@@ -194,7 +193,7 @@ export class AiManagerService {
         );
         conversationId = convRes.rows[0].id;
       } else {
-        await query(
+        await db.query(
           `UPDATE public.ai_conversations SET updated_at = NOW() WHERE id = $1;`,
           [conversationId]
         );
@@ -202,7 +201,7 @@ export class AiManagerService {
     }
 
     // 2. Fetch recent conversation message history (last 6 messages to stay well within TPM limit)
-    const historyRes = await query(
+    const historyRes = await db.query(
       `
       SELECT role, content, tool_calls, tool_call_id, name
       FROM public.ai_messages
@@ -215,9 +214,9 @@ export class AiManagerService {
 
     // 3. Fetch Organization context (agents count, campaigns count, wallet balance)
     const [orgRes, agentsRes, campaignsRes] = await Promise.all([
-      query(`SELECT name, display_name, industry, balance_inr, telephony_rate_per_min FROM public.organizations WHERE id = $1;`, [organizationId]),
-      query(`SELECT COUNT(*)::int AS count FROM public.agents WHERE organization_id = $1 AND is_active = TRUE;`, [organizationId]),
-      query(`SELECT COUNT(*)::int AS count FROM public.campaigns WHERE organization_id = $1;`, [organizationId]),
+      db.query(`SELECT name, display_name, industry, balance_inr, telephony_rate_per_min FROM public.organizations WHERE id = $1;`, [organizationId]),
+      db.query(`SELECT COUNT(*)::int AS count FROM public.agents WHERE organization_id = $1 AND is_active = TRUE;`, [organizationId]),
+      db.query(`SELECT COUNT(*)::int AS count FROM public.campaigns WHERE organization_id = $1;`, [organizationId]),
     ]);
 
     const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: 5.00 };
@@ -291,7 +290,7 @@ GUIDELINES:
     chatMessages.push({ role: 'user', content: cleanMsg });
 
     // Persist user message to DB
-    await query(
+    await db.query(
       `
       INSERT INTO public.ai_messages (
         conversation_id, organization_id, role, content
@@ -348,7 +347,7 @@ GUIDELINES:
             `I have prepared the operation (${tc.name}). This sensitive action requires your explicit approval before execution.`
           );
 
-          await query(
+          await db.query(
             `
             INSERT INTO public.ai_messages (
               conversation_id, organization_id, role, content, metadata
@@ -409,7 +408,7 @@ GUIDELINES:
         });
 
         // Persist full tool result message to database
-        await query(
+        await db.query(
           `
           INSERT INTO public.ai_messages (
             conversation_id, organization_id, role, content, name, tool_call_id, metadata
@@ -470,7 +469,7 @@ GUIDELINES:
       finalReply = sanitizeResult(finalReply);
 
       // Persist final assistant reply
-      await query(
+      await db.query(
         `
         INSERT INTO public.ai_messages (
           conversation_id, organization_id, role, content
@@ -498,7 +497,7 @@ GUIDELINES:
       'I am your India Calling AI Manager. You can ask me to create an agent, launch a campaign, or analyze your call results.'
     );
 
-    await query(
+    await db.query(
       `
       INSERT INTO public.ai_messages (
         conversation_id, organization_id, role, content
@@ -530,7 +529,7 @@ GUIDELINES:
   }): Promise<{ success: boolean; status: string; result?: any; error?: string }> {
     const { pendingActionId, organizationId, userId, decision } = params;
 
-    const actionRes = await query(
+    const actionRes = await db.query(
       `
       SELECT * FROM public.ai_pending_actions
       WHERE id = $1 AND organization_id = $2;
@@ -553,12 +552,12 @@ GUIDELINES:
     }
 
     if (decision === 'REJECT') {
-      await query(
+      await db.query(
         `UPDATE public.ai_pending_actions SET status = 'REJECTED', updated_at = timezone('utc', now()) WHERE id = $1;`,
         [pendingActionId]
       );
 
-      await logAudit({
+      await auditService.logAudit({
         organizationId,
         userId,
         action: 'AI_MANAGER_ACTION_REJECTED',
@@ -587,7 +586,7 @@ GUIDELINES:
     );
 
     if (result.success) {
-      await query(
+      await db.query(
         `
         UPDATE public.ai_pending_actions
         SET status = 'EXECUTED', execution_result = $1, executed_at = timezone('utc', now()), updated_at = timezone('utc', now())
@@ -597,7 +596,7 @@ GUIDELINES:
       );
 
       // Record confirmation message in conversation
-      await query(
+      await db.query(
         `
         INSERT INTO public.ai_messages (
           conversation_id, organization_id, role, content
@@ -612,7 +611,7 @@ GUIDELINES:
 
       return { success: true, status: 'EXECUTED', result: result.data };
     } else {
-      await query(
+      await db.query(
         `
         UPDATE public.ai_pending_actions
         SET status = 'FAILED', error_message = $1, updated_at = timezone('utc', now())
@@ -637,7 +636,7 @@ GUIDELINES:
 
     // 1. If explicit conversationId is requested, verify tenant and user ownership
     if (conversationId && conversationId !== 'latest' && conversationId !== 'new') {
-      const convCheck = await query(
+      const convCheck = await db.query(
         `SELECT id, title, status, context, created_at, updated_at
          FROM public.ai_conversations
          WHERE id = $1 AND organization_id = $2 AND user_id = $3`,
@@ -648,7 +647,7 @@ GUIDELINES:
         return { conversation: null, messages: [] };
       }
 
-      const messagesRes = await query(
+      const messagesRes = await db.query(
         `SELECT id, role, content, tool_calls, metadata, created_at
          FROM public.ai_messages
          WHERE conversation_id = $1 AND organization_id = $2
@@ -663,7 +662,7 @@ GUIDELINES:
     }
 
     // 2. Return recent conversations for this user, plus latest active conversation messages
-    const convsRes = await query(
+    const convsRes = await db.query(
       `SELECT id, title, status, context, created_at, updated_at
        FROM public.ai_conversations
        WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'
@@ -677,7 +676,7 @@ GUIDELINES:
     let activeMessages: any[] = [];
 
     if (activeConversation) {
-      const messagesRes = await query(
+      const messagesRes = await db.query(
         `SELECT id, role, content, tool_calls, metadata, created_at
          FROM public.ai_messages
          WHERE conversation_id = $1 AND organization_id = $2

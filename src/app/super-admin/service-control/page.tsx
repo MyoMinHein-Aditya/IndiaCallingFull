@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import {
   PageHeader,
-  Card,
   Badge,
   Button,
   DataTable,

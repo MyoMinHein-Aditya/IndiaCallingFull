@@ -32,7 +32,7 @@ import {
 } from '@/components/ui';
 import { formatEventTime } from '@/lib/utils/dateTime';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { PERMISSIONS, hasPermission } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 
 interface CrmWebhookConfig {
   id?: string;
@@ -69,7 +69,7 @@ export default function IntegrationsPage() {
   const { membership } = useAuth();
   // Mirrors the API: saving or toggling the CRM webhook requires org:manage_profile.
   const canManageCrm = membership
-    ? hasPermission(membership.role, PERMISSIONS.ORG_MANAGE_PROFILE, membership.permissions || [])
+    ? rolePolicy.hasPermission(membership.role, PERMISSIONS.ORG_MANAGE_PROFILE, membership.permissions || [])
     : false;
 
   // Inbound Telephony Gateway State

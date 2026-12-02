@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { query } from '@/lib/db/db';
 import { subAgentService } from '@/lib/services/subAgentService';
 
 export async function GET(

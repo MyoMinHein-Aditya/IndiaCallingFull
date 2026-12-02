@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveAuthContext, signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
-import { query } from '@/lib/db/db';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { db } from '@/lib/db/db';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     // Record audit log entry in public.super_admin_audit_logs
     try {
-      await query(
+      await db.query(
         `INSERT INTO public.super_admin_audit_logs (
           actor_user_id, action, target_organization_id, reason, metadata, created_at
         ) VALUES ($1, $2, $3, $4, $5, NOW())`,
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: any) {
     const statusCode = error.statusCode || 500;
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: '/api/super-admin/impersonate/exit',
         method: 'POST',

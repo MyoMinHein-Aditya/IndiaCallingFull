@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import { reprocessKnowledgeDocument } from '@/lib/services/knowledgeService';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
+import { knowledgeService } from '@/lib/services/knowledgeService';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'documentId is required.' }, { status: 400 });
     }
 
-    const document = await reprocessKnowledgeDocument(documentId, session.organizationId, session.userId);
+    const document = await knowledgeService.reprocessKnowledgeDocument(documentId, session.organizationId, session.userId);
 
     return NextResponse.json({
       success: true,

@@ -40,7 +40,7 @@ import {
 } from '@/components/ui';
 import type { TabItem } from '@/components/ui';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { PERMISSIONS, hasPermission } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 
 type SettingsTab =
   | 'profile'
@@ -357,7 +357,7 @@ function SettingsContent() {
   }
 
   const canManageOrg = membership
-    ? hasPermission(membership.role, PERMISSIONS.ORG_MANAGE_PROFILE, membership.permissions)
+    ? rolePolicy.hasPermission(membership.role, PERMISSIONS.ORG_MANAGE_PROFILE, membership.permissions)
     : false;
 
   const isAdminOrOwner =

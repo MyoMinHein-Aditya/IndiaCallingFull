@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
-import { isPlatformOperatorSession } from '@/lib/auth/platform';
+import { platformPolicy } from '@/lib/auth/platform';
 
 /**
  * POST /api/billing/topup
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!isPlatformOperatorSession(session)) {
+    if (!platformPolicy.isPlatformOperatorSession(session)) {
       return NextResponse.json(
         {
           error: 'Not Implemented',

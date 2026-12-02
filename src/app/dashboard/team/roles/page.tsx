@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Check, Minus, ArrowLeft } from 'lucide-react';
-import { ROLE_PERMISSIONS, PERMISSIONS, hasPermission, UserRole, Permission } from '@/lib/auth/rbac';
+import { ROLE_PERMISSIONS, PERMISSIONS, UserRole, Permission, rolePolicy } from '@/lib/auth/rbac';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { PageHeader, Card, Badge, Button } from '@/components/ui';
 
@@ -164,7 +164,7 @@ export default function RolesPage() {
                       <span className="text-[11px] font-mono text-[#A3998A]">{perm}</span>
                     </th>
                     {ROLES.map((r) => {
-                      const granted = hasPermission(r.key, perm);
+                      const granted = rolePolicy.hasPermission(r.key, perm);
                       return (
                         <td key={r.key} className="py-2.5 px-3 text-center">
                           {granted ? (

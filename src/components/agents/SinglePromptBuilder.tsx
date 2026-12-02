@@ -12,7 +12,6 @@ import {
   ChevronUp,
   CheckCircle2,
   AlertCircle,
-  RotateCw,
   Eye,
   Lock,
   RefreshCw,

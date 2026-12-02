@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
-import { logAudit } from '@/lib/services/auditService';
-import { parseJsonBody, internalErrorResponse, emailSchema, passwordSchema } from '@/lib/http/validation';
+import { auditService } from '@/lib/services/auditService';
+import { emailSchema, passwordSchema, requestValidator } from '@/lib/http/validation';
 
 const registerSchema = z.object({
   email: emailSchema,
@@ -24,10 +24,10 @@ const TERMS_VERSION = '2026-12';
 const globalForTerms = globalThis as unknown as { __termsColumnReady?: Promise<unknown> };
 function ensureTermsColumns() {
   if (!globalForTerms.__termsColumnReady) {
-    globalForTerms.__termsColumnReady = query(
+    globalForTerms.__termsColumnReady = db.query(
       `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;`
     )
-      .then(() => query(`ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_version VARCHAR(50);`))
+      .then(() => db.query(`ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_version VARCHAR(50);`))
       .catch((err) => {
       globalForTerms.__termsColumnReady = undefined;
       throw err;
@@ -38,13 +38,13 @@ function ensureTermsColumns() {
 
 export async function POST(req: NextRequest) {
   try {
-    const parsed = await parseJsonBody(req, registerSchema);
+    const parsed = await requestValidator.parseJsonBody(req, registerSchema);
     if (parsed.response) return parsed.response;
 
     const { email, password, fullName, organizationName, industry, phone } = parsed.data;
 
     // Check if user already exists
-    const existingUser = await query(
+    const existingUser = await db.query(
       'SELECT id FROM public.users WHERE email = $1',
       [email.toLowerCase().trim()]
     );
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       .replace(/^-+|-+$/g, '') + `-${Date.now().toString(36).substring(4)}`;
     const orgId = `org_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
-    const result = await withTransaction(async (client) => {
+    const result = await db.transaction(async (client) => {
       // 1. Create User
       const userRes = await client.query(
         `
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      await logAudit({
+      await auditService.logAudit({
         organizationId: result.organization.id,
         userId: result.user.id,
         action: 'USER_REGISTERED',
@@ -176,6 +176,6 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    return internalErrorResponse(error, { route: '/api/auth/register', method: 'POST', category: 'AUTH', errorCode: 'REGISTER_FAILED' });
+    return requestValidator.internalErrorResponse(error, { route: '/api/auth/register', method: 'POST', category: 'AUTH', errorCode: 'REGISTER_FAILED' });
   }
 }

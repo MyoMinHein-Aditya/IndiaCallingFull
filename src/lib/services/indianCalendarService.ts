@@ -10,7 +10,7 @@
  * - Slot conflict prevention & Google Calendar event generation
  */
 
-import { query } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 
 export interface CalendarSettings {
   timezone?: string;
@@ -190,7 +190,7 @@ export class IndianCalendarService {
 
     // Query DB for conflicting appointments
     try {
-      const conflictRes = await query(
+      const conflictRes = await db.query(
         `SELECT id, title, start_time, end_time, status 
          FROM public.appointments
          WHERE organization_id = $1
@@ -285,7 +285,7 @@ export class IndianCalendarService {
     const appointmentTitle = title || `${appointmentType}: ${customerName}`;
 
     try {
-      const insRes = await query(
+      const insRes = await db.query(
         `INSERT INTO public.appointments (
            organization_id, lead_id, call_record_id, title, description,
            start_time, end_time, status, meeting_link, calendar_event_id,

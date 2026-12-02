@@ -8,7 +8,7 @@
 
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
-import { indianCalendarService, INDIAN_PUBLIC_HOLIDAYS, CalendarSettings } from './indianCalendarService';
+import { INDIAN_PUBLIC_HOLIDAYS } from './indianCalendarService';
 
 export type AppointmentStatus =
   | 'REQUESTED'

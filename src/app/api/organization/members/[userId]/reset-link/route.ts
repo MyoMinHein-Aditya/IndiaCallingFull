@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { createResetLink } from '@/lib/services/passwordResetService';
-import { internalErrorResponse } from '@/lib/http/validation';
+import { passwordResetService } from '@/lib/services/passwordResetService';
+import { requestValidator } from '@/lib/http/validation';
 
 /**
  * POST /api/organization/members/[userId]/reset-link
@@ -24,7 +24,7 @@ export async function POST(
   }
 
   try {
-    const { url, expiresAt } = await createResetLink({
+    const { url, expiresAt } = await passwordResetService.createResetLink({
       organizationId: auth.organization.id,
       targetUserId: userId,
       actorUserId: auth.user.id,
@@ -41,7 +41,7 @@ export async function POST(
         { status: err.statusCode }
       );
     }
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       err,
       {
         route: '/api/organization/members/[userId]/reset-link',

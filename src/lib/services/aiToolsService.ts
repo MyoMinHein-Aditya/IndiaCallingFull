@@ -11,35 +11,19 @@
  * - voice engine conversational LLM is NEVER modified by AI Manager tools.
  */
 
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { bolnaService, compareConfiguration } from '@/lib/services/bolnaService';
-import { buildAgentFromPrompt } from '@/lib/services/promptBuilderService';
+import { promptBuilderService } from '@/lib/services/promptBuilderService';
 import { campaignService } from '@/lib/services/campaignService';
 import { leadService } from '@/lib/services/leadService';
 import { projectService } from '@/lib/services/projectService';
 import { indianCalendarService } from '@/lib/services/indianCalendarService';
-import {
-  ingestKnowledgeDocument,
-  searchKnowledgeChunks,
-  updateKnowledgeDocument,
-  reprocessKnowledgeDocument,
-} from '@/lib/services/knowledgeService';
+import { knowledgeService } from '@/lib/services/knowledgeService';
 import { billingService } from '@/lib/billing/billingService';
-import { logAudit } from '@/lib/services/auditService';
+import { auditService } from '@/lib/services/auditService';
 import { ToolDefinition } from '@/lib/services/groqService';
-import {
-  APPROVED_VOICE_LIST,
-  FIXED_TTS_PROVIDER,
-  FIXED_TTS_MODEL,
-  resolveApprovedVoice,
-  isApprovedVoice,
-} from '@/lib/services/voiceRegistry';
-import {
-  FIXED_LLM_PROVIDER,
-  FIXED_LLM_FAMILY,
-  FIXED_LLM_MODEL_FAMILY_NAME,
-  getFixedLlmDeployment,
-} from '@/lib/services/llmRegistry';
+import { APPROVED_VOICE_LIST, FIXED_TTS_PROVIDER, FIXED_TTS_MODEL, voiceRegistry } from '@/lib/services/voiceRegistry';
+import { FIXED_LLM_PROVIDER, FIXED_LLM_FAMILY, llmRegistry } from '@/lib/services/llmRegistry';
 
 export interface ToolExecutionContext {
   organizationId: string;
@@ -987,17 +971,17 @@ export const AI_TOOL_DEFINITIONS: ToolDefinition[] = [
 
 async function ensureConversationId(organizationId: string, userId: string, providedId?: string): Promise<string> {
   if (providedId && providedId !== 'default_session') {
-    const check = await query(`SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2;`, [providedId, organizationId]);
+    const check = await db.query(`SELECT id FROM public.ai_conversations WHERE id = $1 AND organization_id = $2;`, [providedId, organizationId]);
     if (check.rowCount && check.rowCount > 0) return providedId;
   }
-  const existing = await query(
+  const existing = await db.query(
     `SELECT id FROM public.ai_conversations WHERE organization_id = $1 AND user_id = $2 ORDER BY updated_at DESC LIMIT 1;`,
     [organizationId, userId]
   );
   if (existing.rowCount && existing.rowCount > 0) {
     return existing.rows[0].id;
   }
-  const created = await query(
+  const created = await db.query(
     `INSERT INTO public.ai_conversations (organization_id, user_id, title) VALUES ($1, $2, 'AI Operations') RETURNING id;`,
     [organizationId, userId]
   );
@@ -1043,7 +1027,7 @@ export class AiToolsService {
           }
 
           params.push(Math.min(limit || 20, 50));
-          const res = await query(
+          const res = await db.query(
             `
             SELECT id, name, description, objective, agent_mode, primary_language,
                    voice_provider, voice_id, voice_gender, sync_status, bolna_agent_id,
@@ -1082,7 +1066,7 @@ export class AiToolsService {
           const models = [
             {
               provider: FIXED_LLM_PROVIDER,
-              model: getFixedLlmDeployment(),
+              model: llmRegistry.getFixedLlmDeployment(),
               family: FIXED_LLM_FAMILY,
               description: 'Low-latency conversational LLM platform standard for Voice Agents',
             },
@@ -1096,14 +1080,14 @@ export class AiToolsService {
           }
 
           // 1. Fetch organization details for prompt building
-          const orgRes = await query(
+          const orgRes = await db.query(
             `SELECT id, name, display_name, industry, contact_phone FROM public.organizations WHERE id = $1;`,
             [organizationId]
           );
           const org = orgRes.rows[0] || { id: organizationId, name: 'Our Business' };
 
           // 2. Build structured configuration from natural language prompt
-          const config = buildAgentFromPrompt({
+          const config = promptBuilderService.buildAgentFromPrompt({
             prompt: args.prompt.trim(),
             agentMode: args.agentMode || 'OUTBOUND',
             organization: {
@@ -1122,7 +1106,7 @@ export class AiToolsService {
           const voiceGender = args.voiceGender || config.voiceGender || 'Female';
 
           // Idempotency guard: prevent duplicate agent creations within 20 seconds
-          const existingAgent = await query(
+          const existingAgent = await db.query(
             `SELECT * FROM public.agents WHERE organization_id = $1 AND name = $2 AND created_at > NOW() - INTERVAL '20 seconds' LIMIT 1;`,
             [organizationId, agentName]
           );
@@ -1140,7 +1124,7 @@ export class AiToolsService {
 
           // 3. Insert agent into PostgreSQL with strict tenant scoping
           // Conversational LLM is configured for voice engine voice execution (NOT Groq AI Manager)
-          const insertRes = await query(
+          const insertRes = await db.query(
             `
             INSERT INTO public.agents (
               organization_id, name, description, objective,
@@ -1176,12 +1160,12 @@ export class AiToolsService {
 
           // 4. Associate with project if specified
           if (args.projectName) {
-            const projRes = await query(
+            const projRes = await db.query(
               `SELECT id FROM public.projects WHERE organization_id = $1 AND name ILIKE $2;`,
               [organizationId, args.projectName.trim()]
             );
             if (projRes.rowCount && projRes.rowCount > 0) {
-              await query(
+              await db.query(
                 `UPDATE public.projects SET main_agent_id = $1 WHERE id = $2 AND organization_id = $3;`,
                 [agent.id, projRes.rows[0].id, organizationId]
               );
@@ -1197,13 +1181,13 @@ export class AiToolsService {
           }
 
           // Fetch refreshed agent status
-          const refreshedRes = await query(
+          const refreshedRes = await db.query(
             `SELECT id, name, sync_status, bolna_agent_id, is_active FROM public.agents WHERE id = $1;`,
             [agent.id]
           );
           const finalAgent = refreshedRes.rows[0] || agent;
 
-          await logAudit({
+          await auditService.logAudit({
             organizationId,
             userId: userId || null,
             action: 'AI_MANAGER_AGENT_CREATED',
@@ -1238,7 +1222,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId is required.' };
           }
 
-          const existing = await query(
+          const existing = await db.query(
             `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1276,7 +1260,7 @@ export class AiToolsService {
 
           if (updates.length > 0) {
             updates.push(`updated_at = timezone('utc', now())`);
-            await query(
+            await db.query(
               `UPDATE public.agents SET ${updates.join(', ')} WHERE id = $1 AND organization_id = $2;`,
               params
             );
@@ -1294,14 +1278,14 @@ export class AiToolsService {
           if (!agentId || !welcomeMessage) {
             return { success: false, toolName: name, error: 'agentId and welcomeMessage are required.' };
           }
-          const existing = await query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
+          const existing = await db.query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
           if (existing.rowCount === 0) {
             return { success: false, toolName: name, error: 'Agent not found in your organization.' };
           }
           const isOutbound = messageType === 'OUTBOUND';
           const columnToUpdate = isOutbound ? 'outbound_welcome_message' : 'inbound_welcome_message';
 
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET ${columnToUpdate} = $1,
                  prompt_version = COALESCE(prompt_version, 1) + 1,
@@ -1332,12 +1316,12 @@ export class AiToolsService {
           if (!agentId || !prompt) {
             return { success: false, toolName: name, error: 'agentId and prompt are required.' };
           }
-          const existing = await query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
+          const existing = await db.query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
           if (existing.rowCount === 0) {
             return { success: false, toolName: name, error: 'Agent not found in your organization.' };
           }
 
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET raw_prompt = $1,
                  prompt_version = COALESCE(prompt_version, 1) + 1,
@@ -1367,12 +1351,12 @@ export class AiToolsService {
           if (!agentId || !hangupMessage) {
             return { success: false, toolName: name, error: 'agentId and hangupMessage are required.' };
           }
-          const existing = await query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
+          const existing = await db.query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
           if (existing.rowCount === 0) {
             return { success: false, toolName: name, error: 'Agent not found in your organization.' };
           }
 
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET hangup_message = $1,
                  prompt_version = COALESCE(prompt_version, 1) + 1,
@@ -1403,7 +1387,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId and temperature are required.' };
           }
           const tempVal = Math.max(0.0, Math.min(1.0, parseFloat(temperature)));
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET temperature = $1,
                  updated_at = timezone('utc', now())
@@ -1432,7 +1416,7 @@ export class AiToolsService {
           if (!/^\+[1-9]\d{6,14}$/.test(cleanNum)) {
             return { success: false, toolName: name, error: 'transferNumber must be in E.164 format (+91XXXXXXXXXX).' };
           }
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET transfer_number = $1,
                  transfer_prompt = COALESCE($2, transfer_prompt),
@@ -1459,7 +1443,7 @@ export class AiToolsService {
           if (!agentId || !extractions) {
             return { success: false, toolName: name, error: 'agentId and extractions are required.' };
           }
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET extraction_schema = $1::jsonb,
                  updated_at = timezone('utc', now())
@@ -1488,7 +1472,7 @@ export class AiToolsService {
           if (!agentId) {
             return { success: false, toolName: name, error: 'agentId is required.' };
           }
-          const agentRes = await query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
+          const agentRes = await db.query(`SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`, [agentId, organizationId]);
           if (agentRes.rowCount === 0) {
             return { success: false, toolName: name, error: 'Agent not found in your organization.' };
           }
@@ -1534,17 +1518,17 @@ export class AiToolsService {
         case 'get_agent_configuration': {
           let agentRes;
           if (args.agentId) {
-            agentRes = await query(
+            agentRes = await db.query(
               `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
               [args.agentId, organizationId]
             );
           } else if (args.agentName) {
-            agentRes = await query(
+            agentRes = await db.query(
               `SELECT * FROM public.agents WHERE organization_id = $1 AND name ILIKE $2 LIMIT 1;`,
               [organizationId, `%${args.agentName.trim()}%`]
             );
           } else {
-            agentRes = await query(
+            agentRes = await db.query(
               `SELECT * FROM public.agents WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1;`,
               [organizationId]
             );
@@ -1587,7 +1571,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId is required to analyze configuration.' };
           }
 
-          const agentRes = await query(
+          const agentRes = await db.query(
             `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1664,7 +1648,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId and prompt are required.' };
           }
 
-          const existing = await query(
+          const existing = await db.query(
             `SELECT id, name, raw_prompt FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1702,12 +1686,12 @@ export class AiToolsService {
             params.push(inboundWelcomeMessage.trim());
           }
 
-          await query(
+          await db.query(
             `UPDATE public.agents SET ${updates.join(', ')} WHERE id = $1 AND organization_id = $2;`,
             params
           );
 
-          await logAudit({
+          await auditService.logAudit({
             organizationId,
             userId: userId || null,
             action: 'AI_MANAGER_PROMPT_UPDATED',
@@ -1738,15 +1722,15 @@ export class AiToolsService {
           if (!rawId) {
             return { success: false, toolName: name, error: 'voiceId or voiceName is required (Zara, Tia Mirza, Hemang, Vivek).' };
           }
-          if (!isApprovedVoice(rawId)) {
+          if (!voiceRegistry.isApprovedVoice(rawId)) {
             return {
               success: false,
               toolName: name,
               error: `Invalid voice. Allowed voices are: Zara, Tia Mirza, Hemang, and Vivek.`,
             };
           }
-          const approved = resolveApprovedVoice(rawId);
-          const existing = await query(
+          const approved = voiceRegistry.resolveApprovedVoice(rawId);
+          const existing = await db.query(
             `SELECT id, name, canonical_config FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1764,7 +1748,7 @@ export class AiToolsService {
             voiceDisplayName: approved.displayName,
             voiceGender: approved.gender === 'female' ? 'Female' : 'Male',
           };
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET voice_provider = $1,
                  voice_id = $2,
@@ -1816,7 +1800,7 @@ export class AiToolsService {
             }
           }
 
-          const existing = await query(
+          const existing = await db.query(
             `SELECT id, name, canonical_config FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1834,7 +1818,7 @@ export class AiToolsService {
               transferPrompt: isTransferEnabled ? promptText : undefined,
             },
           };
-          await query(
+          await db.query(
             `UPDATE public.agents
              SET canonical_config = $1,
                  sync_status = 'DRAFT',
@@ -1863,7 +1847,7 @@ export class AiToolsService {
           if (!callId) {
             return { success: false, toolName: name, error: 'callId is required.' };
           }
-          const res = await query(
+          const res = await db.query(
             `SELECT cr.*, a.name as agent_name, l.full_name as lead_name
              FROM public.call_records cr
              LEFT JOIN public.agents a ON cr.agent_id = a.id
@@ -1905,7 +1889,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId is required.' };
           }
 
-          const agentRes = await query(
+          const agentRes = await db.query(
             `SELECT * FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1986,7 +1970,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'agentId is required to delete an agent.' };
           }
 
-          const existing = await query(
+          const existing = await db.query(
             `SELECT id, name FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
@@ -1998,7 +1982,7 @@ export class AiToolsService {
           // SENSITIVE OPERATION: Check explicit approval
           if (!approved) {
             const safeConvId = await ensureConversationId(organizationId, userId, context.conversationId);
-            const pendingRes = await query(
+            const pendingRes = await db.query(
               `
               INSERT INTO public.ai_pending_actions (
                 organization_id, user_id, conversation_id, tool_name, tool_params, preview_summary, status
@@ -2025,12 +2009,12 @@ export class AiToolsService {
           }
 
           // Approved: execute deletion
-          await query(
+          await db.query(
             `DELETE FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [agentId, organizationId]
           );
 
-          await logAudit({
+          await auditService.logAudit({
             organizationId,
             userId: userId || null,
             action: 'AI_MANAGER_AGENT_DELETED',
@@ -2053,7 +2037,7 @@ export class AiToolsService {
         case 'create_sub_agent': {
           const { parentAgentId, name: subName, role, prompt } = args;
 
-          const parent = await query(
+          const parent = await db.query(
             `SELECT id, name FROM public.agents WHERE id = $1 AND organization_id = $2;`,
             [parentAgentId, organizationId]
           );
@@ -2062,7 +2046,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'Parent agent not found in organization.' };
           }
 
-          const insertSub = await query(
+          const insertSub = await db.query(
             `
             INSERT INTO public.agents (
               organization_id, parent_agent_id, is_subagent, agent_role,
@@ -2115,7 +2099,7 @@ export class AiToolsService {
           }
 
           params.push(Math.min(limit || 20, 50));
-          const res = await query(
+          const res = await db.query(
             `
             SELECT c.id, c.name, c.status, c.schedule_type, c.daily_start_time, c.daily_end_time,
                    c.concurrency_limit, c.total_leads, c.created_at,
@@ -2145,7 +2129,7 @@ export class AiToolsService {
             return { success: false, toolName: name, error: 'campaignId is required.' };
           }
 
-          const cRes = await query(
+          const cRes = await db.query(
             `
             SELECT c.*, a.name AS agent_name, a.sync_status AS agent_sync_status,
                    p.name AS project_name
@@ -2162,7 +2146,7 @@ export class AiToolsService {
           }
 
           const camp = cRes.rows[0];
-          const leadStatsRes = await query(
+          const leadStatsRes = await db.query(
             `
             SELECT 
               COUNT(*)::int AS total_leads,
@@ -2189,7 +2173,7 @@ export class AiToolsService {
         case 'create_campaign': {
           let agentId = args.agentId;
           if (!agentId && args.agentName) {
-            const aRes = await query(
+            const aRes = await db.query(
               `SELECT id FROM public.agents WHERE organization_id = $1 AND name ILIKE $2 LIMIT 1;`,
               [organizationId, `%${args.agentName.trim()}%`]
             );
@@ -2197,7 +2181,7 @@ export class AiToolsService {
           }
 
           if (!agentId) {
-            const latestAgent = await query(
+            const latestAgent = await db.query(
               `SELECT id, name FROM public.agents WHERE organization_id = $1 AND is_active = TRUE ORDER BY created_at DESC LIMIT 1;`,
               [organizationId]
             );
@@ -2211,7 +2195,7 @@ export class AiToolsService {
           const campaignName = (args.name || 'AI Outbound Campaign').trim();
 
           // Idempotency guard: prevent duplicate campaign creations within 20 seconds
-          const existingCampaign = await query(
+          const existingCampaign = await db.query(
             `SELECT id, name, agent_id, status, daily_start_time, daily_end_time, concurrency_limit FROM public.campaigns WHERE organization_id = $1 AND name = $2 AND created_at > NOW() - INTERVAL '20 seconds' LIMIT 1;`,
             [organizationId, campaignName]
           );
@@ -2244,12 +2228,12 @@ export class AiToolsService {
           });
 
           if (args.projectName) {
-            const projRes = await query(
+            const projRes = await db.query(
               `SELECT id FROM public.projects WHERE organization_id = $1 AND name ILIKE $2 LIMIT 1;`,
               [organizationId, `%${args.projectName.trim()}%`]
             );
             if (projRes.rowCount && projRes.rowCount > 0) {
-              await query(
+              await db.query(
                 `UPDATE public.campaigns SET project_id = $1 WHERE id = $2 AND organization_id = $3;`,
                 [projRes.rows[0].id, campaign.id, organizationId]
               );
@@ -2293,7 +2277,7 @@ export class AiToolsService {
             }
           }
 
-          await query(
+          await db.query(
             `UPDATE public.campaigns SET total_leads = (SELECT COUNT(*) FROM public.leads WHERE campaign_id = $1) WHERE id = $1 AND organization_id = $2;`,
             [campaignId, organizationId]
           );
@@ -2311,12 +2295,12 @@ export class AiToolsService {
 
         case 'validate_leads': {
           const { campaignId } = args;
-          const leadsRes = await query(
+          const leadsRes = await db.query(
             `SELECT id, full_name, phone_e164, status FROM public.leads WHERE campaign_id = $1 AND organization_id = $2;`,
             [campaignId, organizationId]
           );
 
-          const suppressionRes = await query(
+          const suppressionRes = await db.query(
             `SELECT phone FROM public.compliance_suppression_list WHERE organization_id = $1;`,
             [organizationId]
           );
@@ -2351,7 +2335,7 @@ export class AiToolsService {
 
         case 'preview_campaign': {
           const { campaignId } = args;
-          const cRes = await query(
+          const cRes = await db.query(
             `
             SELECT c.*, a.name AS agent_name, a.sync_status AS agent_sync_status
             FROM public.campaigns c
@@ -2366,7 +2350,7 @@ export class AiToolsService {
           }
 
           const camp = cRes.rows[0];
-          const leadCountRes = await query(
+          const leadCountRes = await db.query(
             `SELECT COUNT(*)::int AS count FROM public.leads WHERE campaign_id = $1 AND organization_id = $2;`,
             [campaignId, organizationId]
           );
@@ -2395,7 +2379,7 @@ export class AiToolsService {
           // SENSITIVE OPERATION: Check user approval
           if (!approved) {
             const safeConvId = await ensureConversationId(organizationId, userId, context.conversationId);
-            const pendingRes = await query(
+            const pendingRes = await db.query(
               `
               INSERT INTO public.ai_pending_actions (
                 organization_id, user_id, conversation_id, tool_name, tool_params, preview_summary, status
@@ -2431,13 +2415,13 @@ export class AiToolsService {
           });
 
           if (pendingActionId) {
-            await query(
+            await db.query(
               `UPDATE public.ai_pending_actions SET status = 'EXECUTED', executed_at = timezone('utc', now()) WHERE id = $1;`,
               [pendingActionId]
             );
           }
 
-          await logAudit({
+          await auditService.logAudit({
             organizationId,
             userId: userId || null,
             action: 'AI_MANAGER_CAMPAIGN_DISPATCHED',
@@ -2490,7 +2474,7 @@ export class AiToolsService {
             where += ` AND cr.agent_id = $${params.length}`;
           }
 
-          const aggRes = await query(
+          const aggRes = await db.query(
             `
             SELECT 
               COUNT(*)::int AS total_calls,
@@ -2550,7 +2534,7 @@ export class AiToolsService {
           }
 
           params.push(limit);
-          const res = await query(
+          const res = await db.query(
             `
             SELECT cr.id, cr.recipient_phone, cr.status, cr.duration_seconds,
                    cr.billable_amount_inr, cr.qualification_status, cr.summary,
@@ -2577,7 +2561,7 @@ export class AiToolsService {
             where += ` AND campaign_id = $2`;
           }
 
-          const res = await query(
+          const res = await db.query(
             `
             SELECT 
               COUNT(*)::int AS total_calls,
@@ -2605,7 +2589,7 @@ export class AiToolsService {
             where += ` AND campaign_id = $2`;
           }
 
-          const aggRes = await query(
+          const aggRes = await db.query(
             `
             SELECT 
               COUNT(*)::int AS total_calls,
@@ -2629,7 +2613,7 @@ export class AiToolsService {
             joinWhere += ` AND cr.campaign_id = $2`;
           }
 
-          const extractionsRes = await query(
+          const extractionsRes = await db.query(
             `
             SELECT cr.id, cr.extraction_data, cr.summary, cr.qualification_status, l.full_name
             FROM public.call_records cr
@@ -2693,7 +2677,7 @@ export class AiToolsService {
 
         case 'get_call_transcript': {
           const { callId } = args;
-          const callRes = await query(
+          const callRes = await db.query(
             `
             SELECT id, recipient_phone, duration_seconds, status, transcript_text, transcript_json, summary, extraction_data
             FROM public.call_records
@@ -2725,7 +2709,7 @@ export class AiToolsService {
 
         case 'extract_lead_insights': {
           const { callId } = args;
-          const callRes = await query(
+          const callRes = await db.query(
             `SELECT id, transcript_text, extraction_data, qualification_status FROM public.call_records WHERE id = $1 AND organization_id = $2;`,
             [callId, organizationId]
           );
@@ -2747,7 +2731,7 @@ export class AiToolsService {
         }
 
         case 'generate_follow_up_recommendations': {
-          const hotLeadsRes = await query(
+          const hotLeadsRes = await db.query(
             `
             SELECT l.full_name, l.phone_e164, cr.qualification_status, cr.summary
             FROM public.call_records cr
@@ -2778,7 +2762,7 @@ export class AiToolsService {
         case 'upload_knowledge_document': {
           const { title, content, sourceType = 'document', associatedAgentIds } = args;
 
-          const doc = await ingestKnowledgeDocument({
+          const doc = await knowledgeService.ingestKnowledgeDocument({
             organizationId,
             title,
             sourceType,
@@ -2801,7 +2785,7 @@ export class AiToolsService {
 
         case 'process_knowledge_document': {
           const { documentId } = args;
-          const reprocessed = await reprocessKnowledgeDocument(documentId, organizationId, userId);
+          const reprocessed = await knowledgeService.reprocessKnowledgeDocument(documentId, organizationId, userId);
           return {
             success: true,
             toolName: name,
@@ -2818,7 +2802,7 @@ export class AiToolsService {
           const { query: searchQuery, agentId } = args;
 
           if (searchQuery && typeof searchQuery === 'string' && searchQuery.trim()) {
-            const chunks = await searchKnowledgeChunks({
+            const chunks = await knowledgeService.searchKnowledgeChunks({
               organizationId,
               query: searchQuery.trim(),
               agentId,
@@ -2827,7 +2811,7 @@ export class AiToolsService {
             return { success: true, toolName: name, data: { chunks, count: chunks.length } };
           }
 
-          const docsRes = await query(
+          const docsRes = await db.query(
             `
             SELECT id, title, file_type, file_size, status, metadata, created_at
             FROM public.knowledge_documents
@@ -2842,7 +2826,7 @@ export class AiToolsService {
 
         case 'associate_knowledge_with_agent': {
           const { documentId, agentId } = args;
-          const updated = await updateKnowledgeDocument(
+          const updated = await knowledgeService.updateKnowledgeDocument(
             documentId,
             organizationId,
             { associatedAgentIds: [agentId] },
@@ -2863,7 +2847,7 @@ export class AiToolsService {
         // 5. ORGANIZATION SETTINGS & BILLING
         // ---------------------------------------------------------------------
         case 'get_organization_settings': {
-          const orgRes = await query(
+          const orgRes = await db.query(
             `SELECT id, name, display_name, legal_name, industry, contact_email, contact_phone,
                     balance_inr, telephony_rate_per_min, is_active, created_at
              FROM public.organizations WHERE id = $1;`,
@@ -2896,7 +2880,7 @@ export class AiToolsService {
         case 'get_billing_summary': {
           const [overview, orgRes] = await Promise.all([
             billingService.getBillingOverview(organizationId),
-            query(`SELECT balance_inr, telephony_rate_per_min FROM public.organizations WHERE id = $1;`, [organizationId]),
+            db.query(`SELECT balance_inr, telephony_rate_per_min FROM public.organizations WHERE id = $1;`, [organizationId]),
           ]);
           const org = orgRes.rows[0] || {};
           return {
@@ -2941,7 +2925,7 @@ export class AiToolsService {
           // SENSITIVE OPERATION: Check explicit approval
           if (!approved) {
             const safeConvId = await ensureConversationId(organizationId, userId, context.conversationId);
-            const pendingRes = await query(
+            const pendingRes = await db.query(
               `
               INSERT INTO public.ai_pending_actions (
                 organization_id, user_id, conversation_id, tool_name, tool_params, preview_summary, status
@@ -2968,11 +2952,11 @@ export class AiToolsService {
           }
 
           // Execute reset
-          await query(`DELETE FROM public.call_records WHERE organization_id = $1;`, [organizationId]);
-          await query(`DELETE FROM public.leads WHERE organization_id = $1;`, [organizationId]);
-          await query(`DELETE FROM public.campaigns WHERE organization_id = $1;`, [organizationId]);
+          await db.query(`DELETE FROM public.call_records WHERE organization_id = $1;`, [organizationId]);
+          await db.query(`DELETE FROM public.leads WHERE organization_id = $1;`, [organizationId]);
+          await db.query(`DELETE FROM public.campaigns WHERE organization_id = $1;`, [organizationId]);
 
-          await logAudit({
+          await auditService.logAudit({
             organizationId,
             userId: userId || null,
             action: 'AI_MANAGER_DATA_RESET',
@@ -3005,7 +2989,7 @@ export class AiToolsService {
             callQuery = `SELECT * FROM public.call_records WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 1;`;
             qParams = [organizationId];
           }
-          const callRes = await query(callQuery, qParams);
+          const callRes = await db.query(callQuery, qParams);
           if (callRes.rowCount === 0) {
             return { success: false, toolName: name, error: 'Call record not found.' };
           }
@@ -3049,7 +3033,7 @@ export class AiToolsService {
             callQuery = `SELECT * FROM public.call_records WHERE organization_id = $1 AND (total_customer_charge_paise > 0 OR customer_charge_paise > 0) ORDER BY created_at DESC LIMIT 1;`;
             qParams = [organizationId];
           }
-          const callRes = await query(callQuery, qParams);
+          const callRes = await db.query(callQuery, qParams);
           if (callRes.rowCount === 0) {
             return { success: false, toolName: name, error: 'No billed call record found.' };
           }
@@ -3182,7 +3166,7 @@ export class AiToolsService {
           if (!appointmentId) {
             return { success: false, toolName: name, error: 'appointmentId is required.' };
           }
-          const existing = await query(`SELECT * FROM public.appointments WHERE id = $1 AND organization_id = $2;`, [appointmentId, organizationId]);
+          const existing = await db.query(`SELECT * FROM public.appointments WHERE id = $1 AND organization_id = $2;`, [appointmentId, organizationId]);
           if (existing.rowCount === 0) {
             return { success: false, toolName: name, error: 'Appointment not found in your organization.' };
           }
@@ -3205,7 +3189,7 @@ export class AiToolsService {
           }
           if (updates.length > 0) {
             updates.push(`updated_at = timezone('utc', now())`);
-            await query(`UPDATE public.appointments SET ${updates.join(', ')} WHERE id = $1 AND organization_id = $2;`, qParams);
+            await db.query(`UPDATE public.appointments SET ${updates.join(', ')} WHERE id = $1 AND organization_id = $2;`, qParams);
           }
           return {
             success: true,
@@ -3217,7 +3201,7 @@ export class AiToolsService {
         case 'manage_knowledge_base': {
           const { action, query: searchQuery, agentId, documentId, title, content } = args;
           if (action === 'list' || action === 'search') {
-            const docs = await query(
+            const docs = await db.query(
               `SELECT id, title, source_type, created_at FROM public.knowledge_documents WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 20;`,
               [organizationId]
             );

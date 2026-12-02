@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJsonBody, emailSchema } from '@/lib/http/validation';
-import { allowResetRequest, notifyAdminsOfResetRequest } from '@/lib/services/passwordResetService';
+import { emailSchema, requestValidator } from '@/lib/http/validation';
+import { passwordResetService } from '@/lib/services/passwordResetService';
 
 const requestSchema = z.object({ email: emailSchema });
 
@@ -13,7 +13,7 @@ const GENERIC_RESPONSE = {
 };
 
 export async function POST(request: NextRequest) {
-  const parsed = await parseJsonBody(request, requestSchema);
+  const parsed = await requestValidator.parseJsonBody(request, requestSchema);
   if (parsed.response) return parsed.response;
 
   const email = parsed.data.email;
@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
     request.headers.get('x-real-ip') ||
     'unknown';
 
-  if (allowResetRequest(email, ip)) {
+  if (passwordResetService.allowResetRequest(email, ip)) {
     // Fire-and-forget so response timing does not depend on whether the account exists.
-    void notifyAdminsOfResetRequest(email);
+    void passwordResetService.notifyAdminsOfResetRequest(email);
   }
 
   return NextResponse.json(GENERIC_RESPONSE, { status: 200 });

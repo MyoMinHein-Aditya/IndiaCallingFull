@@ -1,6 +1,6 @@
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
-import { logAudit } from '@/lib/services/auditService';
+import { auditService } from '@/lib/services/auditService';
 import { INDIAN_PUBLIC_HOLIDAYS } from '@/lib/services/indianCalendarService';
 
 export type CallingCategory = 'TRANSACTIONAL' | 'SERVICE_IMPLICIT' | 'SERVICE_EXPLICIT' | 'PROMOTIONAL';
@@ -182,7 +182,7 @@ export class ComplianceService {
     const updated = this.mapSettingsRow(res.rows[0]);
 
     // Audit log
-    await logAudit({
+    await auditService.logAudit({
       organizationId,
       userId: actorUserId,
       action: 'UPDATE_COMPLIANCE_SETTINGS',
@@ -635,7 +635,7 @@ export class ComplianceService {
     );
 
     // Audit log
-    await logAudit({
+    await auditService.logAudit({
       organizationId,
       userId: actorUserId,
       action: 'ADD_SUPPRESSION_CONTACT',
@@ -670,7 +670,7 @@ export class ComplianceService {
     const removed = (res.rowCount ?? 0) > 0;
 
     if (removed) {
-      await logAudit({
+      await auditService.logAudit({
         organizationId,
         userId: actorUserId,
         action: 'REMOVE_SUPPRESSION_CONTACT',
@@ -780,7 +780,7 @@ export class ComplianceService {
     }
 
     // Audit log
-    await logAudit({
+    await auditService.logAudit({
       organizationId,
       userId: actorUserId,
       action: 'RECORD_CONSENT_ARTIFACT',
@@ -853,7 +853,7 @@ export class ComplianceService {
       [organizationId, actorUserId || null, normalized, customerEmail || null, reason]
     );
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId,
       userId: actorUserId,
       action: 'CREATE_DATA_DELETION_REQUEST',
@@ -903,7 +903,7 @@ export class ComplianceService {
         [rejectionReason || 'Rejected by authorized compliance officer', requestId, organizationId]
       );
 
-      await logAudit({
+      await auditService.logAudit({
         organizationId,
         userId: actorUserId,
         action: 'REJECT_DATA_DELETION_REQUEST',
@@ -956,7 +956,7 @@ export class ComplianceService {
       [statutoryNote, requestId, organizationId]
     );
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId,
       userId: actorUserId,
       action: 'APPROVE_DATA_DELETION_PURGE',

@@ -1,4 +1,4 @@
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 
 export interface DemoGstInfo {
   registrationStatus: 'Not Registered';
@@ -69,7 +69,7 @@ export class DemoBillingService {
    */
   async getDemoOverview(organizationId: string, customTaxRate = 18.0) {
     // 1. Fetch eligible calls from call_records for real calculations
-    const callsRes = await query(
+    const callsRes = await db.query(
       `
       SELECT id, duration_seconds, billable_duration_seconds, status, created_at
       FROM public.call_records
@@ -123,7 +123,7 @@ export class DemoBillingService {
     };
 
     // 3. Fetch demo invoices
-    const invRes = await query(
+    const invRes = await db.query(
       `
       SELECT * FROM public.demo_invoices
       WHERE organization_id = $1
@@ -155,7 +155,7 @@ export class DemoBillingService {
     }));
 
     // 4. Fetch demo payments
-    let payRes = await query(
+    let payRes = await db.query(
       `
       SELECT * FROM public.demo_payments
       WHERE organization_id = $1
@@ -167,7 +167,7 @@ export class DemoBillingService {
 
     // If zero payments exist yet, seed standard sample demo payment records for immediate UI display
     if ((payRes.rowCount ?? 0) === 0) {
-      await query(
+      await db.query(
         `
         INSERT INTO public.demo_payments (
           id, organization_id, demo_invoice_id, demo_invoice_number, amount_inr, payment_method, payment_reference, status, notes
@@ -183,7 +183,7 @@ export class DemoBillingService {
         ]
       );
 
-      payRes = await query(
+      payRes = await db.query(
         `
         SELECT * FROM public.demo_payments
         WHERE organization_id = $1
@@ -234,7 +234,7 @@ export class DemoBillingService {
     const taxRate = Math.max(0, Math.min(100, Number(options.taxRatePercent) || 18.0));
 
     // Fetch calls in period
-    const callsRes = await query(
+    const callsRes = await db.query(
       `
       SELECT id, duration_seconds, billable_duration_seconds
       FROM public.call_records
@@ -282,7 +282,7 @@ export class DemoBillingService {
       },
     ];
 
-    const insRes = await query(
+    const insRes = await db.query(
       `
       INSERT INTO public.demo_invoices (
         id,
@@ -359,7 +359,7 @@ export class DemoBillingService {
     const payId = `demo_pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const ref = `DEMO-REF-${Date.now().toString().slice(-6)}`;
 
-    return await withTransaction(async (client) => {
+    return await db.transaction(async (client) => {
       // Find demo invoice
       const invRes = await client.query(
         `SELECT invoice_number, total_amount_inr, amount_paid_inr FROM public.demo_invoices WHERE id = $1 AND organization_id = $2`,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { aiLeadAnalysisService, LeadTemperature } from '@/lib/services/aiLeadAnalysisService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 
 export async function PATCH(
   request: NextRequest,
@@ -11,7 +11,7 @@ export async function PATCH(
     const session = await requireSession(request);
     const { id: campaignId, leadId } = await params;
 
-    if (!hasPermission(session.role, PERMISSIONS.LEAD_UPDATE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.LEAD_UPDATE, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

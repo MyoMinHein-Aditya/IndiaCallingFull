@@ -1267,9 +1267,9 @@ ${processedTranscript}`;
 
     // Invalidate Redis cache for organization leads & calendar
     try {
-      const { invalidateTenantCache } = await import('@/lib/redis/cache');
-      await invalidateTenantCache(call.organization_id, 'leads');
-      await invalidateTenantCache(call.organization_id, 'appointments');
+      const { cacheService } = await import('@/lib/redis/cache');
+      await cacheService.invalidateTenantCache(call.organization_id, 'leads');
+      await cacheService.invalidateTenantCache(call.organization_id, 'appointments');
     } catch {
       // Safe cache fallback
     }

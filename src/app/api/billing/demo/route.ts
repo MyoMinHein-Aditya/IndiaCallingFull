@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { demoBillingService } from '@/lib/billing/demoBillingService';
-import { generateCorrelationId, logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
-  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('demo_billing_get');
+  const correlationId = request.headers.get('x-correlation-id') || structuredLogger.generateCorrelationId('demo_billing_get');
 
   try {
     const session = await requireSession(request);
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('demo_billing_post');
+  const correlationId = request.headers.get('x-correlation-id') || structuredLogger.generateCorrelationId('demo_billing_post');
 
   try {
     const session = await requireSession(request, PERMISSIONS.BILLING_MANAGE);

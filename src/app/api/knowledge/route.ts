@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import {
-  ingestKnowledgeDocument,
-  updateKnowledgeDocument,
-  deleteKnowledgeDocument,
-  reprocessKnowledgeDocument,
-  MAX_FILE_SIZE_BYTES,
-  KnowledgeSourceType,
-} from '@/lib/services/knowledgeService';
-import { query } from '@/lib/db/db';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
+import { MAX_FILE_SIZE_BYTES, KnowledgeSourceType, knowledgeService } from '@/lib/services/knowledgeService';
+import { db } from '@/lib/db/db';
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +13,7 @@ export async function GET(request: NextRequest) {
     const countOnly = searchParams.get('countOnly') === 'true';
 
     if (countOnly) {
-      const cRes = await query(
+      const cRes = await db.query(
         `SELECT COUNT(*)::int AS count FROM public.knowledge_documents WHERE organization_id = $1`,
         [session.organizationId]
       );
@@ -59,14 +52,14 @@ export async function GET(request: NextRequest) {
 
     sql += ` ORDER BY d.created_at DESC;`;
 
-    const res = await query(sql, params);
+    const res = await db.query(sql, params);
     let documents = res.rows;
 
     // Filter by agent association if requested
     if (agentId) {
       let agentDocIds: string[] = [];
       try {
-        const agentRes = await query(
+        const agentRes = await db.query(
           `SELECT canonical_config FROM public.agents WHERE id = $1 AND organization_id = $2`,
           [agentId, session.organizationId]
         );
@@ -106,7 +99,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges to manage knowledge base.' }, { status: 403 });
     }
 
@@ -142,7 +135,7 @@ export async function POST(request: NextRequest) {
       const arrayBuffer = await file.arrayBuffer();
       const fileBuffer = Buffer.from(arrayBuffer);
 
-      const doc = await ingestKnowledgeDocument({
+      const doc = await knowledgeService.ingestKnowledgeDocument({
         organizationId: session.organizationId,
         title: title || file.name,
         sourceType: 'document',
@@ -175,7 +168,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Document title or source URL is required.' }, { status: 400 });
     }
 
-    const doc = await ingestKnowledgeDocument({
+    const doc = await knowledgeService.ingestKnowledgeDocument({
       organizationId: session.organizationId,
       title: title || '',
       sourceType: sourceType as KnowledgeSourceType,
@@ -208,7 +201,7 @@ export async function PUT(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 
@@ -219,7 +212,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Document id is required.' }, { status: 400 });
     }
 
-    const updated = await updateKnowledgeDocument(
+    const updated = await knowledgeService.updateKnowledgeDocument(
       id,
       session.organizationId,
       { title, contentText, associatedAgentIds, faqs },
@@ -245,7 +238,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.KNOWLEDGE_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 
@@ -256,7 +249,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'id parameter is required.' }, { status: 400 });
     }
 
-    await deleteKnowledgeDocument(id, session.organizationId, session.userId);
+    await knowledgeService.deleteKnowledgeDocument(id, session.organizationId, session.userId);
 
     return NextResponse.json({
       success: true,

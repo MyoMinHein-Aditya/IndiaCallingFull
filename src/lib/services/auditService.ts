@@ -1,4 +1,4 @@
-import { query } from '../db/db';
+import { db } from '../db/db';
 
 export interface AuditLogInput {
   organizationId: string;
@@ -11,10 +11,11 @@ export interface AuditLogInput {
   userAgent?: string | null;
 }
 
-export async function logAudit(input: AuditLogInput): Promise<void> {
-  try {
-    await query(
-      `
+export class AuditService {
+  async logAudit(input: AuditLogInput): Promise<void> {
+    try {
+      await db.query(
+        `
       INSERT INTO public.audit_logs (
         organization_id,
         user_id,
@@ -26,30 +27,30 @@ export async function logAudit(input: AuditLogInput): Promise<void> {
         user_agent
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       `,
-      [
-        input.organizationId,
-        input.userId || null,
-        input.action,
-        input.resourceType,
-        input.resourceId || null,
-        JSON.stringify(input.details || {}),
-        input.ipAddress || null,
-        input.userAgent || null,
-      ]
-    );
-  } catch (err) {
-    // Audit logging should never crash the primary business transaction, but should be logged to stderr
-    console.error('Audit log write error:', err);
+        [
+          input.organizationId,
+          input.userId || null,
+          input.action,
+          input.resourceType,
+          input.resourceId || null,
+          JSON.stringify(input.details || {}),
+          input.ipAddress || null,
+          input.userAgent || null,
+        ]
+      );
+    } catch (err) {
+      // Audit logging should never crash the primary business transaction, but should be logged to stderr
+      console.error('Audit log write error:', err);
+    }
   }
-}
 
-export async function getAuditLogs(
-  organizationId: string,
-  limit: number = 50,
-  offset: number = 0
-) {
-  const res = await query(
-    `
+  async getAuditLogs(
+    organizationId: string,
+    limit: number = 50,
+    offset: number = 0
+  ) {
+    const res = await db.query(
+      `
     SELECT 
       a.id,
       a.organization_id,
@@ -68,8 +69,11 @@ export async function getAuditLogs(
     ORDER BY a.created_at DESC
     LIMIT $2 OFFSET $3;
     `,
-    [organizationId, limit, offset]
-  );
+      [organizationId, limit, offset]
+    );
 
-  return res.rows;
+    return res.rows;
+  }
 }
+
+export const auditService = new AuditService();

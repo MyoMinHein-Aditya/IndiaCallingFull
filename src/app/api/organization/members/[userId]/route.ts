@@ -2,13 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
 import { PERMISSIONS, ROLES, UserRole } from '@/lib/auth/rbac';
-import {
-  getMembershipIdForUser,
-  removeMember,
-  updateMemberRole,
-} from '@/lib/services/organizationService';
-import { invalidateTenantCache } from '@/lib/redis/cache';
-import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
+import { organizationService } from '@/lib/services/organizationService';
+import { cacheService } from '@/lib/redis/cache';
+import { requestValidator } from '@/lib/http/validation';
 
 const ROLE_VALUES = Object.keys(ROLES) as [UserRole, ...UserRole[]];
 
@@ -42,24 +38,24 @@ export async function PATCH(
   const { auth } = authResult;
   const { userId } = await params;
 
-  const parsed = await parseJsonBody(request, patchSchema);
+  const parsed = await requestValidator.parseJsonBody(request, patchSchema);
   if (parsed.response) return parsed.response;
 
   try {
-    const memberId = await getMembershipIdForUser(auth.organization.id, userId);
-    const updated = await updateMemberRole(
+    const memberId = await organizationService.getMembershipIdForUser(auth.organization.id, userId);
+    const updated = await organizationService.updateMemberRole(
       auth.organization.id,
       memberId,
       parsed.data.role,
       auth.user.id,
       auth.membership.role
     );
-    await invalidateTenantCache(auth.organization.id, 'members');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'members');
     invalidateAuthCache(userId);
     return NextResponse.json({ success: true, message: 'Member role updated successfully', member: updated });
   } catch (err: any) {
     if (err?.name === 'HttpError') return httpErrorResponse(err);
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       err,
       { route: '/api/organization/members/[userId]', method: 'PATCH', organizationId: auth.organization.id, userId: auth.user.id },
       'Failed to update member role.'
@@ -81,18 +77,18 @@ export async function DELETE(
   const { userId } = await params;
 
   try {
-    const removed = await removeMember({
+    const removed = await organizationService.removeMember({
       organizationId: auth.organization.id,
       targetUserId: userId,
       actorUserId: auth.user.id,
       actorRole: auth.membership.role,
     });
-    await invalidateTenantCache(auth.organization.id, 'members');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'members');
     invalidateAuthCache(removed.userId);
     return NextResponse.json({ success: true, message: 'Member removed from the organization.' });
   } catch (err: any) {
     if (err?.name === 'HttpError') return httpErrorResponse(err);
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       err,
       { route: '/api/organization/members/[userId]', method: 'DELETE', organizationId: auth.organization.id, userId: auth.user.id },
       'Failed to remove member.'

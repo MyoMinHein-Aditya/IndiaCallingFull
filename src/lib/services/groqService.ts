@@ -15,7 +15,7 @@
  * - Transparent fallback: clearly marks responses with engine ('groq' vs 'local'), isFallback flag, and providerError.
  */
 
-import { getAiManagerConfig, SUPPORTED_AI_MANAGER_MODEL } from '@/lib/config/aiManagerConfig';
+import { SUPPORTED_AI_MANAGER_MODEL, aiManagerConfig } from '@/lib/config/aiManagerConfig';
 import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
 import { groqRateLimiter } from '@/lib/services/groqRateLimiter';
 
@@ -91,23 +91,23 @@ export class GroqService {
    * Returns current configuration snapshot from centralized AI Manager config.
    */
   public getConfig() {
-    return getAiManagerConfig();
+    return aiManagerConfig.getAiManagerConfig();
   }
 
   public get isLive(): boolean {
-    return getAiManagerConfig().isLive;
+    return aiManagerConfig.getAiManagerConfig().isLive;
   }
 
   public getMaskedApiKey(): string {
-    return getAiManagerConfig().maskedKey;
+    return aiManagerConfig.getAiManagerConfig().maskedKey;
   }
 
   public getPrimaryModel(): string {
-    return getAiManagerConfig().model;
+    return aiManagerConfig.getAiManagerConfig().model;
   }
 
   public getBaseUrl(): string {
-    return getAiManagerConfig().baseUrl;
+    return aiManagerConfig.getAiManagerConfig().baseUrl;
   }
 
   /**

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { updateOrganizationProfile } from '@/lib/services/organizationService';
-import { query } from '@/lib/db/db';
-import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
+import { organizationService } from '@/lib/services/organizationService';
+import { db } from '@/lib/db/db';
+import { cacheService } from '@/lib/redis/cache';
 import { z } from 'zod';
-import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
+import { requestValidator } from '@/lib/http/validation';
 
 const optionalText = (max: number, label: string) =>
   z
@@ -35,13 +35,13 @@ export async function GET(req: NextRequest) {
   }
 
   const { auth } = authResult;
-  const cacheKey = buildCacheKey(auth.organization.id, 'profile');
+  const cacheKey = cacheService.buildCacheKey(auth.organization.id, 'profile');
 
   try {
-    const { data: organization, source, latencyMs } = await getCachedOrFetch(
+    const { data: organization, source, latencyMs } = await cacheService.getCachedOrFetch(
       cacheKey,
       async () => {
-        const res = await query(
+        const res = await db.query(
           `
           SELECT 
             id,
@@ -101,7 +101,7 @@ export async function PATCH(req: NextRequest) {
   const { auth } = authResult;
 
   try {
-    const parsed = await parseJsonBody(req, orgUpdateSchema);
+    const parsed = await requestValidator.parseJsonBody(req, orgUpdateSchema);
     if (parsed.response) return parsed.response;
     const body = parsed.data;
 
@@ -117,7 +117,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const updated = await updateOrganizationProfile({
+    const updated = await organizationService.updateOrganizationProfile({
       organizationId: auth.organization.id,
       actorUserId: auth.user.id,
       actorRole: auth.membership.role,
@@ -134,8 +134,8 @@ export async function PATCH(req: NextRequest) {
 
     // Invalidate tenant profile and dashboard cache on update
     invalidateAuthCache(auth.organization.id);
-    await invalidateTenantCache(auth.organization.id, 'profile');
-    await invalidateTenantCache(auth.organization.id, 'dashboard');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'profile');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'dashboard');
 
     return NextResponse.json({
       success: true,
@@ -150,7 +150,7 @@ export async function PATCH(req: NextRequest) {
     if (msg === 'Organization not found.') {
       return NextResponse.json({ error: 'Not found', message: msg }, { status: 404 });
     }
-    return internalErrorResponse(error, { route: '/api/organization', method: 'PATCH', organizationId: auth.organization.id, userId: auth.user.id }, 'Failed to update organization profile.');
+    return requestValidator.internalErrorResponse(error, { route: '/api/organization', method: 'PATCH', organizationId: auth.organization.id, userId: auth.user.id }, 'Failed to update organization profile.');
   }
 }
 

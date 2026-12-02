@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
-import { changeUserPassword } from '@/lib/services/organizationService';
+import { organizationService } from '@/lib/services/organizationService';
 
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth(req);
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await changeUserPassword({
+    await organizationService.changeUserPassword({
       userId: auth.user.id,
       organizationId: auth.organization.id,
       currentPassword,

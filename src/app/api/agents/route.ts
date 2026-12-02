@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
-import { query, withTransaction } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { bolnaService } from '@/lib/services/bolnaService';
-import { logAudit } from '@/lib/services/auditService';
-import { invalidateTenantCache } from '@/lib/redis/cache';
-import { logServerError } from '@/lib/utils/structuredLogger';
-import {
-  FIXED_TTS_PROVIDER,
-  FIXED_TTS_MODEL,
-  resolveApprovedVoice,
-  isApprovedVoice,
-  isApprovedTtsProvider,
-  isApprovedTtsModel,
-} from '@/lib/services/voiceRegistry';
-import {
-  FIXED_LLM_PROVIDER,
-  FIXED_LLM_FAMILY,
-  FIXED_LLM_MODEL_FAMILY_NAME,
-  getFixedLlmDeployment,
-  isApprovedLlmProvider,
-  isApprovedLlmModel,
-  validateLlmParameters,
-} from '@/lib/services/llmRegistry';
+import { auditService } from '@/lib/services/auditService';
+import { cacheService } from '@/lib/redis/cache';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
+import { FIXED_LLM_FAMILY, llmRegistry } from '@/lib/services/llmRegistry';
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req, PERMISSIONS.AGENT_VIEW);
@@ -37,7 +21,7 @@ export async function GET(req: NextRequest) {
       ? 'WHERE organization_id = $1'
       : 'WHERE organization_id = $1 AND (is_subagent = FALSE OR is_subagent IS NULL)';
 
-    const res = await query(
+    const res = await db.query(
       `
       SELECT 
         id,
@@ -81,7 +65,7 @@ export async function GET(req: NextRequest) {
 
     if (res.rows.length === 0) {
       const defaultAgentId = `agent_${auth.organization.id}_default`;
-      const starterRes = await query(
+      const starterRes = await db.query(
         `INSERT INTO public.agents (
            id, organization_id, name, description, objective,
            agent_type, agent_mode, is_active, sync_status, bolna_agent_id,
@@ -118,7 +102,7 @@ export async function GET(req: NextRequest) {
       agents: res.rows,
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: req.nextUrl?.pathname || '/api/agents',
         method: req.method,
@@ -240,7 +224,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const { temperature, maxTokens } = validateLlmParameters({
+    const { temperature, maxTokens } = llmRegistry.validateLlmParameters({
       temperature: incomingCanonical.temperature ?? body.temperature,
       maxTokens: incomingCanonical.maxTokens ?? body.maxTokens,
     });
@@ -446,7 +430,7 @@ export async function POST(req: NextRequest) {
       : 'DISABLED';
 
     // Persist in PostgreSQL
-    const savedAgent = await withTransaction(async (client) => {
+    const savedAgent = await db.transaction(async (client) => {
       const insRes = await client.query(
         `
         INSERT INTO public.agents (
@@ -553,7 +537,7 @@ export async function POST(req: NextRequest) {
       return insRes.rows[0];
     });
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId: auth.organization.id,
       userId: auth.user.id,
       action: 'AGENT_CREATED',
@@ -562,7 +546,7 @@ export async function POST(req: NextRequest) {
       details: { name, bolnaAgentId, syncStatus },
     });
 
-    await invalidateTenantCache(auth.organization.id, 'dashboard');
+    await cacheService.invalidateTenantCache(auth.organization.id, 'dashboard');
 
     return NextResponse.json({
       success: true,
@@ -572,7 +556,7 @@ export async function POST(req: NextRequest) {
       agent: savedAgent,
     });
   } catch (err: any) {
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: req.nextUrl?.pathname || '/api/agents',
         method: req.method,

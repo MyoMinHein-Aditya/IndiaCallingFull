@@ -9,7 +9,7 @@
 import { db } from '../db/db';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { callSyncService } from './callSyncService';
-import { getCachedOrFetch, buildCacheKey } from '../redis/cache';
+import { cacheService } from '../redis/cache';
 
 export interface CallHistoryFilter {
   search?: string;
@@ -589,9 +589,9 @@ export class CallHistoryService {
     campaigns: Array<{ id: string; name: string }>;
     projects: Array<{ id: string; name: string }>;
   }> {
-    const cacheKey = buildCacheKey(organizationId, 'call_filters');
+    const cacheKey = cacheService.buildCacheKey(organizationId, 'call_filters');
 
-    const result = await getCachedOrFetch(
+    const result = await cacheService.getCachedOrFetch(
       cacheKey,
       async () => {
         const [agentsRes, campaignsRes, projectsRes] = await Promise.all([

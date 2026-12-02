@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db/db';
-import { checkRedisHealth } from '@/lib/redis/redis';
-import { getCacheMetrics } from '@/lib/redis/cache';
+import { db } from '@/lib/db/db';
+import { redisConnection } from '@/lib/redis/redis';
+import { cacheService } from '@/lib/redis/cache';
 import { metricsTracker } from '@/lib/observability/metrics';
 
 export async function GET(req: NextRequest) {
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   let dbLatencyMs = 0;
   try {
     const dbStart = Date.now();
-    await query('SELECT 1');
+    await db.query('SELECT 1');
     dbLatencyMs = Date.now() - dbStart;
     metricsTracker.recordDbLatency(dbLatencyMs);
   } catch (err) {
@@ -24,13 +24,13 @@ export async function GET(req: NextRequest) {
   }
 
   // 2. Check Redis Health
-  const redisHealth = await checkRedisHealth();
+  const redisHealth = await redisConnection.checkHealth();
   metricsTracker.recordRedisLatency(redisHealth.latencyMs);
 
   const totalDuration = Date.now() - start;
   metricsTracker.recordApiLatency(totalDuration);
 
-  const cacheMetrics = getCacheMetrics();
+  const cacheMetrics = cacheService.getCacheMetrics();
   const snapshot = metricsTracker.getSnapshot();
 
   const response = NextResponse.json({

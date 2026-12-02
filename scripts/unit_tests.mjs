@@ -4,10 +4,10 @@ import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { NextRequest } from 'next/server.js';
-import { query } from '../src/lib/db/db.ts';
+import { db } from '../src/lib/db/db.ts';
 
 const client = {
-  query: (text, params) => query(text, params),
+  query: (text, params) => db.query(text, params),
   connect: async () => {},
   end: async () => {},
 };
@@ -57,7 +57,8 @@ test('Suite 1: PostgreSQL Schema & Multi-Tenant Tables Exist', async () => {
 // SUITE 2: RBAC HIERARCHY & GRANULAR PERMISSIONS ENFORCEMENT
 // -----------------------------------------------------------------------------
 test('Suite 2: RBAC Hierarchy & Granular Permissions Enforcement', async () => {
-  const { hasPermission, PERMISSIONS } = await import('../src/lib/auth/rbac.ts');
+  const { rolePolicy, PERMISSIONS } = await import('../src/lib/auth/rbac.ts');
+  const hasPermission = rolePolicy.hasPermission.bind(rolePolicy);
 
   // OWNER has all permissions
   assert.equal(hasPermission('ORGANIZATION_OWNER', PERMISSIONS.ORG_MANAGE_LEGAL), true);
@@ -117,7 +118,7 @@ test('Suite 3: Cryptographic Session Token & Password Security', async () => {
 // SUITE 4: MULTI-TENANT ISOLATION & IMMUTABLE BUSINESS CATEGORY
 // -----------------------------------------------------------------------------
 test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', async () => {
-  const { createOrganization, updateOrganizationProfile } = await import(
+  const { organizationService } = await import(
     '../src/lib/services/organizationService.ts'
   );
 
@@ -133,7 +134,7 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
   const ownerUserId = userRes.rows[0].id;
 
   // 1. Create Organization in 'Real Estate'
-  const org = await createOrganization({
+  const org = await organizationService.createOrganization({
     name: 'Aman Realty Group',
     slug: `aman-realty-${Date.now()}`,
     industry: 'Real Estate',
@@ -145,7 +146,7 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
   assert.equal(org.name, 'Aman Realty Group');
 
   // 2. Update display name & contact
-  const updated = await updateOrganizationProfile({
+  const updated = await organizationService.updateOrganizationProfile({
     organizationId: org.id,
     actorUserId: ownerUserId,
     actorRole: 'ORGANIZATION_OWNER',
@@ -161,7 +162,7 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
   // 3. Unauthorized legal name update attempt by VIEWER or OPERATOR must fail
   await assert.rejects(
     async () => {
-      await updateOrganizationProfile({
+      await organizationService.updateOrganizationProfile({
         organizationId: org.id,
         actorUserId: 'other_user',
         actorRole: 'OPERATOR',
@@ -184,8 +185,8 @@ test('Suite 4: Organization Creation, Immutability & Anti-IDOR Tenant Scoping', 
 // SUITE 5: DASHBOARD ZERO STATE VERIFICATION FOR FRESH ORGANIZATION
 // -----------------------------------------------------------------------------
 test('Suite 5: Dashboard Zero State Verification for Fresh Organization', async () => {
-  const { createOrganization } = await import('../src/lib/services/organizationService.ts');
-  const { getDashboardMetrics } = await import('../src/lib/services/dashboardService.ts');
+  const { organizationService } = await import('../src/lib/services/organizationService.ts');
+  const { dashboardService } = await import('../src/lib/services/dashboardService.ts');
 
   // client from scope
   await client.connect();
@@ -198,7 +199,7 @@ test('Suite 5: Dashboard Zero State Verification for Fresh Organization', async 
   `, [`new_org_user_${Date.now()}@edtech.com`, 'hash456', 'Pooja Verma']);
   const ownerUserId = userRes.rows[0].id;
 
-  const newOrg = await createOrganization({
+  const newOrg = await organizationService.createOrganization({
     name: 'Pooja EdTech Global',
     slug: `pooja-edtech-${Date.now()}`,
     industry: 'Education and EdTech',
@@ -206,7 +207,7 @@ test('Suite 5: Dashboard Zero State Verification for Fresh Organization', async 
   });
 
   // Fetch real aggregated metrics
-  const { metrics } = await getDashboardMetrics(newOrg.id, 'all');
+  const { metrics } = await dashboardService.getDashboardMetrics(newOrg.id, 'all');
 
   // Strict verification of all 15 metrics matching PART 5 requirements:
   assert.equal(metrics.totalCalls, 0, 'Total Calls must be 0 for fresh organization');
@@ -265,6 +266,7 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
       organizationName: `Singhania Hotels ${timestamp}`,
       industry: 'Travel and Hospitality',
       phone: '+919988776655',
+      acceptedTerms: true,
     }),
   });
   const regResA = await registerHandler(regReqA);
@@ -284,6 +286,7 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
       organizationName: `Kapoor Pay ${timestamp}`,
       industry: 'FinTech',
       phone: '+919988112233',
+      acceptedTerms: true,
     }),
   });
   const regResB = await registerHandler(regReqB);
@@ -329,15 +332,16 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
   assert.notEqual(getOrgDataB.organization.id, regDataA.organization.id);
 
   // Clean up test organizations to keep production database clean
-  const { pool } = await import('../src/lib/db/db.ts');
-  await pool.query('DELETE FROM public.audit_logs WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
-  await pool.query('DELETE FROM public.organization_members WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
-  await pool.query('DELETE FROM public.organizations WHERE id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
-  await pool.query('DELETE FROM public.users WHERE id IN ($1, $2)', [regDataA.user.id, regDataB.user.id]);
+  const { db: database } = await import('../src/lib/db/db.ts');
+  await database.query('DELETE FROM public.audit_logs WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await database.query('DELETE FROM public.organization_members WHERE organization_id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await database.query('DELETE FROM public.organizations WHERE id IN ($1, $2)', [regDataA.organization.id, regDataB.organization.id]);
+  await database.query('DELETE FROM public.users WHERE id IN ($1, $2)', [regDataA.user.id, regDataB.user.id]);
 
   // Cleanly close Redis and DB pool
   try {
-    const { redis } = await import('../src/lib/redis/redis.ts');
+    const { redisConnection } = await import('../src/lib/redis/redis.ts');
+    const redis = redisConnection.client;
     if (redis && redis.status === 'ready') {
       await redis.quit();
     } else if (redis) {
@@ -345,7 +349,7 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
     }
   } catch {}
   try {
-    if (pool && typeof pool.end === 'function') await pool.end();
+    if (database && typeof database.end === 'function') await database.end();
   } catch {}
 });
 

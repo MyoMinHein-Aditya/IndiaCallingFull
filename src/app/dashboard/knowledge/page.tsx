@@ -2,12 +2,10 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  BookOpen,
   Plus,
   RotateCw,
   FileText,
   Trash2,
-  CheckCircle2,
   AlertCircle,
   X,
   Database,
@@ -17,7 +15,6 @@ import {
   ShieldCheck,
   RefreshCw,
   Edit2,
-  Bot,
   Filter,
   UploadCloud,
   LayoutGrid,

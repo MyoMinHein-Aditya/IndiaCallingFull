@@ -3,11 +3,11 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/session';
-import { PERMISSIONS, roleRank, UserRole } from '@/lib/auth/rbac';
-import { withTransaction } from '@/lib/db/db';
-import { logAudit } from '@/lib/services/auditService';
-import { invalidateTenantCache } from '@/lib/redis/cache';
-import { parseJsonBody, emailSchema, internalErrorResponse } from '@/lib/http/validation';
+import { PERMISSIONS, UserRole, rolePolicy } from '@/lib/auth/rbac';
+import { db } from '@/lib/db/db';
+import { auditService } from '@/lib/services/auditService';
+import { cacheService } from '@/lib/redis/cache';
+import { emailSchema, requestValidator } from '@/lib/http/validation';
 
 const INVITABLE_ROLES = ['ORGANIZATION_ADMIN', 'MANAGER', 'OPERATOR', 'VIEWER'] as const;
 
@@ -34,12 +34,12 @@ export async function POST(request: NextRequest) {
   if (authResult.error) return authResult.error;
   const { auth } = authResult;
 
-  const parsed = await parseJsonBody(request, inviteSchema);
+  const parsed = await requestValidator.parseJsonBody(request, inviteSchema);
   if (parsed.response) return parsed.response;
   const { email, fullName, role } = parsed.data;
 
   const actorRole = auth.membership.role as UserRole;
-  if (roleRank(role) > roleRank(actorRole)) {
+  if (rolePolicy.roleRank(role) > rolePolicy.roleRank(actorRole)) {
     return NextResponse.json(
       { error: 'Forbidden', message: 'You cannot invite someone with a role higher than your own.' },
       { status: 403 }
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     // Unusable random password until the invitee sets their own.
     const placeholderHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
 
-    const result = await withTransaction(async (client) => {
+    const result = await db.transaction(async (client) => {
       const existing = await client.query(`SELECT id FROM public.users WHERE email = $1 LIMIT 1;`, [email]);
       if (existing.rows.length > 0) {
         // Never attach an existing account: accepting an invite sets the account password.
@@ -99,8 +99,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await invalidateTenantCache(auth.organization.id, 'members');
-    await logAudit({
+    await cacheService.invalidateTenantCache(auth.organization.id, 'members');
+    await auditService.logAudit({
       organizationId: auth.organization.id,
       userId: auth.user.id,
       action: 'MEMBER_INVITED',
@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       );
     }
-    return internalErrorResponse(
+    return requestValidator.internalErrorResponse(
       err,
       { route: '/api/organization/members/invite', method: 'POST', organizationId: auth.organization.id, userId: auth.user.id },
       'Could not create the invitation. Please try again.'

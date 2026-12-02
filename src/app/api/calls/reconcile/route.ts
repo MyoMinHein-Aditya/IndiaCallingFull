@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { callSyncService } from '@/lib/services/callSyncService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

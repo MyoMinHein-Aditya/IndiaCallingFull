@@ -92,7 +92,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     PERMISSIONS.KNOWLEDGE_VIEW,
     PERMISSIONS.AUDIT_VIEW,
   ],
-  
+
   ORGANIZATION_ADMIN: [
     PERMISSIONS.ORG_MANAGE_PROFILE,
     PERMISSIONS.ORG_MANAGE_MEMBERS,
@@ -169,16 +169,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   ],
 };
 
-export function hasPermission(
-  role: UserRole,
-  permission: Permission,
-  customPermissions: string[] = []
-): boolean {
-  if (role === 'ORGANIZATION_OWNER') return true;
-  const rolePerms = ROLE_PERMISSIONS[role] || [];
-  return rolePerms.includes(permission) || customPermissions.includes(permission);
-}
-
 /** Higher number = more privileged. Used to stop privilege escalation in member management. */
 export const ROLE_RANK: Record<UserRole, number> = {
   ORGANIZATION_OWNER: 5,
@@ -188,6 +178,20 @@ export const ROLE_RANK: Record<UserRole, number> = {
   VIEWER: 1,
 };
 
-export function roleRank(role: string | null | undefined): number {
-  return (role && ROLE_RANK[role as UserRole]) || 0;
+export class RolePolicy {
+  hasPermission(
+    role: UserRole,
+    permission: Permission,
+    customPermissions: string[] = []
+  ): boolean {
+    if (role === 'ORGANIZATION_OWNER') return true;
+    const rolePerms = ROLE_PERMISSIONS[role] || [];
+    return rolePerms.includes(permission) || customPermissions.includes(permission);
+  }
+
+  roleRank(role: string | null | undefined): number {
+    return (role && ROLE_RANK[role as UserRole]) || 0;
+  }
 }
+
+export const rolePolicy = new RolePolicy();

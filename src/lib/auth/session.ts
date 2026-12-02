@@ -1,9 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '../db/db';
-import { UserRole, Permission, hasPermission } from './rbac';
-import { logServerError } from '../utils/structuredLogger';
-import { isSuperAdminEnabled } from '../config/features';
+import { db } from '../db/db';
+import { UserRole, Permission, rolePolicy } from './rbac';
+import { structuredLogger } from '../utils/structuredLogger';
+import { featureFlags } from '../config/features';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
 // Development-only fallback. Never used when NODE_ENV === 'production'.
@@ -154,7 +154,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
       // 1. Verify super admin caller is an active platform super admin
       let superRes;
       try {
-        superRes = await query(
+        superRes = await db.query(
           `SELECT id, email, full_name, phone, is_active, 
                   COALESCE(is_super_admin, FALSE) as is_super_admin,
                   (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin,
@@ -163,7 +163,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           [decoded.impersonation.superAdminUserId || decoded.userId]
         );
       } catch {
-        superRes = await query(
+        superRes = await db.query(
           `SELECT id, email, full_name, phone, is_active, created_at FROM public.users WHERE id = $1 LIMIT 1;`,
           [decoded.impersonation.superAdminUserId || decoded.userId]
         );
@@ -180,7 +180,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
       }
 
       // 2. Fetch target organization
-      const orgRes = await query(
+      const orgRes = await db.query(
         `SELECT id, name, legal_name, slug, industry, display_name, logo_url,
                 telephony_rate_per_min, balance_inr, reserved_balance_inr, business_profile,
                 is_active, calling_suspended, suspension_reason, created_at
@@ -198,7 +198,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
       let activeUser = superRow;
       const targetUserId = decoded.impersonation?.targetUserId || (decoded.userId !== superRow.id ? decoded.userId : null);
       if (targetUserId) {
-        const uRes = await query(
+        const uRes = await db.query(
           `SELECT id, email, full_name, phone, created_at, is_active FROM public.users WHERE id = $1 LIMIT 1;`,
           [targetUserId]
         );
@@ -206,7 +206,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           activeUser = uRes.rows[0];
         }
       } else {
-        const uRes = await query(
+        const uRes = await db.query(
           `SELECT u.id, u.email, u.full_name, u.phone, u.created_at, u.is_active, om.role
            FROM public.organization_members om
            JOIN public.users u ON om.user_id = u.id
@@ -267,7 +267,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
     try {
       let res;
       try {
-        res = await query(
+        res = await db.query(
           `SELECT id, email, full_name, phone, is_active, 
                   COALESCE(is_super_admin, FALSE) as is_super_admin,
                   (SELECT COUNT(*)::int FROM public.platform_admins pa WHERE pa.user_id = public.users.id) AS is_platform_admin,
@@ -276,7 +276,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
           [decoded.userId]
         );
       } catch {
-        res = await query(
+        res = await db.query(
           `SELECT id, email, full_name, phone, is_active, created_at FROM public.users WHERE id = $1 LIMIT 1;`,
           [decoded.userId]
         );
@@ -334,7 +334,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
 
   // Validate directly against persistent database to guarantee fresh tenant context
   try {
-    const res = await query(
+    const res = await db.query(
       `
       SELECT 
         u.id AS user_id,
@@ -431,7 +431,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
     // If the extended query failed (e.g. missing optional column on cloud PostgreSQL), attempt core guaranteed fallback
     console.warn('[auth] Extended context query failed, attempting core fallback:', dbErr?.message || dbErr);
     try {
-      const fallbackRes = await query(
+      const fallbackRes = await db.query(
         `
         SELECT 
           u.id AS user_id,
@@ -502,7 +502,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
         },
       };
     } catch (fallbackErr: any) {
-      logServerError(
+      structuredLogger.logServerError(
         {
           route: req.nextUrl?.pathname || '/api',
           method: req.method,
@@ -603,7 +603,7 @@ export async function requireAuth(
 
   if (
     requiredPermission &&
-    !hasPermission(
+    !rolePolicy.hasPermission(
       auth.membership.role,
       requiredPermission,
       auth.membership.permissions
@@ -688,7 +688,7 @@ export async function requireSession(
  * 3. User is explicitly marked as is_super_admin or holds the SUPER_ADMIN role.
  */
 export async function requireSuperAdminSession(req: NextRequest) {
-  if (!isSuperAdminEnabled()) {
+  if (!featureFlags.isSuperAdminEnabled()) {
     throw new AuthenticationError('Super Admin feature is disabled on this environment', 403);
   }
 

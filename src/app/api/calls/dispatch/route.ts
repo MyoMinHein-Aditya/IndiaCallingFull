@@ -3,16 +3,16 @@ import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { bolnaService } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import { billingService } from '@/lib/billing/billingService';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 import { complianceService } from '@/lib/services/complianceService';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await requireSession(request);
 
-    if (!hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
+    if (!rolePolicy.hasPermission(session.role, PERMISSIONS.CALL_DISPATCH, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -406,7 +406,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: request.nextUrl?.pathname || '/api/calls/dispatch',
         method: request.method,

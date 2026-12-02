@@ -4,7 +4,7 @@ import { db } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { UserRole } from '@/lib/auth/rbac';
 import { z } from 'zod';
-import { parseJsonBody, internalErrorResponse, passwordSchema } from '@/lib/http/validation';
+import { passwordSchema, requestValidator } from '@/lib/http/validation';
 
 const acceptSchema = z
   .object({
@@ -16,7 +16,7 @@ const acceptSchema = z
 
 export async function POST(request: NextRequest) {
   try {
-    const parsed = await parseJsonBody(request, acceptSchema);
+    const parsed = await requestValidator.parseJsonBody(request, acceptSchema);
     if (parsed.response) {
       // Keep the legacy top-level error text the accept page shows.
       const body = await parsed.response.clone().json().catch(() => ({}));
@@ -115,6 +115,6 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error: any) {
-    return internalErrorResponse(error, { route: '/api/auth/invite/accept', method: 'POST', category: 'AUTH', errorCode: 'INVITE_ACCEPT_FAILED' }, 'Failed to accept invitation. Please try again.');
+    return requestValidator.internalErrorResponse(error, { route: '/api/auth/invite/accept', method: 'POST', category: 'AUTH', errorCode: 'INVITE_ACCEPT_FAILED' }, 'Failed to accept invitation. Please try again.');
   }
 }

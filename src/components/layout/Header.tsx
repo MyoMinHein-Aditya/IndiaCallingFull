@@ -31,7 +31,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { NotificationBell } from '@/components/notifications/NotificationBell';

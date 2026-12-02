@@ -1,29 +1,4 @@
-import { query } from '@/lib/db/db';
-
-// Columns projectService depends on. Also applied by the db.ts incremental migrations; repeated
-// lazily here so a process whose schema check already ran still self-heals on first use.
-const PROJECT_COLUMN_DDL = [
-  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS main_agent_id VARCHAR(100);",
-  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';",
-  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;",
-  "ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);",
-  "ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);"
-];
-const globalForProjects = globalThis as unknown as { __projectColumnsReady?: Promise<void> };
-function ensureProjectColumns(): Promise<void> {
-  if (!globalForProjects.__projectColumnsReady) {
-    globalForProjects.__projectColumnsReady = (async () => {
-      for (const stmt of PROJECT_COLUMN_DDL) {
-        try {
-          await query(stmt);
-        } catch (err) {
-          console.warn('[projects] schema self-heal skipped:', err instanceof Error ? err.message : err);
-        }
-      }
-    })();
-  }
-  return globalForProjects.__projectColumnsReady;
-}
+import { db } from '@/lib/db/db';
 
 export interface ProjectRecord {
   id: string;
@@ -40,10 +15,37 @@ export interface ProjectRecord {
   updated_at: string;
 }
 
-export const projectService = {
+export class ProjectService {
+  // Columns this service depends on. Also applied by the db.ts incremental migrations; repeated
+  // lazily here so a process whose schema check already ran still self-heals on first use.
+  private static readonly COLUMN_DDL = [
+    "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS main_agent_id VARCHAR(100);",
+    "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';",
+    "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;",
+    "ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);",
+    "ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);",
+  ];
+
+  private ensureProjectColumns(): Promise<void> {
+    const shared = globalThis as unknown as { __projectColumnsReady?: Promise<void> };
+    if (!shared.__projectColumnsReady) {
+      shared.__projectColumnsReady = (async () => {
+        for (const stmt of ProjectService.COLUMN_DDL) {
+          try {
+            await db.query(stmt);
+          } catch (err) {
+            console.warn("[projects] schema self-heal skipped:", err instanceof Error ? err.message : err);
+          }
+        }
+      })();
+    }
+    return shared.__projectColumnsReady;
+  }
+
+
   async listProjects(organizationId: string): Promise<ProjectRecord[]> {
-    await ensureProjectColumns();
-    const res = await query(
+    await this.ensureProjectColumns();
+    const res = await db.query(
       `
       SELECT 
         p.*,
@@ -61,11 +63,11 @@ export const projectService = {
       [organizationId]
     );
     return res.rows;
-  },
+  }
 
   async getProjectById(id: string, organizationId: string): Promise<ProjectRecord | null> {
-    await ensureProjectColumns();
-    const res = await query(
+    await this.ensureProjectColumns();
+    const res = await db.query(
       `
       SELECT 
         p.*,
@@ -82,7 +84,7 @@ export const projectService = {
       [id, organizationId]
     );
     return res.rows[0] || null;
-  },
+  }
 
   async createProject(params: {
     organizationId: string;
@@ -90,8 +92,8 @@ export const projectService = {
     description?: string;
     mainAgentId?: string;
   }): Promise<ProjectRecord> {
-    await ensureProjectColumns();
-    const res = await query(
+    await this.ensureProjectColumns();
+    const res = await db.query(
       `
       INSERT INTO public.projects (organization_id, name, description, main_agent_id)
       VALUES ($1, $2, $3, $4)
@@ -105,7 +107,7 @@ export const projectService = {
       ]
     );
     return res.rows[0];
-  },
+  }
 
   async updateProject(
     id: string,
@@ -117,7 +119,7 @@ export const projectService = {
       status?: string;
     }
   ): Promise<ProjectRecord | null> {
-    await ensureProjectColumns();
+    await this.ensureProjectColumns();
     const updates: string[] = [];
     const values: any[] = [id, organizationId];
     let idx = 3;
@@ -145,7 +147,7 @@ export const projectService = {
 
     updates.push(`updated_at = timezone('utc', now())`);
 
-    const res = await query(
+    const res = await db.query(
       `
       UPDATE public.projects
       SET ${updates.join(', ')}
@@ -156,14 +158,16 @@ export const projectService = {
     );
 
     return res.rows[0] || null;
-  },
+  }
 
   async deleteProject(id: string, organizationId: string): Promise<boolean> {
-    await ensureProjectColumns();
-    const res = await query(
+    await this.ensureProjectColumns();
+    const res = await db.query(
       `DELETE FROM public.projects WHERE id = $1 AND organization_id = $2;`,
       [id, organizationId]
     );
     return (res.rowCount ?? 0) > 0;
-  },
-};
+  }
+}
+
+export const projectService = new ProjectService();

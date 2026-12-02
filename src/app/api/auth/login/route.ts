@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { query } from '@/lib/db/db';
+import { db } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
-import { logAudit } from '@/lib/services/auditService';
+import { auditService } from '@/lib/services/auditService';
 import { UserRole } from '@/lib/auth/rbac';
-import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
+import { requestValidator } from '@/lib/http/validation';
 
 const loginSchema = z.object({
   email: z.string({ required_error: 'Email is required' }).trim().toLowerCase().email('Enter a valid email address').max(255),
@@ -14,7 +14,7 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const parsed = await parseJsonBody(req, loginSchema);
+    const parsed = await requestValidator.parseJsonBody(req, loginSchema);
     if (parsed.response) return parsed.response;
 
     const { email, password } = parsed.data;
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     // Look up user with backward-compatible resilient query
     let userRes;
     try {
-      userRes = await query(
+      userRes = await db.query(
         `
         SELECT id, email, password_hash, full_name, is_active,
                COALESCE(is_super_admin, FALSE) AS is_super_admin,
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
         [email.toLowerCase().trim()]
       );
     } catch {
-      userRes = await query(
+      userRes = await db.query(
         `SELECT id, email, password_hash, full_name, is_active FROM public.users WHERE email = $1 LIMIT 1;`,
         [email.toLowerCase().trim()]
       );
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     let isSuperAdmin = Boolean(user.is_super_admin) || (Number(user.is_platform_admin) > 0);
     if (!('is_super_admin' in user) && !('is_platform_admin' in user)) {
       try {
-        const paRes = await query(
+        const paRes = await db.query(
           `SELECT COUNT(*)::int as count FROM public.platform_admins WHERE user_id = $1;`,
           [user.id]
         );
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
 
       // Immutable platform audit log
       try {
-        await query(
+        await db.query(
           `INSERT INTO public.super_admin_audit_logs (actor_user_id, action, reason, metadata)
            VALUES ($1, 'SUPER_ADMIN_LOGIN', 'Super Admin logged into platform control center', $2);`,
           [
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     // =========================================================================
     // BRANCH B: ORGANIZATION_ADMIN / USER IDENTITY
     // =========================================================================
-    const memberRes = await query(
+    const memberRes = await db.query(
       `
       SELECT 
         om.role,
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
       isSuperAdmin: false,
     });
 
-    await logAudit({
+    await auditService.logAudit({
       organizationId: membership.organization_id,
       userId: user.id,
       action: 'USER_LOGIN',
@@ -207,6 +207,6 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
-    return internalErrorResponse(error, { route: '/api/auth/login', method: 'POST', category: 'AUTH', errorCode: 'LOGIN_FAILED' });
+    return requestValidator.internalErrorResponse(error, { route: '/api/auth/login', method: 'POST', category: 'AUTH', errorCode: 'LOGIN_FAILED' });
   }
 }

@@ -1,14 +1,14 @@
-import { SUPPORTED_LANGUAGES, getVoicesForProvider, SUPPORTED_TTS_PROVIDERS } from '@/lib/services/providerCatalog';
-import { resolveApprovedVoice } from '@/lib/services/voiceRegistry';
+import { SUPPORTED_LANGUAGES, SUPPORTED_TTS_PROVIDERS, providerCatalog } from '@/lib/services/providerCatalog';
+import { voiceRegistry } from '@/lib/services/voiceRegistry';
 
 /** Human label for a stored voice id, looked up in the provider catalog first. */
 export function voiceLabel(provider?: string | null, voiceId?: string | null): string {
   const p = provider || 'elevenlabs';
   if (voiceId) {
-    const match = getVoicesForProvider(p).find((v) => v.id === voiceId);
+    const match = providerCatalog.getVoicesForProvider(p).find((v) => v.id === voiceId);
     if (match) return match.name;
   }
-  if (p === 'elevenlabs') return resolveApprovedVoice(voiceId).displayName;
+  if (p === 'elevenlabs') return voiceRegistry.resolveApprovedVoice(voiceId).displayName;
   return voiceId || 'Default voice';
 }
 

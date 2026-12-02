@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, invalidateAuthCache } from '@/lib/auth/session';
-import { updateUserProfile } from '@/lib/services/organizationService';
+import { organizationService } from '@/lib/services/organizationService';
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req);
@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const updatedUser = await updateUserProfile({
+    const updatedUser = await organizationService.updateUserProfile({
       userId: auth.user.id,
       organizationId: auth.organization.id,
       fullName: fullName.trim(),

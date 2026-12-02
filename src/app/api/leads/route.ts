@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { leadService } from '@/lib/services/leadService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
-import { logServerError } from '@/lib/utils/structuredLogger';
+import { PERMISSIONS } from '@/lib/auth/rbac';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: request.nextUrl?.pathname || '/api/leads',
         method: request.method,
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
       error.message?.includes('required');
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : isClientError ? 400 : 500);
 
-    const correlationId = logServerError(
+    const correlationId = structuredLogger.logServerError(
       {
         route: request.nextUrl?.pathname || '/api/leads',
         method: request.method,

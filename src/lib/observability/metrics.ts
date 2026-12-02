@@ -1,4 +1,4 @@
-import { getCacheMetrics } from '../redis/cache';
+import { cacheService } from '../redis/cache';
 
 export interface PerformanceHistogram {
   count: number;
@@ -20,104 +20,76 @@ export interface SystemMetricsSnapshot {
   uptimeSeconds: number;
 }
 
-const startTime = Date.now();
-const MAX_SAMPLES = 500;
-
-function createHistogram(): PerformanceHistogram {
-  return {
-    count: 0,
-    totalMs: 0,
-    values: [],
-    p50: 0,
-    p95: 0,
-    p99: 0,
-  };
-}
-
-const apiHist = createHistogram();
-const dbHist = createHistogram();
-const redisHist = createHistogram();
-let authFailures = 0;
-let duplicateRequestsPrevented = 0;
-let errorCount = 0;
-
-function recordValue(hist: PerformanceHistogram, ms: number) {
-  hist.count++;
-  hist.totalMs += ms;
-  hist.values.push(ms);
-  if (hist.values.length > MAX_SAMPLES) {
-    hist.values.shift();
-  }
-
-  // Calculate percentiles
-  const sorted = [...hist.values].sort((a, b) => a - b);
-  const p50Idx = Math.floor(sorted.length * 0.5);
-  const p95Idx = Math.floor(sorted.length * 0.95);
-  const p99Idx = Math.floor(sorted.length * 0.99);
-
-  hist.p50 = sorted[p50Idx] || ms;
-  hist.p95 = sorted[p95Idx] || ms;
-  hist.p99 = sorted[p99Idx] || ms;
-}
-
-export const metricsTracker = {
-  recordApiLatency(ms: number) {
-    recordValue(apiHist, ms);
-  },
-  recordDbLatency(ms: number) {
-    recordValue(dbHist, ms);
-  },
-  recordRedisLatency(ms: number) {
-    recordValue(redisHist, ms);
-  },
-  recordAuthFailure() {
-    authFailures++;
-  },
-  recordDuplicatePrevented() {
-    duplicateRequestsPrevented++;
-  },
-  recordError() {
-    errorCount++;
-  },
-  getSnapshot(): SystemMetricsSnapshot {
-    const cacheMetrics = getCacheMetrics();
-    return {
-      apiLatency: { ...apiHist },
-      dbLatency: { ...dbHist },
-      redisLatency: { ...redisHist },
-      authFailures,
-      duplicateRequestsPrevented: duplicateRequestsPrevented + cacheMetrics.stampedePrevented,
-      cacheHitRatio: Math.round(cacheMetrics.hitRatio * 1000) / 1000,
-      errorCount,
-      uptimeSeconds: Math.floor((Date.now() - startTime) / 1000),
-    };
-  },
-};
-
 /**
- * Structured logger that guarantees sensitive fields (passwords, tokens, api keys) are never logged
+ * Collects in-process performance counters. All state is private; callers record events
+ * through the public methods and read a copy through getSnapshot().
  */
-export function logStructured(event: string, payload: Record<string, any> = {}): void {
-  const sanitized: Record<string, any> = { ...payload };
+export class MetricsTracker {
+  private static readonly MAX_SAMPLES = 500;
 
-  // Strict sanitization rules
-  const SENSITIVE_KEYS = ['password', 'token', 'authorization', 'secret', 'apikey', 'api_key', 'cookie'];
-  for (const key of Object.keys(sanitized)) {
-    const lower = key.toLowerCase();
-    for (const sens of SENSITIVE_KEYS) {
-      if (lower.includes(sens)) {
-        sanitized[key] = '[REDACTED]';
-      }
-    }
+  private readonly startTime = Date.now();
+  private readonly apiHist = MetricsTracker.createHistogram();
+  private readonly dbHist = MetricsTracker.createHistogram();
+  private readonly redisHist = MetricsTracker.createHistogram();
+  private authFailures = 0;
+  private duplicateRequestsPrevented = 0;
+  private errorCount = 0;
+
+  recordApiLatency(ms: number): void {
+    this.recordValue(this.apiHist, ms);
   }
 
-  const logLine = JSON.stringify({
-    timestamp: new Date().toISOString(),
-    event,
-    ...sanitized,
-  });
+  recordDbLatency(ms: number): void {
+    this.recordValue(this.dbHist, ms);
+  }
 
-  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_STRUCTURED_LOGS === 'true') {
-    console.log(logLine);
+  recordRedisLatency(ms: number): void {
+    this.recordValue(this.redisHist, ms);
+  }
+
+  recordAuthFailure(): void {
+    this.authFailures++;
+  }
+
+  recordDuplicatePrevented(): void {
+    this.duplicateRequestsPrevented++;
+  }
+
+  recordError(): void {
+    this.errorCount++;
+  }
+
+  getSnapshot(): SystemMetricsSnapshot {
+    const cacheMetrics = cacheService.getCacheMetrics();
+    return {
+      apiLatency: { ...this.apiHist },
+      dbLatency: { ...this.dbHist },
+      redisLatency: { ...this.redisHist },
+      authFailures: this.authFailures,
+      duplicateRequestsPrevented: this.duplicateRequestsPrevented + cacheMetrics.stampedePrevented,
+      cacheHitRatio: Math.round(cacheMetrics.hitRatio * 1000) / 1000,
+      errorCount: this.errorCount,
+      uptimeSeconds: Math.floor((Date.now() - this.startTime) / 1000),
+    };
+  }
+
+  private static createHistogram(): PerformanceHistogram {
+    return { count: 0, totalMs: 0, values: [], p50: 0, p95: 0, p99: 0 };
+  }
+
+  private recordValue(hist: PerformanceHistogram, ms: number): void {
+    hist.count++;
+    hist.totalMs += ms;
+    hist.values.push(ms);
+    if (hist.values.length > MetricsTracker.MAX_SAMPLES) {
+      hist.values.shift();
+    }
+
+    const sorted = [...hist.values].sort((a, b) => a - b);
+    hist.p50 = sorted[Math.floor(sorted.length * 0.5)] || ms;
+    hist.p95 = sorted[Math.floor(sorted.length * 0.95)] || ms;
+    hist.p99 = sorted[Math.floor(sorted.length * 0.99)] || ms;
   }
 }
+
+export const metricsTracker = new MetricsTracker();

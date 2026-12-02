@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
-import { bolnaService, BolnaApiError } from '@/lib/services/bolnaService';
+import { bolnaService } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { complianceService } from '@/lib/services/complianceService';
-import { resolveCallingHoursBypass } from '@/lib/auth/platform';
+import { platformPolicy } from '@/lib/auth/platform';
 import { billingService } from '@/lib/billing/billingService';
-import { generateCorrelationId, logServerError } from '@/lib/utils/structuredLogger';
+import { structuredLogger } from '@/lib/utils/structuredLogger';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('test_call');
+  const correlationId = request.headers.get('x-correlation-id') || structuredLogger.generateCorrelationId('test_call');
 
   try {
     const session = await requireSession(request, PERMISSIONS.CALL_DISPATCH);
@@ -22,7 +22,7 @@ export async function POST(
     const rawRecipientPhone = body.recipientPhone || body.phone || body.recipient_phone;
 
     if (!rawRecipientPhone || typeof rawRecipientPhone !== 'string' || !rawRecipientPhone.trim()) {
-      logServerError({
+      structuredLogger.logServerError({
         correlationId,
         route: `/api/agents/${agentId}/test-call`,
         method: 'POST',
@@ -48,7 +48,7 @@ export async function POST(
     try {
       normalizedPhone = telecomCompliance.normalizeIndiaPhone(rawRecipientPhone.trim());
     } catch (err: any) {
-      logServerError({
+      structuredLogger.logServerError({
         correlationId,
         route: `/api/agents/${agentId}/test-call`,
         method: 'POST',
@@ -113,7 +113,7 @@ export async function POST(
     }
 
     // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
-    const platformBypass = await resolveCallingHoursBypass({
+    const platformBypass = await platformPolicy.resolveCallingHoursBypass({
       session,
       requested: body.bypassCallingHours,
       resourceType: 'AGENT',
@@ -222,7 +222,7 @@ export async function POST(
           );
         } else {
           const syncMsg = autoSyncRes.error || 'Agent is not synchronized with IndiaCalling Voice AI. Please synchronize the agent before initiating a test call.';
-          logServerError({
+          structuredLogger.logServerError({
             correlationId,
             route: `/api/agents/${agentId}/test-call`,
             method: 'POST',
@@ -283,7 +283,7 @@ export async function POST(
             [`Agent not found on voice engine (404). ID: ${bolnaAgentId}`, agentId]
           );
 
-          logServerError({
+          structuredLogger.logServerError({
             correlationId,
             route: `/api/agents/${agentId}/test-call`,
             method: 'POST',
@@ -309,7 +309,7 @@ export async function POST(
         }
       } else {
 
-      logServerError({
+      structuredLogger.logServerError({
         correlationId,
         route: `/api/agents/${agentId}/test-call`,
         method: 'POST',
@@ -354,7 +354,7 @@ export async function POST(
         502
       );
 
-      logServerError(
+      structuredLogger.logServerError(
         {
           correlationId,
           route: `/api/agents/${agentId}/test-call`,
@@ -523,7 +523,7 @@ export async function POST(
       error.statusCode ||
       (error.name === 'AuthenticationError' ? 401 : 500);
 
-    logServerError(
+    structuredLogger.logServerError(
       {
         correlationId,
         route: '/api/agents/[id]/test-call',
