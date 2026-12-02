@@ -268,8 +268,7 @@ export function MissedCallGame() {
               className="text-[14px] leading-relaxed text-[#6E6556] lg:col-span-5"
               style={{ fontFamily: 'var(--font-inter), Inter, sans-serif' }}
             >
-              Our little robot hops over missed calls so you do not have to. IndiaCalling answers and follows up
-              for real, any time your calling window is open.
+              Our little robot hops over missed calls. IndiaCalling answers yours.
             </p>
           </div>
 

@@ -100,12 +100,12 @@ export function AlwaysOnStage({ indicCount }: { indicCount: number }) {
   const [i, setI] = useState(0);
 
   const chips: Chip[] = [
-    { icon: Languages, text: `${indicCount} Indian languages to choose from` },
-    { icon: Clock, text: 'Calls only go out inside your calling window' },
-    { icon: FileText, text: 'A transcript and recording for every call' },
-    { icon: IndianRupee, text: 'Billed per started minute, in rupees' },
-    { icon: Lock, text: 'Your data stays in your own workspace' },
-    { icon: CalendarCheck, text: 'Follow-ups and appointments land on the lead' },
+    { icon: Languages, text: `${indicCount} Indian languages` },
+    { icon: Clock, text: 'Inside your calling window' },
+    { icon: FileText, text: 'Transcript and recording saved' },
+    { icon: IndianRupee, text: 'Billed per minute, in INR' },
+    { icon: Lock, text: 'Your own private workspace' },
+    { icon: CalendarCheck, text: 'Follow-ups on every lead' },
   ];
 
   // Desktop geometry (viewBox 1000 x 520): chip centres at y 72, 260, 448
@@ -136,11 +136,10 @@ export function AlwaysOnStage({ indicCount }: { indicCount: number }) {
           <div className="relative mx-auto max-w-2xl text-center">
             <p className="text-[13px] text-[#CFC4B0]">Always on</p>
             <h2 id="always-title" className="mt-3 font-display text-[34px] leading-[1.08] text-[#FFFDF8] sm:text-[46px]">
-              Ready the moment a lead replies.
+              Ready when a lead replies.
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-[#CFC4B0]">
-              Your agent is warmed up, polite and keeping to the rules while it works. Say hello to our little
-              assistant.
+              Say hello to our little assistant.
             </p>
           </div>
 

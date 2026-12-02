@@ -462,7 +462,7 @@ export default function RegisterPage() {
                 <label htmlFor="reg-agreed" className="text-[13px] leading-relaxed text-[#544C40]">
                   I agree to the{' '}
                   <Link
-                    href="/dashboard/terms"
+                    href="/terms"
                     target="_blank"
                     rel="noopener"
                     className="rounded font-medium text-[#17150F] underline underline-offset-2 hover:text-[#E65C00]"
