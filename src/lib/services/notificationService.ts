@@ -310,23 +310,10 @@ export class NotificationService {
         emailStatus = 'NOT_CONFIGURED';
         emailError = 'No outbound email provider (Resend/SendGrid/SMTP) configured in environment.';
       } else {
-        // Here we would dispatch to Resend / SMTP if configured and verify HTTP 200 response
-        try {
-          // If Resend API key is present:
-          if (process.env.RESEND_API_KEY) {
-            // In a production setup, we invoke the provider client:
-            // const res = await resend.emails.send(...)
-            // If res.id is returned:
-            emailStatus = 'SENT';
-            emailSentAt = new Date().toISOString();
-          } else {
-            emailStatus = 'NOT_CONFIGURED';
-            emailError = 'Email provider integration incomplete';
-          }
-        } catch (err: any) {
-          emailStatus = 'FAILED';
-          emailError = err.message || 'Provider failed to accept message';
-        }
+        // No email client is wired up in this build. Never mark a message SENT without a provider
+        // confirmation; the in-app notification is still stored.
+        emailStatus = 'NOT_CONFIGURED';
+        emailError = 'Email delivery is not implemented yet; this notification was delivered in-app only.';
       }
     }
 

@@ -8,7 +8,7 @@
  *   from authenticated session, NEVER from model-generated arguments (Anti-IDOR).
  * - Destructive or sensitive actions (campaign dispatch, agent deletion, data reset)
  *   require explicit user approval.
- * - Bolna conversational LLM is NEVER modified by AI Manager tools.
+ * - voice engine conversational LLM is NEVER modified by AI Manager tools.
  */
 
 import { query, withTransaction } from '@/lib/db/db';
@@ -1139,7 +1139,7 @@ export class AiToolsService {
           }
 
           // 3. Insert agent into PostgreSQL with strict tenant scoping
-          // Conversational LLM is configured for Bolna voice execution (NOT Groq AI Manager)
+          // Conversational LLM is configured for voice engine voice execution (NOT Groq AI Manager)
           const insertRes = await query(
             `
             INSERT INTO public.agents (
@@ -1188,7 +1188,7 @@ export class AiToolsService {
             }
           }
 
-          // 5. Attempt remote synchronization with Bolna
+          // 5. Attempt remote synchronization with voice engine
           let bolnaSyncResult: any = { synced: false, status: 'DRAFT' };
           try {
             bolnaSyncResult = await bolnaService.syncAgent(agent.id, organizationId);
@@ -1311,7 +1311,7 @@ export class AiToolsService {
             [welcomeMessage.trim(), agentId, organizationId]
           );
 
-          // Resync to Bolna
+          // Resync to voice engine
           const syncRes = await bolnaService.syncAgent(agentId, organizationId);
           return {
             success: true,
@@ -2426,7 +2426,8 @@ export class AiToolsService {
             campaignId,
             organizationId,
             actorUserId: userId,
-            bypassCallingHours: true,
+            // AI Manager actions never bypass the TRAI calling window.
+            bypassCallingHours: false,
           });
 
           if (pendingActionId) {
@@ -2466,7 +2467,8 @@ export class AiToolsService {
             campaignId: args.campaignId,
             organizationId,
             actorUserId: userId,
-            bypassCallingHours: true,
+            // AI Manager actions never bypass the TRAI calling window.
+            bypassCallingHours: false,
           });
           return { success: true, toolName: name, data: { campaignId: args.campaignId, status: result.status } };
         }

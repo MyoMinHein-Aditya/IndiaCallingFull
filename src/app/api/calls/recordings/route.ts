@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.RECORDING_VIEW);
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
 
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = getAuthErrorStatus(error) || 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch recordings' },

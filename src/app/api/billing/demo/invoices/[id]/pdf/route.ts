@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 
 export async function GET(
@@ -7,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.BILLING_VIEW);
     const { id: invoiceId } = await params;
 
     const [invRes, orgRes, paymentsRes] = await Promise.all([
@@ -114,7 +115,7 @@ export async function GET(
     .header {
       display: flex;
       justify-content: space-between;
-      border-bottom: 2px solid #e5e7eb;
+      border-bottom: 2px solid #E6DFD1;
       padding-bottom: 20px;
     }
     .logo { font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.5px; }
@@ -133,7 +134,7 @@ export async function GET(
     .box { width: 48%; }
     .title { font-weight: 700; color: #4b5563; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; margin-bottom: 5px; }
     table { width: 100%; border-collapse: collapse; margin-top: 25px; }
-    th { background: #f9fafb; color: #4b5563; font-weight: 600; text-align: left; padding: 10px; font-size: 11px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f9fafb; color: #4b5563; font-weight: 600; text-align: left; padding: 10px; font-size: 11px; border-bottom: 1px solid #E6DFD1; }
     td { padding: 10px; border-bottom: 1px solid #f3f4f6; }
     .text-right { text-align: right; }
     .totals { margin-top: 25px; width: 45%; margin-left: auto; }
@@ -141,7 +142,7 @@ export async function GET(
     .totals-grand { font-size: 14px; font-weight: 800; border-top: 2px solid #111827; padding-top: 8px; margin-top: 6px; }
     .footer {
       margin-top: 40px;
-      border-top: 1px solid #e5e7eb;
+      border-top: 1px solid #E6DFD1;
       padding-top: 15px;
       font-size: 10px;
       color: #6b7280;
@@ -159,7 +160,7 @@ export async function GET(
   </div>
 
   <div class="no-print" style="margin-bottom: 15px; text-align: right;">
-    <button onclick="window.print()" style="padding: 8px 16px; background: #ea580c; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;">Print or Save PDF</button>
+    <button onclick="window.print()" style="padding: 8px 16px; background: #E65C00; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;">Print or Save PDF</button>
   </div>
 
   <div class="demo-banner">
@@ -257,11 +258,11 @@ export async function GET(
       <span>Total Illustrative Amount:</span>
       <span>₹${total.toFixed(2)}</span>
     </div>
-    <div class="totals-row" style="color: #15803d; font-weight: 600;">
+    <div class="totals-row" style="color: #0F7240; font-weight: 600;">
       <span>Demo Amount Settled:</span>
       <span>₹${paid.toFixed(2)}</span>
     </div>
-    <div class="totals-row" style="font-weight: 800; color: ${outstanding > 0 ? '#b91c1c' : '#15803d'}; border-top: 1px dashed #d1d5db; padding-top: 6px;">
+    <div class="totals-row" style="font-weight: 800; color: ${outstanding > 0 ? '#b91c1c' : '#0F7240'}; border-top: 1px dashed #d1d5db; padding-top: 6px;">
       <span>Simulated Balance:</span>
       <span>₹${outstanding.toFixed(2)}</span>
     </div>
@@ -316,6 +317,7 @@ export async function GET(
       },
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     return NextResponse.json(
       { error: error.message || 'Failed to render demo invoice PDF' },
       { status: error.statusCode || 500 }

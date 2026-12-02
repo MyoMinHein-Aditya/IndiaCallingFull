@@ -5,7 +5,7 @@
  * - AI System A: India Calling AI Manager (Internal application assistant).
  * - Exclusively powered by Groq API using model 'openai/gpt-oss-20b'.
  * - Operates internal India Calling features (agents, campaigns, calls, knowledge, billing).
- * - NEVER powers or replaces Bolna's live conversational voice calling pipeline.
+ * - NEVER powers or replaces voice engine's live conversational voice calling pipeline.
  * - Anti-IDOR: Organization tenant context is strictly enforced from authenticated session.
  * - Sensitive operations require explicit confirmation.
  * - Transparent response metadata: engine ('groq' vs 'local'), model, fallbackUsed, providerError.
@@ -55,10 +55,10 @@ function sanitizeResult(obj: any): any {
       .replace(/bolnaAgentId/gi, 'telephonyAgentId')
       .replace(/bolnaExecutionId/gi, 'telephonyExecutionId')
       .replace(/sync_agent_to_bolna/gi, 'sync_voice_agent')
-      .replace(/Bolna Voice AI Cloud/gi, 'India Calling Voice Cloud')
-      .replace(/Bolna Voice AI/gi, 'India Calling Voice Engine')
-      .replace(/Bolna Cloud/gi, 'Voice Telephony Network')
-      .replace(/Bolna AI/gi, 'India Calling Voice Network')
+      .replace(/IndiaCalling Voice AI Cloud/gi, 'India Calling Voice Cloud')
+      .replace(/IndiaCalling Voice AI/gi, 'India Calling Voice Engine')
+      .replace(/voice engine/gi, 'Voice Telephony Network')
+      .replace(/voice engine/gi, 'India Calling Voice Network')
       .replace(/\bbolna\b/gi, 'voice engine')
       .replace(/Bolna/g, 'Voice Engine');
   }

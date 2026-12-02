@@ -32,10 +32,10 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
     renderedElements.push(
       <div
         key={`table-${renderedElements.length}`}
-        className="my-2.5 overflow-x-auto max-w-full rounded-xl border border-[#E4E4E7]"
+        className="my-2.5 overflow-x-auto max-w-full rounded-xl border border-[#E6DFD1]"
       >
-        <table className="w-full text-[11px] text-left border-collapse bg-white">
-          <thead className="bg-[#FAFAFA] text-[#18181B] font-semibold border-b border-[#E4E4E7]">
+        <table className="w-full text-[11px] text-left border-collapse bg-[#FFFDF8]">
+          <thead className="bg-[#FAF7F0] text-[#17150F] font-semibold border-b border-[#E6DFD1]">
             <tr>
               {headers.map((h, i) => (
                 <th key={i} className="px-3 py-2 font-semibold">
@@ -44,11 +44,11 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E4E4E7] text-[#18181B]">
+          <tbody className="divide-y divide-[#E6DFD1] text-[#17150F]">
             {dataRows.map((r, ri) => {
               const cells = parseCells(r);
               return (
-                <tr key={ri} className="hover:bg-[#F4F4F5]/60 transition-colors">
+                <tr key={ri} className="hover:bg-[#F5F1E8]/60 transition-colors">
                   {cells.map((c, ci) => (
                     <td key={ci} className="px-3 py-1.5 leading-snug">
                       {renderInlineFormatting(c)}
@@ -80,7 +80,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
 
     if (trimmed.startsWith('### ')) {
       renderedElements.push(
-        <h4 key={`h3-${i}`} className="text-xs font-semibold text-[#18181B] mt-2 mb-1 tracking-tight">
+        <h4 key={`h3-${i}`} className="text-xs font-semibold text-[#17150F] mt-2 mb-1 tracking-tight">
           {renderInlineFormatting(trimmed.replace('### ', ''))}
         </h4>
       );
@@ -89,7 +89,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
 
     if (trimmed.startsWith('## ')) {
       renderedElements.push(
-        <h3 key={`h2-${i}`} className="text-sm font-semibold text-[#18181B] mt-2.5 mb-1 tracking-tight">
+        <h3 key={`h2-${i}`} className="text-sm font-semibold text-[#17150F] mt-2.5 mb-1 tracking-tight">
           {renderInlineFormatting(trimmed.replace('## ', ''))}
         </h3>
       );
@@ -100,7 +100,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
       renderedElements.push(
         <div
           key={`quote-${i}`}
-          className="my-2 p-2.5 rounded-xl bg-[#FFF7ED] border-l-[3px] border-[#EA580C] text-[11px] text-[#18181B] leading-relaxed"
+          className="my-2 p-2.5 rounded-xl bg-[#FFF4E8] border-l-[3px] border-[#E65C00] text-[11px] text-[#17150F] leading-relaxed"
         >
           {renderInlineFormatting(trimmed.replace('> ', ''))}
         </div>
@@ -112,9 +112,9 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
       renderedElements.push(
         <div
           key={`li-${i}`}
-          className="flex items-start gap-1.5 text-xs text-[#18181B] my-0.5 leading-relaxed"
+          className="flex items-start gap-1.5 text-xs text-[#17150F] my-0.5 leading-relaxed"
         >
-          <span className="text-[#EA580C] font-bold mt-0.5">•</span>
+          <span className="text-[#E65C00] font-bold mt-0.5">•</span>
           <span className="flex-1 break-words">{renderInlineFormatting(trimmed.substring(2))}</span>
         </div>
       );
@@ -127,7 +127,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
     }
 
     renderedElements.push(
-      <p key={`p-${i}`} className="text-xs text-[#18181B] leading-relaxed break-words my-1">
+      <p key={`p-${i}`} className="text-xs text-[#17150F] leading-relaxed break-words my-1">
         {renderInlineFormatting(line)}
       </p>
     );
@@ -147,15 +147,15 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
     (content.includes('Created') || content.includes('Updated'));
 
   return (
-    <div className="space-y-1 max-w-full overflow-hidden text-xs text-[#18181B]">
+    <div className="space-y-1 max-w-full overflow-hidden text-xs text-[#17150F]">
       {renderedElements}
 
       {(hasCampaignContext || hasBillingContext || hasAgentContext) && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-1 border-t border-[#E4E4E7]">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-1 border-t border-[#E6DFD1]">
           {hasCampaignContext && (
             <Link
               href="/dashboard/campaigns"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF7ED] hover:bg-[#FED7AA]/50 border border-[#FED7AA] text-[#C2410C] text-[11px] font-semibold transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF4E8] hover:bg-[#FCD9B6]/50 border border-[#FCD9B6] text-[#C24D00] text-[11px] font-semibold transition-colors"
             >
               <Megaphone className="w-3 h-3" />
               <span>Go to Campaigns</span>
@@ -165,7 +165,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
           {hasBillingContext && (
             <Link
               href="/dashboard/billing"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF7ED] hover:bg-[#FED7AA]/50 border border-[#FED7AA] text-[#C2410C] text-[11px] font-semibold transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF4E8] hover:bg-[#FCD9B6]/50 border border-[#FCD9B6] text-[#C24D00] text-[11px] font-semibold transition-colors"
             >
               <CreditCard className="w-3 h-3" />
               <span>View Invoices &amp; Billing</span>
@@ -175,7 +175,7 @@ export function AiMessageRenderer({ content }: AiMessageRendererProps) {
           {hasAgentContext && (
             <Link
               href="/dashboard/agents"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF7ED] hover:bg-[#FED7AA]/50 border border-[#FED7AA] text-[#C2410C] text-[11px] font-semibold transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF4E8] hover:bg-[#FCD9B6]/50 border border-[#FCD9B6] text-[#C24D00] text-[11px] font-semibold transition-colors"
             >
               <Bot className="w-3 h-3" />
               <span>View All Agents</span>
@@ -204,7 +204,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={`b-${match.index}`} className="font-semibold text-[#18181B]">
+        <strong key={`b-${match.index}`} className="font-semibold text-[#17150F]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -212,7 +212,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
       parts.push(
         <code
           key={`c-${match.index}`}
-          className="px-1.5 py-0.5 rounded-md bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7] font-mono text-[10px]"
+          className="px-1.5 py-0.5 rounded-md bg-[#F5F1E8] text-[#17150F] border border-[#E6DFD1] font-mono text-[10px]"
         >
           {token.slice(1, -1)}
         </code>

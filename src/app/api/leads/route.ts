@@ -6,7 +6,7 @@ import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const { searchParams } = new URL(request.url);
 
     const status = searchParams.get('status');
@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       leads: result.leads,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_IMPORT);
     const body = await request.json().catch(() => ({}));
 
     // Check if body is an Excel (.xlsx / .xls) import
@@ -183,6 +184,7 @@ export async function POST(request: NextRequest) {
       lead,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isClientError =
       error.message?.includes('Duplicate contact') ||
       error.message?.includes('Invalid Indian phone') ||

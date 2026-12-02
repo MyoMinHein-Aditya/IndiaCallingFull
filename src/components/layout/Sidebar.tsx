@@ -46,7 +46,7 @@ export interface SidebarSection {
 
 export const SIDEBAR_SECTIONS: SidebarSection[] = [
   {
-    title: 'OVERVIEW',
+    title: 'Overview',
     items: [
       {
         id: 'dashboard',
@@ -58,7 +58,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: 'CALLING',
+    title: 'Calling',
     items: [
       {
         id: 'call-history',
@@ -100,7 +100,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: 'AI WORKSPACE',
+    title: 'AI workspace',
     items: [
       {
         id: 'agents',
@@ -127,7 +127,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: 'ANALYTICS & MEDIA',
+    title: 'Insights',
     items: [
       {
         id: 'reports',
@@ -160,7 +160,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     ],
   },
   {
-    title: 'WORKSPACE',
+    title: 'Workspace',
     items: [
       {
         id: 'team',
@@ -229,6 +229,7 @@ interface SidebarProps {
 
 export function Sidebar({
   user,
+  organization,
   role,
   onCloseMobile,
   isMobile = false,
@@ -293,56 +294,32 @@ export function Sidebar({
     ? role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
     : 'Member';
 
+  const workspaceName = organization?.displayName || organization?.name || 'Workspace';
+
   return (
     <aside
-      aria-label="Primary Navigation"
-      className={`h-full bg-[#18181B] text-white flex flex-col border-r border-[#27272A] select-none transition-[width] duration-200 ease-out ${
-        isMobile ? 'w-72' : isCollapsed ? 'w-[72px]' : 'w-64'
+      aria-label="Primary navigation"
+      className={`h-full bg-[#F1ECE1] text-[#17150F] flex flex-col border-r border-[#E6DFD1] select-none transition-[width] duration-300 ease-calm ${
+        isMobile ? 'w-72' : isCollapsed ? 'w-[76px]' : 'w-[264px]'
       }`}
     >
-      {/* Top Brand Header + Collapse / Close Control */}
-      <div
-        className={`h-16 px-3.5 border-b border-[#27272A] flex items-center shrink-0 ${
-          isCollapsed ? 'justify-center' : 'justify-between'
-        }`}
-      >
-        {isCollapsed ? (
-          <Link
-            href="/dashboard"
-            aria-label="IndiaCalling.ai Dashboard"
-            className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
-          >
-            <div className="w-8 h-8 rounded-[10px] bg-[#27272A] border border-white/10 flex items-center justify-center p-1.5">
-              <svg viewBox="0 0 100 100" fill="none" className="w-full h-full" aria-hidden="true">
-                <path
-                  d="M26 48 L50 26 L74 48"
-                  stroke="#FFFFFF"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <rect x="34.5" y="55" width="7" height="19" rx="3.5" fill="#EA580C" />
-                <rect x="46.5" y="51" width="7" height="23" rx="3.5" fill="#FFFFFF" />
-                <rect x="58.5" y="55" width="7" height="19" rx="3.5" fill="#A1A1AA" />
-              </svg>
-            </div>
-          </Link>
-        ) : (
-          <Link
-            href="/dashboard"
-            onClick={onCloseMobile}
-            className="flex items-center min-w-0"
-          >
-            <IndiaCallingLogo size="sm" variant="dark" showBadge={false} />
-          </Link>
-        )}
+      {/* Brand + collapse control */}
+      <div className={`h-16 px-4 flex items-center shrink-0 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
+        <Link
+          href="/dashboard"
+          onClick={onCloseMobile}
+          aria-label="IndiaCalling.ai dashboard"
+          className="flex items-center min-w-0 rounded-lg"
+        >
+          <IndiaCallingLogo size="sm" markOnly={isCollapsed} />
+        </Link>
 
         {isMobile ? (
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#27272A] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#E6DFD1]/70 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -353,7 +330,7 @@ export function Sidebar({
               onClick={handleToggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#27272A] transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg text-[#A3998A] hover:text-[#17150F] hover:bg-[#E6DFD1]/70 transition-colors shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -361,15 +338,22 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Expand Toggle Button when collapsed */}
+      {/* Workspace context */}
+      {!isCollapsed && (
+        <div className="mx-3 mb-2 px-3 py-2.5 rounded-xl bg-[#FFFDF8]/70 border border-[#E6DFD1]">
+          <div className="text-[11px] text-[#A3998A]">Workspace</div>
+          <div className="text-[13px] font-medium text-[#17150F] truncate" title={workspaceName}>{workspaceName}</div>
+        </div>
+      )}
+
       {!isMobile && isCollapsed && (
-        <div className="px-3 pt-3 pb-1 flex justify-center shrink-0">
+        <div className="px-3 pb-1 flex justify-center shrink-0">
           <Tooltip content="Expand sidebar" placement="right">
             <button
               type="button"
               onClick={handleToggleCollapse}
               aria-label="Expand sidebar"
-              className="w-10 h-8 rounded-lg bg-[#27272A]/70 hover:bg-[#27272A] text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer border border-white/5"
+              className="w-10 h-8 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#E6DFD1]/70 flex items-center justify-center transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -377,16 +361,13 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Navigation Sections */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-4 space-y-5">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-5">
         {SIDEBAR_SECTIONS.map((section, sectionIdx) => (
-          <div key={section.title} className="space-y-1">
+          <div key={section.title}>
             {isCollapsed ? (
-              sectionIdx > 0 && <div className="mx-3 my-2 border-t border-[#27272A]" />
+              sectionIdx > 0 && <div className="mx-4 mb-3 border-t border-[#E6DFD1]" />
             ) : (
-              <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                {section.title}
-              </div>
+              <div className="px-3 pb-1.5 text-[11px] font-medium text-[#A3998A]">{section.title}</div>
             )}
 
             <div className="space-y-0.5">
@@ -398,34 +379,24 @@ export function Sidebar({
                   <Link
                     key={item.id}
                     href={item.href}
-                    onClick={() => {
-                      if (onCloseMobile) onCloseMobile();
-                    }}
+                    onClick={() => onCloseMobile?.()}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative group flex items-center rounded-xl transition-colors duration-150 ${
-                      isCollapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2'
+                    className={`relative group flex items-center rounded-[10px] transition-[background-color,color,box-shadow] duration-200 ${
+                      isCollapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-[7px]'
                     } ${
                       active
-                        ? 'bg-[#27272A] text-white font-medium'
-                        : 'text-zinc-400 hover:text-white hover:bg-[#27272A]/60 font-medium'
+                        ? 'bg-[#FFFDF8] text-[#17150F] shadow-[0_1px_2px_rgba(23,21,15,0.06),0_0_0_1px_rgba(230,223,209,0.9)]'
+                        : 'text-[#544C40] hover:text-[#17150F] hover:bg-[#E6DFD1]/55'
                     }`}
                   >
-                    {/* Active #EA580C Left Indicator Bar */}
-                    {active && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#EA580C]"
-                      />
-                    )}
-
                     <Icon
-                      className={`w-[18px] h-[18px] shrink-0 transition-colors ${
-                        active ? 'text-[#EA580C]' : 'text-zinc-400 group-hover:text-zinc-200'
+                      className={`w-[17px] h-[17px] shrink-0 transition-colors ${
+                        active ? 'text-[#E65C00]' : 'text-[#A3998A] group-hover:text-[#544C40]'
                       }`}
                     />
-
-                    {!isCollapsed && (
-                      <span className="text-[13px] truncate leading-snug">{item.label}</span>
+                    {!isCollapsed && <span className="text-[13px] truncate leading-snug">{item.label}</span>}
+                    {active && !isCollapsed && (
+                      <span aria-hidden="true" className="ml-auto w-1.5 h-1.5 rounded-full bg-[#FF6A00]" />
                     )}
                   </Link>
                 );
@@ -439,7 +410,6 @@ export function Sidebar({
                     </div>
                   );
                 }
-
                 return linkElement;
               })}
             </div>
@@ -447,58 +417,54 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Bottom Profile Footer */}
-      <div className="p-3 border-t border-[#27272A] bg-[#18181B] shrink-0">
+      {/* Profile */}
+      <div className="p-3 border-t border-[#E6DFD1] shrink-0">
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-2">
             <Tooltip content={`${user.fullName || 'Settings'} (${formattedRole})`} placement="right">
               <Link
                 href="/dashboard/settings"
-                className="w-9 h-9 rounded-xl bg-[#27272A] hover:bg-[#3F3F46] border border-white/10 text-white flex items-center justify-center text-xs font-semibold transition-colors"
-                aria-label="Account Settings"
+                className="w-9 h-9 rounded-full bg-[#17150F] text-[#FFFDF8] flex items-center justify-center text-xs font-semibold"
+                aria-label="Account settings"
               >
                 {initials}
               </Link>
             </Tooltip>
-            <Tooltip content="Sign Out" placement="right">
+            <Tooltip content="Sign out" placement="right">
               <button
                 type="button"
                 onClick={handleSignOut}
                 disabled={signingOut}
-                aria-label="Sign Out"
-                className="w-9 h-9 rounded-xl text-zinc-400 hover:text-[#DC2626] hover:bg-[#27272A] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                aria-label="Sign out"
+                className="w-9 h-9 rounded-full text-[#6E6556] hover:text-[#C62828] hover:bg-[#E6DFD1]/70 flex items-center justify-center transition-colors disabled:opacity-50"
               >
                 <LogOut className="w-4 h-4" />
               </button>
             </Tooltip>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#27272A]/70 border border-white/5">
+          <div className="flex items-center gap-2.5 p-1.5">
             <Link
               href="/dashboard/settings"
               onClick={onCloseMobile}
-              className="w-8 h-8 rounded-lg bg-[#EA580C]/15 border border-[#EA580C]/30 text-[#FED7AA] flex items-center justify-center text-xs font-semibold shrink-0 hover:bg-[#EA580C]/25 transition-colors"
-              title="Open Settings"
+              className="w-9 h-9 rounded-full bg-[#17150F] text-[#FFFDF8] flex items-center justify-center text-xs font-semibold shrink-0"
+              title="Open settings"
             >
               {initials}
             </Link>
-            <Link
-              href="/dashboard/settings"
-              onClick={onCloseMobile}
-              className="min-w-0 flex-1 group"
-            >
-              <div className="text-xs font-semibold text-white truncate group-hover:text-[#FED7AA] transition-colors">
+            <Link href="/dashboard/settings" onClick={onCloseMobile} className="min-w-0 flex-1 group">
+              <div className="text-[13px] font-medium text-[#17150F] truncate group-hover:text-[#C24D00] transition-colors">
                 {user.fullName || user.email}
               </div>
-              <div className="text-[11px] text-zinc-400 truncate">{formattedRole}</div>
+              <div className="text-[11px] text-[#6E6556] truncate">{formattedRole}</div>
             </Link>
             <button
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#3F3F46] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+              title="Sign out"
+              aria-label="Sign out"
+              className="p-2 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#E6DFD1]/70 transition-colors shrink-0 disabled:opacity-50"
             >
               <LogOut className="w-4 h-4" />
             </button>

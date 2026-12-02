@@ -266,7 +266,7 @@ export default function KnowledgePage() {
         if (!res.ok) throw new Error(data.error || 'Policy creation failed.');
       }
 
-      toast.success('Knowledge source ingested and indexed!');
+      toast.success('Source added and indexed');
       setAddModalOpen(false);
       resetAddForm();
       await fetchDocs();
@@ -308,10 +308,10 @@ export default function KnowledgePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Reprocessing failed.');
 
-      toast.success('Document reprocessed and vectors synchronized!');
+      toast.success('Source reprocessed');
       await fetchDocs();
     } catch (err: any) {
-      toast.error(`Reprocessing error: ${err.message}`);
+      toast.error(err.message || 'The source could not be reprocessed');
     } finally {
       setReprocessingIds((prev) => ({ ...prev, [docId]: false }));
     }
@@ -349,7 +349,7 @@ export default function KnowledgePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update document.');
 
-      toast.success('Document updated and re-indexed!');
+      toast.success('Source updated and re-indexed');
       setEditModalOpen(false);
       await fetchDocs();
     } catch (err: any) {
@@ -374,11 +374,11 @@ export default function KnowledgePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete.');
 
-      toast.success('Document and vector chunks deleted successfully');
+      toast.success('Source deleted');
       setDocuments((prev) => prev.filter((d) => d.id !== id));
       if (inspectDoc?.id === id) setInspectDoc(null);
     } catch (err: any) {
-      toast.error(`Delete error: ${err.message}`);
+      toast.error(err.message || 'The source could not be deleted');
     }
   };
 
@@ -407,8 +407,8 @@ export default function KnowledgePage() {
   const renderStatusBadge = (doc: KnowledgeDoc, isReprocessing: boolean) => {
     if (doc.status === 'PROCESSING' || isReprocessing) {
       return (
-        <Badge variant="warning" size="sm" icon={<RotateCw className="w-3 h-3 animate-spin" />}>
-          PROCESSING
+        <Badge variant="warning" size="sm" icon={<RotateCw className="w-3 h-3 motion-safe:animate-spin" />}>
+          Processing
         </Badge>
       );
     }
@@ -416,22 +416,22 @@ export default function KnowledgePage() {
       const chunkCount = doc.chunk_count || doc.metadata?.chunkCount || 0;
       return (
         <Badge variant="success" dot size="sm">
-          INDEXED ({chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'})
+          Indexed, {chunkCount} {chunkCount === 1 ? "passage" : "passages"}
         </Badge>
       );
     }
     return (
       <Badge variant="error" dot size="sm" title={doc.metadata?.error}>
-        FAILED
+        Failed
       </Badge>
     );
   };
 
   const renderSourceIcon = (sourceType: string) => {
-    if (sourceType === 'url') return <Globe className="w-4 h-4 text-[#2563EB]" />;
-    if (sourceType === 'faq') return <HelpCircle className="w-4 h-4 text-[#D97706]" />;
-    if (sourceType === 'policy') return <ShieldCheck className="w-4 h-4 text-[#16A34A]" />;
-    return <FileText className="w-4 h-4 text-[#EA580C]" />;
+    if (sourceType === 'url') return <Globe className="w-4 h-4 text-[#6E6556]" />;
+    if (sourceType === 'faq') return <HelpCircle className="w-4 h-4 text-[#6E6556]" />;
+    if (sourceType === 'policy') return <ShieldCheck className="w-4 h-4 text-[#6E6556]" />;
+    return <FileText className="w-4 h-4 text-[#6E6556]" />;
   };
 
   const tableColumns: DataTableColumn<KnowledgeDoc>[] = [
@@ -442,12 +442,12 @@ export default function KnowledgePage() {
         const sourceType = doc.metadata?.sourceType || 'document';
         return (
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center shrink-0">
               {renderSourceIcon(sourceType)}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-[#18181B] truncate max-w-[260px]">{doc.title}</div>
-              <div className="text-[11px] text-[#71717A] font-mono">
+              <div className="font-semibold text-[#17150F] truncate max-w-[260px]">{doc.title}</div>
+              <div className="text-[11px] text-[#6E6556] font-mono">
                 {sourceType.toUpperCase()} &bull; {Math.round((doc.file_size || 0) / 1024)} KB
               </div>
             </div>
@@ -466,7 +466,7 @@ export default function KnowledgePage() {
       render: (doc) => {
         const associated = doc.metadata?.associatedAgentIds || [];
         if (associated.length === 0) {
-          return <span className="text-xs text-[#71717A]">All / Unbound</span>;
+          return <span className="text-xs text-[#6E6556]">All / Unbound</span>;
         }
         return (
           <div className="flex flex-wrap gap-1">
@@ -489,7 +489,7 @@ export default function KnowledgePage() {
       key: 'created_at',
       header: 'Added',
       render: (doc) => (
-        <span className="text-xs text-[#71717A]">{formatEventDate(doc.created_at)}</span>
+        <span className="text-xs text-[#6E6556]">{formatEventDate(doc.created_at)}</span>
       ),
     },
     {
@@ -534,7 +534,7 @@ export default function KnowledgePage() {
               size="sm"
               aria-label={`Delete ${doc.title}`}
               onClick={() => handleDeleteDoc(doc.id, doc.title)}
-              className="text-[#71717A] hover:text-[#DC2626] hover:bg-[#FEF2F2] px-2"
+              className="text-[#6E6556] hover:text-[#DC2626] hover:bg-[#FEF2F2] px-2"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
@@ -545,16 +545,18 @@ export default function KnowledgePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F4F5]">
+    <div className="min-h-screen bg-[#F5F1E8]">
       <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
         {/* Top Header */}
         <PageHeader
-          title="Agent Knowledge Base"
-          subtitle="Index business guidelines, pricing sheets, PDFs, website URLs, and FAQs for accurate real-time voice grounding."
+          title="Knowledge base"
+          subtitle="Documents, web pages, FAQs and policies your agents answer from. Link a source to an agent so it only says what you have verified."
           badge={
-            <Badge variant="orange" icon={<BookOpen className="w-3 h-3" />}>
-              {documents.length} Sources
-            </Badge>
+            documents.length > 0 ? (
+              <span className="text-sm text-[#6E6556] tabular-nums">
+                {documents.length} source{documents.length === 1 ? '' : 's'}
+              </span>
+            ) : undefined
           }
           actions={
             <>
@@ -564,7 +566,7 @@ export default function KnowledgePage() {
                 size="sm"
                 onClick={fetchDocs}
                 disabled={loading}
-                leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#EA580C]' : ''}`} />}
+                leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />}
               >
                 Refresh
               </Button>
@@ -575,7 +577,7 @@ export default function KnowledgePage() {
                 onClick={() => setAddModalOpen(true)}
                 leftIcon={<Plus className="w-4 h-4" />}
               >
-                Add Knowledge Source
+                Add source
               </Button>
             </>
           }
@@ -588,11 +590,10 @@ export default function KnowledgePage() {
             <CardHeader>
               <div>
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <UploadCloud className="w-4 h-4 text-[#EA580C]" />
-                  Quick Document Ingestion
+                  Upload a document
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Drop PDF, TXT, MD, CSV, JSON, or DOCX up to 10MB.
+                  PDF, TXT, MD, CSV, JSON or DOCX, up to 10 MB.
                 </CardDescription>
               </div>
             </CardHeader>
@@ -620,18 +621,18 @@ export default function KnowledgePage() {
                 }}
                 className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all flex-1 flex flex-col items-center justify-center ${
                   isDraggingOver
-                    ? 'border-[#EA580C] bg-[#FFF7ED]'
-                    : 'border-[#E4E4E7] bg-[#F4F4F5]/70 hover:border-[#EA580C]/60 hover:bg-[#FFF7ED]/50'
+                    ? 'border-[#17150F] bg-[#FFFDF8]'
+                    : 'border-[#D6CCB9] bg-[#FAF7F0] hover:border-[#A3998A] hover:bg-[#FFFDF8]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-xl bg-white border border-[#E4E4E7] flex items-center justify-center text-[#EA580C] mb-2.5 shadow-xs">
-                  <UploadCloud className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-full bg-[#FFFDF8] border border-[#E6DFD1] flex items-center justify-center text-[#6E6556] mb-2.5">
+                  <UploadCloud className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div className="text-xs font-semibold text-[#18181B]">
-                  Drop file here or click to browse
+                <div className="text-xs font-semibold text-[#17150F]">
+                  Drop a file here, or choose one
                 </div>
-                <p className="text-[11px] text-[#71717A] mt-1">
-                  Auto-chunks &amp; indexes into vector RAG store
+                <p className="text-[11px] text-[#6E6556] mt-1">
+                  It is split into passages and indexed automatically
                 </p>
                 <input
                   ref={dropInputRef}
@@ -681,7 +682,7 @@ export default function KnowledgePage() {
                     setModalTab('policy');
                     setAddModalOpen(true);
                   }}
-                  leftIcon={<ShieldCheck className="w-3 h-3 text-[#16A34A]" />}
+                  leftIcon={<ShieldCheck className="w-3 h-3 text-[#138A4B]" />}
                   className="text-[11px] px-2"
                 >
                   Policy
@@ -695,15 +696,14 @@ export default function KnowledgePage() {
             <CardHeader>
               <div>
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <Search className="w-4 h-4 text-[#EA580C]" />
-                  Live RAG Retrieval Test Playground
+                  Test retrieval
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Verify how your voice agents retrieve indexed chunks for real customer queries.
+                  Ask what a caller might ask and see which passages an agent would use to answer.
                 </CardDescription>
               </div>
               <Badge variant="neutral" size="sm">
-                {selectedAgentFilter === 'ALL' ? 'All Agents Scope' : 'Filtered Agent Scope'}
+                {selectedAgentFilter === 'ALL' ? 'All agents' : 'Selected agent'}
               </Badge>
             </CardHeader>
 
@@ -713,7 +713,8 @@ export default function KnowledgePage() {
                   type="text"
                   value={testQuery}
                   onChange={(e) => setTestQuery(e.target.value)}
-                  placeholder="Ask a question (e.g., 'What are the 2 BHK property prices in Indore?' or 'What are the cancellation terms?')..."
+                  aria-label="Test question"
+                  placeholder="e.g. What are the 2 BHK prices in Indore?"
                   leftIcon={<Search className="w-4 h-4" />}
                   className="flex-1"
                 />
@@ -725,7 +726,7 @@ export default function KnowledgePage() {
                     disabled={!testQuery.trim()}
                     leftIcon={!searchingRAG ? <Search className="w-3.5 h-3.5" /> : undefined}
                   >
-                    Search Chunks
+                    Search
                   </Button>
                   {retrievalResults && (
                     <Button
@@ -751,24 +752,24 @@ export default function KnowledgePage() {
 
               {retrievalResults ? (
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#71717A] uppercase tracking-wider">
-                    <span>Retrieved {retrievalResults.length} Chunks</span>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#6E6556] tracking-wider">
+                    <span>{retrievalResults.length} matching passage{retrievalResults.length === 1 ? '' : 's'}</span>
                   </div>
                   {retrievalResults.length === 0 ? (
-                    <div className="text-xs text-[#71717A] p-4 bg-[#F4F4F5] border border-[#E4E4E7] rounded-xl">
-                      No indexed chunks matched your query. Ensure relevant documents are in INDEXED status.
+                    <div className="text-xs text-[#6E6556] p-4 bg-[#F5F1E8] border border-[#E6DFD1] rounded-xl">
+                      Nothing matched. Check that the relevant documents have finished indexing, or rephrase the question.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {retrievalResults.map((r, i) => (
-                        <div key={i} className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs space-y-2">
+                        <div key={i} className="p-3 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-xs space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[#18181B] truncate">{r.documentTitle}</span>
+                            <span className="font-semibold text-[#17150F] truncate">{r.documentTitle}</span>
                             <Badge variant="orange" size="sm" className="font-mono">
-                              Score: {r.score}%
+                              {r.score}% match
                             </Badge>
                           </div>
-                          <p className="text-[#18181B] font-mono text-[11px] line-clamp-3 bg-white p-2.5 rounded-lg border border-[#E4E4E7]">
+                          <p className="text-[#17150F] font-mono text-[11px] line-clamp-3 bg-[#FFFDF8] p-2.5 rounded-lg border border-[#E6DFD1]">
                             &ldquo;{r.chunkText}&rdquo;
                           </p>
                         </div>
@@ -777,9 +778,8 @@ export default function KnowledgePage() {
                   )}
                 </div>
               ) : (
-                <div className="p-4 rounded-xl bg-[#F4F4F5]/70 border border-[#E4E4E7] text-xs text-[#71717A] flex items-center justify-between gap-3">
-                  <span>Enter a realistic caller question above to inspect top-4 matching chunks and similarity scores.</span>
-                  <Badge variant="neutral" size="sm">Top-4 Retrieval</Badge>
+                <div className="p-4 rounded-xl bg-[#F5F1E8]/70 border border-[#E6DFD1] text-xs text-[#6E6556] flex items-center justify-between gap-3">
+                  <span>Results show the four closest passages and how closely each one matches.</span>
                 </div>
               )}
             </CardContent>
@@ -790,7 +790,7 @@ export default function KnowledgePage() {
         <Card padding="sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[#71717A]">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#6E6556]">
                 <Filter className="w-3.5 h-3.5" />
                 <span>Filters:</span>
               </div>
@@ -800,11 +800,11 @@ export default function KnowledgePage() {
                   value={selectedTypeFilter}
                   onChange={(e) => setSelectedTypeFilter(e.target.value)}
                   options={[
-                    { value: 'ALL', label: 'All Source Types' },
-                    { value: 'document', label: 'PDF & Files' },
-                    { value: 'url', label: 'Website URLs' },
-                    { value: 'faq', label: 'Manual FAQs' },
-                    { value: 'policy', label: 'Business Policies' },
+                    { value: 'ALL', label: 'All source types' },
+                    { value: 'document', label: 'Files' },
+                    { value: 'url', label: 'Web pages' },
+                    { value: 'faq', label: 'FAQs' },
+                    { value: 'policy', label: 'Policies' },
                   ]}
                 />
               </div>
@@ -814,7 +814,7 @@ export default function KnowledgePage() {
                   value={selectedAgentFilter}
                   onChange={(e) => setSelectedAgentFilter(e.target.value)}
                   options={[
-                    { value: 'ALL', label: 'All Agents' },
+                    { value: 'ALL', label: 'All agents' },
                     ...agents.map((a) => ({ value: a.id, label: `Agent: ${a.name}` })),
                   ]}
                 />
@@ -832,14 +832,14 @@ export default function KnowledgePage() {
                 />
               </div>
 
-              <div className="flex items-center bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] shrink-0">
+              <div className="flex items-center bg-[#F5F1E8] p-1 rounded-xl border border-[#E6DFD1] shrink-0">
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  aria-label="Card View"
+                  aria-label="Show as cards"
                   aria-pressed={viewMode === 'cards'}
                   className={`p-1.5 rounded-lg transition-colors ${
-                    viewMode === 'cards' ? 'bg-white text-[#EA580C] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                    viewMode === 'cards' ? 'bg-[#FFFDF8] text-[#E65C00] shadow-xs' : 'text-[#6E6556] hover:text-[#17150F]'
                   }`}
                 >
                   <LayoutGrid className="w-4 h-4" />
@@ -847,10 +847,10 @@ export default function KnowledgePage() {
                 <button
                   type="button"
                   onClick={() => setViewMode('table')}
-                  aria-label="Table View"
+                  aria-label="Show as table"
                   aria-pressed={viewMode === 'table'}
                   className={`p-1.5 rounded-lg transition-colors ${
-                    viewMode === 'table' ? 'bg-white text-[#EA580C] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                    viewMode === 'table' ? 'bg-[#FFFDF8] text-[#E65C00] shadow-xs' : 'text-[#6E6556] hover:text-[#17150F]'
                   }`}
                 >
                   <List className="w-4 h-4" />
@@ -877,12 +877,12 @@ export default function KnowledgePage() {
           )
         ) : filteredDocs.length === 0 ? (
           <EmptyState
-            icon={<Database className="w-5 h-5 text-[#EA580C]" />}
-            title="No knowledge sources found"
+            icon={<Database className="w-5 h-5" aria-hidden="true" />}
+            title={documents.length === 0 ? 'Add your first source' : 'No sources match these filters'}
             description={
               documents.length === 0
-                ? 'Upload PDFs, index website URLs, or add FAQs to ground your voice agents in verified facts.'
-                : 'No documents match your active filter criteria.'
+                ? 'Upload a PDF, add a web page or write FAQs so your agents answer from facts you have checked.'
+                : 'Try a different source type or agent.'
             }
             action={
               <Button
@@ -892,7 +892,7 @@ export default function KnowledgePage() {
                 onClick={() => setAddModalOpen(true)}
                 leftIcon={<Plus className="w-4 h-4" />}
               >
-                Add First Source
+                Add source
               </Button>
             }
           />
@@ -901,7 +901,7 @@ export default function KnowledgePage() {
             columns={tableColumns}
             data={filteredDocs}
             rowKey={(doc) => doc.id}
-            emptyTitle="No knowledge sources found"
+            emptyTitle="No sources match these filters"
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -917,13 +917,13 @@ export default function KnowledgePage() {
                     {/* Card Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center shrink-0">
                           {renderSourceIcon(sourceType)}
                         </div>
                         <div className="min-w-0">
-                          <h3 className="font-semibold text-[#18181B] text-sm line-clamp-1">{doc.title}</h3>
-                          <div className="text-[11px] text-[#71717A] font-mono mt-0.5">
-                            {sourceType.toUpperCase()} &bull; {Math.round((doc.file_size || 0) / 1024)} KB
+                          <h3 className="font-semibold text-[#17150F] text-sm line-clamp-1">{doc.title}</h3>
+                          <div className="text-[11px] text-[#6E6556] font-mono mt-0.5">
+                            {sourceType === 'url' ? 'Web page' : sourceType === 'faq' ? 'FAQ' : sourceType.charAt(0).toUpperCase() + sourceType.slice(1)}, {Math.round((doc.file_size || 0) / 1024)} KB
                           </div>
                         </div>
                       </div>
@@ -942,16 +942,15 @@ export default function KnowledgePage() {
                     )}
 
                     {/* Excerpt */}
-                    <div className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B] line-clamp-3 font-mono leading-relaxed">
+                    <div className="text-sm text-[#6E6556] line-clamp-3 leading-relaxed">
                       {doc.content_text}
                     </div>
 
                     {/* Associated Agents */}
                     {associated.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="text-[#71717A] flex items-center gap-1">
-                          <Bot className="w-3.5 h-3.5 text-[#EA580C]" />
-                          Associated:
+                        <span className="text-[#6E6556] flex items-center gap-1">
+                          Used by
                         </span>
                         {associated.map((agentId) => {
                           const ag = agents.find((a) => a.id === agentId);
@@ -967,7 +966,7 @@ export default function KnowledgePage() {
 
                   {/* Card Footer Actions */}
                   <CardFooter className="flex-wrap gap-2">
-                    <span className="text-[#71717A] text-[11px]">
+                    <span className="text-[#6E6556] text-[11px]">
                       {formatEventDate(doc.created_at)}
                     </span>
 
@@ -1006,9 +1005,9 @@ export default function KnowledgePage() {
                         size="sm"
                         aria-label={`Delete ${doc.title}`}
                         onClick={() => handleDeleteDoc(doc.id, doc.title)}
-                        className="text-[#71717A] hover:text-[#DC2626] hover:bg-[#FEF2F2] px-2"
+                        className="px-2 hover:text-[#C62828]"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </Button>
                     </div>
                   </CardFooter>
@@ -1026,7 +1025,7 @@ export default function KnowledgePage() {
             resetAddForm();
           }}
           size="lg"
-          title="Add Knowledge Source"
+          title="Add a source"
           description="Ingest verified business information for accurate voice agent grounding."
         >
           <div className="space-y-4">
@@ -1035,15 +1034,15 @@ export default function KnowledgePage() {
               value={modalTab}
               onChange={(id) => setModalTab(id as any)}
               items={[
-                { id: 'upload', label: 'Upload File', icon: <UploadCloud className="w-3.5 h-3.5" /> },
-                { id: 'url', label: 'Website URL', icon: <Globe className="w-3.5 h-3.5" /> },
-                { id: 'faq', label: 'Manual FAQs', icon: <HelpCircle className="w-3.5 h-3.5" /> },
-                { id: 'policy', label: 'Policies & Guidelines', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+                { id: 'upload', label: 'File', icon: <UploadCloud className="w-3.5 h-3.5" /> },
+                { id: 'url', label: 'Web page', icon: <Globe className="w-3.5 h-3.5" /> },
+                { id: 'faq', label: 'FAQs', icon: <HelpCircle className="w-3.5 h-3.5" /> },
+                { id: 'policy', label: 'Policy', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
               ]}
             />
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
-              <FormField label="Source Title" hint="Optional for URLs & Files">
+              <FormField label="Title" hint="Optional for files and web pages">
                 <Input
                   type="text"
                   placeholder="e.g. Prestige Group 3BHK Amenities & Pricing"
@@ -1053,18 +1052,18 @@ export default function KnowledgePage() {
               </FormField>
 
               {modalTab === 'upload' && (
-                <FormField label="Select Document (PDF, TXT, MD, CSV, JSON, DOCX — Max 10MB)">
-                  <div className="border-2 border-dashed border-[#E4E4E7] rounded-xl p-6 text-center hover:border-[#EA580C] transition-colors bg-[#F4F4F5]/70">
-                    <UploadCloud className="w-8 h-8 text-[#71717A] mx-auto mb-2" />
+                <FormField label="File" hint="PDF, TXT, MD, CSV, JSON or DOCX, up to 10 MB">
+                  <div className="border-2 border-dashed border-[#E6DFD1] rounded-xl p-6 text-center hover:border-[#E65C00] transition-colors bg-[#F5F1E8]/70">
+                    <UploadCloud className="w-8 h-8 text-[#6E6556] mx-auto mb-2" />
                     {selectedFile ? (
-                      <div className="text-xs text-[#18181B]">
-                        <span className="font-semibold text-[#EA580C]">{selectedFile.name}</span>
-                        <div className="text-[#71717A] text-[11px] mt-0.5">
+                      <div className="text-xs text-[#17150F]">
+                        <span className="font-semibold text-[#E65C00]">{selectedFile.name}</span>
+                        <div className="text-[#6E6556] text-[11px] mt-0.5">
                           {(selectedFile.size / 1024).toFixed(1)} KB
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-[#71717A]">
+                      <p className="text-xs text-[#6E6556]">
                         Drag and drop or click to choose document
                       </p>
                     )}
@@ -1077,7 +1076,7 @@ export default function KnowledgePage() {
                           if (!title) setTitle(e.target.files[0].name.replace(/\.[^/.]+$/, ''));
                         }
                       }}
-                      className="mt-3 text-xs text-[#71717A] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#E4E4E7] file:text-xs file:font-semibold file:bg-white file:text-[#18181B] hover:file:bg-[#F4F4F5]"
+                      className="mt-3 text-xs text-[#6E6556] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#E6DFD1] file:text-xs file:font-semibold file:bg-[#FFFDF8] file:text-[#17150F] hover:file:bg-[#F5F1E8]"
                     />
                   </div>
                 </FormField>
@@ -1101,12 +1100,12 @@ export default function KnowledgePage() {
 
               {modalTab === 'faq' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-[#18181B]">
+                  <div className="flex items-center justify-between text-xs text-[#17150F]">
                     <span className="font-medium">FAQ Question &amp; Answer Pairs</span>
                     <button
                       type="button"
                       onClick={() => setFaqs((prev) => [...prev, { question: '', answer: '' }])}
-                      className="text-[#EA580C] hover:underline text-xs font-semibold"
+                      className="text-[#E65C00] hover:underline text-xs font-semibold"
                     >
                       + Add Question
                     </button>
@@ -1114,13 +1113,13 @@ export default function KnowledgePage() {
 
                   <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
                     {faqs.map((faq, idx) => (
-                      <div key={idx} className="p-3 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2 relative">
+                      <div key={idx} className="p-3 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-2 relative">
                         {faqs.length > 1 && (
                           <button
                             type="button"
                             onClick={() => setFaqs((prev) => prev.filter((_, i) => i !== idx))}
                             aria-label="Remove FAQ pair"
-                            className="absolute top-2.5 right-2.5 text-[#71717A] hover:text-[#DC2626]"
+                            className="absolute top-2.5 right-2.5 text-[#6E6556] hover:text-[#DC2626]"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1150,7 +1149,7 @@ export default function KnowledgePage() {
               )}
 
               {modalTab === 'policy' && (
-                <FormField label="Business Policy or Pricing Guidelines Content" required>
+                <FormField label="Policy or pricing text" required>
                   <Textarea
                     rows={6}
                     required
@@ -1164,8 +1163,8 @@ export default function KnowledgePage() {
 
               {/* Agent Association Checkboxes */}
               {agents.length > 0 && (
-                <div className="pt-2 border-t border-[#E4E4E7]">
-                  <div className="text-xs font-medium text-[#18181B] mb-2">
+                <div className="pt-2 border-t border-[#E6DFD1]">
+                  <div className="text-xs font-medium text-[#17150F] mb-2">
                     Associate with Specific Voice Agents
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
@@ -1176,8 +1175,8 @@ export default function KnowledgePage() {
                           key={agent.id}
                           className={`p-2 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
-                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
+                              ? 'bg-[#FFF4E8] border-[#FCD9B6] text-[#17150F]'
+                              : 'bg-[#F5F1E8] border-[#E6DFD1] text-[#6E6556] hover:text-[#17150F]'
                           }`}
                         >
                           <input
@@ -1190,7 +1189,7 @@ export default function KnowledgePage() {
                                 setSelectedAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-[#E4E4E7] accent-[#EA580C]"
+                            className="rounded border-[#E6DFD1] accent-[#E65C00]"
                           />
                           <span className="truncate font-medium">{agent.name}</span>
                         </label>
@@ -1206,7 +1205,7 @@ export default function KnowledgePage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
                 <Button
                   type="button"
                   variant="outline"
@@ -1231,7 +1230,7 @@ export default function KnowledgePage() {
           open={Boolean(editModalOpen && editingDoc)}
           onClose={() => setEditModalOpen(false)}
           size="md"
-          title="Edit Knowledge Source"
+          title="Edit source"
           description="Updating content will automatically re-chunk and re-index this document."
         >
           {editingDoc && (
@@ -1245,7 +1244,7 @@ export default function KnowledgePage() {
                 />
               </FormField>
 
-              <FormField label="Content Text" required>
+              <FormField label="Content" required>
                 <Textarea
                   rows={8}
                   required
@@ -1257,7 +1256,7 @@ export default function KnowledgePage() {
 
               {agents.length > 0 && (
                 <div>
-                  <div className="text-xs font-medium text-[#18181B] mb-2">
+                  <div className="text-xs font-medium text-[#17150F] mb-2">
                     Associated Voice Agents
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto">
@@ -1268,8 +1267,8 @@ export default function KnowledgePage() {
                           key={agent.id}
                           className={`p-2 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
-                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
+                              ? 'bg-[#FFF4E8] border-[#FCD9B6] text-[#17150F]'
+                              : 'bg-[#F5F1E8] border-[#E6DFD1] text-[#6E6556] hover:text-[#17150F]'
                           }`}
                         >
                           <input
@@ -1282,7 +1281,7 @@ export default function KnowledgePage() {
                                 setEditAgentIds((prev) => prev.filter((id) => id !== agent.id));
                               }
                             }}
-                            className="rounded border-[#E4E4E7] accent-[#EA580C]"
+                            className="rounded border-[#E6DFD1] accent-[#E65C00]"
                           />
                           <span className="truncate font-medium">{agent.name}</span>
                         </label>
@@ -1298,7 +1297,7 @@ export default function KnowledgePage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
                 <Button type="button" variant="outline" size="sm" onClick={() => setEditModalOpen(false)}>
                   Cancel
                 </Button>
@@ -1323,7 +1322,7 @@ export default function KnowledgePage() {
           }
           footer={
             inspectDoc ? (
-              <div className="w-full flex items-center justify-between text-xs text-[#71717A]">
+              <div className="w-full flex items-center justify-between text-xs text-[#6E6556]">
                 <span>Created {formatEventDateTime(inspectDoc.created_at)}</span>
                 <Button type="button" variant="outline" size="sm" onClick={() => setInspectDoc(null)}>
                   Close Inspector
@@ -1333,7 +1332,7 @@ export default function KnowledgePage() {
           }
         >
           {inspectDoc && (
-            <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs font-mono text-[#18181B] whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto">
+            <div className="p-4 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-xs font-mono text-[#17150F] whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto">
               {inspectDoc.content_text}
             </div>
           )}

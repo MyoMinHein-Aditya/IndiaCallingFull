@@ -4,7 +4,7 @@
  * Strict Single-Source of Truth for Voice Agent LLM Configuration:
  * - If Azure OpenAI credentials (AZURE_OPENAI_ENDPOINT & AZURE_OPENAI_API_KEY) are set in environment,
  *   Azure OpenAI ('azure') is used with the configured deployment.
- * - Otherwise, Bolna Cloud's native built-in provider ('openai') with model 'gpt-4o-mini'
+ * - Otherwise, voice engine's native built-in provider ('openai') with model 'gpt-4o-mini'
  *   is used automatically, billing seamlessly to the platform wallet.
  * - Application Defaults: Maximum tokens per LLM output: 300, Temperature: 0.15
  * - Server-Side Credential Protection: Never expose keys/endpoints to client
@@ -46,7 +46,7 @@ export function getFixedLlmDeployment(): string {
 }
 
 /**
- * Returns server-side Azure OpenAI / OpenAI configuration for Bolna Cloud execution.
+ * Returns server-side Azure OpenAI / OpenAI configuration for voice engine execution.
  * Only called on the server side. Never expose credentials to frontend.
  */
 export function getAzureOpenAiConfig() {
@@ -68,7 +68,7 @@ export function getAzureOpenAiConfig() {
 }
 
 /**
- * Validates whether an LLM provider identifier is approved for Bolna voice agents.
+ * Validates whether an LLM provider identifier is approved for voice engine voice agents.
  * Supports 'openai', 'azure', 'anthropic', 'groq', 'deepseek', 'together'.
  */
 export function isApprovedLlmProvider(provider?: string | null): boolean {
@@ -89,7 +89,7 @@ export function isApprovedLlmProvider(provider?: string | null): boolean {
 
 /**
  * Validates whether an LLM model identifier or deployment is approved.
- * Permits any non-empty string so users can choose freely across all Bolna-supported models.
+ * Permits any non-empty string so users can choose freely across all voice engine-supported models.
  */
 export function isApprovedLlmModel(model?: string | null): boolean {
   if (!model) return false;

@@ -1,29 +1,40 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Button } from '@/components/ui';
+import { AuthShell, AuthCard, BackHomeLink } from '@/components/auth/AuthShell';
 import {
-  Lock,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  ShieldCheck,
-  Eye,
-  EyeOff,
-  Building2,
-  Mail,
-  UserCheck,
-} from 'lucide-react';
-import {
-  Button,
-  Card,
-  CardContent,
-  Input,
-  FormField,
-  Badge,
-  IndiaCallingLogo,
-} from '@/components/ui';
+  AuthField,
+  AuthSpinner,
+  FormAlert,
+  PasswordInput,
+  PasswordStrength,
+  focusFirst,
+  readJson,
+} from '@/components/auth/AuthFields';
+
+type Invitation = {
+  organizationName: string;
+  email: string;
+  fullName: string;
+  role: string;
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  ORGANIZATION_OWNER: 'Owner',
+  ORGANIZATION_ADMIN: 'Admin',
+  MANAGER: 'Manager',
+  OPERATOR: 'Operator',
+  VIEWER: 'Viewer',
+};
+
+function roleLabel(role: string) {
+  if (ROLE_LABELS[role]) return ROLE_LABELS[role];
+  const words = role.toLowerCase().replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 function InviteAcceptContent() {
   const router = useRouter();
@@ -31,24 +42,20 @@ function InviteAcceptContent() {
   const token = searchParams.get('token');
 
   const [validating, setValidating] = useState(true);
-  const [invitation, setInvitation] = useState<{
-    organizationName: string;
-    email: string;
-    fullName: string;
-    role: string;
-  } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!token) {
-      setError('No invitation token provided in the URL.');
+      setLinkError('This link is missing its invitation code. Open the link from your invite email again.');
       setValidating(false);
       return;
     }
@@ -56,13 +63,17 @@ function InviteAcceptContent() {
     async function checkToken() {
       try {
         const res = await fetch(`/api/auth/invite?token=${encodeURIComponent(token as string)}`);
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Invalid or expired invitation link');
+        const data = await readJson(res);
+        if (!res.ok || !data.invitation) {
+          throw new Error(data.error || 'This invitation link is invalid or has expired.');
         }
-        setInvitation(data.invitation);
+        setInvitation(data.invitation as Invitation);
       } catch (err: any) {
-        setError(err.message || 'Failed to validate invitation');
+        setLinkError(
+          err instanceof TypeError
+            ? 'We could not reach the server to check your invitation. Refresh to try again.'
+            : err?.message || 'This invitation link is invalid or has expired.'
+        );
       } finally {
         setValidating(false);
       }
@@ -73,32 +84,28 @@ function InviteAcceptContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
+    setSubmitError(null);
+
+    const errs: { password?: string; confirm?: string } = {};
+    if (password.length < 8) errs.password = 'Use at least 8 characters.';
+    if (!confirmPassword) errs.confirm = 'Re-enter your password.';
+    else if (password !== confirmPassword) errs.confirm = 'Passwords do not match.';
+    setFieldErrors(errs);
+    if (errs.password || errs.confirm) {
+      focusFirst([errs.password ? 'invite-password' : 'invite-confirm-password']);
       return;
     }
 
     try {
       setSubmitting(true);
-      setError(null);
-
       const res = await fetch('/api/auth/invite/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          password,
-          confirmPassword,
-        }),
+        body: JSON.stringify({ token, password, confirmPassword }),
       });
-
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to activate account');
+        throw new Error(data.error || 'We could not activate your account.');
       }
 
       setSubmitSuccess(true);
@@ -106,221 +113,159 @@ function InviteAcceptContent() {
         router.push(data.redirectUrl || '/dashboard');
       }, 1200);
     } catch (err: any) {
-      setError(err.message || 'Error activating account');
+      setSubmitError(
+        err instanceof TypeError
+          ? 'We could not reach the server. Check your connection and try again.'
+          : err?.message || 'We could not activate your account.'
+      );
       setSubmitting(false);
+      setTimeout(() => alertRef.current?.focus());
     }
   };
 
   if (validating) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#F4F4F5] px-4">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EA580C] border-t-transparent" />
-          <p className="text-xs sm:text-sm text-[#71717A] font-medium">
-            Validating Secure Workspace Invitation...
-          </p>
+      <AuthCard title="Join your workspace">
+        <AuthSpinner label="Checking your invitation" />
+      </AuthCard>
+    );
+  }
+
+  if (submitSuccess) {
+    return (
+      <AuthCard
+        title="You're in"
+        description="Your password is set. Taking you to your workspace now."
+      >
+        <AuthSpinner label="Opening your workspace" />
+      </AuthCard>
+    );
+  }
+
+  if (!invitation) {
+    return (
+      <AuthCard
+        title="This invitation can't be used"
+        description="Ask the person who invited you to send a new invitation, or sign in if you have already accepted it."
+      >
+        <div className="space-y-6">
+          {linkError && <FormAlert>{linkError}</FormAlert>}
+          <Link
+            href="/login"
+            className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[#0C0D11] px-5 text-sm font-medium text-[#FFFDF8] transition-colors hover:bg-[#26231E]"
+          >
+            Go to sign in
+          </Link>
         </div>
-      </div>
+      </AuthCard>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-[#F4F4F5] text-[#18181B] flex flex-col justify-center items-center py-10 px-4 sm:px-6">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <Link href="/" className="mb-2 focus-visible:outline-none">
-            <IndiaCallingLogo size="lg" showBadge badgeText="INVITE" />
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B]">
-            Activate Your Workspace
-          </h1>
-          <p className="text-xs sm:text-sm text-[#71717A]">
-            Set your private password to access your IndiaCalling organization
-          </p>
+    <AuthCard
+      title={`Join ${invitation.organizationName}`}
+      description={`${invitation.fullName ? `${invitation.fullName}, set` : 'Set'} a password to activate your account.`}
+    >
+      <dl className="mb-6 divide-y divide-[#E6DFD1] rounded-[10px] border border-[#E6DFD1] bg-[#FAF7F0] text-[13px]">
+        <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+          <dt className="text-[#6E6556]">Workspace</dt>
+          <dd className="min-w-0 truncate font-medium text-[#17150F]">{invitation.organizationName}</dd>
         </div>
+        <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+          <dt className="text-[#6E6556]">Email</dt>
+          <dd className="min-w-0 truncate text-[#17150F]">{invitation.email}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+          <dt className="text-[#6E6556]">Role</dt>
+          <dd className="font-medium text-[#17150F]">{roleLabel(invitation.role)}</dd>
+        </div>
+      </dl>
 
-        <Card className="shadow-[0_8px_30px_rgba(24,24,27,0.06)]">
-          <CardContent className="p-6 sm:p-8">
-            {error && (
-              <div
-                role="alert"
-                className="mb-5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#B91C1C] flex items-start gap-2.5"
-              >
-                <AlertTriangle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            )}
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate aria-busy={submitting}>
+        {submitError && <FormAlert ref={alertRef}>{submitError}</FormAlert>}
 
-            {submitSuccess ? (
-              <div className="text-center py-6 space-y-3">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A]">
-                  <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <h2 className="text-base font-semibold text-[#18181B]">Workspace Activated!</h2>
-                <p className="text-xs sm:text-sm text-[#71717A]">
-                  Redirecting you to your organization dashboard...
-                </p>
-              </div>
-            ) : invitation ? (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Organization & Role Summary */}
-                <div className="rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-[#71717A] font-medium">
-                      <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Organization
-                    </span>
-                    <span className="font-semibold text-[#18181B] text-right truncate">
-                      {invitation.organizationName}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-[#71717A] font-medium">
-                      <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                      Invited Email
-                    </span>
-                    <span className="font-mono text-[#18181B] text-right truncate">
-                      {invitation.email}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 text-xs pt-2 border-t border-[#E4E4E7]">
-                    <span className="inline-flex items-center gap-1.5 text-[#71717A] font-medium">
-                      <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      Assigned Role
-                    </span>
-                    <Badge variant="orange" size="sm">
-                      {invitation.role === 'ORGANIZATION_OWNER'
-                        ? 'Organization Owner'
-                        : invitation.role}
-                    </Badge>
-                  </div>
-                </div>
+        {/* Hidden username field helps password managers save the right account */}
+        <input
+          type="email"
+          name="username"
+          autoComplete="username"
+          value={invitation.email}
+          readOnly
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
 
-                {/* Hidden username field aids password managers */}
-                <input
-                  type="email"
-                  name="username"
-                  autoComplete="username"
-                  value={invitation.email}
-                  readOnly
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                />
+        <AuthField
+          id="invite-password"
+          label="New password"
+          required
+          error={fieldErrors.password}
+          hint="At least 8 characters."
+          after={<PasswordStrength password={password} />}
+        >
+          {(a11y) => (
+            <PasswordInput
+              {...a11y}
+              name="password"
+              autoComplete="new-password"
+              enterKeyHint="next"
+              disabled={submitting}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }));
+              }}
+            />
+          )}
+        </AuthField>
 
-                <FormField
-                  label="Create New Password"
-                  htmlFor="invite-password"
-                  hint="At least 8 characters"
-                  required
-                >
-                  <Input
-                    id="invite-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    enterKeyHint="next"
-                    required
-                    minLength={8}
-                    placeholder="At least 8 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
-                    rightElement={
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] transition-colors cursor-pointer"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    }
-                  />
-                </FormField>
+        <AuthField
+          id="invite-confirm-password"
+          label="Confirm password"
+          required
+          error={fieldErrors.confirm}
+        >
+          {(a11y) => (
+            <PasswordInput
+              {...a11y}
+              fieldName="confirm password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              enterKeyHint="done"
+              disabled={submitting}
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (fieldErrors.confirm) setFieldErrors((f) => ({ ...f, confirm: undefined }));
+              }}
+            />
+          )}
+        </AuthField>
 
-                <FormField label="Confirm Password" htmlFor="invite-confirm-password" required>
-                  <Input
-                    id="invite-confirm-password"
-                    name="confirmPassword"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    enterKeyHint="done"
-                    required
-                    minLength={8}
-                    placeholder="Re-enter your password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
-                    rightElement={
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        className="p-1 rounded-md text-[#71717A] hover:text-[#18181B] transition-colors cursor-pointer"
-                        aria-label={
-                          showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
-                        }
-                      >
-                        {showConfirmPassword ? (
-                          <EyeOff className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    }
-                  />
-                </FormField>
-
-                <div className="flex items-center gap-2 text-xs text-[#71717A] pt-1">
-                  <ShieldCheck className="h-4 w-4 text-[#16A34A] shrink-0" aria-hidden="true" />
-                  <span>Zero-plaintext password policy. Only you hold your credentials.</span>
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  loading={submitting}
-                  rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-                >
-                  {submitting ? 'Setting Password...' : 'Activate & Enter Workspace'}
-                </Button>
-              </form>
-            ) : (
-              <div className="text-center py-4 space-y-3">
-                <p className="text-xs text-[#71717A]">
-                  This invitation link cannot be used. Please request a fresh invite or sign in.
-                </p>
-                <Link
-                  href="/login"
-                  className="inline-flex items-center justify-center h-9 px-4 rounded-[10px] bg-[#18181B] hover:bg-[#27272A] text-xs font-medium text-white transition-colors"
-                >
-                  Return to Login
-                </Link>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+        <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+          {submitting ? 'Activating account' : 'Activate account'}
+        </Button>
+      </form>
+    </AuthCard>
   );
 }
 
 export default function InviteAcceptPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-dvh flex items-center justify-center bg-[#F4F4F5]">
-          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#EA580C] border-t-transparent" />
-        </div>
-      }
+    <AuthShell
+      tagline="Your team is already set up. Set a password and you're ready to work."
+      footer={<BackHomeLink />}
     >
-      <InviteAcceptContent />
-    </Suspense>
+      <Suspense
+        fallback={
+          <AuthCard title="Join your workspace">
+            <AuthSpinner label="Checking your invitation" />
+          </AuthCard>
+        }
+      >
+        <InviteAcceptContent />
+      </Suspense>
+    </AuthShell>
   );
 }

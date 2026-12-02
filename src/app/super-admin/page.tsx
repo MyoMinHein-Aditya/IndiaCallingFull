@@ -146,8 +146,8 @@ export default function SuperAdminMonitoringPage() {
       header: 'Organization',
       render: (org) => (
         <div>
-          <div className="font-semibold text-xs text-[#18181B]">{org.name}</div>
-          <div className="text-[11px] text-[#71717A]">{org.industry}</div>
+          <div className="font-semibold text-xs text-[#17150F]">{org.name}</div>
+          <div className="text-[11px] text-[#6E6556]">{org.industry}</div>
         </div>
       ),
     },
@@ -173,7 +173,7 @@ export default function SuperAdminMonitoringPage() {
       key: 'agentsCount',
       header: 'Agents',
       render: (org) => (
-        <span className="text-xs font-medium text-[#18181B]">
+        <span className="text-xs font-medium text-[#17150F]">
           {org.agentsCount} {org.agentsCount === 1 ? 'agent' : 'agents'}
         </span>
       ),
@@ -183,9 +183,9 @@ export default function SuperAdminMonitoringPage() {
       header: 'Calls (Disp/Conn)',
       render: (org) => (
         <div>
-          <span className="text-xs font-semibold text-[#18181B]">{org.totalCalls} calls</span>
-          <span className="text-[11px] text-[#71717A] block">
-            {org.successfulCalls} conn • {org.failedCalls} fail
+          <span className="text-xs font-semibold text-[#17150F]">{org.totalCalls} calls</span>
+          <span className="text-[11px] text-[#6E6556] block">
+            {org.successfulCalls} connected, {org.failedCalls} failed
           </span>
         </div>
       ),
@@ -195,7 +195,7 @@ export default function SuperAdminMonitoringPage() {
       header: 'Billable Mins',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B]">
+        <span className="font-mono text-xs font-semibold text-[#17150F]">
           {org.billableMinutes} mins
         </span>
       ),
@@ -205,7 +205,7 @@ export default function SuperAdminMonitoringPage() {
       header: 'Rate / Min',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs text-[#71717A]">
+        <span className="font-mono text-xs text-[#6E6556]">
           ₹{org.telephonyRatePerMin.toFixed(2)}/min
         </span>
       ),
@@ -215,7 +215,7 @@ export default function SuperAdminMonitoringPage() {
       header: 'Subtotal',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-medium text-[#18181B]">
+        <span className="font-mono text-xs font-medium text-[#17150F]">
           ₹{org.subtotalInr.toFixed(2)}
         </span>
       ),
@@ -225,7 +225,7 @@ export default function SuperAdminMonitoringPage() {
       header: 'GST (18%)',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs text-[#71717A]">₹{org.taxInr.toFixed(2)}</span>
+        <span className="font-mono text-xs text-[#6E6556]">₹{org.taxInr.toFixed(2)}</span>
       ),
     },
     {
@@ -233,7 +233,7 @@ export default function SuperAdminMonitoringPage() {
       header: 'Outstanding',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-bold text-[#EA580C]">
+        <span className="font-mono text-xs font-bold text-[#E65C00]">
           ₹{org.outstandingBalanceInr.toFixed(2)}
         </span>
       ),
@@ -247,7 +247,7 @@ export default function SuperAdminMonitoringPage() {
           variant="outline"
           size="sm"
           onClick={() => setSupportOrg({ id: org.id, name: org.name })}
-          leftIcon={<Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />}
+          leftIcon={<Sparkles className="h-3.5 w-3.5 text-[#E65C00]" />}
         >
           Prompt Support
         </Button>
@@ -264,20 +264,15 @@ export default function SuperAdminMonitoringPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Platform Monitoring & Telemetry"
-        subtitle="Centrally oversee cross-organization operations, per-organization pricing, and financial health."
-        badge={
-          <Badge variant="success" dot>
-            Live System
-          </Badge>
-        }
+        title="Platform overview"
+        subtitle="Every workspace at a glance: calls, minutes, receivables and per-organization pricing."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={fetchMetrics}
             loading={refreshing}
-            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
           >
             Refresh Metrics
           </Button>
@@ -285,10 +280,10 @@ export default function SuperAdminMonitoringPage() {
       />
 
       {/* Zero-PII Privacy Shield Banner */}
-      <div className="flex items-start gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-4 text-xs text-[#166534]">
-        <ShieldCheck className="h-5 w-5 shrink-0 text-[#16A34A] mt-0.5" />
+      <div className="flex items-start gap-3 rounded-2xl border border-[#C7E8D0] bg-[#EEF7EF] p-4 text-xs text-[#0F5A33]">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-[#138A4B] mt-0.5" />
         <div>
-          <span className="font-semibold text-[#15803D]">Zero-PII Privacy Shield Enforced:</span>{' '}
+          <span className="font-semibold text-[#0F7240]">Zero-PII Privacy Shield Enforced:</span>{' '}
           Super Admin telemetry displays macro-aggregates and organization-level billing metrics.
           End-customer phone numbers, raw conversational transcripts, and audio recordings remain
           strictly protected within tenant silos.
@@ -296,7 +291,7 @@ export default function SuperAdminMonitoringPage() {
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] flex items-center gap-2">
+        <div className="rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] p-4 text-xs text-[#A61F1F] flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -304,99 +299,94 @@ export default function SuperAdminMonitoringPage() {
 
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Organizations
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <Building2 className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
+          <div className="font-display text-[28px] leading-none font-normal text-[#17150F] mt-3 tabular-nums">
             {metrics?.organizations.total || 0}
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
-            <span className="inline-flex items-center gap-1 text-[#16A34A] font-medium">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#6E6556]">
+            <span className="inline-flex items-center gap-1 text-[#138A4B] font-medium">
               <CheckCircle2 className="h-3 w-3" /> {metrics?.organizations.active || 0} Active
             </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1 text-[#D97706] font-medium">
+            <span className="inline-flex items-center gap-1 text-[#B26A00] font-medium">
               <PauseCircle className="h-3 w-3" /> {metrics?.organizations.paused || 0} Paused
             </span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1 text-[#DC2626] font-medium">
+            <span className="inline-flex items-center gap-1 text-[#C62828] font-medium">
               <XCircle className="h-3 w-3" /> {metrics?.organizations.deactivated || 0} Inactive
             </span>
           </div>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Total Call Dispatches
+            <span className="text-xs font-medium text-[#6E6556]">
+              Calls placed
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <PhoneCall className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
+          <div className="font-display text-[28px] leading-none font-normal text-[#17150F] mt-3 tabular-nums">
             {(metrics?.dispatches.total || 0).toLocaleString()}
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
-            <span className="text-[#16A34A] font-semibold">
-              {metrics?.dispatches.successRatePercent || 0}% Success
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#6E6556]">
+            <span className="text-[#138A4B] font-semibold">
+              {metrics?.dispatches.successRatePercent || 0}% connected
             </span>
-            <span>•</span>
-            <span className="text-[#18181B]">{metrics?.dispatches.successful || 0} Conn</span>
-            <span>•</span>
-            <span className="text-[#DC2626]">{metrics?.dispatches.failed || 0} Fail</span>
+            <span className="text-[#17150F]">{metrics?.dispatches.successful || 0} connected</span>
+            <span className="text-[#C62828]">{metrics?.dispatches.failed || 0} failed</span>
           </div>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Aggregate Call Duration
+            <span className="text-xs font-medium text-[#6E6556]">
+              Call minutes
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <Clock className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
+          <div className="font-display text-[28px] leading-none font-normal text-[#17150F] mt-3 tabular-nums">
             {(metrics?.duration.totalMinutes || 0).toLocaleString()}{' '}
-            <span className="text-sm font-normal text-[#71717A]">mins</span>
+            <span className="text-sm font-normal text-[#6E6556]">mins</span>
           </div>
-          <div className="mt-2.5 text-[11px] text-[#71717A]">
+          <div className="mt-2.5 text-[11px] text-[#6E6556]">
             ~{((metrics?.duration.totalMinutes || 0) / 60).toFixed(1)} billed hours across platform
           </div>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Platform Receivables
+            <span className="text-xs font-medium text-[#6E6556]">
+              Outstanding receivables
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
+          <div className="font-display text-[28px] leading-none font-normal text-[#17150F] mt-3 tabular-nums">
             ₹
             {(metrics?.billing.totalOutstandingInr || 0).toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             })}
           </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
-            <span className="text-[#16A34A] font-medium">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#6E6556]">
+            <span className="text-[#138A4B] font-medium">
               ₹
               {(metrics?.billing.totalPaidInr || 0).toLocaleString('en-IN', {
                 minimumFractionDigits: 2,
               })}{' '}
               Paid
             </span>
-            <span>•</span>
-            <span className="text-[#2563EB] font-medium">
+            <span className="text-[#2F5E8C] font-medium">
               ₹
               {(metrics?.billing.netUnbilledUsageInr || 0).toLocaleString('en-IN', {
                 minimumFractionDigits: 2,
@@ -411,11 +401,11 @@ export default function SuperAdminMonitoringPage() {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-              <IndianRupee className="h-4 w-4 text-[#EA580C]" />
+            <h3 className="text-base font-semibold text-[#17150F] flex items-center gap-2">
+              <IndianRupee className="h-4 w-4 text-[#E65C00]" />
               Organization-Wise Telephony &amp; Pricing Breakdown
             </h3>
-            <p className="text-xs text-[#71717A] mt-0.5">
+            <p className="text-xs text-[#6E6556] mt-0.5">
               Per-organization billing rate, call volume, duration, subtotal, 18% GST, and
               outstanding receivables.
             </p>
@@ -439,7 +429,7 @@ export default function SuperAdminMonitoringPage() {
             <EmptyState
               compact
               icon={<Building2 className="w-5 h-5" />}
-              title="No organization records available"
+              title="No organizations yet"
               description="Provision client organizations to view per-tenant telemetry and receivables."
             />
           }
@@ -451,7 +441,7 @@ export default function SuperAdminMonitoringPage() {
         <CardHeader className="flex-col sm:flex-row sm:items-center">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[#EA580C]" />
+              <TrendingUp className="h-4 w-4 text-[#E65C00]" />
               Telephony Activity Trends
             </CardTitle>
             <CardDescription>
@@ -472,7 +462,7 @@ export default function SuperAdminMonitoringPage() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAFAFA] text-[#71717A] border-b border-[#E4E4E7] uppercase font-semibold text-[11px] tracking-wider">
+              <thead className="bg-[#FAF7F0] text-[#6E6556] border-b border-[#E6DFD1] font-medium text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Period</th>
                   <th className="py-3 px-4">Total Dispatches</th>
@@ -481,24 +471,24 @@ export default function SuperAdminMonitoringPage() {
                   <th className="py-3 px-4 text-right">Intensity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4E4E7]">
+              <tbody className="divide-y divide-[#E6DFD1]">
                 {timeframe === 'daily' &&
                   (metrics?.trends.daily || []).map((row) => (
-                    <tr key={row.date} className="hover:bg-[#FAFAFA] transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.date}</td>
-                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                    <tr key={row.date} className="hover:bg-[#FAF7F0] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#17150F]">{row.date}</td>
+                      <td className="py-3 px-4 font-mono text-[#17150F] font-semibold">
                         {row.calls} calls
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                      <td className="py-3 px-4 font-mono text-[#6E6556]">
                         {row.durationMinutes}m
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#16A34A] font-semibold">
+                      <td className="py-3 px-4 font-mono text-[#138A4B] font-semibold">
                         ₹{row.amountInr.toFixed(2)}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F5F1E8] border border-[#E6DFD1] overflow-hidden align-middle">
                           <div
-                            className="h-full bg-[#EA580C] rounded-full"
+                            className="h-full bg-[#E65C00] rounded-full"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -516,18 +506,18 @@ export default function SuperAdminMonitoringPage() {
 
                 {timeframe === 'weekly' &&
                   (metrics?.trends.weekly || []).map((row) => (
-                    <tr key={row.week} className="hover:bg-[#FAFAFA] transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.week}</td>
-                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                    <tr key={row.week} className="hover:bg-[#FAF7F0] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#17150F]">{row.week}</td>
+                      <td className="py-3 px-4 font-mono text-[#17150F] font-semibold">
                         {row.calls} calls
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                      <td className="py-3 px-4 font-mono text-[#6E6556]">
                         {row.durationMinutes}m
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F5F1E8] border border-[#E6DFD1] overflow-hidden align-middle">
                           <div
-                            className="h-full bg-[#EA580C] rounded-full"
+                            className="h-full bg-[#E65C00] rounded-full"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -545,18 +535,18 @@ export default function SuperAdminMonitoringPage() {
 
                 {timeframe === 'monthly' &&
                   (metrics?.trends.monthly || []).map((row) => (
-                    <tr key={row.month} className="hover:bg-[#FAFAFA] transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#18181B]">{row.month}</td>
-                      <td className="py-3 px-4 font-mono text-[#18181B] font-semibold">
+                    <tr key={row.month} className="hover:bg-[#FAF7F0] transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#17150F]">{row.month}</td>
+                      <td className="py-3 px-4 font-mono text-[#17150F] font-semibold">
                         {row.calls} calls
                       </td>
-                      <td className="py-3 px-4 font-mono text-[#71717A]">
+                      <td className="py-3 px-4 font-mono text-[#6E6556]">
                         {row.durationMinutes}m
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="inline-block h-2 w-28 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] overflow-hidden align-middle">
+                        <div className="inline-block h-2 w-28 rounded-full bg-[#F5F1E8] border border-[#E6DFD1] overflow-hidden align-middle">
                           <div
-                            className="h-full bg-[#EA580C] rounded-full"
+                            className="h-full bg-[#E65C00] rounded-full"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -579,7 +569,7 @@ export default function SuperAdminMonitoringPage() {
                   (timeframe === 'monthly' &&
                     (!metrics?.trends.monthly || metrics.trends.monthly.length === 0))) && (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-[#71717A]">
+                    <td colSpan={5} className="py-10 text-center text-[#6E6556]">
                       No trend activity recorded for this timeframe yet.
                     </td>
                   </tr>

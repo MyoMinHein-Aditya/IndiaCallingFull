@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { appointmentService } from '@/lib/services/appointmentService';
 import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const { searchParams } = new URL(request.url);
 
     const filter = (searchParams.get('filter') || 'all') as 'all' | 'upcoming' | 'today' | 'past' | 'calendar';
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest) {
       appointments: result.appointments,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {
@@ -59,7 +61,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const body = await request.json().catch(() => ({}));
     const {
       title,
@@ -109,6 +111,7 @@ export async function POST(request: NextRequest) {
       appointment,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isClientError =
       error.message?.includes('required') ||
       error.message?.includes('Invalid') ||
@@ -141,7 +144,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const body = await request.json().catch(() => ({}));
     const { id, status, startTime, endTime, reason } = body;
 
@@ -184,6 +187,7 @@ export async function PATCH(request: NextRequest) {
       appointment,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isConflict = error.message?.includes('conflict') || error.message?.includes('outside business working hours') || error.message?.includes('closed');
     const isNotFound = error.message?.includes('not found');
     const statusCode = error.name === 'AuthenticationError' ? 401 : isNotFound ? 404 : isConflict ? 409 : 400;
@@ -196,7 +200,7 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const reason = searchParams.get('reason') || undefined;
@@ -218,6 +222,7 @@ export async function DELETE(request: NextRequest) {
       appointment,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.name === 'AuthenticationError' ? 401 : error.message?.includes('not found') ? 404 : 500;
     return NextResponse.json(
       { error: error.message || 'Failed to cancel appointment' },

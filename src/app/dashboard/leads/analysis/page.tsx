@@ -1,26 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import {
-  Sparkles,
-  RotateCw,
-  Flame,
-  Zap,
-  Snowflake,
-  AlertCircle,
-  FileText,
-} from 'lucide-react';
+import { Sparkles, RotateCw, Flame, Zap, Snowflake, AlertCircle } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
   DataTable,
+  EmptyState,
   PageHeader,
   Skeleton,
   MetricCardSkeleton,
   TableSkeleton,
 } from '@/components/ui';
 import { formatEventDateTime } from '@/lib/utils/dateTime';
+import { MetricCard } from '@/components/dashboard/MetricCard';
 
 export default function LeadAnalysisPage() {
   const [data, setData] = useState<any | null>(null);
@@ -46,20 +40,42 @@ export default function LeadAnalysisPage() {
     fetchAnalysis();
   }, []);
 
+  const sentimentTotal =
+    (data?.sentiments?.POSITIVE || 0) + (data?.sentiments?.NEUTRAL || 0) + (data?.sentiments?.NEGATIVE || 0);
+
+  const tiers = [
+    {
+      key: 'HOT',
+      label: 'Hot',
+      icon: Flame,
+      iconClass: 'text-[#E65C00]',
+      body: 'Clear intent to buy, a confirmed budget or a request to speak to someone now. Follow up first.',
+    },
+    {
+      key: 'WARM',
+      label: 'Warm',
+      icon: Zap,
+      iconClass: 'text-[#B26A00]',
+      body: 'Engaged conversations with questions about pricing or timing. Worth a scheduled follow-up.',
+    },
+    {
+      key: 'COLD',
+      label: 'Cold',
+      icon: Snowflake,
+      iconClass: 'text-[#2F5E8C]',
+      body: 'Short calls or low engagement. Moved down the outreach queue automatically.',
+    },
+  ] as const;
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="AI Lead Intelligence & Conversation Analysis"
-        subtitle="Aggregated conversion funnels, intent detection, and structured parameters extracted across all calls."
+        title="Lead analysis"
+        subtitle="What your calls revealed: contact and interest rates, lead temperature, sentiment and the details extracted from each conversation."
         breadcrumbs={[
-          { label: 'Leads Pipeline', href: '/dashboard/leads' },
-          { label: 'AI Conversation Intelligence' },
+          { label: 'Leads', href: '/dashboard/leads' },
+          { label: 'Lead analysis' },
         ]}
-        badge={
-          <Badge variant="orange" icon={<Sparkles className="w-3 h-3" />}>
-            Intelligence
-          </Badge>
-        }
         actions={
           <Button
             variant="outline"
@@ -68,33 +84,40 @@ export default function LeadAnalysisPage() {
             disabled={loading}
             leftIcon={
               <RotateCw
-                className={`w-3.5 h-3.5 ${
-                  loading ? 'animate-spin text-[#EA580C]' : ''
-                }`}
+                className={`w-3.5 h-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`}
+                aria-hidden="true"
               />
             }
           >
-            Refresh Analysis
+            Refresh
           </Button>
         }
       />
 
       {error && (
-        <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-3">
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-          <span>{error}</span>
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#A61F1F] text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            We couldn&apos;t load the analysis. {error}.
+          </span>
+          <Button variant="outline" size="sm" onClick={fetchAnalysis}>
+            Try again
+          </Button>
         </div>
       )}
 
       {loading ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <MetricCardSkeleton />
             <MetricCardSkeleton />
             <MetricCardSkeleton />
             <MetricCardSkeleton />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {Array.from({ length: 3 }).map((_, i) => (
               <Card key={i} padding="md" className="space-y-3">
                 <Skeleton className="h-4 w-40" />
@@ -106,210 +129,205 @@ export default function LeadAnalysisPage() {
           <TableSkeleton rows={5} cols={6} />
         </div>
       ) : !data ? (
-        <div className="text-[#71717A] text-xs">No analysis data available.</div>
+        !error && (
+          <EmptyState
+            icon={<Sparkles className="w-5 h-5" aria-hidden="true" />}
+            title="No analysis yet"
+            description="Analysis appears once calls have connected and been processed."
+          />
+        )
       ) : (
         <div className="space-y-6">
-          {/* Funnel Metrics */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card padding="md">
-              <div className="text-xs font-medium text-[#71717A]">
-                Total Leads Ingested
-              </div>
-              <div className="text-2xl font-bold text-[#18181B] mt-1 font-mono">
-                {data.funnel?.totalLeads ?? 0}
-              </div>
-              <div className="text-[11px] text-[#71717A] mt-1">
-                Multi-tenant database records
-              </div>
-            </Card>
+          {/* Funnel */}
+          <section aria-label="Lead funnel" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <MetricCard
+              title="Leads"
+              value={(data.funnel?.totalLeads ?? 0).toLocaleString('en-IN')}
+              description="All lead records in this workspace"
+              href="/dashboard/leads"
+            />
+            <MetricCard
+              title="Contacted"
+              value={(data.funnel?.contacted ?? 0).toLocaleString('en-IN')}
+              meter={Number(data.funnel?.contactRate ?? 0)}
+              description={`${data.funnel?.contactRate ?? 0}% reached by phone`}
+            />
+            <MetricCard
+              title="Interested"
+              value={(data.funnel?.interested ?? 0).toLocaleString('en-IN')}
+              meter={Number(data.funnel?.interestRate ?? 0)}
+              description={`${data.funnel?.interestRate ?? 0}% showed interest`}
+            />
+            <MetricCard
+              title="Qualified"
+              value={(data.funnel?.qualified ?? 0).toLocaleString('en-IN')}
+              meter={Number(data.funnel?.qualificationRate ?? 0)}
+              description={`${data.funnel?.qualificationRate ?? 0}% converted to qualified`}
+            />
+          </section>
 
-            <Card padding="md">
-              <div className="text-xs font-medium text-[#71717A]">
-                Contacted via Voice
-              </div>
-              <div className="text-2xl font-bold text-[#2563EB] mt-1 font-mono">
-                {data.funnel?.contacted ?? 0}
-              </div>
-              <div className="text-[11px] text-[#2563EB] mt-1">
-                {data.funnel?.contactRate ?? 0}% contact rate
-              </div>
-            </Card>
+          {/* Temperature tiers */}
+          <section aria-label="Lead temperature" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {tiers.map((tier) => (
+              <Card key={tier.key} padding="md" className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+                    <tier.icon className={`w-4 h-4 ${tier.iconClass}`} aria-hidden="true" />
+                    {tier.label}
+                  </h2>
+                  <span className="font-display text-[28px] leading-none text-[#17150F] tabular-nums">
+                    {data.qualifications?.[tier.key] || 0}
+                  </span>
+                </div>
+                <p className="text-xs text-[#6E6556] leading-relaxed">{tier.body}</p>
+              </Card>
+            ))}
+          </section>
 
-            <Card padding="md">
-              <div className="text-xs font-medium text-[#71717A]">
-                Positive Interest
-              </div>
-              <div className="text-2xl font-bold text-[#EA580C] mt-1 font-mono">
-                {data.funnel?.interested ?? 0}
-              </div>
-              <div className="text-[11px] text-[#EA580C] mt-1">
-                {data.funnel?.interestRate ?? 0}% interest rate
-              </div>
-            </Card>
-
-            <Card padding="md">
-              <div className="text-xs font-medium text-[#71717A]">
-                Fully Qualified Leads
-              </div>
-              <div className="text-2xl font-bold text-[#16A34A] mt-1 font-mono">
-                {data.funnel?.qualified ?? 0}
-              </div>
-              <div className="text-[11px] text-[#16A34A] mt-1">
-                {data.funnel?.qualificationRate ?? 0}% conversion
-              </div>
-            </Card>
-          </div>
-
-          {/* Lead Qualification Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Card padding="md" className="border-[#FED7AA] bg-[#FFF7ED]/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#C2410C] flex items-center gap-1.5">
-                  <Flame className="w-4 h-4 text-[#EA580C]" />
-                  HOT Leads (Immediate Action)
-                </span>
-                <span className="text-xl font-bold text-[#EA580C] font-mono">
-                  {data.qualifications?.HOT || 0}
-                </span>
-              </div>
-              <p className="text-xs text-[#71717A] leading-relaxed">
-                Prospects expressing immediate purchase intent, confirmed budgets, or requested instant manager callback.
-              </p>
-            </Card>
-
-            <Card padding="md" className="border-[#FDE68A] bg-[#FFFBEB]/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#B45309] flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-[#D97706]" />
-                  WARM Leads (Nurture)
-                </span>
-                <span className="text-xl font-bold text-[#D97706] font-mono">
-                  {data.qualifications?.WARM || 0}
-                </span>
-              </div>
-              <p className="text-xs text-[#71717A] leading-relaxed">
-                Connected calls with high engagement and questions about pricing, requiring automated follow-up.
-              </p>
-            </Card>
-
-            <Card padding="md" className="border-[#BFDBFE] bg-[#EFF6FF]/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#1D4ED8] flex items-center gap-1.5">
-                  <Snowflake className="w-4 h-4 text-[#2563EB]" />
-                  COLD / Not Interested
-                </span>
-                <span className="text-xl font-bold text-[#2563EB] font-mono">
-                  {data.qualifications?.COLD || 0}
-                </span>
-              </div>
-              <p className="text-xs text-[#71717A] leading-relaxed">
-                Short calls or prospects with low engagement; automatically deprioritized from immediate outreach.
-              </p>
-            </Card>
-          </div>
-
-          {/* Sentiment Distribution */}
-          <Card padding="md" className="space-y-3">
-            <div className="text-sm font-semibold text-[#18181B]">
-              Audience Sentiment Distribution
+          {/* Sentiment */}
+          <Card padding="md" className="space-y-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-sm font-semibold text-[#17150F]">Sentiment</h2>
+              <span className="text-xs text-[#6E6556] tabular-nums">
+                {sentimentTotal.toLocaleString('en-IN')} analysed {sentimentTotal === 1 ? 'call' : 'calls'}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <Badge variant="success" dot>
-                Positive ({data.sentiments?.POSITIVE || 0})
-              </Badge>
-              <Badge variant="neutral" dot>
-                Neutral ({data.sentiments?.NEUTRAL || 0})
-              </Badge>
-              <Badge variant="error" dot>
-                Negative ({data.sentiments?.NEGATIVE || 0})
-              </Badge>
-            </div>
+            {sentimentTotal === 0 ? (
+              <p className="text-sm text-[#6E6556]">No sentiment data yet.</p>
+            ) : (
+              <>
+                <div
+                  className="h-2.5 w-full rounded-full overflow-hidden flex gap-[2px] bg-[#F5F1E8]"
+                  role="img"
+                  aria-label={`Positive ${data.sentiments?.POSITIVE || 0}, neutral ${data.sentiments?.NEUTRAL || 0}, negative ${data.sentiments?.NEGATIVE || 0}`}
+                >
+                  {[
+                    { n: data.sentiments?.POSITIVE || 0, c: '#FF6A00' },
+                    { n: data.sentiments?.NEUTRAL || 0, c: '#C4B8A2' },
+                    { n: data.sentiments?.NEGATIVE || 0, c: '#6E6556' },
+                  ]
+                    .filter((x) => x.n > 0)
+                    .map((x, i) => (
+                      <div key={i} style={{ width: `${(x.n / sentimentTotal) * 100}%`, backgroundColor: x.c }} className="h-full" />
+                    ))}
+                </div>
+                <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                  {[
+                    { label: 'Positive', n: data.sentiments?.POSITIVE || 0, c: '#FF6A00' },
+                    { label: 'Neutral', n: data.sentiments?.NEUTRAL || 0, c: '#C4B8A2' },
+                    { label: 'Negative', n: data.sentiments?.NEGATIVE || 0, c: '#6E6556' },
+                  ].map((x) => (
+                    <li key={x.label} className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: x.c }} aria-hidden="true" />
+                      <span className="text-[#17150F]">{x.label}</span>
+                      <span className="tabular-nums text-[#6E6556]">{x.n}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </Card>
 
-          {/* Recent Extractions Table */}
-          <div className="space-y-3">
-            <div className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[#EA580C]" />
-              <span>Latest Analyzed Call Extractions</span>
+          {/* Recent extractions */}
+          <section className="space-y-3" aria-labelledby="extractions-heading">
+            <div>
+              <h2 id="extractions-heading" className="font-display text-xl text-[#17150F]">
+                Recently analysed calls
+              </h2>
+              <p className="text-sm text-[#6E6556]">Intent, temperature and the details captured from each call.</p>
             </div>
 
             <DataTable
               rowKey={(call: any) => call.id}
               data={data.recentExtractions || []}
-              emptyTitle="No analyzed calls recorded yet"
-              emptyDescription="Complete voice calls to see structured AI extractions here."
+              emptyTitle="No analysed calls yet"
+              emptyDescription="When a call connects and is processed, its extracted details appear here."
               columns={[
                 {
                   key: 'lead_name',
                   header: 'Lead',
                   render: (call: any) => (
-                    <span className="font-semibold text-[#18181B] text-xs">
-                      {call.lead_name || 'Prospect'}
-                    </span>
+                    <span className="font-medium text-[#17150F]">{call.lead_name || 'Unknown contact'}</span>
                   ),
                 },
                 {
                   key: 'agent_name',
                   header: 'Agent',
-                  render: (call: any) => (
-                    <span className="text-xs text-[#71717A]">
-                      {call.agent_name || 'AI Voice'}
-                    </span>
-                  ),
+                  render: (call: any) => <span className="text-[#6E6556]">{call.agent_name || 'AI agent'}</span>,
                 },
                 {
                   key: 'intent',
                   header: 'Intent',
-                  render: (call: any) => (
-                    <span className="text-xs text-[#18181B] capitalize">
-                      {call.intent || 'Inquiry'}
-                    </span>
-                  ),
+                  render: (call: any) =>
+                    call.intent ? (
+                      <span className="text-[#17150F] capitalize">{call.intent}</span>
+                    ) : (
+                      <span className="text-[#A3998A]">—</span>
+                    ),
                 },
                 {
                   key: 'qualification_status',
-                  header: 'Qualification',
-                  render: (call: any) => (
-                    <Badge
-                      variant={
-                        call.qualification_status === 'HOT'
-                          ? 'orange'
-                          : call.qualification_status === 'WARM'
-                          ? 'warning'
-                          : call.qualification_status === 'COLD'
-                          ? 'info'
-                          : 'success'
-                      }
-                    >
-                      {call.qualification_status}
-                    </Badge>
-                  ),
+                  header: 'Temperature',
+                  render: (call: any) =>
+                    call.qualification_status ? (
+                      <Badge
+                        variant={
+                          call.qualification_status === 'HOT'
+                            ? 'orange'
+                            : call.qualification_status === 'WARM'
+                              ? 'warning'
+                              : call.qualification_status === 'COLD'
+                                ? 'info'
+                                : 'neutral'
+                        }
+                      >
+                        {String(call.qualification_status).charAt(0) +
+                          String(call.qualification_status).slice(1).toLowerCase()}
+                      </Badge>
+                    ) : (
+                      <span className="text-[#A3998A]">—</span>
+                    ),
                 },
                 {
                   key: 'extraction_data',
-                  header: 'Extracted Parameters',
-                  render: (call: any) => (
-                    <span className="font-mono text-[11px] text-[#71717A] block max-w-xs truncate">
-                      {call.extraction_data
-                        ? JSON.stringify(call.extraction_data)
-                        : '—'}
-                    </span>
-                  ),
+                  header: 'Extracted details',
+                  render: (call: any) => {
+                    const ex = call.extraction_data;
+                    if (!ex || typeof ex !== 'object') {
+                      return <span className="text-[#A3998A]">—</span>;
+                    }
+                    const entries = Object.entries(ex).filter(
+                      ([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object'
+                    );
+                    if (entries.length === 0) {
+                      return (
+                        <span className="text-[11px] text-[#6E6556] block max-w-xs truncate">
+                          {JSON.stringify(ex)}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-xs text-[#6E6556] block max-w-sm line-clamp-2" title={JSON.stringify(ex)}>
+                        {entries
+                          .slice(0, 4)
+                          .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`)
+                          .join('; ')}
+                      </span>
+                    );
+                  },
                 },
                 {
                   key: 'start_time',
                   header: 'Date',
                   render: (call: any) => (
-                    <span className="text-xs text-[#71717A] whitespace-nowrap">
-                      {call.start_time
-                        ? formatEventDateTime(call.start_time)
-                        : 'Recent'}
+                    <span className="text-xs text-[#6E6556] whitespace-nowrap tabular-nums">
+                      {call.start_time ? formatEventDateTime(call.start_time) : '—'}
                     </span>
                   ),
                 },
               ]}
             />
-          </div>
+          </section>
         </div>
       )}
     </div>

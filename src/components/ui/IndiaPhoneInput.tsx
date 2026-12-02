@@ -96,18 +96,18 @@ export function IndiaPhoneInput({
   return (
     <div className={`space-y-1 ${className}`}>
       <div
-        className={`relative flex items-center rounded-[10px] border bg-white transition-colors shadow-[0_1px_2px_rgba(24,24,27,0.03)] focus-within:ring-2 ${
+        className={`relative flex items-center rounded-[10px] border bg-[#FFFDF8] transition-colors shadow-[0_1px_2px_rgba(23,21,15,0.03)] focus-within:ring-2 ${
           error
             ? 'border-[#DC2626] focus-within:border-[#DC2626] focus-within:ring-[#DC2626]/20'
-            : 'border-[#E4E4E7] hover:border-[#D4D4D8] focus-within:border-[#EA580C] focus-within:ring-[#EA580C]/20'
+            : 'border-[#E6DFD1] hover:border-[#D6CCB9] focus-within:border-[#E65C00] focus-within:ring-[#E65C00]/20'
         }`}
       >
         {/* Fixed IN +91 Badge */}
-        <div className="flex items-center gap-1.5 px-3 py-2 bg-[#F4F4F5] border-r border-[#E4E4E7] text-[#18181B] font-mono text-xs select-none rounded-l-[10px]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E4E4E7] text-[#52525B]">
+        <div className="flex items-center gap-1.5 px-3 py-2 bg-[#F5F1E8] border-r border-[#E6DFD1] text-[#17150F] font-mono text-xs select-none rounded-l-[10px]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E6DFD1] text-[#544C40]">
             IN
           </span>
-          <span className="font-semibold text-[#18181B]">+91</span>
+          <span className="font-semibold text-[#17150F]">+91</span>
         </div>
 
         {/* 10-digit mobile input */}
@@ -126,7 +126,8 @@ export function IndiaPhoneInput({
           maxLength={14}
           placeholder={placeholder}
           aria-invalid={Boolean(error) || undefined}
-          className="flex-1 px-3 py-2 text-[13px] sm:text-sm bg-transparent text-[#18181B] placeholder:text-[#A1A1AA] font-mono tracking-wider focus:outline-none disabled:bg-[#F4F4F5] disabled:text-[#71717A] disabled:cursor-not-allowed"
+          aria-describedby={error && id ? `${id}-error` : undefined}
+          className="flex-1 px-3 py-2 text-[13px] sm:text-sm bg-transparent text-[#17150F] placeholder:text-[#A3998A] font-mono tracking-wider focus:outline-none disabled:bg-[#F5F1E8] disabled:text-[#6E6556] disabled:cursor-not-allowed"
         />
 
         {/* Status Indicator & Clear Button */}
@@ -135,15 +136,15 @@ export function IndiaPhoneInput({
             <button
               type="button"
               onClick={() => onChange('')}
-              className="p-1 rounded-md text-[#A1A1AA] hover:text-[#18181B] hover:bg-[#F4F4F5] transition-colors"
+              className="p-1 rounded-md text-[#A3998A] hover:text-[#17150F] hover:bg-[#F5F1E8] transition-colors"
               aria-label="Clear phone number"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
           {isValid ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D] bg-[#F0FDF4] px-2 py-0.5 rounded-lg border border-[#BBF7D0]">
-              <CheckCircle2 className="w-3 h-3 text-[#16A34A]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F7240] bg-[#EEF7EF] px-2 py-0.5 rounded-lg border border-[#C7E8D0]">
+              <CheckCircle2 className="w-3 h-3 text-[#138A4B]" aria-hidden="true" />
               <span>Valid</span>
             </span>
           ) : current10Digits.length > 0 ? (
@@ -156,7 +157,7 @@ export function IndiaPhoneInput({
 
       {/* Validation feedback / hint */}
       {error ? (
-        <p className="text-xs text-[#DC2626] flex items-center gap-1 mt-1" role="alert">
+        <p id={id ? `${id}-error` : undefined} className="text-xs text-[#C62828] flex items-center gap-1 mt-1" role="alert">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </p>
@@ -165,7 +166,7 @@ export function IndiaPhoneInput({
           Indian mobile numbers must start with 6, 7, 8, or 9.
         </p>
       ) : (
-        <p className="text-xs text-[#71717A] mt-1">
+        <p className="text-xs text-[#6E6556] mt-1">
           Enter 10-digit mobile number. Stored in E.164 format (+91XXXXXXXXXX).
         </p>
       )}

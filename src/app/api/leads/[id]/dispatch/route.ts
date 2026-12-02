@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { leadService } from '@/lib/services/leadService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { resolveCallingHoursBypass } from '@/lib/auth/platform';
 
 export async function POST(
   request: NextRequest,
@@ -22,7 +23,13 @@ export async function POST(
       organizationId: session.organizationId,
       agentId: body.agentId || null,
       actorUserId: session.userId,
-      bypassCallingHours: Boolean(body.bypassCallingHours),
+      // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
+      bypassCallingHours: await resolveCallingHoursBypass({
+        session,
+        requested: body.bypassCallingHours,
+        resourceType: 'LEAD',
+        resourceId: id,
+      }),
     });
 
     return NextResponse.json(result);

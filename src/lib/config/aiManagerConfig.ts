@@ -3,8 +3,8 @@
  * 
  * Strict Architectural Separation:
  * AI Manager is the internal application assistant powered by Groq API (openai/gpt-oss-20b).
- * It is completely independent from Bolna's conversational voice pipeline.
- * Model settings, keys, and base URLs must NEVER be shared with or injected into Bolna.
+ * It is completely independent from voice engine's conversational voice pipeline.
+ * Model settings, keys, and base URLs must NEVER be shared with or injected into voice engine.
  */
 
 export interface AiManagerConfig {

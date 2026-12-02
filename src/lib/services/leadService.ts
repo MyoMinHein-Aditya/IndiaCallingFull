@@ -1227,7 +1227,7 @@ export class LeadService {
       throw new Error('Selected agent is not synchronized with the voice calling engine yet');
     }
 
-    // 7. Dispatch call via Bolna
+    // 7. Dispatch call via voice engine
     const dispatchRes = await bolnaService.dispatchCall({
       agentId: bolnaAgentId,
       recipientPhone: lead.phone_e164,

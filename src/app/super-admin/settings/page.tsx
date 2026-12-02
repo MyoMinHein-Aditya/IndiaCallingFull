@@ -27,6 +27,7 @@ import {
   Select,
   FormSkeleton,
 } from '@/components/ui';
+import { VoicePlatformKeyCard } from '@/components/super-admin/VoicePlatformKeyCard';
 
 interface PlatformSettingsData {
   max_organizations_capacity: number;
@@ -166,17 +167,16 @@ export default function SuperAdminSettingsPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <PageHeader
-        title="Platform Configuration & Capacity"
-        subtitle="Configure global tenant capacity limits, default telephony billing rates, and compliance parameters."
-        badge={<Badge variant="success">System Wide</Badge>}
+        title="Platform settings"
+        subtitle="Workspace capacity, default calling rate, calling window, maintenance mode and the voice platform key."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadSettings}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" />}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" />}
           >
-            Reload Settings
+            Reload
           </Button>
         }
       />
@@ -185,8 +185,8 @@ export default function SuperAdminSettingsPage() {
         <div
           className={`p-4 rounded-2xl border text-xs flex items-center justify-between ${
             notification.type === 'success'
-              ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+              ? 'bg-[#EEF7EF] border-[#C7E8D0] text-[#0F7240]'
+              : 'bg-[#FDF1EF] border-[#F3C9C2] text-[#A61F1F]'
           }`}
         >
           <span>{notification.message}</span>
@@ -194,6 +194,7 @@ export default function SuperAdminSettingsPage() {
             type="button"
             onClick={() => setNotification(null)}
             className="text-current opacity-70 hover:opacity-100"
+            aria-label="Dismiss"
           >
             <X className="h-4 w-4" />
           </button>
@@ -204,36 +205,36 @@ export default function SuperAdminSettingsPage() {
       <Card padding="lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FFF4E8] text-[#E65C00] border border-[#FCD9B6] flex items-center justify-center shrink-0">
               <Gauge className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-[#18181B]">
+              <h3 className="text-sm font-semibold text-[#17150F]">
                 Platform Organization Capacity Gauge
               </h3>
-              <p className="text-xs text-[#71717A]">
+              <p className="text-xs text-[#6E6556]">
                 Total active &amp; provisioned customer organizations on India Calling
               </p>
             </div>
           </div>
-          <span className="font-mono text-sm font-bold text-[#EA580C]">
+          <span className="font-mono text-sm font-bold text-[#E65C00]">
             {currentCount} / {maxCapacity} ({capacityPct}%)
           </span>
         </div>
 
-        <div className="w-full bg-[#F4F4F5] border border-[#E4E4E7] rounded-full h-3 overflow-hidden">
+        <div className="w-full bg-[#F5F1E8] border border-[#E6DFD1] rounded-full h-3 overflow-hidden">
           <div
             style={{ width: `${capacityPct}%` }}
             className={`h-full rounded-full transition-all duration-500 ${
               capacityPct > 85
-                ? 'bg-[#DC2626]'
+                ? 'bg-[#C62828]'
                 : capacityPct > 60
-                  ? 'bg-[#D97706]'
-                  : 'bg-[#EA580C]'
+                  ? 'bg-[#B26A00]'
+                  : 'bg-[#E65C00]'
             }`}
           />
         </div>
-        <p className="text-xs text-[#71717A] mt-2.5">
+        <p className="text-xs text-[#6E6556] mt-2.5">
           When this threshold is reached, automated onboarding is guarded to protect platform
           telephony SLA until capacity is scaled.
         </p>
@@ -244,7 +245,7 @@ export default function SuperAdminSettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <Building2 className="h-4 w-4 text-[#EA580C]" />
+              <Building2 className="h-4 w-4 text-[#E65C00]" />
               Tenant Capacity &amp; Provisioning
             </CardTitle>
           </CardHeader>
@@ -281,7 +282,7 @@ export default function SuperAdminSettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <Clock className="h-4 w-4 text-[#16A34A]" />
+              <Clock className="h-4 w-4 text-[#138A4B]" />
               Telecom Compliance &amp; Calling Window (IST)
             </CardTitle>
           </CardHeader>
@@ -338,7 +339,7 @@ export default function SuperAdminSettingsPage() {
         <Card>
           <CardHeader className="flex-col sm:flex-row sm:items-center">
             <div className="flex items-start gap-2.5">
-              <Wrench className="h-4 w-4 text-[#EA580C] mt-1 shrink-0" />
+              <Wrench className="h-4 w-4 text-[#E65C00] mt-1 shrink-0" />
               <div>
                 <CardTitle className="text-sm">
                   Global Maintenance Mode (Organization Portal Guard)
@@ -395,7 +396,7 @@ export default function SuperAdminSettingsPage() {
           onClose={() => setShowConfirmToggle(false)}
           size="sm"
           title={
-            <span className="inline-flex items-center gap-2 text-[#D97706]">
+            <span className="inline-flex items-center gap-2 text-[#B26A00]">
               <AlertTriangle className="w-5 h-5" />
               {maintenanceEnabled
                 ? 'Disable Global Maintenance Mode?'
@@ -404,12 +405,12 @@ export default function SuperAdminSettingsPage() {
           }
         >
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
+            <p className="text-[#6E6556] leading-relaxed">
               {maintenanceEnabled
                 ? 'This will immediately restore normal client access across all customer workspaces and organization APIs.'
                 : 'This will temporarily restrict client portal access and display the maintenance page to all non-Super Admin organizations. Super Admin access remains unrestricted.'}
             </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
               <Button
                 type="button"
                 variant="outline"
@@ -427,7 +428,7 @@ export default function SuperAdminSettingsPage() {
                   setShowConfirmToggle(false);
                 }}
               >
-                {maintenanceEnabled ? 'Yes, Disable Maintenance' : 'Yes, Enable Maintenance'}
+                {maintenanceEnabled ? 'Turn maintenance off' : 'Turn maintenance on'}
               </Button>
             </div>
           </div>
@@ -440,10 +441,12 @@ export default function SuperAdminSettingsPage() {
             loading={saving}
             leftIcon={!saving ? <Save className="h-4 w-4" /> : undefined}
           >
-            {saving ? 'Saving Changes...' : 'Save Platform Settings'}
+            {saving ? 'Saving...' : 'Save platform settings'}
           </Button>
         </div>
       </form>
+
+      <VoicePlatformKeyCard />
     </div>
   );
 }

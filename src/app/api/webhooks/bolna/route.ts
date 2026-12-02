@@ -9,6 +9,14 @@ export async function POST(request: NextRequest) {
 
     // 1. Webhook Secret / Signature Authenticity Verification
     const configuredSecret = process.env.BOLNA_WEBHOOK_SECRET;
+    // Fail closed in production: without a shared secret anyone could forge call results.
+    if (!configuredSecret && process.env.NODE_ENV === 'production') {
+      console.error('[Voice engine Webhook] Rejected: BOLNA_WEBHOOK_SECRET is not configured in production.');
+      return NextResponse.json(
+        { error: 'Webhook receiver is not configured' },
+        { status: 503 }
+      );
+    }
     if (configuredSecret) {
       const signature = request.headers.get('x-bolna-signature') || request.headers.get('x-hub-signature');
       const secretHeader =
@@ -20,7 +28,7 @@ export async function POST(request: NextRequest) {
       const isHeaderValid = secretHeader ? bolnaService.verifyWebhookSecretHeader(secretHeader) : false;
 
       if (!isSigValid && !isHeaderValid) {
-        console.warn('[Bolna Webhook] Rejected: Missing or invalid secret/signature.');
+        console.warn('[Voice engine Webhook] Rejected: Missing or invalid secret/signature.');
         return NextResponse.json(
           { error: 'Unauthorized: Invalid or missing webhook secret' },
           { status: 401 }
@@ -28,8 +36,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Fault-injection / chaos testing hook
-    if (request.headers.get('x-simulate-db-failure') === 'true') {
+    // Fault-injection / chaos testing hook (never honoured in production)
+    if (process.env.NODE_ENV !== 'production' && request.headers.get('x-simulate-db-failure') === 'true') {
       throw new Error('Database transaction deadlocked or connection dropped');
     }
 
@@ -39,7 +47,7 @@ export async function POST(request: NextRequest) {
 
     const isLocal = clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === 'localhost' || process.env.NODE_ENV !== 'production';
     if (!isLocal && !BOLNA_GATEWAY_IPS.has(clientIp)) {
-      console.warn(`[Bolna Webhook] Warning: Webhook origin IP ${clientIp} not in known Bolna gateway IPs.`);
+      console.warn(`[Voice engine Webhook] Warning: Webhook origin IP ${clientIp} not in known voice engine gateway IPs.`);
       // Documented IP allowlist as an additional security control, not the only one.
     }
 
@@ -102,7 +110,7 @@ export async function POST(request: NextRequest) {
       isDuplicate: syncResult.isDuplicate,
     }, { status: 200 });
   } catch (error: any) {
-    console.error('Bolna webhook error:', error);
+    console.error('Voice engine webhook error:', error);
     return NextResponse.json(
       { error: error.message || 'Webhook processing failed' },
       { status: 500 }

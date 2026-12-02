@@ -88,10 +88,10 @@ export async function GET(
   <style>
     @page { size: A4; margin: 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f2937; margin: 0; padding: 20px; font-size: 12px; line-height: 1.5; }
-    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #e5e7eb; padding-bottom: 20px; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #E6DFD1; padding-bottom: 20px; }
     .logo { font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.5px; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-    .badge-paid { background: #dcfce7; color: #15803d; }
+    .badge-paid { background: #dcfce7; color: #0F7240; }
     .badge-partially { background: #fef3c7; color: #b45309; }
     .badge-overdue { background: #fee2e2; color: #b91c1c; }
     .badge-issued { background: #e0e7ff; color: #3730a3; }
@@ -99,13 +99,13 @@ export async function GET(
     .box { width: 48%; }
     .title { font-weight: 700; color: #4b5563; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; margin-bottom: 5px; }
     table { width: 100%; border-collapse: collapse; margin-top: 30px; }
-    th { background: #f9fafb; color: #4b5563; font-weight: 600; text-align: left; padding: 10px; font-size: 11px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #f9fafb; color: #4b5563; font-weight: 600; text-align: left; padding: 10px; font-size: 11px; border-bottom: 1px solid #E6DFD1; }
     td { padding: 10px; border-bottom: 1px solid #f3f4f6; }
     .text-right { text-align: right; }
     .totals { margin-top: 25px; width: 45%; margin-left: auto; }
     .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
     .totals-grand { font-size: 14px; font-weight: 800; border-top: 2px solid #111827; padding-top: 8px; margin-top: 6px; }
-    .footer { margin-top: 40px; border-top: 1px solid #e5e7eb; padding-top: 15px; font-size: 10px; color: #6b7280; text-align: center; }
+    .footer { margin-top: 40px; border-top: 1px solid #E6DFD1; padding-top: 15px; font-size: 10px; color: #6b7280; text-align: center; }
     @media print {
       body { padding: 0; }
       .no-print { display: none; }
@@ -214,11 +214,11 @@ export async function GET(
       <span>Total Payable:</span>
       <span>₹${total.toFixed(2)}</span>
     </div>
-    <div class="totals-row" style="color: #15803d; font-weight: 600;">
+    <div class="totals-row" style="color: #0F7240; font-weight: 600;">
       <span>Amount Paid:</span>
       <span>₹${paid.toFixed(2)}</span>
     </div>
-    <div class="totals-row" style="font-weight: 800; color: ${outstanding > 0 ? '#b91c1c' : '#15803d'}; border-top: 1px dashed #d1d5db; padding-top: 6px;">
+    <div class="totals-row" style="font-weight: 800; color: ${outstanding > 0 ? '#b91c1c' : '#0F7240'}; border-top: 1px dashed #d1d5db; padding-top: 6px;">
       <span>Outstanding Balance:</span>
       <span>₹${outstanding.toFixed(2)}</span>
     </div>

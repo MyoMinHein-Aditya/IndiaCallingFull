@@ -52,6 +52,7 @@ import {
   useConfirm,
 } from '@/components/ui';
 import { SingleCustomerCallModal } from '@/components/calling/SingleCustomerCallModal';
+import { describeCadence, getIstWindowState } from '@/components/calling/campaignCadence';
 
 interface Campaign {
   id: string;
@@ -80,6 +81,7 @@ interface Campaign {
   verified_successful_calls: number;
   completion_percentage: number;
   created_at: string;
+  config?: { pause_reason?: string } | null;
 }
 
 interface AgentOption {
@@ -121,6 +123,43 @@ interface CsvValidationResult {
   nameColumn?: string;
   phoneColumn?: string;
   error?: string;
+}
+
+function CallingWindowNotice() {
+  const [state, setState] = useState(() => getIstWindowState());
+  useEffect(() => {
+    const t = setInterval(() => setState(getIstWindowState()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div
+      role="status"
+      className={`flex items-start gap-3 px-4 py-3 rounded-xl border text-sm ${
+        state.open ? 'bg-[#FFFDF8] border-[#E6DFD1] text-[#17150F]' : 'bg-[#FDF6EA] border-[#EFD9B4] text-[#8A5200]'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${state.open ? 'bg-[#00C853]' : 'bg-[#B26A00]'}`}
+      />
+      <p className="leading-relaxed">
+        {state.open ? (
+          <>
+            <span className="font-medium">Calling window open.</span>{' '}
+            <span className="text-[#6E6556]">
+              It is {state.time} IST. Calls can be placed between 09:00 and 21:00 IST; each campaign also keeps to its own hours.
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="font-medium">Outside the calling window.</span> It is {state.time} IST. Calls can be placed
+            between 09:00 and 21:00 IST, so running campaigns pause and resume at 09:00 IST
+            {state.opensTomorrow ? ' tomorrow' : ''}.
+          </>
+        )}
+      </p>
+    </div>
+  );
 }
 
 function formatFileSize(bytes: number): string {
@@ -459,7 +498,7 @@ export default function CampaignsPage() {
     if (!createAgentId) {
       setCreateError('Please select an assigned AI Agent. If none exist, please create an agent first.');
       setCreateStep(1);
-      toast.error('Assigned AI Agent is required.');
+      toast.error('Choose an agent for this campaign.');
       return;
     }
 
@@ -509,7 +548,7 @@ export default function CampaignsPage() {
           toast.warning('Campaign created, but contact import failed: ' + (importData.error || 'Unknown error'));
         }
       } else {
-        toast.success('Campaign created successfully.');
+        toast.success('Campaign created');
       }
 
       setCreateModalOpen(false);
@@ -525,13 +564,19 @@ export default function CampaignsPage() {
 
   const handleStartCampaign = async (campaignId: string) => {
     try {
-      const res = await fetch(`/api/campaigns/${campaignId}/start`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bypassCallingHours: true }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to start campaign');
+      // The server enforces the TRAI calling window (09:00 to 21:00 IST); it may refuse or pause with a reason.
+      const res = await fetch(`/api/campaigns/${campaignId}/start`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || 'Failed to start campaign');
+      if (data.success === false) {
+        toast.error(
+          data.action === 'RESTRICTED'
+            ? `${data.message || 'Outside the permitted calling window.'} Calls can be placed between 09:00 and 21:00 IST.`
+            : data.message || data.error || 'The campaign could not start'
+        );
+        await fetchCampaigns();
+        return;
+      }
       toast.success(data.message || 'Campaign started');
       await fetchCampaigns();
       if (detailCampaign?.id === campaignId) {
@@ -559,10 +604,10 @@ export default function CampaignsPage() {
 
   const handleCancelCampaign = async (campaignId: string) => {
     const ok = await confirm({
-      title: 'Cancel Campaign',
+      title: 'Cancel this campaign?',
       message:
-        'Cancel this campaign? Pending queued contacts will not be dialed, while completed call records remain intact.',
-      confirmText: 'Cancel Campaign',
+        'Contacts still in the queue will not be called. Completed calls and their records are kept. A cancelled campaign cannot be restarted.',
+      confirmText: 'Cancel campaign',
       variant: 'warning',
     });
     if (!ok) return;
@@ -587,7 +632,7 @@ export default function CampaignsPage() {
       const res = await fetch(`/api/campaigns/${campaignId}/reconcile`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to reconcile campaign');
-      toast.success('Campaign queue & call statuses reconciled');
+      toast.success('Call statuses reconciled');
       await fetchCampaigns();
     } catch (err: any) {
       toast.error(err.message || 'Error reconciling campaign');
@@ -598,10 +643,10 @@ export default function CampaignsPage() {
 
   const handleDeleteCampaign = async (campaignId: string) => {
     const ok = await confirm({
-      title: 'Delete Campaign',
+      title: 'Delete this campaign?',
       message:
-        'Are you sure you want to delete this campaign? Existing completed call records and leads will be retained.',
-      confirmText: 'Delete Campaign',
+        'The campaign is removed. Completed call records and leads are kept. This cannot be undone.',
+      confirmText: 'Delete campaign',
       variant: 'danger',
     });
     if (!ok) return;
@@ -609,7 +654,7 @@ export default function CampaignsPage() {
     try {
       const res = await fetch(`/api/campaigns/${campaignId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete campaign');
-      toast.success('Campaign deleted successfully');
+      toast.success('Campaign deleted');
       if (detailCampaignId === campaignId) {
         setDetailCampaignId(null);
         setDetailCampaign(null);
@@ -729,17 +774,19 @@ export default function CampaignsPage() {
   const renderStatusBadge = (status: Campaign['status']) => {
     switch (status) {
       case 'RUNNING':
-        return <Badge variant="orange" dot>{status}</Badge>;
+        return <Badge variant="orange" dot>Running</Badge>;
       case 'PAUSED':
-        return <Badge variant="warning" dot>{status}</Badge>;
+        return <Badge variant="warning" dot>Paused</Badge>;
       case 'COMPLETED':
-        return <Badge variant="success" dot>{status}</Badge>;
+        return <Badge variant="success" dot>Completed</Badge>;
       case 'CANCELLED':
-        return <Badge variant="error" dot>{status}</Badge>;
+        return <Badge variant="error" dot>Cancelled</Badge>;
       case 'SCHEDULED':
-        return <Badge variant="info" dot>{status}</Badge>;
+        return <Badge variant="info" dot>Scheduled</Badge>;
+      case 'DRAFT':
+        return <Badge variant="neutral" dot>Draft</Badge>;
       default:
-        return <Badge variant="neutral" dot>{status}</Badge>;
+        return <Badge variant="neutral" dot>{status ? String(status).charAt(0) + String(status).slice(1).toLowerCase() : 'Unknown'}</Badge>;
     }
   };
 
@@ -759,56 +806,55 @@ export default function CampaignsPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Campaigns"
-        subtitle="Create outbound campaigns, assign AI Agents, import verified lead lists, and monitor sequential execution."
-        badge={
-          <Badge variant="success" dot>
-            Outbound Dispatch
-          </Badge>
-        }
+        subtitle="Call a list of contacts with one of your agents, on a schedule you control."
         actions={
           <>
-            <Link href="/dashboard/campaigns/queue">
-              <Button variant="outline" size="sm" leftIcon={<Activity className="w-3.5 h-3.5 text-[#EA580C]" />}>
-                Live Queue
-              </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={reloadAll}
+              disabled={loading}
+              leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />}
+            >
+              Refresh
+            </Button>
+            <Link
+              href="/dashboard/campaigns/queue"
+              className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] text-[#17150F] hover:bg-[#F5F1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+            >
+              <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+              Live queue
             </Link>
             <Button
               variant="outline"
               size="sm"
-              onClick={reloadAll}
-              disabled={loading}
-              leftIcon={<RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#EA580C]' : ''}`} />}
-            >
-              Refresh
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               onClick={() => setSingleCallModalOpen(true)}
-              leftIcon={<PhoneCall className="w-3.5 h-3.5 text-[#EA580C]" />}
+              leftIcon={<PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              Single Call
+              Call one contact
             </Button>
             <Button
               variant="primary"
               size="sm"
               onClick={openCreateModal}
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              Create Campaign
+              Create campaign
             </Button>
           </>
         }
       />
 
+      <CallingWindowNotice />
+
       {error && (
-        <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center justify-between">
+        <div role="alert" className="px-4 py-3 rounded-xl bg-[#FDF1F0] border border-[#F2C9C5] text-[#A61F1F] text-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
             <span>{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={reloadAll}>
-            Retry
+            Try again
           </Button>
         </div>
       )}
@@ -819,7 +865,7 @@ export default function CampaignsPage() {
         items={[
           { id: 'overview', label: 'Overview', icon: <TrendingUp className="w-3.5 h-3.5" /> },
           { id: 'list', label: 'Campaigns', count: campaigns.length, icon: <ListFilter className="w-3.5 h-3.5" /> },
-          { id: 'queue', label: 'Queue & Rules', icon: <Activity className="w-3.5 h-3.5" /> },
+          { id: 'queue', label: 'Calling rules', icon: <Activity className="w-3.5 h-3.5" /> },
           { id: 'results', label: 'Outcomes', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
         ]}
       />
@@ -828,40 +874,29 @@ export default function CampaignsPage() {
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card padding="md">
-              <span className="text-xs font-medium text-[#71717A]">Total Campaigns</span>
-              <div className="mt-1.5 text-2xl font-bold text-[#18181B]">{totalCampaigns}</div>
-              <div className="text-[11px] text-[#71717A] mt-1">Across all statuses</div>
-            </Card>
-            <Card padding="md">
-              <span className="text-xs font-medium text-[#71717A]">Active Running</span>
-              <div className="mt-1.5 text-2xl font-bold text-[#EA580C]">{runningCampaigns}</div>
-              <div className="text-[11px] text-[#71717A] mt-1">Sequential dialer active</div>
-            </Card>
-            <Card padding="md">
-              <span className="text-xs font-medium text-[#71717A]">Assigned Contacts</span>
-              <div className="mt-1.5 text-2xl font-bold text-[#18181B]">{totalLeadsAssigned}</div>
-              <div className="text-[11px] text-[#71717A] mt-1">Imported for calling</div>
-            </Card>
-            <Card padding="md">
-              <span className="text-xs font-medium text-[#71717A]">Verified Connected</span>
-              <div className="mt-1.5 text-2xl font-bold text-[#16A34A]">{totalVerifiedConnected}</div>
-              <div className="text-[11px] text-[#71717A] mt-1">{totalCallsDone} total processed</div>
-            </Card>
+            {[
+              { label: 'Campaigns', value: totalCampaigns, note: 'Across all statuses' },
+              { label: 'Running', value: runningCampaigns, note: 'Dialling now or waiting for the window' },
+              { label: 'Contacts assigned', value: totalLeadsAssigned, note: 'Imported for calling' },
+              { label: 'Connected calls', value: totalVerifiedConnected, note: `${totalCallsDone} contacts processed` },
+            ].map((m) => (
+              <Card key={m.label} padding="md">
+                <span className="text-xs text-[#6E6556]">{m.label}</span>
+                <div className="mt-1 font-display text-3xl text-[#17150F] tabular-nums">{m.value}</div>
+                <div className="text-xs text-[#6E6556] mt-1">{m.note}</div>
+              </Card>
+            ))}
           </div>
 
           <Card padding="lg" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#18181B]">
-                <Bot className="w-4 h-4 text-[#EA580C]" />
-                <span>AI Agent Voice Campaigns</span>
-              </div>
-              <p className="text-xs text-[#71717A] max-w-xl leading-relaxed">
-                Create and run automated calling campaigns directly with your selected AI Agent. Import verified CSV/XLSX contact lists, configure TRAI-compliant dialing schedules, and monitor live sequential execution.
+              <h2 className="font-display text-lg text-[#17150F]">Start a new campaign</h2>
+              <p className="text-sm text-[#6E6556] max-w-xl leading-relaxed">
+                Pick an agent, set the hours and retry rules, and import a CSV or Excel list. You can import contacts later too.
               </p>
             </div>
-            <Button variant="primary" size="sm" onClick={openCreateModal} leftIcon={<Plus className="w-3.5 h-3.5" />}>
-              Create Campaign
+            <Button variant="primary" size="sm" onClick={openCreateModal} leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>
+              Create campaign
             </Button>
           </Card>
         </div>
@@ -874,38 +909,40 @@ export default function CampaignsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
               <div className="w-full sm:max-w-xs">
                 <Input
-                  type="text"
-                  placeholder="Search campaigns or agent..."
+                  type="search"
+                  aria-label="Search campaigns"
+                  placeholder="Search campaigns or agents"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   leftIcon={<Search className="w-3.5 h-3.5" />}
                 />
               </div>
 
-              <div className="flex items-center gap-1 bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] text-xs font-medium overflow-x-auto">
+              <div role="group" aria-label="Filter by status" className="flex items-center gap-0.5 bg-[#F1ECE1] p-0.5 rounded-[10px] border border-[#E6DFD1] text-xs font-medium overflow-x-auto">
                 {(['ALL', 'RUNNING', 'PAUSED', 'DRAFT', 'COMPLETED'] as const).map((st) => (
                   <button
                     key={st}
                     type="button"
+                    aria-pressed={statusFilter === st}
                     onClick={() => setStatusFilter(st)}
-                    className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
                       statusFilter === st
-                        ? 'bg-[#18181B] text-white shadow-xs'
-                        : 'text-[#71717A] hover:text-[#18181B]'
+                        ? 'bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] shadow-[0_1px_2px_rgba(23,21,15,0.06)]'
+                        : 'text-[#6E6556] hover:text-[#17150F] border border-transparent'
                     }`}
                   >
-                    {st}
+                    {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex items-center gap-1 bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] self-start lg:self-auto">
+            <div className="flex items-center gap-1 bg-[#F5F1E8] p-1 rounded-xl border border-[#E6DFD1] self-start lg:self-auto">
               <button
                 type="button"
                 onClick={() => setListViewMode('cards')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  listViewMode === 'cards' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                  listViewMode === 'cards' ? 'bg-[#FFFDF8] text-[#17150F] shadow-xs' : 'text-[#6E6556] hover:text-[#17150F]'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -915,7 +952,7 @@ export default function CampaignsPage() {
                 type="button"
                 onClick={() => setListViewMode('table')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  listViewMode === 'table' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71717A] hover:text-[#18181B]'
+                  listViewMode === 'table' ? 'bg-[#FFFDF8] text-[#17150F] shadow-xs' : 'text-[#6E6556] hover:text-[#17150F]'
                 }`}
               >
                 <TableIcon className="w-3.5 h-3.5" />
@@ -937,12 +974,22 @@ export default function CampaignsPage() {
           ) : filteredCampaigns.length === 0 ? (
             <EmptyState
               icon={<Megaphone className="w-5 h-5" />}
-              title="No campaigns found"
-              description="Create your first automated outbound voice campaign to start dialing verified contacts."
+              title={campaigns.length === 0 ? 'Create your first campaign' : 'No campaigns match'}
+              description={
+                campaigns.length === 0
+                  ? 'A campaign calls a list of contacts with one of your agents, inside the hours you set.'
+                  : 'Try another search or status filter.'
+              }
               action={
-                <Button variant="primary" size="sm" onClick={openCreateModal} leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                  Create Campaign
-                </Button>
+                campaigns.length === 0 ? (
+                  <Button variant="primary" size="sm" onClick={openCreateModal} leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>
+                    Create campaign
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); }}>
+                    Clear filters
+                  </Button>
+                )
               }
             />
           ) : listViewMode === 'cards' ? (
@@ -956,16 +1003,17 @@ export default function CampaignsPage() {
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <Link
-                            href={`/dashboard/campaigns/${camp.id}`}
-                            className="text-sm font-semibold text-[#18181B] hover:text-[#EA580C] transition-colors inline-flex items-center gap-1.5 max-w-full"
-                          >
-                            <span className="truncate">{camp.name}</span>
-                            <ExternalLink className="w-3 h-3 text-[#71717A] shrink-0" />
-                          </Link>
-                          <div className="text-xs text-[#71717A] flex items-center gap-1.5 mt-0.5">
-                            <Bot className="w-3 h-3 text-[#EA580C] shrink-0" />
-                            <span className="truncate">{camp.agent_name}</span>
+                          <h2 className="font-display text-lg leading-snug text-[#17150F] truncate">
+                            <Link
+                              href={`/dashboard/campaigns/${camp.id}`}
+                              className="hover:text-[#E65C00] transition-colors focus-visible:outline-none focus-visible:underline"
+                            >
+                              {camp.name}
+                            </Link>
+                          </h2>
+                          <div className="text-xs text-[#6E6556] flex items-center gap-1.5 mt-0.5">
+                            <Bot className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{camp.agent_name || 'No agent'}</span>
                           </div>
                         </div>
                         {renderStatusBadge(camp.status)}
@@ -974,49 +1022,63 @@ export default function CampaignsPage() {
                       {/* Progress Bar */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-[#71717A] font-medium">
-                            Progress ({completed} / {total})
+                          <span className="text-[#6E6556] tabular-nums">
+                            {completed} of {total} contacts called
                           </span>
-                          <span className="font-mono font-semibold text-[#18181B]">{pct}%</span>
+                          <span className="font-medium text-[#17150F] tabular-nums">{pct}%</span>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-[#F4F4F5] overflow-hidden border border-[#E4E4E7]/60">
+                        <div
+                          className="w-full h-1.5 rounded-full bg-[#EDE6D8] overflow-hidden"
+                          role="progressbar"
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${camp.name} progress`}
+                        >
                           <div
-                            className="h-full rounded-full bg-[#EA580C] transition-all duration-300"
+                            className="h-full rounded-full bg-[#E65C00] transition-all duration-300"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
                       </div>
 
                       {/* Metrics Row */}
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E4E4E7] text-center">
-                        <div className="p-2 rounded-xl bg-[#FAFAFA]">
-                          <div className="text-[10px] text-[#71717A] uppercase font-medium">Leads</div>
-                          <div className="text-xs font-bold text-[#18181B] font-mono mt-0.5">{total}</div>
+                      <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-[#E6DFD1] text-sm">
+                        <div>
+                          <dt className="text-xs text-[#6E6556]">Contacts</dt>
+                          <dd className="text-[#17150F] tabular-nums">{total}</dd>
                         </div>
-                        <div className="p-2 rounded-xl bg-[#F0FDF4]">
-                          <div className="text-[10px] text-[#15803D] uppercase font-medium">Connected</div>
-                          <div className="text-xs font-bold text-[#16A34A] font-mono mt-0.5">{verified}</div>
+                        <div>
+                          <dt className="text-xs text-[#6E6556]">Connected</dt>
+                          <dd className="text-[#17150F] tabular-nums">{verified}</dd>
                         </div>
-                        <div className="p-2 rounded-xl bg-[#FAFAFA]">
-                          <div className="text-[10px] text-[#71717A] uppercase font-medium">Window</div>
-                          <div className="text-[11px] font-semibold text-[#18181B] font-mono mt-0.5">
-                            {camp.daily_start_time?.slice(0, 5) || '09:00'}-{camp.daily_end_time?.slice(0, 5) || '19:00'}
-                          </div>
-                        </div>
-                      </div>
+                      </dl>
+                      <p className="text-xs text-[#6E6556] leading-relaxed">
+                        {describeCadence({
+                          maxAttempts: camp.max_attempts_per_lead ?? camp.retry_limit,
+                          retryDelayMinutes: camp.retry_delay_minutes,
+                          start: camp.daily_start_time,
+                          end: camp.daily_end_time,
+                          retryOnUnanswered: camp.retry_on_unanswered,
+                          retryOnBusy: camp.retry_on_busy,
+                          days: camp.calling_days,
+                        })}
+                        .
+                      </p>
+                      {camp.status === 'PAUSED' && camp.config?.pause_reason && (
+                        <p className="text-xs text-[#8A5200] leading-relaxed">Paused: {camp.config.pause_reason}</p>
+                      )}
                     </div>
 
                     {/* Aligned Action Controls without overflow */}
-                    <div className="pt-3 border-t border-[#E4E4E7] flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="pt-3 border-t border-[#E6DFD1] flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1 flex-wrap">
                         {camp.status === 'RUNNING' ? (
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handlePauseCampaign(camp.id)}
-                            title="Pause Campaign"
-                            className="h-7 px-2 text-[11px] border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
-                            leftIcon={<Pause className="w-3 h-3" />}
+                            leftIcon={<Pause className="w-3 h-3" aria-hidden="true" />}
                           >
                             Pause
                           </Button>
@@ -1025,11 +1087,9 @@ export default function CampaignsPage() {
                             variant="primary"
                             size="sm"
                             onClick={() => handleStartCampaign(camp.id)}
-                            title="Start / Resume Campaign"
-                            className="h-7 px-2 text-[11px]"
-                            leftIcon={<Play className="w-3 h-3" />}
+                            leftIcon={<Play className="w-3 h-3" aria-hidden="true" />}
                           >
-                            Start
+                            {camp.status === 'PAUSED' ? 'Resume' : 'Start'}
                           </Button>
                         ) : null}
 
@@ -1038,10 +1098,11 @@ export default function CampaignsPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleCancelCampaign(camp.id)}
-                            title="Cancel Campaign"
-                            className="h-7 px-2 text-[11px]"
+                            aria-label={`Cancel ${camp.name}`}
+                            title="Cancel campaign"
+                            className="px-2"
                           >
-                            <XCircle className="w-3 h-3 text-[#DC2626]" />
+                            <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                           </Button>
                         )}
 
@@ -1050,49 +1111,49 @@ export default function CampaignsPage() {
                           size="sm"
                           onClick={() => handleReconcileCampaign(camp.id)}
                           loading={reconcilingId === camp.id}
-                          title="Reconcile Queue & Call Status"
-                          className="h-7 px-2 text-[11px]"
+                          aria-label={`Reconcile call statuses for ${camp.name}`}
+                          title="Reconcile queue and call statuses"
+                          className="px-2"
                         >
-                          <RefreshCw className="w-3 h-3 text-[#71717A]" />
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                         </Button>
 
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => openCampaignDetails(camp)}
-                          title="Import CSV/XLSX Leads"
-                          className="h-7 px-2 text-[11px]"
-                          leftIcon={<FileSpreadsheet className="w-3 h-3 text-[#EA580C]" />}
+                          leftIcon={<FileSpreadsheet className="w-3 h-3" aria-hidden="true" />}
                         >
-                          CSV
+                          Contacts
                         </Button>
                       </div>
 
                       <div className="flex items-center gap-1">
                         <a
                           href={`/api/campaigns/${camp.id}/leads/export/xlsx`}
-                          className="h-7 px-2 inline-flex items-center gap-1 rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-[11px] font-medium text-[#18181B]"
-                          title="Export XLSX"
+                          className="h-8 px-2 inline-flex items-center gap-1 rounded-[10px] text-xs font-medium text-[#6E6556] hover:text-[#17150F] hover:bg-[#EDE6D8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                          title="Export contacts as Excel"
                         >
-                          <Download className="w-3 h-3 text-[#16A34A]" />
-                          XLSX
+                          <Download className="w-3 h-3" aria-hidden="true" />
+                          Excel
                         </a>
                         <a
                           href={`/api/campaigns/${camp.id}/leads/export/json`}
-                          className="h-7 px-2 inline-flex items-center gap-1 rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-[11px] font-medium text-[#18181B]"
-                          title="Export JSON"
+                          className="h-8 px-2 inline-flex items-center gap-1 rounded-[10px] text-xs font-medium text-[#6E6556] hover:text-[#17150F] hover:bg-[#EDE6D8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                          title="Export contacts as JSON"
                         >
-                          <FileJson className="w-3 h-3 text-[#2563EB]" />
+                          <FileJson className="w-3 h-3" aria-hidden="true" />
                           JSON
                         </a>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteCampaign(camp.id)}
-                          title="Delete Campaign"
-                          className="h-7 px-1.5 text-[#71717A] hover:text-[#DC2626]"
+                          aria-label={`Delete ${camp.name}`}
+                          title="Delete campaign"
+                          className="px-2 hover:text-[#C62828]"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </Button>
                       </div>
                     </div>
@@ -1101,49 +1162,48 @@ export default function CampaignsPage() {
               })}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-[#E4E4E7] overflow-hidden shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+            <div className="bg-[#FFFDF8] rounded-2xl border border-[#E6DFD1] overflow-hidden shadow-[0_1px_2px_rgba(23,21,15,0.04)]">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFAFA] border-b border-[#E4E4E7] text-[#71717A] uppercase font-semibold text-[11px] tracking-wider">
+                  <thead className="bg-[#FAF7F0] border-b border-[#E6DFD1] text-[#6E6556] font-medium text-xs">
                     <tr>
-                      <th className="py-3 px-4">Campaign Name</th>
-                      <th className="py-3 px-4">Assigned Agent</th>
-                      <th className="py-3 px-4">Progress</th>
-                      <th className="py-3 px-4">Connected</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th scope="col" className="py-3 px-4 font-medium">Campaign</th>
+                      <th scope="col" className="py-3 px-4 font-medium">Agent</th>
+                      <th scope="col" className="py-3 px-4 font-medium">Progress</th>
+                      <th scope="col" className="py-3 px-4 font-medium">Connected</th>
+                      <th scope="col" className="py-3 px-4 font-medium">Status</th>
+                      <th scope="col" className="py-3 px-4 text-right font-medium"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E4E4E7]">
+                  <tbody className="divide-y divide-[#E6DFD1]">
                     {filteredCampaigns.map((camp) => {
                       const { total, completed, pct } = getCampaignProgress(camp);
                       return (
-                        <tr key={camp.id} className="hover:bg-[#FAFAFA] transition-colors">
-                          <td className="py-3.5 px-4 font-semibold text-[#18181B]">
+                        <tr key={camp.id} className="hover:bg-[#FAF7F0] transition-colors">
+                          <td className="py-3.5 px-4 font-semibold text-[#17150F]">
                             <Link
                               href={`/dashboard/campaigns/${camp.id}`}
-                              className="hover:text-[#EA580C] transition-colors inline-flex items-center gap-1.5"
+                              className="hover:text-[#E65C00] transition-colors inline-flex items-center gap-1.5"
                             >
                               <span>{camp.name}</span>
-                              <ExternalLink className="w-3 h-3 text-[#71717A]" />
                             </Link>
                           </td>
-                          <td className="py-3.5 px-4 text-[#18181B]">{camp.agent_name}</td>
+                          <td className="py-3.5 px-4 text-[#17150F]">{camp.agent_name}</td>
                           <td className="py-3.5 px-4 min-w-[160px]">
                             <div className="flex items-center justify-between text-[11px] mb-1">
-                              <span className="text-[#71717A]">
+                              <span className="text-[#6E6556]">
                                 {completed} / {total}
                               </span>
-                              <span className="font-mono font-semibold text-[#18181B]">{pct}%</span>
+                              <span className="font-mono font-semibold text-[#17150F]">{pct}%</span>
                             </div>
-                            <div className="w-full h-1.5 rounded-full bg-[#F4F4F5] overflow-hidden">
+                            <div className="w-full h-1.5 rounded-full bg-[#F5F1E8] overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-[#EA580C]"
+                                className="h-full rounded-full bg-[#E65C00]"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 font-mono font-semibold text-[#16A34A]">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#138A4B]">
                             {camp.verified_successful_calls ?? 0}
                           </td>
                           <td className="py-3.5 px-4">{renderStatusBadge(camp.status)}</td>
@@ -1154,20 +1214,22 @@ export default function CampaignsPage() {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handlePauseCampaign(camp.id)}
-                                  title="Pause Campaign"
-                                  className="h-7 px-2"
+                                  title="Pause campaign"
+                                  aria-label={`Pause ${camp.name}`}
+                                  className="px-2"
                                 >
-                                  <Pause className="w-3.5 h-3.5 text-[#D97706]" />
+                                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Button>
                               ) : camp.status !== 'COMPLETED' && camp.status !== 'CANCELLED' ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleStartCampaign(camp.id)}
-                                  title="Start / Resume Campaign"
-                                  className="h-7 px-2"
+                                  title="Start or resume campaign"
+                                  aria-label={`Start ${camp.name}`}
+                                  className="px-2"
                                 >
-                                  <Play className="w-3.5 h-3.5 text-[#16A34A]" />
+                                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
                                 </Button>
                               ) : null}
                               <Button
@@ -1175,29 +1237,29 @@ export default function CampaignsPage() {
                                 size="sm"
                                 onClick={() => handleReconcileCampaign(camp.id)}
                                 loading={reconcilingId === camp.id}
-                                title="Reconcile"
-                                className="h-7 px-2"
+                                title="Reconcile call statuses"
+                                aria-label={`Reconcile ${camp.name}`}
+                                className="px-2"
                               >
-                                <RefreshCw className="w-3.5 h-3.5 text-[#71717A]" />
+                                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => openCampaignDetails(camp)}
-                                className="h-7 px-2.5 text-[11px]"
                               >
-                                CSV
+                                Contacts
                               </Button>
                               <a
                                 href={`/api/campaigns/${camp.id}/leads/export/xlsx`}
-                                className="h-7 px-2 inline-flex items-center rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-[11px] font-medium text-[#18181B]"
-                                title="Export XLSX"
+                                className="h-7 px-2 inline-flex items-center rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] hover:bg-[#F5F1E8] text-[11px] font-medium text-[#17150F]"
+                                title="Export contacts as Excel"
                               >
-                                XLSX
+                                Excel
                               </a>
                               <a
                                 href={`/api/campaigns/${camp.id}/leads/export/json`}
-                                className="h-7 px-2 inline-flex items-center rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-[11px] font-medium text-[#18181B]"
+                                className="h-7 px-2 inline-flex items-center rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] hover:bg-[#F5F1E8] text-[11px] font-medium text-[#17150F]"
                                 title="Export JSON"
                               >
                                 JSON
@@ -1211,10 +1273,11 @@ export default function CampaignsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteCampaign(camp.id)}
-                                title="Delete Campaign"
-                                className="h-7 px-2 text-[#71717A] hover:text-[#DC2626]"
+                                title="Delete campaign"
+                                aria-label={`Delete ${camp.name}`}
+                                className="px-2 hover:text-[#C62828]"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </Button>
                             </div>
                           </td>
@@ -1229,88 +1292,87 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      {/* TAB 3: QUEUE & EXECUTION */}
+      {/* TAB 3: CALLING RULES */}
       {activeTab === 'queue' && (
-        <Card padding="lg" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#EA580C]" />
-              <h3 className="text-sm font-semibold text-[#18181B]">
-                Queue &amp; Rate-Limiting Execution
-              </h3>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="success" dot>
-                TRAI &amp; Telecom Compliant
-              </Badge>
-              <Link href="/dashboard/campaigns/queue">
-                <Button variant="outline" size="sm">
-                  Open Live Queue Monitor
-                </Button>
+        <div className="space-y-5">
+          <Card padding="lg" className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg text-[#17150F]">How campaigns dial</h2>
+                <p className="text-sm text-[#6E6556] mt-1 max-w-2xl leading-relaxed">
+                  Calls are placed only between 09:00 and 21:00 IST (TRAI), and only inside each campaign&apos;s own hours.
+                  Outside that window running campaigns pause and resume in the next window. Numbers on your suppression
+                  list are never dialled, and each number is dialled once per attempt.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/campaigns/queue"
+                className="shrink-0 inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] text-[#17150F] hover:bg-[#F5F1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+              >
+                Open live queue
               </Link>
             </div>
-          </div>
+          </Card>
 
-          <p className="text-xs text-[#71717A] leading-relaxed">
-            The outbound scheduler strictly honors the Indian regulatory calling window (09:00 AM - 07:00 PM IST Monday through Saturday). Calls are dispatched sequentially with concurrency controls, anti-duplicate E.164 protection, and automated retry delay backoff.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Concurrency Cap</div>
-              <div className="text-base font-bold text-[#18181B] mt-0.5">5 Simultaneous Lines</div>
-              <div className="text-[11px] text-[#71717A] mt-0.5">Per-organization safety limit</div>
-            </div>
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Duplicate Protection</div>
-              <div className="text-base font-bold text-[#16A34A] mt-0.5">Active E.164 De-dupe</div>
-              <div className="text-[11px] text-[#71717A] mt-0.5">Zero accidental double dials</div>
-            </div>
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Retry Interval</div>
-              <div className="text-base font-bold text-[#18181B] mt-0.5">30 Minutes Delay</div>
-              <div className="text-[11px] text-[#71717A] mt-0.5">For busy / unanswered calls</div>
-            </div>
-          </div>
-        </Card>
+          {campaigns.length === 0 ? (
+            <EmptyState
+              compact
+              title="No campaign rules yet"
+              description="Each campaign's hours, concurrency and retry rules appear here once you create one."
+            />
+          ) : (
+            <Card>
+              <ul className="divide-y divide-[#E6DFD1]">
+                {campaigns.map((camp) => (
+                  <li key={camp.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/dashboard/campaigns/${camp.id}`}
+                        className="text-sm font-medium text-[#17150F] hover:text-[#E65C00]"
+                      >
+                        {camp.name}
+                      </Link>
+                      <p className="text-xs text-[#6E6556] mt-0.5 leading-relaxed">
+                        {describeCadence({
+                          maxAttempts: camp.max_attempts_per_lead ?? camp.retry_limit,
+                          retryDelayMinutes: camp.retry_delay_minutes,
+                          start: camp.daily_start_time,
+                          end: camp.daily_end_time,
+                          retryOnUnanswered: camp.retry_on_unanswered,
+                          retryOnBusy: camp.retry_on_busy,
+                          days: camp.calling_days,
+                        })}
+                        . Up to {camp.concurrency_limit || 1} call{(camp.concurrency_limit || 1) === 1 ? '' : 's'} at a time.
+                      </p>
+                    </div>
+                    {renderStatusBadge(camp.status)}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
       )}
 
       {/* TAB 4: CAMPAIGN RESULTS */}
       {activeTab === 'results' && (
-        <Card padding="lg" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#18181B]">
-              Campaign Outcomes &amp; Conversion
-            </h3>
-            <span className="text-xs text-[#71717A]">Aggregate performance metrics</span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Completed Talks</div>
-              <div className="text-lg font-bold text-[#18181B] mt-0.5">{totalCallsDone}</div>
-            </div>
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Connected Rate</div>
-              <div className="text-lg font-bold text-[#16A34A] mt-0.5">
-                {totalLeadsAssigned > 0
-                  ? ((totalCallsDone / totalLeadsAssigned) * 100).toFixed(1)
-                  : '0.0'}
-                %
-              </div>
-            </div>
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Completed Campaigns</div>
-              <div className="text-lg font-bold text-[#18181B] mt-0.5">
-                {campaigns.filter((c) => c.status === 'COMPLETED').length}
-              </div>
-            </div>
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-              <div className="text-[11px] text-[#71717A] font-medium">Billing Integrity</div>
-              <div className="text-lg font-bold text-[#EA580C] mt-0.5">1:1 Per Call</div>
-            </div>
-          </div>
-        </Card>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            { label: 'Contacts processed', value: String(totalCallsDone) },
+            {
+              label: 'Processed share',
+              value: totalLeadsAssigned > 0 ? `${((totalCallsDone / totalLeadsAssigned) * 100).toFixed(1)}%` : '0%',
+              note: `of ${totalLeadsAssigned} assigned contacts`,
+            },
+            { label: 'Completed campaigns', value: String(campaigns.filter((c) => c.status === 'COMPLETED').length) },
+          ].map((m) => (
+            <Card key={m.label} padding="md">
+              <span className="text-xs text-[#6E6556]">{m.label}</span>
+              <div className="mt-1 font-display text-3xl text-[#17150F] tabular-nums">{m.value}</div>
+              {m.note && <div className="text-xs text-[#6E6556] mt-1">{m.note}</div>}
+            </Card>
+          ))}
+        </div>
       )}
 
       {/* MULTI-STEP MODAL: CREATE CAMPAIGN */}
@@ -1322,21 +1384,16 @@ export default function CampaignsPage() {
         closeOnBackdropClick={!creating}
         closeOnEscape={!creating}
         size="lg"
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-[#EA580C]" />
-            <span>Create Outbound Campaign</span>
-          </span>
-        }
-        description="Configure your campaign basics, calling window, retry rules, and optional contact list."
+        title="Create a campaign"
+        description="Choose an agent, set when and how often to call, then add contacts now or later."
         contentClassName="space-y-5"
       >
         {/* Stepper Indicator */}
-        <div className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs">
+        <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[10px] bg-[#F1ECE1] border border-[#E6DFD1] text-xs" aria-label="Steps">
           {[
-            { step: 1 as const, label: '1. Basics & Agent' },
-            { step: 2 as const, label: '2. Schedule & Retries' },
-            { step: 3 as const, label: '3. Contacts (Optional)' },
+            { step: 1 as const, label: 'Basics' },
+            { step: 2 as const, label: 'Schedule and retries' },
+            { step: 3 as const, label: 'Contacts' },
           ].map((s) => {
             const active = createStep === s.step;
             const done = createStep > s.step;
@@ -1349,12 +1406,13 @@ export default function CampaignsPage() {
                     setCreateStep(s.step);
                   }
                 }}
-                className={`px-3 py-2 rounded-lg font-medium transition-all flex items-center justify-center gap-1.5 ${
+                aria-current={active ? 'step' : undefined}
+                className={`px-3 py-2 rounded-lg font-medium transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
                   active
-                    ? 'bg-[#18181B] text-white shadow-xs'
+                    ? 'bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] shadow-[0_1px_2px_rgba(23,21,15,0.06)]'
                     : done
-                    ? 'bg-white text-[#16A34A] border border-[#BBF7D0]'
-                    : 'text-[#71717A]'
+                    ? 'text-[#138A4B] border border-transparent'
+                    : 'text-[#6E6556] border border-transparent'
                 }`}
               >
                 {done && <Check className="w-3.5 h-3.5" />}
@@ -1373,7 +1431,7 @@ export default function CampaignsPage() {
 
         {createStep === 1 && (
           <div className="space-y-4">
-            <FormField label="Campaign Name" required>
+            <FormField label="Campaign name" required>
               <Input
                 type="text"
                 required
@@ -1382,27 +1440,25 @@ export default function CampaignsPage() {
                   setCreateName(e.target.value);
                   if (createError) setCreateError(null);
                 }}
-                placeholder="e.g. November High-Priority Leads"
+                placeholder="e.g. November site-visit follow-ups"
               />
             </FormField>
 
             <FormField
-              label="Assigned AI Agent"
+              label="Agent"
               required
-              hint="Select the AI Agent responsible for conducting calls in this campaign."
+              hint="The agent that speaks on every call in this campaign."
             >
               {agents.length === 0 ? (
-                <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-xs space-y-2">
-                  <p className="font-semibold">
-                    No AI Voice Agents found for this organization.
-                  </p>
-                  <p>
-                    An AI Agent is required to run outbound campaigns and conduct conversations.
-                  </p>
-                  <Link href="/dashboard/agents/create">
-                    <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                      Create AI Agent
-                    </Button>
+                <div className="p-3.5 rounded-xl bg-[#FDF6EA] border border-[#EFD9B4] text-[#8A5200] text-sm space-y-2">
+                  <p className="font-medium">You don&apos;t have an agent yet.</p>
+                  <p className="text-xs">Campaigns need an agent to speak on each call. Create one, then come back.</p>
+                  <Link
+                    href="/dashboard/agents/create"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[10px] bg-[#0C0D11] text-[#FFFDF8] hover:bg-[#26231E]"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    Create agent
                   </Link>
                 </div>
               ) : (
@@ -1425,45 +1481,47 @@ export default function CampaignsPage() {
         )}
 
         {createStep === 2 && (
-          <div className="space-y-4 text-xs">
-            <FormField label="Dispatch Mode">
+          <div className="space-y-5 text-sm">
+            <FormField label="When to start">
               <div className="grid grid-cols-2 gap-2.5">
                 {(['IMMEDIATE', 'SCHEDULED'] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setCreateScheduleType(mode)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    aria-pressed={createScheduleType === mode}
+                    className={`p-3 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
                       createScheduleType === mode
-                        ? 'border-[#EA580C] bg-[#FFF7ED] text-[#18181B]'
-                        : 'border-[#E4E4E7] bg-white text-[#71717A] hover:bg-[#FAFAFA]'
+                        ? 'border-[#17150F] bg-[#FFFDF8] ring-1 ring-[#17150F]'
+                        : 'border-[#E6DFD1] bg-[#FAF7F0] hover:bg-[#FFFDF8]'
                     }`}
                   >
-                    <div className="font-semibold text-xs text-[#18181B]">{mode}</div>
-                    <div className="text-[11px] text-[#71717A] mt-0.5">
+                    <div className="font-medium text-sm text-[#17150F]">{mode === 'IMMEDIATE' ? 'When I start it' : 'On a schedule'}</div>
+                    <div className="text-xs text-[#6E6556] mt-0.5">
                       {mode === 'IMMEDIATE'
-                        ? 'Ready for immediate start inside TRAI hours'
-                        : 'Respect scheduled calling windows'}
+                        ? 'Dials as soon as you press Start, inside calling hours'
+                        : 'Dials only within the hours below'}
                     </div>
                   </button>
                 ))}
               </div>
             </FormField>
 
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
-              <div className="font-semibold text-[#18181B] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
-                <span>TRAI Safe Calling Window (IST)</span>
+            <div className="space-y-3">
+              <div className="font-medium text-[#17150F] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#6E6556]" aria-hidden="true" />
+                <span>Calling hours (IST)</span>
               </div>
+              <p className="text-xs text-[#6E6556] -mt-1">Must fall within 09:00 to 21:00 IST; the server refuses calls outside it.</p>
               <div className="grid grid-cols-2 gap-3">
-                <FormField label="Start Time (IST)">
+                <FormField label="From">
                   <Input
                     type="time"
                     value={createDailyStart}
                     onChange={(e) => setCreateDailyStart(e.target.value)}
                   />
                 </FormField>
-                <FormField label="End Time (IST)">
+                <FormField label="Until">
                   <Input
                     type="time"
                     value={createDailyEnd}
@@ -1473,10 +1531,10 @@ export default function CampaignsPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
-              <div className="font-semibold text-[#18181B]">Concurrency &amp; Retry Rules</div>
-              <div className="grid grid-cols-3 gap-3">
-                <FormField label="Concurrency">
+            <div className="space-y-3 pt-4 border-t border-[#E6DFD1]">
+              <div className="font-medium text-[#17150F]">Concurrency and retries</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <FormField label="Calls at a time">
                   <Input
                     type="number"
                     min={1}
@@ -1485,7 +1543,7 @@ export default function CampaignsPage() {
                     onChange={(e) => setCreateConcurrency(parseInt(e.target.value, 10) || 1)}
                   />
                 </FormField>
-                <FormField label="Max Attempts">
+                <FormField label="Attempts per contact">
                   <Input
                     type="number"
                     min={1}
@@ -1494,7 +1552,7 @@ export default function CampaignsPage() {
                     onChange={(e) => setCreateMaxAttempts(parseInt(e.target.value, 10) || 1)}
                   />
                 </FormField>
-                <FormField label="Retry Delay (min)">
+                <FormField label="Minutes between attempts">
                   <Input
                     type="number"
                     min={5}
@@ -1505,25 +1563,36 @@ export default function CampaignsPage() {
                 </FormField>
               </div>
               <div className="flex flex-wrap items-center gap-4 pt-1">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-[#18181B]">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-[#17150F]">
                   <input
                     type="checkbox"
                     checked={createRetryUnanswered}
                     onChange={(e) => setCreateRetryUnanswered(e.target.checked)}
-                    className="rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]"
+                    className="rounded border-[#D6CCB9] text-[#E65C00] focus:ring-[#E65C00]"
                   />
-                  Retry on No Answer
+                  Retry when there&apos;s no answer
                 </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-[#18181B]">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-[#17150F]">
                   <input
                     type="checkbox"
                     checked={createRetryBusy}
                     onChange={(e) => setCreateRetryBusy(e.target.checked)}
-                    className="rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]"
+                    className="rounded border-[#D6CCB9] text-[#E65C00] focus:ring-[#E65C00]"
                   />
-                  Retry on Busy
+                  Retry when the line is busy
                 </label>
               </div>
+              <p className="text-sm text-[#17150F] bg-[#FAF7F0] border border-[#E6DFD1] rounded-xl px-3.5 py-2.5" aria-live="polite">
+                {describeCadence({
+                  maxAttempts: createMaxAttempts,
+                  retryDelayMinutes: createRetryDelay,
+                  start: createDailyStart,
+                  end: createDailyEnd,
+                  retryOnUnanswered: createRetryUnanswered,
+                  retryOnBusy: createRetryBusy,
+                })}
+                . Up to {createConcurrency} call{createConcurrency === 1 ? '' : 's'} at a time.
+              </p>
             </div>
           </div>
         )}
@@ -1543,16 +1612,16 @@ export default function CampaignsPage() {
 
             <div
               onClick={() => createFileInputRef.current?.click()}
-              className="p-6 border-2 border-dashed border-[#E4E4E7] hover:border-[#EA580C] bg-[#FAFAFA] hover:bg-[#FFF7ED]/50 rounded-2xl text-center cursor-pointer transition-all"
+              className="p-6 border-2 border-dashed border-[#E6DFD1] hover:border-[#E65C00] bg-[#FAF7F0] hover:bg-[#FFF4E8]/50 rounded-2xl text-center cursor-pointer transition-all"
             >
-              <FileSpreadsheet className="w-8 h-8 text-[#EA580C] mx-auto mb-2" />
-              <div className="font-semibold text-[#18181B]">
+              <FileSpreadsheet className="w-8 h-8 text-[#E65C00] mx-auto mb-2" />
+              <div className="font-semibold text-[#17150F]">
                 {createSelectedFile
                   ? `${createSelectedFile.name} (${formatFileSize(createSelectedFile.size)})`
-                  : 'Click to upload Excel (.xlsx, .xls) or CSV (.csv) contacts'}
+                  : 'Choose an Excel (.xlsx, .xls) or CSV file'}
               </div>
-              <p className="text-[11px] text-[#71717A] mt-1">
-                Optional: You can also import contacts after creating the campaign.
+              <p className="text-[11px] text-[#6E6556] mt-1">
+                Optional. Needs a name column and a phone column. You can import contacts later.
               </p>
             </div>
 
@@ -1563,31 +1632,31 @@ export default function CampaignsPage() {
             )}
 
             {createCsvValidation && createCsvValidation.valid && (
-              <div className="border border-[#E4E4E7] rounded-xl overflow-hidden bg-white">
-                <div className="px-3 py-2 bg-[#FAFAFA] border-b border-[#E4E4E7] flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-[#18181B] flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+              <div className="border border-[#E6DFD1] rounded-xl overflow-hidden bg-[#FFFDF8]">
+                <div className="px-3 py-2 bg-[#FAF7F0] border-b border-[#E6DFD1] flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#17150F] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#138A4B]" />
                     Detected {createCsvValidation.totalRows} contact row(s)
                   </span>
-                  <span className="text-[#71717A]">
+                  <span className="text-[#6E6556]">
                     Preview ({createCsvValidation.previewRows.length} rows)
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAFAFA] border-b border-[#E4E4E7] text-[10px] font-semibold text-[#71717A] uppercase">
+                    <thead className="bg-[#FAF7F0] border-b border-[#E6DFD1] text-xs font-medium text-[#6E6556]">
                       <tr>
-                        <th className="py-2 px-3">Name</th>
+                        <th className="py-2 px-3 font-medium">Name</th>
                         <th className="py-2 px-3">Phone</th>
                         <th className="py-2 px-3">Company</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E4E4E7]">
+                    <tbody className="divide-y divide-[#E6DFD1]">
                       {createCsvValidation.previewRows.map((row, idx) => (
                         <tr key={idx}>
-                          <td className="py-2 px-3 font-medium text-[#18181B]">{row.name}</td>
-                          <td className="py-2 px-3 font-mono text-[#71717A]">{row.phone}</td>
-                          <td className="py-2 px-3 text-[#71717A]">{row.company || '—'}</td>
+                          <td className="py-2 px-3 font-medium text-[#17150F]">{row.name}</td>
+                          <td className="py-2 px-3 font-mono text-[#6E6556]">{row.phone}</td>
+                          <td className="py-2 px-3 text-[#6E6556]">{row.company || '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1628,7 +1697,7 @@ export default function CampaignsPage() {
                       return;
                     }
                     if (!createAgentId) {
-                      setCreateError('Please select an assigned AI Agent.');
+                      setCreateError('Choose the agent for this campaign.');
                       return;
                     }
                     setCreateError(null);
@@ -1639,7 +1708,7 @@ export default function CampaignsPage() {
                 }}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >
-                Next Step
+                Continue
               </Button>
             ) : (
               <Button
@@ -1651,8 +1720,8 @@ export default function CampaignsPage() {
                 leftIcon={<Plus className="w-3.5 h-3.5" />}
               >
                 {createCsvValidation?.valid
-                  ? `Create & Import ${createCsvValidation.totalRows} Contacts`
-                  : 'Create Campaign'}
+                  ? `Create and import ${createCsvValidation.totalRows} contacts`
+                  : 'Create campaign'}
               </Button>
             )}
           </div>
@@ -1678,21 +1747,21 @@ export default function CampaignsPage() {
                   setDetailModalView('leads');
                   resetUploadState();
                 }}
-                className="p-1 rounded-lg hover:bg-[#F4F4F5] text-[#71717A]"
-                title="Back to Campaign Leads"
+                className="p-1 rounded-lg hover:bg-[#F5F1E8] text-[#6E6556] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                aria-label="Back to contacts"
+                title="Back to contacts"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </button>
-              <FileSpreadsheet className="w-4 h-4 text-[#EA580C]" />
-              <span>Import Leads (Excel / CSV)</span>
+              <span>Import contacts</span>
             </div>
           ) : (
-            detailCampaign?.name || 'Campaign Leads'
+            detailCampaign?.name || 'Campaign contacts'
           )
         }
         description={
           detailCampaign
-            ? `Agent: ${detailCampaign.agent_name} • ${campaignLeads.length} leads assigned`
+            ? `${detailCampaign.agent_name || 'No agent'}, ${campaignLeads.length} contacts assigned`
             : undefined
         }
         contentClassName="space-y-4 text-xs"
@@ -1700,10 +1769,10 @@ export default function CampaignsPage() {
         {detailCampaign && detailModalView === 'upload_csv' ? (
           importResults ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] space-y-1.5">
+              <div className="p-4 rounded-2xl bg-[#EEF7EF] border border-[#C7E8D0] text-[#0F7240] space-y-1.5">
                 <div className="flex items-center gap-2 font-semibold text-sm">
-                  <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
-                  <span>Import Processing Completed</span>
+                  <ShieldCheck className="w-4 h-4 text-[#138A4B]" />
+                  <span>Import finished</span>
                 </div>
                 <p className="text-xs">
                   The contact file has been processed and associations saved.
@@ -1711,20 +1780,20 @@ export default function CampaignsPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-center">
-                  <div className="text-[10px] text-[#71717A] uppercase font-semibold">Total Rows</div>
-                  <div className="text-lg font-bold text-[#18181B] mt-0.5">{importResults.totalRows}</div>
+                <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] text-center">
+                  <div className="text-[11px] text-[#6E6556] font-semibold">Rows</div>
+                  <div className="text-lg font-bold text-[#17150F] mt-0.5">{importResults.totalRows}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-center">
-                  <div className="text-[10px] text-[#15803D] uppercase font-semibold">Imported</div>
-                  <div className="text-lg font-bold text-[#16A34A] mt-0.5">{importResults.importedCount}</div>
+                <div className="p-3 rounded-xl bg-[#EEF7EF] border border-[#C7E8D0] text-center">
+                  <div className="text-[11px] text-[#0F7240] font-semibold">Imported</div>
+                  <div className="text-lg font-bold text-[#138A4B] mt-0.5">{importResults.importedCount}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-center">
-                  <div className="text-[10px] text-[#1D4ED8] uppercase font-semibold">Reused</div>
+                  <div className="text-[11px] text-[#1D4ED8] font-semibold">Reused</div>
                   <div className="text-lg font-bold text-[#2563EB] mt-0.5">{importResults.reusedCount}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-center">
-                  <div className="text-[10px] text-[#B45309] uppercase font-semibold">Duplicates</div>
+                  <div className="text-[11px] text-[#B45309] font-semibold">Duplicates</div>
                   <div className="text-lg font-bold text-[#D97706] mt-0.5">{importResults.duplicateCount}</div>
                 </div>
               </div>
@@ -1783,39 +1852,39 @@ export default function CampaignsPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className={`p-6 border-2 border-dashed rounded-2xl cursor-pointer text-center transition-all ${
                   isDragging
-                    ? 'border-[#EA580C] bg-[#FFF7ED]'
-                    : 'border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#EA580C]'
+                    ? 'border-[#E65C00] bg-[#FFF4E8]'
+                    : 'border-[#E6DFD1] bg-[#FAF7F0] hover:border-[#E65C00]'
                 }`}
               >
                 <FileSpreadsheet
                   className={`w-8 h-8 mx-auto mb-2 ${
-                    isDragging ? 'text-[#EA580C]' : 'text-[#71717A]'
+                    isDragging ? 'text-[#E65C00]' : 'text-[#6E6556]'
                   }`}
                 />
-                <div className="font-semibold text-xs text-[#18181B]">
+                <div className="font-semibold text-xs text-[#17150F]">
                   {selectedFile
                     ? 'Click to replace or drag in another spreadsheet'
                     : 'Click to browse or drag and drop your Excel or CSV file'}
                 </div>
-                <div className="text-[11px] text-[#71717A] mt-1">
+                <div className="text-[11px] text-[#6E6556] mt-1">
                   Supports Excel (.xlsx, .xls) and CSV (.csv) files
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs space-y-1.5">
-                <div className="font-semibold text-[#18181B]">Spreadsheet Column Guidelines</div>
+              <div className="p-3 rounded-xl bg-[#FFF4E8] border border-[#FCD9B6] text-xs space-y-1.5">
+                <div className="font-semibold text-[#17150F]">What the file needs</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2 rounded-lg bg-white border border-[#FED7AA]">
-                    <span className="font-semibold text-[#15803D]">Required:</span>{' '}
+                  <div className="p-2 rounded-lg bg-[#FFFDF8] border border-[#FCD9B6]">
+                    <span className="font-semibold text-[#0F7240]">Required:</span>{' '}
                     Customer Name &amp; Phone Number
-                    <p className="text-[10px] text-[#71717A] mt-0.5">
+                    <p className="text-[11px] text-[#6E6556] mt-0.5">
                       Headers: Name, Full Name, Phone, Mobile
                     </p>
                   </div>
-                  <div className="p-2 rounded-lg bg-white border border-[#FED7AA]">
+                  <div className="p-2 rounded-lg bg-[#FFFDF8] border border-[#FCD9B6]">
                     <span className="font-semibold text-[#1D4ED8]">Optional:</span>{' '}
                     Email, Company, Location
-                    <p className="text-[10px] text-[#71717A] mt-0.5">
+                    <p className="text-[11px] text-[#6E6556] mt-0.5">
                       Headers: Email, Company, City, Notes
                     </p>
                   </div>
@@ -1823,21 +1892,21 @@ export default function CampaignsPage() {
               </div>
 
               {selectedFile && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1]">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center shrink-0">
-                      <FileSpreadsheet className="w-4 h-4 text-[#EA580C]" />
+                    <div className="w-8 h-8 rounded-lg bg-[#FFF4E8] border border-[#FCD9B6] flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-4 h-4 text-[#E65C00]" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-[#18181B] truncate">
+                        <span className="font-semibold text-xs text-[#17150F] truncate">
                           {selectedFile.name}
                         </span>
                         <Badge variant={selectedFile.name.toLowerCase().includes('.xls') ? 'success' : 'info'}>
                           {selectedFile.name.toLowerCase().includes('.xls') ? 'Excel' : 'CSV'}
                         </Badge>
                       </div>
-                      <div className="text-[10px] text-[#71717A]">
+                      <div className="text-[11px] text-[#6E6556]">
                         {formatFileSize(selectedFile.size)}
                       </div>
                     </div>
@@ -1859,7 +1928,7 @@ export default function CampaignsPage() {
                 <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <div className="font-semibold">Validation Error</div>
+                    <div className="font-semibold">We couldn't read this file</div>
                     <div className="text-[11px] mt-0.5">{uploadError}</div>
                   </div>
                 </div>
@@ -1868,22 +1937,22 @@ export default function CampaignsPage() {
               {validation && validation.valid && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-[11px]">
-                    <div className="font-semibold text-[#18181B] flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+                    <div className="font-semibold text-[#17150F] flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#138A4B]" />
                       <span>Detected {validation.totalRows} contact row(s)</span>
                     </div>
-                    <span className="text-[#71717A]">
+                    <span className="text-[#6E6556]">
                       Columns: {validation.nameColumn}, {validation.phoneColumn}
                     </span>
                   </div>
 
-                  <div className="border border-[#E4E4E7] rounded-xl overflow-hidden bg-white">
-                    <div className="p-2 bg-[#FAFAFA] border-b border-[#E4E4E7] text-[10px] uppercase font-semibold text-[#71717A] tracking-wider">
+                  <div className="border border-[#E6DFD1] rounded-xl overflow-hidden bg-[#FFFDF8]">
+                    <div className="p-2 bg-[#FAF7F0] border-b border-[#E6DFD1] text-[11px] font-semibold text-[#6E6556]">
                       Preview (First {validation.previewRows.length} rows)
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#FAFAFA] border-b border-[#E4E4E7] text-[10px] font-semibold text-[#71717A] uppercase">
+                        <thead className="bg-[#FAF7F0] border-b border-[#E6DFD1] text-[11px] font-semibold text-[#6E6556]">
                           <tr>
                             <th className="py-2 px-3">Name</th>
                             <th className="py-2 px-3">Phone</th>
@@ -1898,19 +1967,19 @@ export default function CampaignsPage() {
                             )}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#E4E4E7]">
+                        <tbody className="divide-y divide-[#E6DFD1]">
                           {validation.previewRows.map((row, idx) => (
                             <tr key={idx}>
-                              <td className="py-2 px-3 font-medium text-[#18181B]">{row.name}</td>
-                              <td className="py-2 px-3 font-mono text-[11px] text-[#71717A]">{row.phone}</td>
+                              <td className="py-2 px-3 font-medium text-[#17150F]">{row.name}</td>
+                              <td className="py-2 px-3 font-mono text-[11px] text-[#6E6556]">{row.phone}</td>
                               {validation.previewRows.some((r) => r.email) && (
-                                <td className="py-2 px-3 text-[#71717A]">{row.email || '—'}</td>
+                                <td className="py-2 px-3 text-[#6E6556]">{row.email || '—'}</td>
                               )}
                               {validation.previewRows.some((r) => r.company) && (
-                                <td className="py-2 px-3 text-[#71717A]">{row.company || '—'}</td>
+                                <td className="py-2 px-3 text-[#6E6556]">{row.company || '—'}</td>
                               )}
                               {validation.previewRows.some((r) => r.location) && (
-                                <td className="py-2 px-3 text-[#71717A]">{row.location || '—'}</td>
+                                <td className="py-2 px-3 text-[#6E6556]">{row.location || '—'}</td>
                               )}
                             </tr>
                           ))}
@@ -1969,30 +2038,30 @@ export default function CampaignsPage() {
               <EmptyState
                 compact
                 icon={<FileSpreadsheet className="w-5 h-5" />}
-                title="No leads currently in this campaign"
+                title="No contacts in this campaign yet"
                 description="Import an Excel or CSV contact list to populate this campaign."
               />
             ) : (
-              <div className="overflow-x-auto border border-[#E4E4E7] rounded-xl">
+              <div className="overflow-x-auto border border-[#E6DFD1] rounded-xl">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFAFA] border-b border-[#E4E4E7] text-[#71717A] uppercase font-semibold text-[10px]">
+                  <thead className="bg-[#FAF7F0] border-b border-[#E6DFD1] text-[#6E6556] font-semibold text-[11px]">
                     <tr>
-                      <th className="py-2.5 px-3">Lead Name</th>
+                      <th className="py-2.5 px-3">Name</th>
                       <th className="py-2.5 px-3">Phone</th>
-                      <th className="py-2.5 px-3">AI Temperature</th>
+                      <th className="py-2.5 px-3">Lead temperature</th>
                       <th className="py-2.5 px-3">Status</th>
                       <th className="py-2.5 px-3">Attempts</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E4E4E7]">
+                  <tbody className="divide-y divide-[#E6DFD1]">
                     {campaignLeads.map((lead) => {
                       const temp = (lead.lead_temperature || lead.qualification_status || '').toUpperCase();
                       return (
-                        <tr key={lead.id} className="hover:bg-[#FAFAFA]">
-                          <td className="py-2.5 px-3 font-semibold text-[#18181B]">
+                        <tr key={lead.id} className="hover:bg-[#FAF7F0]">
+                          <td className="py-2.5 px-3 font-semibold text-[#17150F]">
                             {lead.full_name}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-[#71717A]">
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-[#6E6556]">
                             {lead.maskedPhone || lead.phone_e164}
                           </td>
                           <td className="py-2.5 px-3">

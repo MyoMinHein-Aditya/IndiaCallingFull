@@ -393,7 +393,7 @@ export default function SuperAdminOrganizationsPage() {
       header: 'Organization',
       render: (org) => (
         <div>
-          <div className="font-semibold text-xs text-[#18181B] flex items-center gap-1.5 flex-wrap">
+          <div className="font-semibold text-xs text-[#17150F] flex items-center gap-1.5 flex-wrap">
             <span>{org.name}</span>
             {org.supportCategory && org.supportCategory !== 'NONE' && (
               <Badge variant="orange">
@@ -405,15 +405,15 @@ export default function SuperAdminOrganizationsPage() {
               </Badge>
             )}
           </div>
-          <div className="text-[11px] text-[#71717A] font-mono">/{org.slug}</div>
-          <div className="text-[10px] text-[#A1A1AA] font-mono mt-0.5">{org.id}</div>
+          <div className="text-[11px] text-[#6E6556] font-mono">/{org.slug}</div>
+          <div className="text-[10px] text-[#A3998A] font-mono mt-0.5">{org.id}</div>
         </div>
       ),
     },
     {
       key: 'industry',
       header: 'Industry',
-      render: (org) => <span className="text-xs text-[#18181B] font-medium">{org.industry}</span>,
+      render: (org) => <span className="text-xs text-[#17150F] font-medium">{org.industry}</span>,
     },
     {
       key: 'status',
@@ -438,7 +438,7 @@ export default function SuperAdminOrganizationsPage() {
               </Badge>
               {org.suspensionReason && (
                 <span
-                  className="text-[10px] text-[#B45309] max-w-[160px] truncate"
+                  className="text-[10px] text-[#8F5300] max-w-[160px] truncate"
                   title={org.suspensionReason}
                 >
                   {org.suspensionReason}
@@ -454,7 +454,7 @@ export default function SuperAdminOrganizationsPage() {
             </Badge>
             {org.deactivationReason && (
               <span
-                className="text-[10px] text-[#B91C1C] max-w-[160px] truncate"
+                className="text-[10px] text-[#A61F1F] max-w-[160px] truncate"
                 title={org.deactivationReason}
               >
                 {org.deactivationReason}
@@ -468,9 +468,9 @@ export default function SuperAdminOrganizationsPage() {
       key: 'stats',
       header: 'Assets & Volumes',
       render: (org) => (
-        <div className="flex items-center gap-3 text-xs text-[#71717A] whitespace-nowrap">
-          <span title="Agents" className="inline-flex items-center gap-1 font-semibold text-[#18181B]">
-            <Bot className="h-3.5 w-3.5 text-[#EA580C]" /> {org.stats.agentsCount}
+        <div className="flex items-center gap-3 text-xs text-[#6E6556] whitespace-nowrap">
+          <span title="Agents" className="inline-flex items-center gap-1 font-semibold text-[#17150F]">
+            <Bot className="h-3.5 w-3.5 text-[#E65C00]" /> {org.stats.agentsCount}
           </span>
           <span title="Campaigns" className="inline-flex items-center gap-1">
             <FileText className="h-3.5 w-3.5" /> {org.stats.campaignsCount}
@@ -487,15 +487,15 @@ export default function SuperAdminOrganizationsPage() {
       header: 'Billing & Ledger',
       render: (org) => (
         <div className="whitespace-nowrap">
-          <div className="text-xs font-mono font-semibold text-[#18181B]">
+          <div className="text-xs font-mono font-semibold text-[#17150F]">
             Unbilled: ₹{org.stats.unbilledUsageInr.toFixed(2)}
           </div>
           {org.stats.outstandingBalanceInr > 0 ? (
-            <div className="text-[11px] font-mono text-[#EA580C] font-bold">
+            <div className="text-[11px] font-mono text-[#E65C00] font-bold">
               Due: ₹{org.stats.outstandingBalanceInr.toFixed(2)}
             </div>
           ) : (
-            <div className="text-[11px] text-[#16A34A] font-medium">All Settled</div>
+            <div className="text-[11px] text-[#138A4B] font-medium">All Settled</div>
           )}
         </div>
       ),
@@ -518,7 +518,7 @@ export default function SuperAdminOrganizationsPage() {
               onClick={() => handleAccessOrganization(org)}
               leftIcon={
                 impersonatingOrgId !== org.id ? (
-                  <ExternalLink className="h-3.5 w-3.5 text-[#EA580C]" />
+                  <ExternalLink className="h-3.5 w-3.5 text-[#E65C00]" />
                 ) : undefined
               }
             >
@@ -529,7 +529,7 @@ export default function SuperAdminOrganizationsPage() {
               variant="outline"
               size="sm"
               onClick={() => setSupportOrg({ id: org.id, name: org.name })}
-              leftIcon={<Sparkles className="h-3.5 w-3.5 text-[#EA580C]" />}
+              leftIcon={<Sparkles className="h-3.5 w-3.5 text-[#E65C00]" />}
             >
               Prompt Support
             </Button>
@@ -573,7 +573,7 @@ export default function SuperAdminOrganizationsPage() {
                   setShowPauseModal(org);
                   setPauseReason('');
                 }}
-                className="text-[#B45309] border-[#FDE68A] bg-[#FFFBEB] hover:bg-[#FEF3C7]"
+                className="text-[#8F5300] border-[#F2D9A6] bg-[#FFF7E6] hover:bg-[#FEF3C7]"
               >
                 Pause
               </Button>
@@ -583,7 +583,7 @@ export default function SuperAdminOrganizationsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => handleResumeOrg(org)}
-                className="text-[#15803D] border-[#BBF7D0] bg-[#F0FDF4] hover:bg-[#DCFCE7]"
+                className="text-[#0F7240] border-[#C7E8D0] bg-[#EEF7EF] hover:bg-[#DCFCE7]"
               >
                 Resume
               </Button>
@@ -597,7 +597,7 @@ export default function SuperAdminOrganizationsPage() {
                   setShowDeactivateModal(org);
                   setDeactivateReason('');
                 }}
-                className="text-[#B91C1C] border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2]"
+                className="text-[#A61F1F] border-[#F3C9C2] bg-[#FDF1EF] hover:bg-[#FEE2E2]"
               >
                 Deactivate
               </Button>
@@ -628,9 +628,8 @@ export default function SuperAdminOrganizationsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Organization Management"
-        subtitle="Provision, monitor, regulate, and configure agent prompts for platform client organizations."
-        badge={<Badge variant="success">Multi-Tenant</Badge>}
+        title="Organizations"
+        subtitle="Create and manage workspaces, their owners, pricing, support plans and agent prompts."
         actions={
           <Button
             variant="primary"
@@ -647,8 +646,8 @@ export default function SuperAdminOrganizationsPage() {
         <div
           className={`flex items-center justify-between rounded-2xl border p-4 text-xs ${
             notification.type === 'success'
-              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-              : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+              ? 'border-[#C7E8D0] bg-[#EEF7EF] text-[#0F7240]'
+              : 'border-[#F3C9C2] bg-[#FDF1EF] text-[#A61F1F]'
           }`}
         >
           <span>{notification.message}</span>
@@ -712,7 +711,7 @@ export default function SuperAdminOrganizationsPage() {
               title="Refresh"
               aria-label="Refresh organizations"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-[#EA580C]' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-[#E65C00]' : ''}`} />
             </Button>
           </div>
         </div>
@@ -807,8 +806,8 @@ export default function SuperAdminOrganizationsPage() {
             />
           </FormField>
 
-          <div className="border-t border-[#E4E4E7] pt-3">
-            <span className="text-[#71717A] font-semibold uppercase tracking-wider text-[10px]">
+          <div className="border-t border-[#E6DFD1] pt-3">
+            <span className="text-[#6E6556] font-medium text-[11px]">
               Assigned Organization Admin
             </span>
           </div>
@@ -835,7 +834,7 @@ export default function SuperAdminOrganizationsPage() {
             </FormField>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E4E4E7]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setShowCreateModal(false)}>
               Cancel
             </Button>
@@ -852,7 +851,7 @@ export default function SuperAdminOrganizationsPage() {
         onClose={() => setShowPauseModal(null)}
         size="sm"
         title={
-          <span className="inline-flex items-center gap-2 text-[#D97706]">
+          <span className="inline-flex items-center gap-2 text-[#B26A00]">
             <PauseCircle className="h-5 w-5" />
             Pause Calling Services
           </span>
@@ -860,8 +859,8 @@ export default function SuperAdminOrganizationsPage() {
       >
         {showPauseModal && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
-              Pausing <strong className="text-[#18181B]">&quot;{showPauseModal.name}&quot;</strong>{' '}
+            <p className="text-[#6E6556] leading-relaxed">
+              Pausing <strong className="text-[#17150F]">&quot;{showPauseModal.name}&quot;</strong>{' '}
               prevents all subsequent direct test calls and campaign dispatches. Active calls will
               conclude normally.
             </p>
@@ -874,7 +873,7 @@ export default function SuperAdminOrganizationsPage() {
                 onChange={(e) => setPauseReason(e.target.value)}
               />
             </FormField>
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setShowPauseModal(null)}>
                 Cancel
               </Button>
@@ -898,7 +897,7 @@ export default function SuperAdminOrganizationsPage() {
         onClose={() => setShowDeactivateModal(null)}
         size="sm"
         title={
-          <span className="inline-flex items-center gap-2 text-[#DC2626]">
+          <span className="inline-flex items-center gap-2 text-[#C62828]">
             <AlertTriangle className="h-5 w-5" />
             Deactivate Organization
           </span>
@@ -906,11 +905,11 @@ export default function SuperAdminOrganizationsPage() {
       >
         {showDeactivateModal && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
+            <p className="text-[#6E6556] leading-relaxed">
               Deactivating{' '}
-              <strong className="text-[#18181B]">&quot;{showDeactivateModal.name}&quot;</strong>{' '}
+              <strong className="text-[#17150F]">&quot;{showDeactivateModal.name}&quot;</strong>{' '}
               halts all tenant activity. Historical financial records, invoices, and audit logs are{' '}
-              <span className="text-[#16A34A] font-semibold">strictly preserved</span>.
+              <span className="text-[#138A4B] font-semibold">strictly preserved</span>.
             </p>
             <FormField label="Deactivation Reason" required>
               <Textarea
@@ -921,7 +920,7 @@ export default function SuperAdminOrganizationsPage() {
                 onChange={(e) => setDeactivateReason(e.target.value)}
               />
             </FormField>
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setShowDeactivateModal(null)}>
                 Cancel
               </Button>
@@ -991,7 +990,7 @@ export default function SuperAdminOrganizationsPage() {
               ]}
             />
           </FormField>
-          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setShowEditModal(null)}>
               Cancel
             </Button>
@@ -1009,31 +1008,31 @@ export default function SuperAdminOrganizationsPage() {
         size="md"
         title={
           <span className="inline-flex items-center gap-2">
-            <LinkIcon className="h-4 w-4 text-[#EA580C]" />
+            <LinkIcon className="h-4 w-4 text-[#E65C00]" />
             Client Activation Link Generated
           </span>
         }
       >
         {showInviteModal && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
+            <p className="text-[#6E6556] leading-relaxed">
               A secure single-use invitation token has been created for{' '}
-              <strong className="text-[#18181B]">{showInviteModal.orgName}</strong>. Under our
+              <strong className="text-[#17150F]">{showInviteModal.orgName}</strong>. Under our
               zero-plaintext policy, the client will set their own private password upon activation.
             </p>
 
-            <div className="rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] p-3.5 space-y-1.5">
-              <div className="flex justify-between text-[#71717A]">
+            <div className="rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] p-3.5 space-y-1.5">
+              <div className="flex justify-between text-[#6E6556]">
                 <span>Organization</span>
-                <span className="font-semibold text-[#18181B]">{showInviteModal.orgName}</span>
+                <span className="font-semibold text-[#17150F]">{showInviteModal.orgName}</span>
               </div>
-              <div className="flex justify-between text-[#71717A]">
+              <div className="flex justify-between text-[#6E6556]">
                 <span>Invited Owner</span>
-                <span className="font-mono text-[#18181B]">{showInviteModal.email}</span>
+                <span className="font-mono text-[#17150F]">{showInviteModal.email}</span>
               </div>
-              <div className="flex justify-between text-[#71717A]">
+              <div className="flex justify-between text-[#6E6556]">
                 <span>Validity</span>
-                <span className="text-[#16A34A] font-semibold">7 Days (Single-use)</span>
+                <span className="text-[#138A4B] font-semibold">7 Days (Single-use)</span>
               </div>
             </div>
 
@@ -1056,7 +1055,7 @@ export default function SuperAdminOrganizationsPage() {
               </div>
             </FormField>
 
-            <div className="flex justify-end pt-2 border-t border-[#E4E4E7]">
+            <div className="flex justify-end pt-2 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setShowInviteModal(null)}>
                 Done
               </Button>
@@ -1071,7 +1070,7 @@ export default function SuperAdminOrganizationsPage() {
         onClose={() => setShowTerminateModal(null)}
         size="sm"
         title={
-          <span className="inline-flex items-center gap-2 text-[#DC2626]">
+          <span className="inline-flex items-center gap-2 text-[#C62828]">
             <ShieldAlert className="h-5 w-5" />
             Controlled Organization Termination
           </span>
@@ -1079,13 +1078,13 @@ export default function SuperAdminOrganizationsPage() {
       >
         {showTerminateModal && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
+            <p className="text-[#6E6556] leading-relaxed">
               You are about to terminate{' '}
-              <strong className="text-[#18181B]">&quot;{showTerminateModal.name}&quot;</strong> (ID:{' '}
-              <code className="font-mono text-[#18181B]">{showTerminateModal.id}</code>).
+              <strong className="text-[#17150F]">&quot;{showTerminateModal.name}&quot;</strong> (ID:{' '}
+              <code className="font-mono text-[#17150F]">{showTerminateModal.id}</code>).
             </p>
-            <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 text-xs text-[#991B1B] space-y-1">
-              <p className="font-semibold text-[#B91C1C]">Enforcement consequences:</p>
+            <div className="rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] p-3.5 text-xs text-[#A61F1F] space-y-1">
+              <p className="font-semibold text-[#A61F1F]">Enforcement consequences:</p>
               <ul className="list-disc pl-4 space-y-0.5">
                 <li>Immediate revocation of all member login sessions.</li>
                 <li>Permanent halt of outbound calls and campaigns.</li>
@@ -1103,7 +1102,7 @@ export default function SuperAdminOrganizationsPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setShowTerminateModal(null)}>
                 Cancel
               </Button>

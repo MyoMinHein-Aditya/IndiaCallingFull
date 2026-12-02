@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { query, withTransaction } from '../db/db';
-import { UserRole } from '../auth/rbac';
+import { UserRole, roleRank } from '../auth/rbac';
+import { HttpError } from '../http/validation';
 import { logAudit } from './auditService';
 
 export interface CreateOrganizationInput {
@@ -24,12 +25,12 @@ export interface UpdateOrganizationInput {
   actorRole: UserRole;
   name?: string;
   displayName?: string;
-  logoUrl?: string;
-  description?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  website?: string;
-  address?: string;
+  logoUrl?: string | null;
+  description?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  website?: string | null;
+  address?: string | null;
   businessProfile?: Record<string, any>;
   // Legal name change attempt:
   legalName?: string;
@@ -251,36 +252,62 @@ export async function updateMemberRole(
 ) {
   // Only OWNER and ADMIN can update roles. Only OWNER can assign OWNER or ADMIN.
   if (actorRole !== 'ORGANIZATION_OWNER' && actorRole !== 'ORGANIZATION_ADMIN') {
-    throw new Error('Forbidden: Insufficient privileges to update member roles.');
+    throw new HttpError(403, 'Forbidden: Insufficient privileges to update member roles.');
   }
 
-  // Lookup target member to verify membership and identity
+  if (roleRank(newRole) === 0) {
+    throw new HttpError(400, 'Invalid role.');
+  }
+
+  // Lookup target member (scoped to the caller's organization) to verify membership and identity
   const memberLookup = await query(
-    `SELECT user_id, role FROM public.organization_members WHERE id = $1 AND organization_id = $2;`,
+    `SELECT user_id, role, is_active FROM public.organization_members WHERE id = $1 AND organization_id = $2;`,
     [targetMemberId, organizationId]
   );
 
   if (memberLookup.rowCount === 0) {
-    throw new Error('Member not found in organization.');
+    throw new HttpError(404, 'Member not found in organization.');
   }
 
   const targetMember = memberLookup.rows[0];
 
   // Rule: Users are strictly forbidden from modifying their own role or organization permissions
   if (targetMember.user_id === actorUserId) {
-    throw new Error('Forbidden: You cannot modify your own role or organization permissions.');
+    throw new HttpError(403, 'Forbidden: You cannot modify your own role or organization permissions.');
+  }
+
+  // Rule: nobody can grant a role above their own
+  if (roleRank(newRole) > roleRank(actorRole)) {
+    throw new HttpError(403, 'Forbidden: You cannot assign a role higher than your own.');
+  }
+
+  // Rule: non-owners can only manage members ranked strictly below them
+  if (actorRole !== 'ORGANIZATION_OWNER' && roleRank(targetMember.role) >= roleRank(actorRole)) {
+    throw new HttpError(403, 'Forbidden: You can only change the role of members below your own role.');
   }
 
   // Rule: Non-owners cannot modify or demote an OWNER
   if (targetMember.role === 'ORGANIZATION_OWNER' && actorRole !== 'ORGANIZATION_OWNER') {
-    throw new Error('Forbidden: Only the ORGANIZATION_OWNER can modify owner permissions.');
+    throw new HttpError(403, 'Forbidden: Only the ORGANIZATION_OWNER can modify owner permissions.');
   }
 
   if (
     (newRole === 'ORGANIZATION_OWNER' || newRole === 'ORGANIZATION_ADMIN') &&
     actorRole !== 'ORGANIZATION_OWNER'
   ) {
-    throw new Error('Forbidden: Only the ORGANIZATION_OWNER can promote to ADMIN or transfer OWNER.');
+    throw new HttpError(403, 'Forbidden: Only the ORGANIZATION_OWNER can promote to ADMIN or transfer OWNER.');
+  }
+
+  // Rule: the last active OWNER can never be demoted
+  if (targetMember.role === 'ORGANIZATION_OWNER' && newRole !== 'ORGANIZATION_OWNER') {
+    const owners = await query(
+      `SELECT COUNT(*)::int AS count FROM public.organization_members
+       WHERE organization_id = $1 AND role = 'ORGANIZATION_OWNER' AND is_active = TRUE;`,
+      [organizationId]
+    );
+    if (Number(owners.rows[0]?.count || 0) <= 1) {
+      throw new HttpError(409, 'The last organization owner cannot be demoted. Make another member an owner first.');
+    }
   }
 
   const res = await query(
@@ -307,6 +334,82 @@ export async function updateMemberRole(
   });
 
   return res.rows[0];
+}
+
+/** Resolve a membership id from a user id, scoped to the organization (404 when not a member). */
+export async function getMembershipIdForUser(organizationId: string, userId: string): Promise<string> {
+  const res = await query(
+    `SELECT id FROM public.organization_members WHERE organization_id = $1 AND user_id::text = $2 LIMIT 1;`,
+    [organizationId, userId]
+  );
+  if (!res.rowCount) {
+    throw new HttpError(404, 'Member not found in organization.');
+  }
+  return String(res.rows[0].id);
+}
+
+/**
+ * Remove a member from the organization (deletes the membership; the user account and the
+ * records they created are kept). Guards: no self-removal, non-owners may only remove members
+ * ranked below them, only owners remove owners, and the last active owner can never be removed.
+ */
+export async function removeMember(params: {
+  organizationId: string;
+  targetUserId: string;
+  actorUserId: string;
+  actorRole: UserRole;
+}) {
+  const { organizationId, targetUserId, actorUserId, actorRole } = params;
+
+  if (actorRole !== 'ORGANIZATION_OWNER' && actorRole !== 'ORGANIZATION_ADMIN') {
+    throw new HttpError(403, 'Forbidden: Insufficient privileges to remove members.');
+  }
+
+  const lookup = await query(
+    `SELECT id, user_id, role FROM public.organization_members
+     WHERE organization_id = $1 AND user_id::text = $2 LIMIT 1;`,
+    [organizationId, targetUserId]
+  );
+  if (!lookup.rowCount) {
+    throw new HttpError(404, 'Member not found in organization.');
+  }
+  const target = lookup.rows[0];
+
+  if (String(target.user_id) === String(actorUserId)) {
+    throw new HttpError(403, 'Forbidden: You cannot remove yourself from the organization.');
+  }
+  if (target.role === 'ORGANIZATION_OWNER' && actorRole !== 'ORGANIZATION_OWNER') {
+    throw new HttpError(403, 'Forbidden: Only an organization owner can remove an owner.');
+  }
+  if (actorRole !== 'ORGANIZATION_OWNER' && roleRank(target.role) >= roleRank(actorRole)) {
+    throw new HttpError(403, 'Forbidden: You can only remove members below your own role.');
+  }
+  if (target.role === 'ORGANIZATION_OWNER') {
+    const owners = await query(
+      `SELECT COUNT(*)::int AS count FROM public.organization_members
+       WHERE organization_id = $1 AND role = 'ORGANIZATION_OWNER' AND is_active = TRUE;`,
+      [organizationId]
+    );
+    if (Number(owners.rows[0]?.count || 0) <= 1) {
+      throw new HttpError(409, 'The last organization owner cannot be removed.');
+    }
+  }
+
+  await query(`DELETE FROM public.organization_members WHERE id = $1 AND organization_id = $2;`, [
+    target.id,
+    organizationId,
+  ]);
+
+  await logAudit({
+    organizationId,
+    userId: actorUserId,
+    action: 'MEMBER_REMOVED',
+    resourceType: 'ORGANIZATION_MEMBER',
+    resourceId: String(target.id),
+    details: { targetUserId: String(target.user_id), previousRole: target.role },
+  });
+
+  return { userId: String(target.user_id), role: target.role as UserRole };
 }
 
 export async function updateUserProfile(params: {

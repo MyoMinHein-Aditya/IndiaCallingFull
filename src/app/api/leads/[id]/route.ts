@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { leadService } from '@/lib/services/leadService';
 
 export async function GET(
@@ -7,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const { id } = await params;
 
     const lead = await leadService.getLeadById(id, session.organizationId);
@@ -17,6 +18,7 @@ export async function GET(
       lead,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to fetch lead' },
@@ -30,7 +32,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
 
@@ -59,6 +61,7 @@ export async function PATCH(
       lead: updated,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     const isClientError =
       error.message?.includes('belongs to another lead') ||
@@ -76,7 +79,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_IMPORT);
     const { id } = await params;
 
     await leadService.deleteLead(id, session.organizationId, session.userId);
@@ -86,6 +89,7 @@ export async function DELETE(
       message: 'Lead deleted successfully',
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to delete lead' },

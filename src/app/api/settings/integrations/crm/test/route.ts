@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { crmWebhookService } from '@/lib/services/crmWebhookService';
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.ORG_MANAGE_PROFILE);
 
     const result = await crmWebhookService.dispatchEvent({
       organizationId: session.organizationId,
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
       delivery: result.delivery,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.name === 'AuthenticationError' ? 401 : 500;
     return NextResponse.json(
       { error: error.message || 'Internal error dispatching test webhook' },

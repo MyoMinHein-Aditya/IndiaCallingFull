@@ -552,7 +552,7 @@ export class BillingService {
    * Decimal-safe call charge calculation
    * Formula:
    * Billable Minutes = ceil(durationSeconds / 60) (minimum 1 min for connected calls)
-   * Provider Cost = Actual Bolna Cost
+   * Provider Cost = Actual voice engine Cost
    * India Calling Margin = Billable Minutes * Admin Margin Per Minute
    * Pre-Tax Subtotal = Provider Cost + India Calling Margin
    * Tax = Pre-Tax Subtotal * Tax Rate

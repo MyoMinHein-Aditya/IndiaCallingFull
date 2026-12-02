@@ -1899,14 +1899,14 @@ export class SuperAdminService {
     const updatedAgentRes = await db.query(`SELECT * FROM public.agents WHERE id = $1`, [targetAgentId]);
     const updatedAgent = updatedAgentRes.rows[0];
 
-    // Optional Bolna Cloud synchronization
+    // Optional voice engine synchronization
     try {
       const { bolnaService } = await import('./bolnaService');
       if (updatedAgent.bolna_agent_id) {
         await bolnaService.updateAgentOnBolna(updatedAgent.bolna_agent_id, updatedAgent, org);
       }
     } catch (err: any) {
-      console.warn('Bolna cloud sync during support config skipped/warning:', err.message);
+      console.warn('Voice engine cloud sync during support config skipped/warning:', err.message);
     }
 
     // Chargeable Managed Support Configuration Fee

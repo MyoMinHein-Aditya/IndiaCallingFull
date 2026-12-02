@@ -447,7 +447,8 @@ export class CrmWebhookService {
 
     try {
       // In automated test environments or simulated URLs, support mock/intercept
-      if (config.url.includes('example.com') || config.url.includes('webhook.site/mock')) {
+      // Simulated receivers are honoured ONLY in automated tests; elsewhere they are real (failing) requests.
+      if (process.env.NODE_ENV === 'test' && (config.url.includes('example.com') || config.url.includes('webhook.site/mock'))) {
         // Simulated successful receiver response
         responseStatus = 200;
         responseHeaders = { 'content-type': 'application/json' };
@@ -635,7 +636,7 @@ export class CrmWebhookService {
     let errorMessage: string | null = null;
 
     try {
-      if (delivery.destination_url.includes('example.com') || delivery.destination_url.includes('webhook.site/mock')) {
+      if (process.env.NODE_ENV === 'test' && (delivery.destination_url.includes('example.com') || delivery.destination_url.includes('webhook.site/mock'))) {
         responseStatus = 200;
         responseBody = JSON.stringify({ received: true, retried: true });
         deliveryStatus = 'DELIVERED';

@@ -262,14 +262,17 @@ export default function LeadDetailPage() {
   if (error || !lead) {
     return (
       <div className="p-8 max-w-xl mx-auto text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-[#DC2626] mx-auto" />
-        <h2 className="text-base font-semibold text-[#18181B]">
-          {error || 'Lead not found'}
+        <AlertCircle className="w-8 h-8 text-[#C62828] mx-auto" aria-hidden="true" />
+        <h2 className="font-display text-xl text-[#17150F]">
+          {error ? 'We couldn’t load this lead' : 'Lead not found'}
         </h2>
-        <Link href="/dashboard/leads">
-          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-            Back to leads pipeline
-          </Button>
+        {error && <p className="text-sm text-[#6E6556]">{error}</p>}
+        <Link
+          href="/dashboard/leads"
+          className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[10px] bg-[#EDE6D8] text-[#17150F] hover:bg-[#E3DACA] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          Back to leads
         </Link>
       </div>
     );
@@ -291,27 +294,27 @@ export default function LeadDetailPage() {
     if (t === 'HOT') {
       return (
         <Badge variant="orange" icon={<Flame className="w-3 h-3" />}>
-          HOT
+          Hot
         </Badge>
       );
     }
     if (t === 'WARM') {
       return (
         <Badge variant="warning" icon={<Zap className="w-3 h-3" />}>
-          WARM
+          Warm
         </Badge>
       );
     }
     if (t === 'COLD') {
       return (
         <Badge variant="info" icon={<Snowflake className="w-3 h-3" />}>
-          COLD
+          Cold
         </Badge>
       );
     }
     return (
       <Badge variant="neutral" icon={<CircleDot className="w-3 h-3" />}>
-        {t}
+        {t.charAt(0) + t.slice(1).toLowerCase()}
       </Badge>
     );
   };
@@ -322,14 +325,14 @@ export default function LeadDetailPage() {
         title={lead.full_name}
         subtitle={lead.maskedPhone || lead.phone_e164}
         breadcrumbs={[
-          { label: 'Leads Pipeline', href: '/dashboard/leads' },
+          { label: 'Leads', href: '/dashboard/leads' },
           { label: lead.full_name },
         ]}
         badge={
           <div className="flex items-center gap-1.5">
             {renderTempBadge(temp)}
             <Badge variant="neutral" dot>
-              {lead.status || 'NEW'}
+              {(lead.status || 'NEW').charAt(0) + (lead.status || 'NEW').slice(1).toLowerCase()}
             </Badge>
           </div>
         }
@@ -339,7 +342,7 @@ export default function LeadDetailPage() {
               variant="outline"
               size="sm"
               onClick={handleOpenWhatsApp}
-              leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[#16A34A]" />}
+              leftIcon={<MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />}
             >
               WhatsApp
             </Button>
@@ -349,7 +352,7 @@ export default function LeadDetailPage() {
               onClick={() => setShowCallModal(true)}
               leftIcon={<PhoneCall className="w-3.5 h-3.5" />}
             >
-              Call Lead
+              Call lead
             </Button>
             <Button
               variant="secondary"
@@ -366,66 +369,39 @@ export default function LeadDetailPage() {
         }
       />
 
-      {/* Profile Overview Card */}
+      {/* Profile summary */}
       <Card padding="md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#E4E4E7]">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#18181B] text-white flex items-center justify-center font-bold text-base shrink-0">
-              {initial}
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-[#18181B]">
-                {lead.full_name}
-              </div>
-              <div className="text-xs font-mono text-[#71717A] mt-0.5">
-                {lead.phone_e164}
-                {lead.email ? ` • ${lead.email}` : ''}
-              </div>
-            </div>
-          </div>
-
-          <div className="text-xs text-[#71717A]">
-            Campaign:{' '}
-            <strong className="text-[#18181B]">
-              {lead.campaign_name || 'Direct Pipeline'}
-            </strong>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
+        <dl className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-4">
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Score
-            </span>
-            <div className="text-sm font-bold font-mono text-[#18181B] mt-0.5">
-              {score} / 100
-            </div>
+            <dt className="text-xs text-[#6E6556]">Lead score</dt>
+            <dd className="mt-1 flex items-baseline gap-1">
+              <span className="font-display text-[32px] leading-none text-[#17150F] tabular-nums">{score}</span>
+              <span className="text-xs text-[#A3998A]">/ 100</span>
+            </dd>
           </div>
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Source
-            </span>
-            <div className="text-sm font-semibold text-[#18181B] mt-0.5">
-              {lead.source || 'AI_CALL'}
-            </div>
+            <dt className="text-xs text-[#6E6556]">Contact</dt>
+            <dd className="mt-1 text-sm text-[#17150F] tabular-nums break-all">
+              {lead.phone_e164}
+              {lead.email && <span className="block text-xs text-[#6E6556] break-all">{lead.email}</span>}
+            </dd>
           </div>
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Assigned Rep
-            </span>
-            <div className="text-sm font-semibold text-[#18181B] mt-0.5">
-              {lead.assigned_sales_rep || 'Unassigned'}
-            </div>
+            <dt className="text-xs text-[#6E6556]">Campaign</dt>
+            <dd className="mt-1 text-sm text-[#17150F]">{lead.campaign_name || 'Direct'}</dd>
           </div>
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Created
-            </span>
-            <div className="text-sm font-semibold text-[#18181B] mt-0.5">
+            <dt className="text-xs text-[#6E6556]">Owner</dt>
+            <dd className="mt-1 text-sm text-[#17150F]">{lead.assigned_sales_rep || 'Unassigned'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-[#6E6556]">Added</dt>
+            <dd className="mt-1 text-sm text-[#17150F] tabular-nums">
               {formatEventDateTime(lead.created_at)}
-            </div>
+              <span className="block text-xs text-[#6E6556]">Source: {lead.source || 'AI_CALL'}</span>
+            </dd>
           </div>
-        </div>
+        </dl>
       </Card>
 
       {/* Main Grid Layout */}
@@ -433,33 +409,33 @@ export default function LeadDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* 1. Call Intelligence Card */}
           <Card padding="lg" className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#EA580C]" />
-                <h3 className="text-sm font-semibold text-[#18181B]">
-                  Call Intelligence
+                <Sparkles className="w-4 h-4 text-[#E65C00]" />
+                <h3 className="text-sm font-semibold text-[#17150F]">
+                  Call summary
                 </h3>
               </div>
               <Badge variant="orange" dot>
                 {aiAnalysis.customer_intent || 'Direct Call'}
               </Badge>
             </div>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-[#6E6556]">
               Summary, outcome and details captured on the call
             </p>
 
-            <div className="p-4 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#18181B] leading-relaxed font-medium">
+            <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E6DFD1] text-sm text-[#17150F] leading-relaxed">
               {aiAnalysis.summary ||
                 lead.custom_message ||
-                'No conversation summary available for this lead yet.'}
+                'No call summary for this lead yet. It appears after the first connected call.'}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Project
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.project_name ||
                     aiAnalysis.project ||
                     lead.metadata?.project_name ||
@@ -467,11 +443,11 @@ export default function LeadDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Budget
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.budget ||
                     lead.metadata?.budget ||
                     lead.dynamic_variables?.budget ||
@@ -479,11 +455,11 @@ export default function LeadDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Location
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.location ||
                     lead.location ||
                     lead.metadata?.location ||
@@ -492,11 +468,11 @@ export default function LeadDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Configuration
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.configuration ||
                     aiAnalysis.plot_size ||
                     lead.metadata?.plot_size ||
@@ -505,11 +481,11 @@ export default function LeadDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Timeline
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.timeline ||
                     lead.metadata?.purchase_timeline ||
                     lead.dynamic_variables?.timeline ||
@@ -517,11 +493,11 @@ export default function LeadDetailPage() {
                 </div>
               </div>
 
-              <div className="bg-[#FAFAFA] rounded-xl border border-[#E4E4E7] p-2.5 text-center">
-                <span className="text-[9px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="bg-[#FAF7F0] rounded-xl border border-[#E6DFD1] p-2.5 text-center">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Site Visit
                 </span>
-                <div className="text-xs font-semibold text-[#18181B] mt-1 line-clamp-1">
+                <div className="text-xs font-semibold text-[#17150F] mt-1 line-clamp-1">
                   {aiAnalysis.site_visit ||
                     (lead.appointments?.length ? 'Requested' : 'Not requested')}
                 </div>
@@ -531,10 +507,10 @@ export default function LeadDetailPage() {
 
           {/* 2. Notes & Activity Timeline */}
           <Card padding="lg" className="space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#EA580C]" />
-                <h3 className="text-sm font-semibold text-[#18181B]">
+                <Activity className="w-4 h-4 text-[#E65C00]" />
+                <h3 className="text-sm font-semibold text-[#17150F]">
                   Notes &amp; Activity Timeline
                 </h3>
               </div>
@@ -567,26 +543,26 @@ export default function LeadDetailPage() {
             </form>
 
             {Array.isArray(lead.notesList) && lead.notesList.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-[#E4E4E7]">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                  <StickyNote className="w-3.5 h-3.5 text-[#EA580C]" />
+              <div className="space-y-2 pt-2 border-t border-[#E6DFD1]">
+                <div className="text-xs font-medium text-[#6E6556] flex items-center gap-1.5">
+                  <StickyNote className="w-3.5 h-3.5 text-[#E65C00]" />
                   <span>Pinned Notes</span>
                 </div>
                 <div className="space-y-2">
                   {lead.notesList.map((note: any) => (
                     <div
                       key={note.id}
-                      className="p-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs space-y-1"
+                      className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] text-xs space-y-1"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-[#71717A]">
-                        <span className="font-semibold text-[#18181B]">
+                      <div className="flex items-center justify-between text-[11px] text-[#6E6556]">
+                        <span className="font-semibold text-[#17150F]">
                           {note.author_name || 'Team Member'}
                         </span>
                         <span className="font-mono">
                           {formatEventDateTime(note.created_at)}
                         </span>
                       </div>
-                      <p className="text-[#18181B] leading-relaxed whitespace-pre-wrap">
+                      <p className="text-[#17150F] leading-relaxed whitespace-pre-wrap">
                         {note.content}
                       </p>
                     </div>
@@ -596,26 +572,26 @@ export default function LeadDetailPage() {
             )}
 
             {Array.isArray(lead.activities) && lead.activities.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-[#E4E4E7]">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="space-y-2 pt-2 border-t border-[#E6DFD1]">
+                <div className="text-xs font-medium text-[#6E6556]">
                   Audit &amp; Activity History
                 </div>
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {lead.activities.map((act: any) => (
                     <div
                       key={act.id}
-                      className="p-2.5 rounded-xl bg-white border border-[#E4E4E7] text-xs flex items-start justify-between gap-3"
+                      className="p-2.5 rounded-xl bg-[#FFFDF8] border border-[#E6DFD1] text-xs flex items-start justify-between gap-3"
                     >
                       <div className="space-y-0.5">
-                        <div className="font-semibold text-[#18181B]">
+                        <div className="font-semibold text-[#17150F]">
                           {act.description || act.activity_type}
                         </div>
-                        <div className="text-[10px] text-[#71717A]">
+                        <div className="text-[10px] text-[#6E6556]">
                           {act.activity_type}
-                          {act.author_name ? ` • By ${act.author_name}` : ''}
+                          {act.author_name ? `, by ${act.author_name}` : ''}
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono text-[#71717A] shrink-0">
+                      <span className="text-[10px] font-mono text-[#6E6556] shrink-0">
                         {formatEventDateTime(act.created_at)}
                       </span>
                     </div>
@@ -627,10 +603,10 @@ export default function LeadDetailPage() {
 
           {/* 3. Salesman Handoff & Ownership Section */}
           <Card id="salesman-handoff-section" padding="lg" className="space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-2">
-                <Users2 className="w-4 h-4 text-[#EA580C]" />
-                <h3 className="text-sm font-semibold text-[#18181B]">
+                <Users2 className="w-4 h-4 text-[#E65C00]" />
+                <h3 className="text-sm font-semibold text-[#17150F]">
                   Salesman Handoff &amp; Ownership
                 </h3>
               </div>
@@ -679,7 +655,7 @@ export default function LeadDetailPage() {
               </FormField>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-[#71717A]">
+                <span className="text-[11px] text-[#6E6556]">
                   {lead.handoff_date
                     ? `Last assigned: ${formatEventDateTime(lead.handoff_date)}`
                     : 'Not yet handed off'}
@@ -697,30 +673,30 @@ export default function LeadDetailPage() {
             </form>
 
             {assignments.length > 0 && (
-              <div className="pt-4 border-t border-[#E4E4E7] space-y-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+              <div className="pt-4 border-t border-[#E6DFD1] space-y-2">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   Handoff History Log
                 </span>
                 <div className="space-y-2 max-h-40 overflow-y-auto">
                   {assignments.map((asg) => (
                     <div
                       key={asg.id}
-                      className="p-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs space-y-1"
+                      className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-[#18181B]">
+                        <span className="font-semibold text-[#17150F]">
                           {asg.salesperson_name
                             ? `Assigned to ${asg.salesperson_name}`
                             : 'Unassigned'}
                         </span>
-                        <span className="text-[#71717A] font-mono text-[10px]">
+                        <span className="text-[#6E6556] font-mono text-[10px]">
                           {formatEventDateTime(asg.created_at)}
                         </span>
                       </div>
                       {asg.notes && (
-                        <p className="text-[11px] text-[#71717A]">{asg.notes}</p>
+                        <p className="text-[11px] text-[#6E6556]">{asg.notes}</p>
                       )}
-                      <div className="text-[10px] text-[#71717A]">
+                      <div className="text-[10px] text-[#6E6556]">
                         By {asg.assigned_by}
                       </div>
                     </div>
@@ -732,10 +708,10 @@ export default function LeadDetailPage() {
 
           {/* 4. Appointments & Site Visits Card */}
           <Card padding="lg" className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-2">
-                <CalendarCheck className="w-4 h-4 text-[#EA580C]" />
-                <h3 className="text-sm font-semibold text-[#18181B]">
+                <CalendarCheck className="w-4 h-4 text-[#E65C00]" />
+                <h3 className="text-sm font-semibold text-[#17150F]">
                   Scheduled Appointments &amp; Site Visits
                 </h3>
               </div>
@@ -754,11 +730,11 @@ export default function LeadDetailPage() {
                 {lead.appointments.map((appt: any) => (
                   <div
                     key={appt.id}
-                    className="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#E6DFD1] flex items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-[#18181B]">
+                        <span className="text-xs font-semibold text-[#17150F]">
                           {appt.title}
                         </span>
                         <Badge
@@ -771,15 +747,15 @@ export default function LeadDetailPage() {
                             : 'General Appointment'}
                         </Badge>
                       </div>
-                      <div className="text-[11px] text-[#71717A] flex items-center gap-1.5">
+                      <div className="text-[11px] text-[#6E6556] flex items-center gap-1.5">
                         <Clock className="w-3 h-3" />
                         <span>
                           {formatEventDateTime(appt.start_time)} (Asia/Kolkata)
                         </span>
                       </div>
                       {appt.location && (
-                        <div className="text-[11px] text-[#18181B] flex items-center gap-1.5">
-                          <MapPin className="w-3 h-3 text-[#EA580C]" />
+                        <div className="text-[11px] text-[#17150F] flex items-center gap-1.5">
+                          <MapPin className="w-3 h-3 text-[#E65C00]" />
                           <span>{appt.location}</span>
                         </div>
                       )}
@@ -789,7 +765,7 @@ export default function LeadDetailPage() {
                 ))}
               </div>
             ) : (
-              <div className="py-6 text-center text-xs text-[#71717A] italic bg-[#FAFAFA] rounded-2xl border border-dashed border-[#E4E4E7]">
+              <div className="py-6 text-center text-xs text-[#6E6556] italic bg-[#FAF7F0] rounded-2xl border border-dashed border-[#E6DFD1]">
                 No appointments booked yet for this lead.
               </div>
             )}
@@ -841,14 +817,14 @@ export default function LeadDetailPage() {
 
             return (
               <Card padding="lg" className="space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#EA580C]" />
-                    <h3 className="text-sm font-semibold text-[#18181B]">
+                    <Sparkles className="w-4 h-4 text-[#E65C00]" />
+                    <h3 className="text-sm font-semibold text-[#17150F]">
                       Call Intelligence &amp; Analysis
                     </h3>
                   </div>
-                  <span className="text-[11px] font-medium text-[#71717A]">
+                  <span className="text-[11px] font-medium text-[#6E6556]">
                     {intelligenceList.length} analysis entry
                   </span>
                 </div>
@@ -869,16 +845,16 @@ export default function LeadDetailPage() {
                     return (
                       <div
                         key={item.id || idx}
-                        className="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3"
+                        className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-3"
                       >
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-[#18181B]">
+                            <span className="font-semibold text-[#17150F]">
                               {conv.detected_intent || 'Inquiry'}
                             </span>
                             {renderTempBadge(itemTemp)}
                           </div>
-                          <span className="text-[11px] font-mono text-[#71717A]">
+                          <span className="text-[11px] font-mono text-[#6E6556]">
                             {formatEventDateTime(
                               item.created_at || item.analyzed_at
                             )}
@@ -886,41 +862,41 @@ export default function LeadDetailPage() {
                         </div>
 
                         {conv.summary && (
-                          <p className="text-xs text-[#18181B] leading-relaxed bg-white p-3 rounded-xl border border-[#E4E4E7]">
+                          <p className="text-xs text-[#17150F] leading-relaxed bg-[#FFFDF8] p-3 rounded-xl border border-[#E6DFD1]">
                             {conv.summary}
                           </p>
                         )}
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
                           {interest.budget && (
-                            <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                              <span className="text-[#71717A] font-medium block text-[10px]">
+                            <div className="p-2.5 rounded-xl bg-[#FFFDF8] border border-[#E6DFD1]">
+                              <span className="text-[#6E6556] font-medium block text-[10px]">
                                 Budget &amp; Pricing:
                               </span>
-                              <span className="font-semibold text-[#18181B]">
+                              <span className="font-semibold text-[#17150F]">
                                 {interest.budget}
                               </span>
                             </div>
                           )}
                           {(interest.project_name ||
                             interest.plot_size_or_configuration) && (
-                            <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                              <span className="text-[#71717A] font-medium block text-[10px]">
+                            <div className="p-2.5 rounded-xl bg-[#FFFDF8] border border-[#E6DFD1]">
+                              <span className="text-[#6E6556] font-medium block text-[10px]">
                                 Requirement:
                               </span>
-                              <span className="font-semibold text-[#18181B]">
+                              <span className="font-semibold text-[#17150F]">
                                 {[
                                   interest.project_name,
                                   interest.plot_size_or_configuration,
                                 ]
                                   .filter(Boolean)
-                                  .join(' • ')}
+                                  .join(', ')}
                               </span>
                             </div>
                           )}
                           {apptReq.has_request && (
-                            <div className="p-2.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#18181B] md:col-span-2">
-                              <span className="text-[#C2410C] font-semibold block text-[10px]">
+                            <div className="p-2.5 rounded-xl bg-[#FFF4E8] border border-[#FCD9B6] text-[#17150F] md:col-span-2">
+                              <span className="text-[#C24D00] font-semibold block text-[10px]">
                                 Site Visit Requested:
                               </span>
                               <span className="font-semibold text-xs">
@@ -929,7 +905,7 @@ export default function LeadDetailPage() {
                                   ? `at ${apptReq.requested_time_expression}`
                                   : ''}
                                 {apptReq.location
-                                  ? ` • Location: ${apptReq.location}`
+                                  ? `, at ${apptReq.location}`
                                   : ''}
                               </span>
                             </div>
@@ -961,14 +937,14 @@ export default function LeadDetailPage() {
           {/* 6. Linked Calls & Audio/Transcript */}
           {lead.calls && lead.calls.length > 0 && (
             <Card padding="lg" className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
                 <div className="flex items-center gap-2">
-                  <PhoneCall className="w-4 h-4 text-[#EA580C]" />
-                  <h3 className="text-sm font-semibold text-[#18181B]">
+                  <PhoneCall className="w-4 h-4 text-[#E65C00]" />
+                  <h3 className="text-sm font-semibold text-[#17150F]">
                     Call Audio &amp; Transcripts
                   </h3>
                 </div>
-                <span className="text-[11px] font-medium text-[#71717A]">
+                <span className="text-[11px] font-medium text-[#6E6556]">
                   {lead.calls.length} call attempt(s)
                 </span>
               </div>
@@ -980,24 +956,24 @@ export default function LeadDetailPage() {
                   return (
                     <div
                       key={c.id}
-                      className="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3"
+                      className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-3"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <div className="font-semibold text-[#18181B] flex items-center gap-2">
+                        <div className="font-semibold text-[#17150F] flex items-center gap-2">
                           <Badge variant="neutral">
                             {c.direction || 'OUTBOUND'}
                           </Badge>
-                          <span className="text-[#71717A] font-medium">
+                          <span className="text-[#6E6556] font-medium">
                             {c.duration_seconds || 0}s duration
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono text-[#71717A]">
+                        <span className="text-[11px] font-mono text-[#6E6556]">
                           {formatNumericDateTime(callTimestamp)}
                         </span>
                       </div>
 
                       {c.recording_url && (
-                        <div className="bg-white p-2.5 rounded-xl border border-[#E4E4E7]">
+                        <div className="bg-[#FFFDF8] p-2.5 rounded-xl border border-[#E6DFD1]">
                           <audio controls className="w-full h-8" src={c.recording_url} />
                         </div>
                       )}
@@ -1020,15 +996,15 @@ export default function LeadDetailPage() {
         {/* Right Section: Lead Score Engine */}
         <div className="space-y-6">
           <Card padding="lg" className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-2">
-                <Target className="w-4 h-4 text-[#EA580C]" />
-                <h3 className="text-sm font-semibold text-[#18181B]">
+                <Target className="w-4 h-4 text-[#E65C00]" />
+                <h3 className="text-sm font-semibold text-[#17150F]">
                   Lead Score Engine
                 </h3>
               </div>
             </div>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-[#6E6556]">
               Evaluation against scoring ruleset
             </p>
 
@@ -1046,7 +1022,7 @@ export default function LeadDetailPage() {
 
                 if (!breakdown && unmatched.length === 0) {
                   return (
-                    <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A] italic text-center">
+                    <div className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] text-xs text-[#6E6556] italic text-center">
                       Scoring evaluation pending or no configured criteria evaluated yet.
                     </div>
                   );
@@ -1076,9 +1052,9 @@ export default function LeadDetailPage() {
                       className={`flex items-center justify-between p-3 rounded-2xl border text-xs transition-colors ${
                         isMatched
                           ? isNeg
-                            ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-                            : 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
-                          : 'bg-[#FAFAFA] border-[#E4E4E7] text-[#71717A]'
+                            ? 'bg-[#FDF1EF] border-[#F3C9C2] text-[#A61F1F]'
+                            : 'bg-[#FFF4E8] border-[#FCD9B6] text-[#17150F]'
+                          : 'bg-[#FAF7F0] border-[#E6DFD1] text-[#6E6556]'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -1086,9 +1062,9 @@ export default function LeadDetailPage() {
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                             isMatched
                               ? isNeg
-                                ? 'bg-[#DC2626]'
-                                : 'bg-[#EA580C]'
-                              : 'bg-[#D4D4D8]'
+                                ? 'bg-[#C62828]'
+                                : 'bg-[#E65C00]'
+                              : 'bg-[#D6CCB9]'
                           }`}
                         />
                         <div className="min-w-0">
@@ -1096,15 +1072,15 @@ export default function LeadDetailPage() {
                             className={`font-semibold block truncate ${
                               isMatched
                                 ? isNeg
-                                  ? 'text-[#B91C1C]'
-                                  : 'text-[#18181B]'
-                                : 'text-[#71717A]'
+                                  ? 'text-[#A61F1F]'
+                                  : 'text-[#17150F]'
+                                : 'text-[#6E6556]'
                             }`}
                           >
                             {item.name || item.criterion_name}
                           </span>
                           {item.evidence && (
-                            <div className="text-[10px] text-[#71717A] line-clamp-1">
+                            <div className="text-[10px] text-[#6E6556] line-clamp-1">
                               {item.evidence}
                             </div>
                           )}
@@ -1114,9 +1090,9 @@ export default function LeadDetailPage() {
                         className={`font-bold font-mono shrink-0 ${
                           isMatched
                             ? isNeg
-                              ? 'text-[#DC2626]'
-                              : 'text-[#EA580C]'
-                            : 'text-[#71717A]'
+                              ? 'text-[#C62828]'
+                              : 'text-[#E65C00]'
+                            : 'text-[#6E6556]'
                         }`}
                       >
                         {isMatched
@@ -1131,11 +1107,11 @@ export default function LeadDetailPage() {
               })()}
             </div>
 
-            <div className="mt-4 pt-4 border-t border-[#E4E4E7] flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#18181B]">
+            <div className="mt-4 pt-4 border-t border-[#E6DFD1] flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#17150F]">
                 Total Evaluated Score
               </span>
-              <span className="text-base font-bold font-mono text-[#EA580C]">
+              <span className="text-base font-bold font-mono text-[#E65C00]">
                 {score} / 100
               </span>
             </div>
@@ -1153,7 +1129,7 @@ export default function LeadDetailPage() {
       >
         <form onSubmit={handleCreateAppointment} className="space-y-3.5 text-xs">
           <div>
-            <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+            <label className="block text-xs font-medium text-[#17150F] mb-1.5">
               Appointment Type *
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -1162,8 +1138,8 @@ export default function LeadDetailPage() {
                 onClick={() => setApptType('SITE_VISIT')}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
                   apptType === 'SITE_VISIT'
-                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                    : 'bg-[#FAFAFA] text-[#71717A] border-[#E4E4E7]'
+                    ? 'bg-[#E65C00] text-[#FFFDF8] border-[#E65C00]'
+                    : 'bg-[#FAF7F0] text-[#6E6556] border-[#E6DFD1]'
                 }`}
               >
                 Site Visit
@@ -1173,8 +1149,8 @@ export default function LeadDetailPage() {
                 onClick={() => setApptType('GENERAL')}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
                   apptType === 'GENERAL'
-                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                    : 'bg-[#FAFAFA] text-[#71717A] border-[#E4E4E7]'
+                    ? 'bg-[#E65C00] text-[#FFFDF8] border-[#E65C00]'
+                    : 'bg-[#FAF7F0] text-[#6E6556] border-[#E6DFD1]'
                 }`}
               >
                 General Appointment

@@ -425,7 +425,7 @@ export default function SuperAdminBillingPage() {
         <button
           type="button"
           onClick={() => setViewInvoice(inv)}
-          className="font-mono text-xs font-semibold text-[#EA580C] hover:underline"
+          className="font-mono text-xs font-semibold text-[#E65C00] hover:underline"
         >
           {inv.invoiceNumber}
         </button>
@@ -436,10 +436,10 @@ export default function SuperAdminBillingPage() {
       header: 'Organization',
       render: (inv) => (
         <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-[#EA580C] shrink-0" />
+          <Building2 className="h-4 w-4 text-[#E65C00] shrink-0" />
           <div>
-            <p className="font-semibold text-xs text-[#18181B]">{inv.organizationName}</p>
-            <p className="text-[11px] text-[#71717A] font-mono">{inv.organizationSlug}</p>
+            <p className="font-semibold text-xs text-[#17150F]">{inv.organizationName}</p>
+            <p className="text-[11px] text-[#6E6556] font-mono">{inv.organizationSlug}</p>
           </div>
         </div>
       ),
@@ -448,7 +448,7 @@ export default function SuperAdminBillingPage() {
       key: 'period',
       header: 'Billing Period',
       render: (inv) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">
           {formatPeriod(inv.periodStart, inv.periodEnd)}
         </span>
       ),
@@ -458,7 +458,7 @@ export default function SuperAdminBillingPage() {
       header: 'Billable Mins',
       align: 'right',
       render: (inv) => (
-        <span className="font-mono text-xs font-medium text-[#18181B]">
+        <span className="font-mono text-xs font-medium text-[#17150F]">
           {inv.billableMinutes} min
         </span>
       ),
@@ -468,7 +468,7 @@ export default function SuperAdminBillingPage() {
       header: 'Total Amount',
       align: 'right',
       render: (inv) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B]">
+        <span className="font-mono text-xs font-semibold text-[#17150F]">
           ₹{inv.totalAmountInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
         </span>
       ),
@@ -478,7 +478,7 @@ export default function SuperAdminBillingPage() {
       header: 'Paid',
       align: 'right',
       render: (inv) => (
-        <span className="font-mono text-xs font-medium text-[#16A34A]">
+        <span className="font-mono text-xs font-medium text-[#138A4B]">
           ₹{inv.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
         </span>
       ),
@@ -488,7 +488,7 @@ export default function SuperAdminBillingPage() {
       header: 'Balance Due',
       align: 'right',
       render: (inv) => (
-        <span className="font-mono text-xs font-semibold text-[#EA580C]">
+        <span className="font-mono text-xs font-semibold text-[#E65C00]">
           ₹{inv.outstandingBalanceInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
         </span>
       ),
@@ -519,7 +519,7 @@ export default function SuperAdminBillingPage() {
       header: 'Due Date',
       align: 'right',
       render: (inv) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">
           {formatEventDate(inv.dueDate)}
         </span>
       ),
@@ -564,13 +564,8 @@ export default function SuperAdminBillingPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       <PageHeader
-        title="Platform Billing & Invoices"
-        subtitle="Canonical multi-tenant accounts receivable, verified GST tax invoices, and live payment settlements."
-        badge={
-          <Badge variant="success" dot>
-            Database Connected
-          </Badge>
-        }
+        title="Billing and invoices"
+        subtitle="Receivables across workspaces, GST invoices, recorded payments and unbilled usage."
         actions={
           <>
             <Button
@@ -586,7 +581,7 @@ export default function SuperAdminBillingPage() {
               size="sm"
               onClick={loadBilling}
               loading={refreshing}
-              leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+              leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
             >
               Refresh
             </Button>
@@ -598,8 +593,8 @@ export default function SuperAdminBillingPage() {
         <div
           className={`p-4 rounded-2xl border text-xs flex items-center justify-between ${
             notification.type === 'success'
-              ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+              ? 'bg-[#EEF7EF] border-[#C7E8D0] text-[#0F7240]'
+              : 'bg-[#FDF1EF] border-[#F3C9C2] text-[#A61F1F]'
           }`}
         >
           <span>{notification.message}</span>
@@ -614,7 +609,7 @@ export default function SuperAdminBillingPage() {
       )}
 
       {error && (
-        <div className="p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs text-[#B91C1C] flex items-center gap-2">
+        <div className="p-4 rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] text-xs text-[#A61F1F] flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -622,76 +617,76 @@ export default function SuperAdminBillingPage() {
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Total Invoiced
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <FileText className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹{data?.summary.totalBilledInr.toLocaleString('en-IN', { minimumFractionDigits: 2 }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">
+          <p className="mt-1 text-xs text-[#6E6556]">
             {data?.summary.invoicesCount || 0} canonical invoice
             {data?.summary.invoicesCount === 1 ? '' : 's'} issued
           </p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Total Collected
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#16A34A]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.summary.totalCollectedInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Verified bank payments &amp; UTRs</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Verified bank payments &amp; UTRs</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Outstanding Balance
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <AlertTriangle className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#EA580C]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.summary.totalOutstandingInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Unsettled receivables pending</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Unsettled receivables pending</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Net Unbilled Usage
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#2563EB]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.summary.unbilledUsageInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Uninvoiced call minutes in flight</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Uninvoiced call minutes in flight</p>
         </Card>
       </div>
 
@@ -758,11 +753,11 @@ export default function SuperAdminBillingPage() {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-[#EA580C]" />
+            <h3 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-[#E65C00]" />
               Tenant Invoices &amp; Receivables Ledger
             </h3>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-[#6E6556]">
               Live transactional records with audit verification
             </p>
           </div>
@@ -789,7 +784,7 @@ export default function SuperAdminBillingPage() {
           emptyState={
             <EmptyState
               icon={<Receipt className="w-5 h-5" />}
-              title="No Invoices Found"
+              title="No invoices found"
               description={
                 search || statusFilter !== 'ALL' || organizationFilter !== 'ALL'
                   ? 'No invoices match your current search and filter criteria.'
@@ -807,7 +802,7 @@ export default function SuperAdminBillingPage() {
         size="sm"
         title={
           <span className="inline-flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-[#16A34A]" />
+            <CreditCard className="h-4 w-4 text-[#138A4B]" />
             Confirm Payment Settlement
           </span>
         }
@@ -815,21 +810,21 @@ export default function SuperAdminBillingPage() {
         {selectedInvoice && (
           <div className="space-y-4 text-xs">
             <div className="space-y-2">
-              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
-                <span className="text-[#71717A]">Invoice</span>
-                <span className="font-mono font-semibold text-[#18181B]">
+              <div className="flex justify-between py-1.5 border-b border-[#E6DFD1]">
+                <span className="text-[#6E6556]">Invoice</span>
+                <span className="font-mono font-semibold text-[#17150F]">
                   {selectedInvoice.invoiceNumber}
                 </span>
               </div>
-              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
-                <span className="text-[#71717A]">Organization</span>
-                <span className="font-semibold text-[#18181B]">
+              <div className="flex justify-between py-1.5 border-b border-[#E6DFD1]">
+                <span className="text-[#6E6556]">Organization</span>
+                <span className="font-semibold text-[#17150F]">
                   {selectedInvoice.organizationName}
                 </span>
               </div>
-              <div className="flex justify-between py-1.5 border-b border-[#E4E4E7]">
-                <span className="text-[#71717A]">Outstanding Due</span>
-                <span className="font-mono font-bold text-[#16A34A] text-sm">
+              <div className="flex justify-between py-1.5 border-b border-[#E6DFD1]">
+                <span className="text-[#6E6556]">Outstanding Due</span>
+                <span className="font-mono font-bold text-[#138A4B] text-sm">
                   ₹
                   {selectedInvoice.outstandingBalanceInr.toLocaleString('en-IN', {
                     minimumFractionDigits: 2,
@@ -853,7 +848,7 @@ export default function SuperAdminBillingPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setSelectedInvoice(null)}>
                 Cancel
               </Button>
@@ -878,7 +873,7 @@ export default function SuperAdminBillingPage() {
         title={
           viewInvoice ? (
             <span className="inline-flex items-center gap-2">
-              <Receipt className="h-4 w-4 text-[#EA580C]" />
+              <Receipt className="h-4 w-4 text-[#E65C00]" />
               Invoice Details: {viewInvoice.invoiceNumber}
             </span>
           ) : undefined
@@ -896,9 +891,9 @@ export default function SuperAdminBillingPage() {
       >
         {viewInvoice && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-4 border-b border-[#E4E4E7]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-4 border-b border-[#E6DFD1]">
               <div>
-                <span className="text-[#71717A] block text-[11px]">Status</span>
+                <span className="text-[#6E6556] block text-[11px]">Status</span>
                 <div className="mt-1">
                   <Badge variant={viewInvoice.status === 'PAID' ? 'success' : 'warning'} dot>
                     {viewInvoice.status}
@@ -906,55 +901,55 @@ export default function SuperAdminBillingPage() {
                 </div>
               </div>
               <div>
-                <span className="text-[#71717A] block text-[11px]">Billing Period</span>
-                <span className="font-semibold text-[#18181B] block mt-1">
+                <span className="text-[#6E6556] block text-[11px]">Billing Period</span>
+                <span className="font-semibold text-[#17150F] block mt-1">
                   {formatPeriod(viewInvoice.periodStart, viewInvoice.periodEnd)}
                 </span>
               </div>
               <div>
-                <span className="text-[#71717A] block text-[11px]">Issue Date</span>
-                <span className="font-semibold text-[#18181B] block mt-1">
+                <span className="text-[#6E6556] block text-[11px]">Issue Date</span>
+                <span className="font-semibold text-[#17150F] block mt-1">
                   {formatEventDate(viewInvoice.issueDate)}
                 </span>
               </div>
               <div>
-                <span className="text-[#71717A] block text-[11px]">Due Date</span>
-                <span className="font-semibold text-[#18181B] block mt-1">
+                <span className="text-[#6E6556] block text-[11px]">Due Date</span>
+                <span className="font-semibold text-[#17150F] block mt-1">
                   {formatEventDate(viewInvoice.dueDate)}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 border border-[#E4E4E7] bg-[#F4F4F5] rounded-xl">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 border border-[#E6DFD1] bg-[#F5F1E8] rounded-xl">
               <div>
-                <span className="text-[#71717A] block text-[11px]">Total Connected Calls</span>
-                <span className="font-bold text-[#18181B] text-sm">
+                <span className="text-[#6E6556] block text-[11px]">Total Connected Calls</span>
+                <span className="font-bold text-[#17150F] text-sm">
                   {viewInvoice.totalCalls} calls
                 </span>
               </div>
               <div>
-                <span className="text-[#71717A] block text-[11px]">
+                <span className="text-[#6E6556] block text-[11px]">
                   Billable Telephony Duration
                 </span>
-                <span className="font-bold text-[#18181B] text-sm">
+                <span className="font-bold text-[#17150F] text-sm">
                   {viewInvoice.billableMinutes} minutes
                 </span>
               </div>
               <div>
-                <span className="text-[#71717A] block text-[11px]">Payment Reference</span>
-                <span className="font-mono text-[#18181B] text-xs font-semibold">
+                <span className="text-[#6E6556] block text-[11px]">Payment Reference</span>
+                <span className="font-mono text-[#17150F] text-xs font-semibold">
                   {viewInvoice.paymentReference || 'None recorded'}
                 </span>
               </div>
             </div>
 
             <div>
-              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A] mb-2">
+              <h4 className="text-xs font-medium text-[#6E6556] mb-2">
                 Itemized Charges
               </h4>
-              <div className="border border-[#E4E4E7] rounded-xl overflow-hidden">
+              <div className="border border-[#E6DFD1] rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFAFA] text-[#71717A] border-b border-[#E4E4E7] text-[10px] font-semibold uppercase tracking-wider">
+                  <thead className="bg-[#FAF7F0] text-[#6E6556] border-b border-[#E6DFD1] text-[11px] font-medium">
                     <tr>
                       <th className="py-2.5 px-3">Description</th>
                       <th className="py-2.5 px-3 text-right">Units / Mins</th>
@@ -962,30 +957,30 @@ export default function SuperAdminBillingPage() {
                       <th className="py-2.5 px-3 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E4E4E7] bg-white">
+                  <tbody className="divide-y divide-[#E6DFD1] bg-[#FFFDF8]">
                     {viewInvoice.itemizedCharges && viewInvoice.itemizedCharges.length > 0 ? (
                       viewInvoice.itemizedCharges.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-[#FAFAFA]">
-                          <td className="py-2.5 px-3 font-medium text-[#18181B]">
+                        <tr key={idx} className="hover:bg-[#FAF7F0]">
+                          <td className="py-2.5 px-3 font-medium text-[#17150F]">
                             {item.description ||
                               (item.callId
                                 ? `Call to ${item.recipientPhone || 'Recipient'}`
                                 : 'Telephony Usage')}
                           </td>
-                          <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                          <td className="py-2.5 px-3 text-right text-[#6E6556] font-mono">
                             {item.units ||
                               (item.billableMinutes
                                 ? `${item.billableMinutes} min`
                                 : item.quantity || '—')}
                           </td>
-                          <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                          <td className="py-2.5 px-3 text-right text-[#6E6556] font-mono">
                             {item.rateInr
                               ? `₹${item.rateInr.toFixed(2)}/min`
                               : item.rate
                                 ? `₹${item.rate.toFixed(2)}`
                                 : '—'}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#18181B]">
+                          <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#17150F]">
                             ₹
                             {(item.amountInr !== undefined
                               ? item.amountInr
@@ -996,13 +991,13 @@ export default function SuperAdminBillingPage() {
                       ))
                     ) : (
                       <tr>
-                        <td className="py-2.5 px-3 font-medium text-[#18181B]">
+                        <td className="py-2.5 px-3 font-medium text-[#17150F]">
                           Voice AI Telephony Usage
                         </td>
-                        <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                        <td className="py-2.5 px-3 text-right text-[#6E6556] font-mono">
                           {viewInvoice.billableMinutes} min
                         </td>
-                        <td className="py-2.5 px-3 text-right text-[#71717A] font-mono">
+                        <td className="py-2.5 px-3 text-right text-[#6E6556] font-mono">
                           ₹
                           {(viewInvoice.billableMinutes > 0
                             ? viewInvoice.subtotalInr / viewInvoice.billableMinutes
@@ -1010,7 +1005,7 @@ export default function SuperAdminBillingPage() {
                           ).toFixed(2)}
                           /min
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#18181B]">
+                        <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#17150F]">
                           ₹
                           {viewInvoice.subtotalInr.toLocaleString('en-IN', {
                             minimumFractionDigits: 2,
@@ -1023,20 +1018,20 @@ export default function SuperAdminBillingPage() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#E4E4E7] space-y-1.5 text-xs">
-              <div className="flex justify-between text-[#71717A]">
+            <div className="pt-3 border-t border-[#E6DFD1] space-y-1.5 text-xs">
+              <div className="flex justify-between text-[#6E6556]">
                 <span>Pre-Tax Subtotal</span>
-                <span className="font-mono font-semibold text-[#18181B]">
+                <span className="font-mono font-semibold text-[#17150F]">
                   ₹{viewInvoice.subtotalInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between text-[#71717A]">
+              <div className="flex justify-between text-[#6E6556]">
                 <span>GST Tax (CGST 9% + SGST 9% = 18%)</span>
-                <span className="font-mono font-semibold text-[#18181B]">
+                <span className="font-mono font-semibold text-[#17150F]">
                   ₹{viewInvoice.taxInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between font-bold text-sm text-[#18181B] pt-1.5 border-t border-[#E4E4E7]">
+              <div className="flex justify-between font-bold text-sm text-[#17150F] pt-1.5 border-t border-[#E6DFD1]">
                 <span>Total Invoice Amount</span>
                 <span className="font-mono">
                   ₹
@@ -1045,13 +1040,13 @@ export default function SuperAdminBillingPage() {
                   })}
                 </span>
               </div>
-              <div className="flex justify-between text-[#16A34A] font-semibold">
+              <div className="flex justify-between text-[#138A4B] font-semibold">
                 <span>Amount Paid / Settled</span>
                 <span className="font-mono">
                   ₹{viewInvoice.amountPaidInr.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between font-bold text-[#EA580C] text-sm">
+              <div className="flex justify-between font-bold text-[#E65C00] text-sm">
                 <span>Remaining Balance Due</span>
                 <span className="font-mono">
                   ₹
@@ -1070,7 +1065,7 @@ export default function SuperAdminBillingPage() {
         open={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         size="md"
-        title="Generate Platform Invoice"
+        title="Generate an invoice"
         description="Persists an official invoice with GST breakdown, updating ledger & organization views."
       >
         <div className="space-y-4">
@@ -1101,56 +1096,56 @@ export default function SuperAdminBillingPage() {
             </FormField>
 
             {loadingPreview ? (
-              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center gap-2 text-[#71717A]">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#EA580C]" />
+              <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center gap-2 text-[#6E6556]">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#E65C00]" />
                 <span>Checking database for unbilled call records &amp; support fees...</span>
               </div>
             ) : unbilledPreview ? (
-              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-2">
                 <div className="flex items-center justify-between font-semibold gap-2">
-                  <span className="text-[#18181B] flex items-center gap-1.5">
-                    <PhoneCall className="h-3.5 w-3.5 text-[#EA580C]" />
+                  <span className="text-[#17150F] flex items-center gap-1.5">
+                    <PhoneCall className="h-3.5 w-3.5 text-[#E65C00]" />
                     Unbilled Call Telephony
                   </span>
-                  <span className="font-mono font-bold text-[#EA580C]">
+                  <span className="font-mono font-bold text-[#E65C00]">
                     {unbilledPreview.unbilledCallsCount} unbilled call
                     {unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} (
                     {unbilledPreview.billableMinutes} min @ ₹5.00/min)
                   </span>
                 </div>
                 {(unbilledPreview.supportChargesInr || 0) > 0 && (
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E4E4E7]">
-                    <span className="text-[#71717A]">
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-[#E6DFD1]">
+                    <span className="text-[#6E6556]">
                       Support Charge ({unbilledPreview.organization.supportCategory || 'Custom'})
                     </span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+                    <span className="font-mono font-semibold text-[#17150F]">
                       ₹{(unbilledPreview.supportChargesInr || 0).toFixed(2)}
                     </span>
                   </div>
                 )}
-                <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-[#E4E4E7] text-[11px] text-[#71717A]">
+                <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-[#E6DFD1] text-[11px] text-[#6E6556]">
                   <div>
                     <span>Pre-Tax Subtotal</span>
-                    <p className="font-mono font-bold text-[#18181B]">
+                    <p className="font-mono font-bold text-[#17150F]">
                       ₹{unbilledPreview.subtotalInr.toFixed(2)}
                     </p>
                   </div>
                   <div>
                     <span>GST 18%</span>
-                    <p className="font-mono font-bold text-[#18181B]">
+                    <p className="font-mono font-bold text-[#17150F]">
                       ₹{unbilledPreview.estimatedTaxInr.toFixed(2)}
                     </p>
                   </div>
                   <div>
                     <span>Total Invoice</span>
-                    <p className="font-mono font-bold text-[#16A34A]">
+                    <p className="font-mono font-bold text-[#138A4B]">
                       ₹{unbilledPreview.estimatedTotalInr.toFixed(2)}
                     </p>
                   </div>
                 </div>
                 {unbilledPreview.unbilledCallsCount === 0 &&
                   (unbilledPreview.supportChargesInr || 0) === 0 && (
-                    <p className="text-[11px] text-[#B45309] font-medium">
+                    <p className="text-[11px] text-[#8F5300] font-medium">
                       Notice: Zero unbilled calls or support fees found. Switch to &quot;Custom
                       Platform Charge&quot; to issue a custom invoice.
                     </p>
@@ -1232,7 +1227,7 @@ export default function SuperAdminBillingPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setShowCreateModal(false)}>
                 Cancel
               </Button>

@@ -4,9 +4,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   RotateCw,
   AlertCircle,
-  Clock,
-  PhoneCall,
-  IndianRupee,
   History,
 } from 'lucide-react';
 import {
@@ -44,6 +41,11 @@ interface UsageResponse {
   calls: CallUsageItem[];
 }
 
+function sentence(value: string) {
+  const t = (value || '').replace(/_/g, ' ').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export default function UsageHistoryPage() {
   const [data, setData] = useState<UsageResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,9 +79,9 @@ export default function UsageHistoryPage() {
   const columns: DataTableColumn<CallUsageItem>[] = [
     {
       key: 'startTime',
-      header: 'Date & Time',
+      header: 'Date',
       render: (call) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">
           {call.startTime ? formatEventDateTime(call.startTime) : 'Recent'}
         </span>
       ),
@@ -88,7 +90,7 @@ export default function UsageHistoryPage() {
       key: 'recipientPhone',
       header: 'Recipient',
       render: (call) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B] whitespace-nowrap">
+        <span className="font-mono text-xs font-semibold text-[#17150F] whitespace-nowrap">
           {call.recipientPhone}
         </span>
       ),
@@ -97,25 +99,25 @@ export default function UsageHistoryPage() {
       key: 'agentName',
       header: 'Agent',
       render: (call) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">{call.agentName}</span>
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">{call.agentName}</span>
       ),
     },
     {
       key: 'durationSeconds',
-      header: 'Call Duration',
+      header: 'Duration',
       align: 'right',
       render: (call) => (
-        <span className="font-mono text-xs text-[#18181B] whitespace-nowrap">
+        <span className="font-mono text-xs text-[#17150F] whitespace-nowrap">
           {call.durationSeconds}s
         </span>
       ),
     },
     {
       key: 'billableMinutes',
-      header: 'Billable Mins',
+      header: 'Billable min',
       align: 'right',
       render: (call) => (
-        <span className="font-mono text-xs text-[#18181B] whitespace-nowrap">
+        <span className="font-mono text-xs text-[#17150F] whitespace-nowrap">
           {call.billableMinutes} min
         </span>
       ),
@@ -125,25 +127,25 @@ export default function UsageHistoryPage() {
       header: 'Status',
       render: (call) => (
         <Badge variant={call.status === 'COMPLETED' ? 'success' : 'neutral'}>
-          {call.status}
+          {sentence(call.status)}
         </Badge>
       ),
     },
     {
       key: 'billingStatus',
-      header: 'Billing Status',
+      header: 'Billing',
       render: (call) => (
         <Badge variant={call.billingStatus === 'INVOICED' ? 'info' : 'warning'}>
-          {call.billingStatus}
+          {sentence(call.billingStatus)}
         </Badge>
       ),
     },
     {
       key: 'billableAmountInr',
-      header: 'Usage Amount',
+      header: 'Charge',
       align: 'right',
       render: (call) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B] whitespace-nowrap">
+        <span className="font-mono text-xs font-semibold text-[#17150F] whitespace-nowrap">
           ₹{call.billableAmountInr.toFixed(2)}
         </span>
       ),
@@ -153,11 +155,11 @@ export default function UsageHistoryPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <PageHeader
-        title="Telephony & Voice AI Call Usage Ledger"
-        subtitle="Call durations, billable minutes, and server-settled usage amounts. Unanswered or failed calls incur ₹0.00."
+        title="Usage by call"
+        subtitle="Duration, billable minutes and charge for each call. Unanswered and failed calls are not charged."
         breadcrumbs={[
-          { label: 'Billing & Usage', href: '/dashboard/billing' },
-          { label: 'Call-Wise Usage History' },
+          { label: 'Billing', href: '/dashboard/billing' },
+          { label: 'Usage by call' },
         ]}
         actions={
           <Button
@@ -173,61 +175,25 @@ export default function UsageHistoryPage() {
       />
 
       {error && (
-        <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-3">
+        <div role="alert" className="p-4 rounded-2xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#A61F1F] text-sm flex items-center gap-3">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Aggregate KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card padding="md" hoverable>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Total Billable Seconds
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-[#18181B] flex items-center justify-center">
-              <PhoneCall className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-[#18181B] mt-3 font-mono">
-            {totalBillableSecs}s
-          </div>
-          <div className="text-xs text-[#71717A] mt-1">Sum of verified connected voice time</div>
-        </Card>
-
-        <Card padding="md" hoverable>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Total Billable Minutes
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-[#EA580C] mt-3 font-mono">
-            {totalBillableMins} min
-          </div>
-          <div className="text-xs text-[#71717A] mt-1">
-            Commercial per-started-minute increments
-          </div>
-        </Card>
-
-        <Card padding="md" hoverable>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Total Telephony Expenditure
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
-              <IndianRupee className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-[#16A34A] mt-3 font-mono">
-            ₹{totalCost.toFixed(2)}
-          </div>
-          <div className="text-xs text-[#71717A] mt-1">Pre-tax accumulated usage</div>
-        </Card>
-      </div>
+      <section aria-label="Usage totals" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: 'Billable time', value: `${totalBillableSecs.toLocaleString('en-IN')} s`, hint: 'Connected talk time across the calls below.' },
+          { label: 'Billable minutes', value: `${totalBillableMins.toLocaleString('en-IN')} min`, hint: 'Each call rounds up to whole started minutes.' },
+          { label: 'Usage before GST', value: `₹${totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, hint: 'GST is added on the invoice.' },
+        ].map((m) => (
+          <Card key={m.label} padding="md">
+            <p className="text-xs font-medium text-[#6E6556]">{m.label}</p>
+            <p className="mt-2 font-display text-[28px] leading-none text-[#17150F] tabular-nums">{m.value}</p>
+            <p className="mt-2 text-xs text-[#6E6556]">{m.hint}</p>
+          </Card>
+        ))}
+      </section>
 
       {/* Detailed Call Table */}
       {loading && calls.length === 0 ? (
@@ -241,8 +207,8 @@ export default function UsageHistoryPage() {
           emptyState={
             <EmptyState
               icon={<History className="w-5 h-5" />}
-              title="No telephony usage recorded yet"
-              description="Call-wise duration and billable charges will appear here once calls connect."
+              title="No calls billed yet"
+              description="Each connected call will be listed here with its duration and charge."
             />
           }
         />

@@ -161,10 +161,10 @@ export default function SuperAdminServiceControlPage() {
       header: 'Organization',
       render: (org) => (
         <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-[#EA580C] shrink-0" />
+          <Building2 className="h-4 w-4 text-[#E65C00] shrink-0" />
           <div>
-            <p className="font-semibold text-xs text-[#18181B]">{org.name}</p>
-            <p className="text-[11px] text-[#71717A] font-mono">{org.slug}</p>
+            <p className="font-semibold text-xs text-[#17150F]">{org.name}</p>
+            <p className="text-[11px] text-[#6E6556] font-mono">{org.slug}</p>
           </div>
         </div>
       ),
@@ -184,9 +184,9 @@ export default function SuperAdminServiceControlPage() {
       align: 'center',
       render: (org) => (
         <span className="font-mono text-xs">
-          <strong className="text-[#18181B]">{org.agentsCount}</strong>
-          <span className="text-[#71717A]"> / </span>
-          <strong className="text-[#18181B]">{org.campaignsCount}</strong>
+          <strong className="text-[#17150F]">{org.agentsCount}</strong>
+          <span className="text-[#6E6556]"> / </span>
+          <strong className="text-[#17150F]">{org.campaignsCount}</strong>
         </span>
       ),
     },
@@ -199,13 +199,13 @@ export default function SuperAdminServiceControlPage() {
           <span
             className={
               org.unbilledUsageInr >= org.creditLimitInr
-                ? 'text-[#DC2626] font-bold'
-                : 'text-[#18181B] font-semibold'
+                ? 'text-[#C62828] font-bold'
+                : 'text-[#17150F] font-semibold'
             }
           >
             ₹{org.unbilledUsageInr.toFixed(0)}
           </span>
-          <span className="text-[#71717A]"> / ₹{org.creditLimitInr.toFixed(0)}</span>
+          <span className="text-[#6E6556]"> / ₹{org.creditLimitInr.toFixed(0)}</span>
         </span>
       ),
     },
@@ -213,7 +213,7 @@ export default function SuperAdminServiceControlPage() {
       key: 'suspensionReason',
       header: 'Status Note',
       render: (org) => (
-        <span className="text-xs text-[#71717A] max-w-xs truncate block">
+        <span className="text-xs text-[#6E6556] max-w-xs truncate block">
           {org.suspensionReason || 'Operating normally within bounds'}
         </span>
       ),
@@ -229,7 +229,7 @@ export default function SuperAdminServiceControlPage() {
               variant="outline"
               size="sm"
               onClick={() => setModalTarget({ org, targetStatus: 'ACTIVE' })}
-              className="text-[#15803D] border-[#BBF7D0] bg-[#F0FDF4] hover:bg-[#DCFCE7]"
+              className="text-[#0F7240] border-[#C7E8D0] bg-[#EEF7EF] hover:bg-[#DCFCE7]"
               leftIcon={<PlayCircle className="h-3 w-3" />}
             >
               Active
@@ -240,7 +240,7 @@ export default function SuperAdminServiceControlPage() {
               variant="outline"
               size="sm"
               onClick={() => setModalTarget({ org, targetStatus: 'PAUSED' })}
-              className="text-[#B45309] border-[#FDE68A] bg-[#FFFBEB] hover:bg-[#FEF3C7]"
+              className="text-[#8F5300] border-[#F2D9A6] bg-[#FFF7E6] hover:bg-[#FEF3C7]"
               leftIcon={<PauseCircle className="h-3 w-3" />}
             >
               Pause
@@ -251,7 +251,7 @@ export default function SuperAdminServiceControlPage() {
               variant="outline"
               size="sm"
               onClick={() => setModalTarget({ org, targetStatus: 'SUSPENDED' })}
-              className="text-[#B91C1C] border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2]"
+              className="text-[#A61F1F] border-[#F3C9C2] bg-[#FDF1EF] hover:bg-[#FEE2E2]"
               leftIcon={<ShieldAlert className="h-3 w-3" />}
             >
               Suspend
@@ -277,59 +277,58 @@ export default function SuperAdminServiceControlPage() {
       key: 'ALL',
       label: 'All Tenants',
       count: counts.total,
-      labelClass: 'text-[#71717A]',
-      activeClass: 'border-[#EA580C] bg-[#FFF7ED] ring-1 ring-[#EA580C]',
+      labelClass: 'text-[#6E6556]',
+      activeClass: 'border-[#E65C00] bg-[#FFF4E8] ring-1 ring-[#E65C00]',
     },
     {
       key: 'ACTIVE',
       label: 'Active',
       count: counts.active,
-      labelClass: 'text-[#16A34A]',
-      activeClass: 'border-[#16A34A] bg-[#F0FDF4] ring-1 ring-[#16A34A]',
+      labelClass: 'text-[#138A4B]',
+      activeClass: 'border-[#138A4B] bg-[#EEF7EF] ring-1 ring-[#138A4B]',
     },
     {
       key: 'PAUSED',
       label: 'Paused',
       count: counts.paused,
-      labelClass: 'text-[#D97706]',
-      activeClass: 'border-[#D97706] bg-[#FFFBEB] ring-1 ring-[#D97706]',
+      labelClass: 'text-[#B26A00]',
+      activeClass: 'border-[#B26A00] bg-[#FFF7E6] ring-1 ring-[#B26A00]',
     },
     {
       key: 'PAYMENT_PENDING',
       label: 'Pay Pending',
       count: counts.paymentPending,
-      labelClass: 'text-[#EA580C]',
-      activeClass: 'border-[#EA580C] bg-[#FFF7ED] ring-1 ring-[#EA580C]',
+      labelClass: 'text-[#E65C00]',
+      activeClass: 'border-[#E65C00] bg-[#FFF4E8] ring-1 ring-[#E65C00]',
     },
     {
       key: 'SUSPENDED',
       label: 'Suspended',
       count: counts.suspended,
-      labelClass: 'text-[#DC2626]',
-      activeClass: 'border-[#DC2626] bg-[#FEF2F2] ring-1 ring-[#DC2626]',
+      labelClass: 'text-[#C62828]',
+      activeClass: 'border-[#C62828] bg-[#FDF1EF] ring-1 ring-[#C62828]',
     },
     {
       key: 'DEACTIVATED',
       label: 'Deactivated',
       count: counts.deactivated,
-      labelClass: 'text-[#71717A]',
-      activeClass: 'border-[#71717A] bg-[#F4F4F5] ring-1 ring-[#71717A]',
+      labelClass: 'text-[#6E6556]',
+      activeClass: 'border-[#6E6556] bg-[#F5F1E8] ring-1 ring-[#6E6556]',
     },
   ];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Organization Service Control Matrix"
-        subtitle="Centrally manage tenant operational modes: Active, Paused, Payment Pending, Suspended, or Deactivated."
-        badge={<Badge variant="warning">Kill-Switch Ready</Badge>}
+        title="Service control"
+        subtitle="Set each workspace to active, paused, payment pending, suspended or deactivated. Changes apply immediately."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadMatrix}
             loading={refreshing}
-            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
           >
             Refresh Matrix
           </Button>
@@ -340,8 +339,8 @@ export default function SuperAdminServiceControlPage() {
         <div
           className={`p-4 rounded-2xl border text-xs flex items-center justify-between ${
             notification.type === 'success'
-              ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
-              : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+              ? 'bg-[#EEF7EF] border-[#C7E8D0] text-[#0F7240]'
+              : 'bg-[#FDF1EF] border-[#F3C9C2] text-[#A61F1F]'
           }`}
         >
           <span>{notification.message}</span>
@@ -356,7 +355,7 @@ export default function SuperAdminServiceControlPage() {
       )}
 
       {error && (
-        <div className="p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-xs text-[#B91C1C]">
+        <div className="p-4 rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] text-xs text-[#A61F1F]">
           {error}
         </div>
       )}
@@ -368,16 +367,16 @@ export default function SuperAdminServiceControlPage() {
             key={fc.key}
             type="button"
             onClick={() => setStatusFilter(fc.key)}
-            className={`rounded-2xl border p-3.5 text-left transition-colors shadow-[0_1px_2px_rgba(24,24,27,0.04)] ${
+            className={`rounded-2xl border p-3.5 text-left transition-colors shadow-[0_1px_2px_rgba(23,21,15,0.04)] ${
               statusFilter === fc.key
                 ? fc.activeClass
-                : 'border-[#E4E4E7] bg-white hover:bg-[#FAFAFA]'
+                : 'border-[#E6DFD1] bg-[#FFFDF8] hover:bg-[#FAF7F0]'
             }`}
           >
-            <p className={`text-[10px] font-semibold uppercase tracking-wider ${fc.labelClass}`}>
+            <p className={`text-[11px] font-medium ${fc.labelClass}`}>
               {fc.label}
             </p>
-            <p className="mt-1 text-xl font-bold font-mono text-[#18181B]">{fc.count}</p>
+            <p className="mt-1 text-xl font-bold font-mono text-[#17150F]">{fc.count}</p>
           </button>
         ))}
       </div>
@@ -400,7 +399,7 @@ export default function SuperAdminServiceControlPage() {
         emptyState={
           <EmptyState
             icon={<Sliders className="w-5 h-5" />}
-            title="No organizations match filter"
+            title="No organizations match this filter"
             description="Adjust your status filter or search query to view tenant controls."
           />
         }
@@ -414,7 +413,7 @@ export default function SuperAdminServiceControlPage() {
         title={
           modalTarget ? (
             <span className="inline-flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#EA580C]" />
+              <Sliders className="h-4 w-4 text-[#E65C00]" />
               Change Status to {modalTarget.targetStatus}
             </span>
           ) : undefined
@@ -422,14 +421,14 @@ export default function SuperAdminServiceControlPage() {
       >
         {modalTarget && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#71717A] leading-relaxed">
+            <p className="text-[#6E6556] leading-relaxed">
               Are you sure you want to transition{' '}
-              <strong className="text-[#18181B]">{modalTarget.org.name}</strong> from{' '}
-              <span className="font-mono text-[#D97706] font-semibold">
+              <strong className="text-[#17150F]">{modalTarget.org.name}</strong> from{' '}
+              <span className="font-mono text-[#B26A00] font-semibold">
                 {modalTarget.org.canonicalStatus}
               </span>{' '}
               to{' '}
-              <span className="font-mono text-[#16A34A] font-semibold">
+              <span className="font-mono text-[#138A4B] font-semibold">
                 {modalTarget.targetStatus}
               </span>
               ?
@@ -444,7 +443,7 @@ export default function SuperAdminServiceControlPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
               <Button variant="outline" size="sm" onClick={() => setModalTarget(null)}>
                 Cancel
               </Button>

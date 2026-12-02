@@ -306,12 +306,18 @@ async function ensureSchemaOnce(): Promise<void> {
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'projects') AS has_projects,
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'demo_invoices') AS has_invoices,
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'transcript_lead_analyses') AS has_tla,
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'salespeople') AS has_sp,
           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'organizations' AND column_name = 'billing_mode') AS has_bm,
-          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_super_admin') AS has_isa;
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'leads' AND column_name = 'assigned_salesperson_id') AS has_lsp,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'appointments' AND column_name = 'agent_id') AS has_appt_agent,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_super_admin') AS has_isa,
+          EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'password_reset_tokens') AS has_prt,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'terms_accepted_at') AS has_terms,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'main_agent_id') AS has_proj_agent;
       `);
 
       const row = checkRes.rows[0] as any;
-      if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_bm && row?.has_isa) {
+      if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_sp && row?.has_bm && row?.has_lsp && row?.has_appt_agent && row?.has_isa && row?.has_prt && row?.has_terms && row?.has_proj_agent) {
         // Ensure default seed users exist
         await ensureSeedUsers(driver);
         globalForDb.__dbSchemaEnsured = true;
@@ -550,7 +556,65 @@ async function ensureSchemaOnce(): Promise<void> {
           created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           expires_at TIMESTAMPTZ NOT NULL,
           accepted_at TIMESTAMPTZ
-        );`
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.salespeople (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          name VARCHAR(255) NOT NULL,
+          phone_e164 VARCHAR(50) NOT NULL,
+          email VARCHAR(255),
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE TABLE IF NOT EXISTS public.salesperson_assignments (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          organization_id VARCHAR(100) NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+          lead_id VARCHAR(100) REFERENCES public.leads(id) ON DELETE CASCADE,
+          salesperson_id VARCHAR(100),
+          salesperson_name VARCHAR(255),
+          salesperson_phone VARCHAR(50),
+          assigned_by VARCHAR(255),
+          status VARCHAR(50) NOT NULL DEFAULT 'ASSIGNED',
+          notes TEXT,
+          appointment_id VARCHAR(100),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS assigned_salesperson_id VARCHAR(100);`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS salesperson_phone VARCHAR(50);`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS handoff_status VARCHAR(50);`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS handoff_date TIMESTAMPTZ;`,
+        `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS handoff_notes TEXT;`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS agent_id VARCHAR(100);`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS campaign_id VARCHAR(100);`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS appointment_type VARCHAR(50) DEFAULT 'GENERAL';`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS location TEXT;`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS salesperson_id VARCHAR(100);`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS sales_rep_id VARCHAR(100);`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS salesperson_name VARCHAR(255);`,
+        `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS salesperson_phone VARCHAR(50);`,
+        // Admin-mediated password reset: only the sha256 hash of the single-use token is stored.
+        `CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
+          id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+          organization_id VARCHAR(100) REFERENCES public.organizations(id) ON DELETE CASCADE,
+          token_hash VARCHAR(64) NOT NULL,
+          created_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+          expires_at TIMESTAMPTZ NOT NULL,
+          used_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
+        );`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS idx_password_reset_tokens_token_hash ON public.password_reset_tokens(token_hash);`,
+        `CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON public.password_reset_tokens(user_id);`,
+        // Registration terms / TRAI calling-rules acknowledgement
+        `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;`,
+        `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_version VARCHAR(50);`,
+        // projectService reads/writes projects.main_agent_id
+        `ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS main_agent_id VARCHAR(100);`,
+        `ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';`,
+        `ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;`,
+        `ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
+        `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`
       ];
 
       for (const mStmt of incrementalMigrations) {
@@ -575,25 +639,75 @@ async function ensureSchemaOnce(): Promise<void> {
 }
 
 /**
- * Ensure default users and organizations exist for smooth local development.
+ * Provision the platform Super Admin from environment variables. This runs in every
+ * environment (including production) but only when BOTH variables are set, so no
+ * credential is ever stored in source control. Re-running is safe: the password is
+ * only re-hashed when it no longer matches, and the previous built-in demo super
+ * admin is deactivated once a configured one exists.
  */
-async function ensureSeedUsers(driver: 'pg' | 'pglite') {
+async function ensureSuperAdmin(driver: 'pg' | 'pglite') {
+  const email = (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = process.env.SUPER_ADMIN_PASSWORD || '';
+  if (!email || !password) return;
   try {
-    // 1. Seed default Super Admin (Password: Admin@123)
-    await executeRawQuery(
-      driver,
-      `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
-       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'superadmin@indiacalling.ai', '$2b$10$fV2hXo0tZ.6W5KmszB25KupfTf10e42HkQ37b7qE3vOaJv8wS1dsq', 'India Calling Super Admin', TRUE, TRUE)
-       ON CONFLICT (email) DO UPDATE SET is_super_admin = TRUE, is_active = TRUE;`
-    );
-
-    // Seed platform admin entry
+    const bcrypt = (await import('bcryptjs')).default;
+    const existing = await executeRawQuery(driver, `SELECT id, password_hash FROM public.users WHERE lower(email) = $1 LIMIT 1;`, [email]);
+    let userId: string;
+    if (existing.rows.length === 0) {
+      const hash = await bcrypt.hash(password, 10);
+      const ins = await executeRawQuery(
+        driver,
+        `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
+         VALUES (gen_random_uuid(), $1, $2, 'IndiaCalling Super Admin', TRUE, TRUE) RETURNING id;`,
+        [email, hash]
+      );
+      userId = (ins.rows[0] as any).id;
+    } else {
+      const row = existing.rows[0] as any;
+      userId = row.id;
+      const matches = await bcrypt.compare(password, row.password_hash || '');
+      if (!matches) {
+        const hash = await bcrypt.hash(password, 10);
+        await executeRawQuery(driver, `UPDATE public.users SET password_hash = $1, is_active = TRUE, is_super_admin = TRUE WHERE id = $2;`, [hash, userId]);
+      } else {
+        await executeRawQuery(driver, `UPDATE public.users SET is_active = TRUE, is_super_admin = TRUE WHERE id = $1;`, [userId]);
+      }
+    }
     await executeRawQuery(
       driver,
       `INSERT INTO public.platform_admins (user_id, role)
-       VALUES ('8bfa58dc-65ef-4121-8694-0988d3b0c4b8', 'SUPER_ADMIN')
-       ON CONFLICT DO NOTHING;`
+       SELECT $1::uuid, 'SUPER_ADMIN' WHERE NOT EXISTS (SELECT 1 FROM public.platform_admins WHERE user_id = $1::uuid);`,
+      [userId]
     );
+    // Retire the old built-in demo super admin (its password was published in source).
+    await executeRawQuery(
+      driver,
+      `UPDATE public.users SET is_active = FALSE, is_super_admin = FALSE
+       WHERE lower(email) = 'superadmin@indiacalling.ai' AND id <> $1::uuid;`,
+      [userId]
+    );
+    await executeRawQuery(
+      driver,
+      `DELETE FROM public.platform_admins WHERE user_id IN (SELECT id FROM public.users WHERE lower(email) = 'superadmin@indiacalling.ai') AND user_id <> $1::uuid;`,
+      [userId]
+    );
+  } catch (err) {
+    console.warn('[db] Super admin provisioning skipped:', err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * Ensure default users and organizations exist for smooth local development.
+ */
+async function ensureSeedUsers(driver: 'pg' | 'pglite') {
+  await ensureSuperAdmin(driver);
+  // Seed accounts have well-known passwords. Never create (or re-activate) them in production
+  // unless explicitly opted in with SEED_DEMO_USERS=true. Existing rows are never deleted.
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO_USERS !== 'true') {
+    return;
+  }
+  try {
+    // 1. Super Admin is provisioned from SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (see ensureSuperAdmin).
 
     // 2. Seed RSRE Enterprise Organization
     await executeRawQuery(
@@ -607,8 +721,8 @@ async function ensureSeedUsers(driver: 'pg' | 'pglite') {
     await executeRawQuery(
       driver,
       `INSERT INTO public.users (id, email, password_hash, full_name, is_active, is_super_admin)
-       VALUES ('11111111-2222-3333-4444-555555555555', 'admin_verify@indiacalling.ai', '$2b$10$DWPJB2//lb6ylum35P1TDOUB2UVH1AAYa43ABbZyQdaSE8uX8xTNe', 'RSRE Admin', TRUE, FALSE)
-       ON CONFLICT (email) DO UPDATE SET is_active = TRUE;`
+       VALUES ('11111111-2222-3333-4444-555555555555', 'admin_verify@indiacalling.ai', '$2b$10$DWPJB2//lb6ylum35P1TDOUB2UVH1AAYa43ABbZyQdaSE8uX8xTNe', 'Aditya Bajoria', TRUE, FALSE)
+       ON CONFLICT (email) DO UPDATE SET full_name = 'Aditya Bajoria', is_active = TRUE;`
     );
 
     await executeRawQuery(

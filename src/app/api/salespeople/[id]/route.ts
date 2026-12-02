@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { salespersonService } from '@/lib/services/salespersonService';
 import { logServerError } from '@/lib/utils/structuredLogger';
 
@@ -8,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const { id } = await params;
 
     const salesperson = await salespersonService.getSalespersonById(id, session.organizationId);
@@ -18,6 +19,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, salesperson });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json({ error: error.message || 'Server error' }, { status: statusCode });
   }
@@ -28,7 +30,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CAMPAIGN_UPDATE);
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
 
@@ -36,6 +38,10 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, salesperson: updated });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
+    if (/not found/i.test(error?.message || '')) {
+      return NextResponse.json({ error: 'Salesperson not found' }, { status: 404 });
+    }
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {

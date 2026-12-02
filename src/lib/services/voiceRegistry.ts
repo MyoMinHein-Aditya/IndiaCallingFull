@@ -138,7 +138,7 @@ export function isApprovedVoice(input?: string | null): boolean {
 }
 
 /**
- * Validates whether a TTS provider is supported on Bolna.
+ * Validates whether a TTS provider is supported on voice engine.
  */
 export function isApprovedTtsProvider(provider?: string | null): boolean {
   if (!provider) return false;
@@ -156,7 +156,7 @@ export function isApprovedTtsProvider(provider?: string | null): boolean {
 }
 
 /**
- * Validates whether a TTS model is supported on Bolna.
+ * Validates whether a TTS model is supported on voice engine.
  */
 export function isApprovedTtsModel(model?: string | null): boolean {
   if (!model) return false;

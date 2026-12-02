@@ -3,28 +3,40 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #F4F4F5;
-  --bg-surface: #FFFFFF;
-  --bg-graphite: #18181B;
-  --bg-panel: #27272A;
-  --accent: #EA580C;
-  --accent-hover: #C2410C;
-  --accent-soft: #FED7AA;
-  --accent-tint: #FFF7ED;
-  --text-primary: #18181B;
-  --text-secondary: #71717A;
-  --text-muted: #A1A1AA;
-  --border: #E4E4E7;
-  --status-success: #16A34A;
-  --status-error: #DC2626;
-  --status-warning: #D97706;
-  --status-info: #2563EB;
+  /* Architectural Ivory — see tailwind.config.ts for the full token set */
+  --bg-canvas: #F5F1E8;
+  --bg-surface: #FFFDF8;
+  --bg-sand: #EDE6D8;
+  --bg-graphite: #17150F;
+  --bg-panel: #26231E;
+  --logo-black: #0C0D11;
+  --logo-saffron: #FF6A00;
+  --logo-green: #00C853;
+  --accent: #E65C00;
+  --accent-hover: #C24D00;
+  --accent-soft: #FCD9B6;
+  --accent-tint: #FFF4E8;
+  --text-primary: #17150F;
+  --text-secondary: #6E6556;
+  --text-muted: #A3998A;
+  --border: #E6DFD1;
+  --status-success: #138A4B;
+  --status-error: #C62828;
+  --status-warning: #B26A00;
+  --status-info: #2F5E8C;
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
   scroll-behavior: smooth;
   text-rendering: optimizeLegibility;
   color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -36,15 +48,53 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* Display type (Fraunces): page titles, hero and section headings */
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 50;
+  letter-spacing: -0.015em;
+}
+
+/* Paper texture for large ivory surfaces — a faint warm grain, no images */
+.ic-paper {
+  background-color: #F5F1E8;
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(255, 106, 0, 0.05), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(110, 101, 86, 0.06), transparent 60%);
+}
+
+/* Floating translucent panel (used sparingly over large compositions) */
+.ic-float {
+  background: rgba(255, 253, 248, 0.82);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid rgba(230, 223, 209, 0.9);
+  box-shadow: 0 30px 60px -24px rgba(60, 45, 20, 0.28), 0 8px 20px -10px rgba(60, 45, 20, 0.10);
+}
+
+p {
+  text-wrap: pretty;
+}
+
 code,
 pre,
 .font-mono {
   font-family: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Accessible keyboard focus indicator */
 :focus-visible {
-  outline: 2px solid #EA580C;
+  outline: 2px solid #E65C00;
+  border-radius: 4px;
   outline-offset: 2px;
 }
 
@@ -67,7 +117,7 @@ select.ic-select::-ms-expand {
   }
 }
 
-/* Native <dialog> modal scroll-containment & backdrop styling */
+/* Native <dialog> modal scroll-containment, top-layer backdrop & subtle entry motion */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -75,8 +125,129 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(24, 24, 27, 0.55);
+  background: rgba(23,21,15, 0.42);
   backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    transition: opacity 0.2s ease-out, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), display 0.2s, overlay 0.2s;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    transition: opacity 0.2s ease-out, display 0.2s, overlay 0.2s;
+    transition-behavior: allow-discrete;
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Native <details> FAQ Accordion: smooth height interpolation + ::before icon rotation */
+.ic-accordion details::details-content {
+  overflow: clip;
+  contain: layout;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .ic-accordion details::details-content {
+    interpolate-size: allow-keywords;
+  }
+}
+
+.ic-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+
+.ic-accordion summary {
+  list-style: none;
+}
+
+.ic-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ic-accordion details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.28s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  .ic-accordion summary .ic-accordion-icon {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.ic-accordion details[open] summary .ic-accordion-icon {
+  transform: rotate(180deg);
+}
+
+/* Compositor-safe restrained UI keyframe animations */
+@keyframes ic-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ic-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ic-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.42);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ic-signal-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-ic-fade-up {
+    animation: ic-fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-ic-page-enter {
+    animation: ic-page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-ic-voice-bar {
+    transform-origin: bottom;
+    animation: ic-voice-bar 1.1s ease-in-out infinite;
+  }
+
+  .animate-ic-signal {
+    animation: ic-signal-dash 1.8s linear infinite;
+  }
 }
 
 /* Clean neutral scrollbar */
@@ -90,12 +261,12 @@ dialog::backdrop {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D4D4D8;
+  background: #D6CCB9;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #A1A1AA;
+  background: #A3998A;
 }
 
 /* Utility to hide scrollbar while preserving scrollability (e.g. horizontal tabs) */
@@ -108,7 +279,7 @@ dialog::backdrop {
   display: none;
 }
 
-/* React Toastify — Palette 5 (Graphite + Red-Orange) Light Surface */
+/* React Toastify — Architectural Ivory */
 .Toastify__toast-container {
   z-index: 99999 !important;
 }
@@ -116,15 +287,15 @@ dialog::backdrop {
 .Toastify__toast {
   font-family: inherit !important;
   border-radius: 12px !important;
-  box-shadow: 0 12px 28px -6px rgba(24, 24, 27, 0.10), 0 4px 10px -4px rgba(24, 24, 27, 0.05) !important;
-  border: 1px solid #E4E4E7 !important;
+  box-shadow: 0 12px 28px -6px rgba(23,21,15, 0.10), 0 4px 10px -4px rgba(23,21,15, 0.05) !important;
+  border: 1px solid #E6DFD1 !important;
   padding: 12px 16px !important;
-  background: #FFFFFF !important;
-  color: #18181B !important;
+  background: #FFFDF8 !important;
+  color: #17150F !important;
 }
 
 .Toastify__toast--success {
-  border-left: 4px solid #16A34A !important;
+  border-left: 4px solid #138A4B !important;
 }
 
 .Toastify__toast--error {
@@ -132,7 +303,7 @@ dialog::backdrop {
 }
 
 .Toastify__toast--info {
-  border-left: 4px solid #EA580C !important;
+  border-left: 4px solid #E65C00 !important;
 }
 
 .Toastify__toast--warning {
@@ -140,7 +311,7 @@ dialog::backdrop {
 }
 
 .Toastify__progress-bar--success {
-  background: #16A34A !important;
+  background: #138A4B !important;
 }
 
 .Toastify__progress-bar--error {
@@ -148,7 +319,7 @@ dialog::backdrop {
 }
 
 .Toastify__progress-bar--info {
-  background: #EA580C !important;
+  background: #E65C00 !important;
 }
 
 .Toastify__progress-bar--warning {
@@ -156,11 +327,11 @@ dialog::backdrop {
 }
 
 .Toastify__close-button {
-  color: #71717A !important;
+  color: #6E6556 !important;
   opacity: 0.8 !important;
 }
 
 .Toastify__close-button:hover {
-  color: #18181B !important;
+  color: #17150F !important;
   opacity: 1 !important;
 }

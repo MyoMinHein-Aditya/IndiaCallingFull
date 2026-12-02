@@ -173,11 +173,11 @@ export function IndianClockAndCalendar() {
     <div className="flex items-center gap-2 select-none relative">
       {/* Live IST Clock Pill */}
       <div
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B]"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-xs text-[#17150F]"
         title="Indian Standard Time (IST, UTC+05:30)"
       >
-        <Clock className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
-        <span className="font-mono font-medium text-[#18181B] tracking-tight whitespace-nowrap">
+        <Clock className="w-3.5 h-3.5 text-[#E65C00] shrink-0" />
+        <span className="font-mono font-medium text-[#17150F] tracking-tight whitespace-nowrap">
           {timeDisplay}
         </span>
       </div>
@@ -196,15 +196,15 @@ export function IndianClockAndCalendar() {
           }}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
             calendarOpen
-              ? 'bg-[#18181B] border-[#18181B] text-white'
-              : 'bg-[#F4F4F5] hover:bg-[#E4E4E7]/60 border-[#E4E4E7] text-[#18181B]'
+              ? 'bg-[#17150F] border-[#17150F] text-white'
+              : 'bg-[#F5F1E8] hover:bg-[#E6DFD1]/60 border-[#E6DFD1] text-[#17150F]'
           }`}
           title="Click to view Indian Calendar (Asia/Kolkata)"
           aria-expanded={calendarOpen}
           aria-haspopup="dialog"
         >
           <CalendarIcon
-            className={`w-3.5 h-3.5 shrink-0 ${calendarOpen ? 'text-[#EA580C]' : 'text-[#71717A]'}`}
+            className={`w-3.5 h-3.5 shrink-0 ${calendarOpen ? 'text-[#E65C00]' : 'text-[#6E6556]'}`}
           />
           <span className="whitespace-nowrap">{dateDisplay}</span>
         </button>
@@ -213,17 +213,17 @@ export function IndianClockAndCalendar() {
         {calendarOpen && (
           <div
             ref={popoverRef}
-            className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl bg-white border border-[#E4E4E7] shadow-[0_16px_40px_rgba(24,24,27,0.14)] p-4 text-[#18181B]"
+            className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl bg-[#FFFDF8] border border-[#E6DFD1] shadow-[0_16px_40px_rgba(23,21,15,0.14)] p-4 text-[#17150F]"
             role="dialog"
             aria-label="Indian Standard Calendar"
           >
             {/* Popover Header */}
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E4E4E7]">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E6DFD1]">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-[#18181B]">
+                <span className="text-xs font-semibold text-[#17150F]">
                   {monthName} {viewYear}
                 </span>
-                <span className="text-[10px] font-semibold text-[#C2410C] bg-[#FFF7ED] px-1.5 py-0.5 rounded-md border border-[#FED7AA]">
+                <span className="text-[10px] font-semibold text-[#C24D00] bg-[#FFF4E8] px-1.5 py-0.5 rounded-md border border-[#FCD9B6]">
                   IST
                 </span>
               </div>
@@ -232,7 +232,7 @@ export function IndianClockAndCalendar() {
                   <button
                     type="button"
                     onClick={handleJumpToToday}
-                    className="text-[11px] font-semibold text-[#EA580C] hover:text-[#C2410C] px-1.5 py-0.5 rounded cursor-pointer"
+                    className="text-[11px] font-semibold text-[#E65C00] hover:text-[#C24D00] px-1.5 py-0.5 rounded cursor-pointer"
                   >
                     Today
                   </button>
@@ -240,7 +240,7 @@ export function IndianClockAndCalendar() {
                 <button
                   type="button"
                   onClick={handlePrevMonth}
-                  className="p-1 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] transition-colors cursor-pointer"
+                  className="p-1 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] transition-colors cursor-pointer"
                   aria-label="Previous month"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -248,7 +248,7 @@ export function IndianClockAndCalendar() {
                 <button
                   type="button"
                   onClick={handleNextMonth}
-                  className="p-1 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] transition-colors cursor-pointer"
+                  className="p-1 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] transition-colors cursor-pointer"
                   aria-label="Next month"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -262,7 +262,7 @@ export function IndianClockAndCalendar() {
                 <div
                   key={wd}
                   className={`text-[10px] font-semibold ${
-                    wd === 'Sun' ? 'text-[#DC2626]' : 'text-[#71717A]'
+                    wd === 'Sun' ? 'text-[#DC2626]' : 'text-[#6E6556]'
                   }`}
                 >
                   {wd}
@@ -287,10 +287,10 @@ export function IndianClockAndCalendar() {
                     key={`day-${dayNum}`}
                     className={`h-7 w-7 mx-auto flex items-center justify-center rounded-lg text-xs font-medium transition-colors ${
                       today
-                        ? 'bg-[#EA580C] text-white font-semibold'
+                        ? 'bg-[#E65C00] text-white font-semibold'
                         : isSunday
-                        ? 'text-[#DC2626] hover:bg-[#F4F4F5]'
-                        : 'text-[#18181B] hover:bg-[#F4F4F5]'
+                        ? 'text-[#DC2626] hover:bg-[#F5F1E8]'
+                        : 'text-[#17150F] hover:bg-[#F5F1E8]'
                     }`}
                   >
                     {dayNum}
@@ -300,12 +300,12 @@ export function IndianClockAndCalendar() {
             </div>
 
             {/* Popover Footer */}
-            <div className="mt-3 pt-2.5 border-t border-[#E4E4E7] flex items-center justify-between text-[11px] text-[#71717A]">
+            <div className="mt-3 pt-2.5 border-t border-[#E6DFD1] flex items-center justify-between text-[11px] text-[#6E6556]">
               <span>Asia/Kolkata (UTC+5:30)</span>
               <button
                 type="button"
                 onClick={() => setCalendarOpen(false)}
-                className="text-[#71717A] hover:text-[#18181B] font-semibold cursor-pointer"
+                className="text-[#6E6556] hover:text-[#17150F] font-semibold cursor-pointer"
               >
                 Close
               </button>

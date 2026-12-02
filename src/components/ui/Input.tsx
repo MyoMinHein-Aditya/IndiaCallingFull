@@ -11,7 +11,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
   ({ className, required, children, ...props }, ref) => (
     <label
       ref={ref}
-      className={twMerge('block text-xs font-medium text-[#18181B] mb-1.5', className)}
+      className={twMerge('block text-xs font-medium text-[#17150F] mb-1.5', className)}
       {...props}
     >
       {children}
@@ -44,10 +44,10 @@ export function FieldError({ children, className, ...props }: FieldErrorProps) {
 }
 
 const CONTROL_BASE =
-  'w-full rounded-[10px] border bg-white text-[13px] sm:text-sm text-[#18181B] placeholder:text-[#A1A1AA] transition-colors focus:outline-none focus:ring-2 disabled:bg-[#F4F4F5] disabled:text-[#71717A] disabled:cursor-not-allowed';
+  'w-full rounded-[10px] border bg-[#FFFDF8] text-[13px] sm:text-sm text-[#17150F] placeholder:text-[#A3998A] transition-colors focus:outline-none focus:ring-2 disabled:bg-[#F5F1E8] disabled:text-[#6E6556] disabled:cursor-not-allowed';
 
 const CONTROL_DEFAULT_BORDER =
-  'border-[#E4E4E7] hover:border-[#D4D4D8] focus:border-[#EA580C] focus:ring-[#EA580C]/20';
+  'border-[#E6DFD1] hover:border-[#D6CCB9] focus:border-[#E65C00] focus:ring-[#E65C00]/20';
 
 const CONTROL_ERROR_BORDER =
   'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/20';
@@ -67,7 +67,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       return (
         <div className={twMerge('relative flex items-center', className)}>
           {leftIcon && (
-            <span className="pointer-events-none absolute left-3 text-[#71717A] flex items-center">
+            <span className="pointer-events-none absolute left-3 text-[#6E6556] flex items-center">
               {leftIcon}
             </span>
           )}
@@ -87,7 +87,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {rightElement && (
-            <span className="absolute right-2.5 flex items-center text-[#71717A]">
+            <span className="absolute right-2.5 flex items-center text-[#6E6556]">
               {rightElement}
             </span>
           )}
@@ -186,7 +186,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             : children}
         </select>
         <ChevronDown
-          className="pointer-events-none w-4 h-4 text-[#71717A] absolute right-3 top-1/2 -translate-y-1/2"
+          className="pointer-events-none w-4 h-4 text-[#6E6556] absolute right-3 top-1/2 -translate-y-1/2"
           aria-hidden="true"
         />
       </div>
@@ -214,18 +214,34 @@ export function FormField({
   className,
   children,
 }: FormFieldProps) {
+  // Link the label, hint and error to the control even when callers omit ids.
+  const autoId = React.useId();
+  const only = React.Children.count(children) === 1 && React.isValidElement(children) ? (children as React.ReactElement<any>) : null;
+  const controlId = htmlFor || only?.props?.id || `field-${autoId}`;
+  const messageId = `${controlId}-message`;
+  const hasMessage = Boolean(error || hint);
+
+  const control = only
+    ? React.cloneElement(only, {
+        id: only.props.id || controlId,
+        'aria-describedby':
+          [only.props['aria-describedby'], hasMessage ? messageId : null].filter(Boolean).join(' ') || undefined,
+        'aria-invalid': only.props['aria-invalid'] ?? (error ? true : undefined),
+      })
+    : children;
+
   return (
     <div className={twMerge('space-y-1', className)}>
       {label && (
-        <Label htmlFor={htmlFor} required={required}>
+        <Label htmlFor={controlId} required={required}>
           {label}
         </Label>
       )}
-      {children}
+      {control}
       {error ? (
-        <FieldError>{error}</FieldError>
+        <FieldError id={messageId}>{error}</FieldError>
       ) : hint ? (
-        <p className="mt-1 text-xs text-[#71717A]">{hint}</p>
+        <p id={messageId} className="mt-1 text-xs text-[#6E6556]">{hint}</p>
       ) : null}
     </div>
   );

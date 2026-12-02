@@ -115,7 +115,7 @@ export default function SuperAdminAuditPage() {
       key: 'created_at',
       header: 'Timestamp',
       render: (log) => (
-        <span className="whitespace-nowrap text-[#71717A] font-mono text-xs">
+        <span className="whitespace-nowrap text-[#6E6556] font-mono text-xs">
           {formatNumericDateTime(log.created_at)}
         </span>
       ),
@@ -130,11 +130,11 @@ export default function SuperAdminAuditPage() {
       header: 'Target Organization',
       render: (log) => (
         <div>
-          <div className="font-semibold text-xs text-[#18181B]">
+          <div className="font-semibold text-xs text-[#17150F]">
             {log.target_org_name || log.target_organization_id || 'System-wide'}
           </div>
           {log.target_organization_id && (
-            <div className="text-[11px] text-[#71717A] font-mono">
+            <div className="text-[11px] text-[#6E6556] font-mono">
               {log.target_organization_id}
             </div>
           )}
@@ -146,10 +146,10 @@ export default function SuperAdminAuditPage() {
       header: 'Actor',
       render: (log) => (
         <div>
-          <div className="text-xs text-[#18181B] font-semibold">
+          <div className="text-xs text-[#17150F] font-semibold">
             {log.actor_name || 'Super Admin'}
           </div>
-          <div className="text-[11px] text-[#71717A]">{log.actor_email}</div>
+          <div className="text-[11px] text-[#6E6556]">{log.actor_email}</div>
         </div>
       ),
     },
@@ -157,7 +157,7 @@ export default function SuperAdminAuditPage() {
       key: 'reason',
       header: 'Reason / Notes',
       render: (log) => (
-        <span className="text-xs text-[#71717A] max-w-sm block">
+        <span className="text-xs text-[#6E6556] max-w-sm block">
           {log.reason || 'Administrative action'}
         </span>
       ),
@@ -167,20 +167,15 @@ export default function SuperAdminAuditPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Platform Regulatory Audit Trail"
-        subtitle="Immutable log of Super Admin administrative interventions, prompt configurations, pause/resume actions, and deactivations."
-        badge={
-          <Badge variant="orange" icon={<ShieldAlert className="h-3 w-3" />}>
-            Immutable Ledger
-          </Badge>
-        }
+        title="Audit log"
+        subtitle="Every action taken by platform admins: prompt changes, pauses, resumes, deactivations and more."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadAuditLogs}
             loading={refreshing}
-            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
           >
             Refresh
           </Button>
@@ -195,7 +190,7 @@ export default function SuperAdminAuditPage() {
         emptyState={
           <EmptyState
             icon={<ShieldAlert className="w-5 h-5" />}
-            title="No platform audit log entries recorded yet"
+            title="No admin actions recorded yet"
             description="Administrative interventions and service transitions are logged here automatically."
           />
         }

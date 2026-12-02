@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { salespersonService } from '@/lib/services/salespersonService';
 import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const { searchParams } = new URL(request.url);
     const onlyActive = searchParams.get('active') === 'true';
 
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
       total: salespeople.length,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {
@@ -37,7 +39,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CAMPAIGN_UPDATE);
     const body = await request.json().catch(() => ({}));
 
     const { name, phone, email, isActive } = body;
@@ -61,6 +63,7 @@ export async function POST(request: NextRequest) {
       salesperson,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {

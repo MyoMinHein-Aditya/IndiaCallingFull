@@ -96,7 +96,7 @@ export class CampaignSequentialQueueService {
       }
     }
 
-    // 4. Ensure Bolna Agent exists and is synchronized
+    // 4. Ensure voice engine Agent exists and is synchronized
     let bolnaAgentId = campaign.bolna_agent_id;
     if (!bolnaAgentId || bolnaAgentId.startsWith('mock-') || bolnaAgentId.startsWith('local-')) {
       const orgRes = await db.query(
@@ -543,7 +543,7 @@ export class CampaignSequentialQueueService {
       process.env.BOLNA_FROM_PHONE_NUMBER ||
       undefined;
 
-    // Dispatch call to Bolna Voice AI (or mock in test/dev)
+    // Dispatch call to IndiaCalling Voice AI (or mock in test/dev)
     try {
       const dispatchResult = await bolnaService.dispatchCall({
         agentId: campaign.bolna_agent_id,
@@ -825,8 +825,14 @@ export class CampaignSequentialQueueService {
       `[SequentialQueue] Call A (${callRecordId}, outcome: ${callRecord.status}) finalized. Dispatching next sequential lead for campaign ${campaignId}...`
     );
 
+    // Automatic advancement never bypasses the TRAI calling window: outside it, pause instead.
+    const windowPause = await this.pauseIfOutsideCallingWindow(campaignId, organizationId);
+    if (windowPause) {
+      return { continued: false, reason: windowPause };
+    }
+
     const nextDispatch = await this.dispatchNextSequentialLead(campaignId, organizationId, {
-      bypassCallingHours: true,
+      bypassCallingHours: false,
     });
 
     return {
@@ -836,9 +842,31 @@ export class CampaignSequentialQueueService {
   }
 
   /**
+   * If we are outside the permitted TRAI calling window, pause the RUNNING campaign with a clear
+   * reason (instead of dialing) and return that reason. Returns null when dialing is permitted.
+   */
+  private async pauseIfOutsideCallingWindow(campaignId: string, organizationId: string): Promise<string | null> {
+    if (process.env.ALLOW_DEV_TEST_CALLS === 'true') return null;
+    const callingHours = telecomCompliance.isWithinCallingHours();
+    if (callingHours.isPermitted) return null;
+    const reason =
+      callingHours.reason || 'Calling is restricted outside statutory TRAI hours (09:00 - 21:00 IST).';
+    const message = `Campaign paused automatically: ${reason} Resume it during permitted calling hours.`;
+    await db.query(
+      `UPDATE public.campaigns
+       SET status = 'PAUSED',
+           config = jsonb_set(COALESCE(config, '{}'::jsonb), '{pause_reason}', to_jsonb($3::text)),
+           updated_at = NOW()
+       WHERE id = $1 AND organization_id = $2 AND status = 'RUNNING'`,
+      [campaignId, organizationId, message]
+    );
+    return message;
+  }
+
+  /**
    * Reconciliation Fallback.
-   * Checks the active in-flight call against Bolna Cloud to handle missed or delayed webhooks.
-   * If the call has finished on Bolna, syncs it and advances the queue.
+   * Checks the active in-flight call against voice engine to handle missed or delayed webhooks.
+   * If the call has finished on voice engine, syncs it and advances the queue.
    */
   async reconcileAndAdvance(
     campaignId: string,
@@ -908,8 +936,13 @@ export class CampaignSequentialQueueService {
     );
 
     if (campRes.rows[0]?.status === 'RUNNING') {
+      const windowPause = await this.pauseIfOutsideCallingWindow(campaignId, organizationId);
+      if (windowPause) {
+        return { activeCall: null, reconciled: true, advanced: false, message: windowPause };
+      }
+
       const dispatchRes = await this.dispatchNextSequentialLead(campaignId, organizationId, {
-        bypassCallingHours: true,
+        bypassCallingHours: false,
       });
 
       return {

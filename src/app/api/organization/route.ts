@@ -4,6 +4,29 @@ import { PERMISSIONS } from '@/lib/auth/rbac';
 import { updateOrganizationProfile } from '@/lib/services/organizationService';
 import { query } from '@/lib/db/db';
 import { getCachedOrFetch, buildCacheKey, invalidateTenantCache } from '@/lib/redis/cache';
+import { z } from 'zod';
+import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
+
+const optionalText = (max: number, label: string) =>
+  z
+    .string({ invalid_type_error: `${label} must be text` })
+    .trim()
+    .max(max, `${label} must be at most ${max} characters`)
+    .optional()
+    .nullable();
+
+const orgUpdateSchema = z.object({
+  displayName: z.string({ invalid_type_error: 'Display name must be text' }).trim().min(2, 'Display name must be at least 2 characters').max(255, 'Display name must be at most 255 characters').optional(),
+  logoUrl: optionalText(2048, 'Logo URL'),
+  description: optionalText(5000, 'Description'),
+  contactEmail: z.union([z.literal(''), z.string().trim().email('Enter a valid contact email').max(255)]).optional().nullable(),
+  contactPhone: optionalText(32, 'Contact phone'),
+  website: optionalText(500, 'Website'),
+  address: optionalText(1000, 'Address'),
+  legalName: optionalText(255, 'Legal name'),
+  industry: z.string().optional(),
+  businessProfile: z.record(z.any(), { invalid_type_error: 'Business profile must be an object' }).optional(),
+});
 
 export async function GET(req: NextRequest) {
   const authResult = await requireAuth(req);
@@ -78,7 +101,9 @@ export async function PATCH(req: NextRequest) {
   const { auth } = authResult;
 
   try {
-    const body = await req.json();
+    const parsed = await parseJsonBody(req, orgUpdateSchema);
+    if (parsed.response) return parsed.response;
+    const body = parsed.data;
 
     // Check if client tried to change industry
     if (body.industry && body.industry !== auth.organization.industry) {
@@ -103,7 +128,7 @@ export async function PATCH(req: NextRequest) {
       contactPhone: body.contactPhone,
       website: body.website,
       address: body.address,
-      legalName: body.legalName,
+      legalName: body.legalName ?? undefined,
       businessProfile: body.businessProfile,
     });
 
@@ -118,11 +143,14 @@ export async function PATCH(req: NextRequest) {
       organization: updated,
     });
   } catch (error: any) {
-    console.error('Update org profile error:', error);
-    return NextResponse.json(
-      { error: 'Failed to update organization profile', message: error.message },
-      { status: error.message.includes('Forbidden') ? 403 : 500 }
-    );
+    const msg: string = error?.message || '';
+    if (msg.startsWith('Forbidden')) {
+      return NextResponse.json({ error: 'Forbidden', message: msg }, { status: 403 });
+    }
+    if (msg === 'Organization not found.') {
+      return NextResponse.json({ error: 'Not found', message: msg }, { status: 404 });
+    }
+    return internalErrorResponse(error, { route: '/api/organization', method: 'PATCH', organizationId: auth.organization.id, userId: auth.user.id }, 'Failed to update organization profile.');
   }
 }
 

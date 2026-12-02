@@ -7,24 +7,20 @@ import {
   Bot,
   Megaphone,
   Layers,
-  Headphones,
   Plus,
-  ChevronDown,
-  Check,
-  CheckCircle2,
-  PhoneMissed,
   RotateCw,
   ArrowRight,
+  ArrowUpRight,
   LayoutGrid,
   List,
   AlertCircle,
-  Clock,
-  IndianRupee,
-  TrendingUp,
+  AlertTriangle,
   Mic,
   FileText,
   Sparkles,
   Trash2,
+  Users,
+  BookOpen,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
@@ -33,12 +29,16 @@ import {
   Card,
   CardHeader,
   CardTitle,
+  CardDescription,
   CardContent,
   Badge,
   Modal,
   PageHeader,
   EmptyState,
   DashboardSkeleton,
+  Input,
+  Select,
+  FormField,
 } from '@/components/ui';
 import { MetricCard } from '@/components/dashboard/MetricCard';
 import { VolumeTrends } from '@/components/dashboard/VolumeTrends';
@@ -48,6 +48,13 @@ import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { formatEventTime } from '@/lib/utils/dateTime';
 
 type DateRangeOption = 'today' | '7d' | '30d' | 'all';
+
+const RANGE_OPTIONS: Array<{ id: DateRangeOption; label: string; long: string }> = [
+  { id: 'today', label: 'Today', long: 'today' },
+  { id: '7d', label: '7 days', long: 'in the last 7 days' },
+  { id: '30d', label: '30 days', long: 'in the last 30 days' },
+  { id: 'all', label: 'All time', long: 'all time' },
+];
 
 interface DashboardMetrics {
   totalCalls: number;
@@ -111,6 +118,26 @@ interface DashboardMetrics {
   }>;
 }
 
+interface BillingSnapshot {
+  unbilledUsageInr: number;
+  creditLimitInr: number;
+  totalCalls: number;
+  totalMinutes: number;
+  billingMode: string | null;
+  walletBalanceInr: number | null;
+  callingSuspended: boolean;
+  suspensionReason: string | null;
+  overdueAmountInr: number;
+}
+
+// Link styled as a button, so we never nest <button> inside <a>.
+const LINK_BTN_BASE =
+  'inline-flex items-center justify-center gap-1.5 h-8 px-3 text-xs font-medium rounded-[10px] transition-colors duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F1E8]';
+const LINK_BTN_PRIMARY = `${LINK_BTN_BASE} bg-[#0C0D11] text-[#FFFDF8] hover:bg-[#26231E]`;
+const LINK_BTN_OUTLINE = `${LINK_BTN_BASE} bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] hover:bg-[#F5F1E8] hover:border-[#D6CCB9]`;
+const TEXT_LINK =
+  'inline-flex items-center gap-1 text-xs font-medium text-[#E65C00] hover:text-[#C24D00] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]';
+
 function getIstGreeting(): string {
   try {
     const hourStr = new Intl.DateTimeFormat('en-IN', {
@@ -125,6 +152,11 @@ function getIstGreeting(): string {
   } catch {
     return 'Welcome back';
   }
+}
+
+function humanizeStatus(status?: string): string {
+  const s = (status || 'unknown').replace(/_/g, ' ').toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function getCallStatusBadgeVariant(
@@ -173,6 +205,12 @@ function getCampaignStatusBadgeVariant(
   }
 }
 
+const formatInr = (value: number, fractionDigits = 0) =>
+  `₹${value.toLocaleString('en-IN', {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  })}`;
+
 export default function DashboardPage() {
   const { user, organization } = useAuth();
   const { toast } = useToast();
@@ -180,12 +218,7 @@ export default function DashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [sourcesCount, setSourcesCount] = useState<number>(0);
   const [campaignsCount, setCampaignsCount] = useState<number>(0);
-  const [billingInfo, setBillingInfo] = useState<{
-    unbilledUsageInr: number;
-    creditLimitInr: number;
-    totalCalls: number;
-    totalMinutes: number;
-  } | null>(null);
+  const [billingInfo, setBillingInfo] = useState<BillingSnapshot | null>(null);
 
   const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
   const [loading, setLoading] = useState(true);
@@ -194,7 +227,6 @@ export default function DashboardPage() {
 
   // Filter for Tasks for Review
   const [taskFilter, setTaskFilter] = useState<'today' | 'this_week' | 'all'>('this_week');
-  const [taskFilterOpen, setTaskFilterOpen] = useState(false);
 
   // Custom User Tasks
   const [customTasks, setCustomTasks] = useState<
@@ -237,11 +269,26 @@ export default function DashboardPage() {
 
         if (billingRes.status === 'fulfilled' && billingRes.value.ok) {
           const bData = await billingRes.value.json();
+          const num = (v: unknown, fallback: number) => {
+            const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+            return Number.isFinite(n) ? n : fallback;
+          };
           setBillingInfo({
-            unbilledUsageInr: parseFloat(bData.organization?.unbilled_usage_inr || '0'),
-            creditLimitInr: parseFloat(bData.organization?.credit_limit_inr || '25000'),
-            totalCalls: bData.usageSummary?.totalCalls || 0,
-            totalMinutes: bData.usageSummary?.totalMinutes || 0,
+            unbilledUsageInr: num(
+              bData.organization?.unbilled_usage_inr ?? bData.unbilledUsage,
+              0
+            ),
+            creditLimitInr: num(
+              bData.organization?.credit_limit_inr ?? bData.creditLimit,
+              25000
+            ),
+            totalCalls: bData.usageSummary?.totalCalls ?? bData.totalCalls ?? 0,
+            totalMinutes: bData.usageSummary?.totalMinutes ?? bData.totalBillableMinutes ?? 0,
+            billingMode: typeof bData.billingMode === 'string' ? bData.billingMode : null,
+            walletBalanceInr: typeof bData.balance === 'number' ? bData.balance : null,
+            callingSuspended: Boolean(bData.callingSuspended),
+            suspensionReason: bData.suspensionReason || null,
+            overdueAmountInr: num(bData.overdueAmount, 0),
           });
         }
       } catch (err: any) {
@@ -259,10 +306,11 @@ export default function DashboardPage() {
     if (organization?.id) {
       fetchDashboardData(dateRange, false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organization?.id, dateRange]);
 
   const userFirstName = useMemo(() => {
-    if (!user?.fullName) return 'User';
+    if (!user?.fullName) return 'there';
     return user.fullName.trim().split(' ')[0];
   }, [user?.fullName]);
 
@@ -324,52 +372,57 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
+  const rangeMeta = RANGE_OPTIONS.find((r) => r.id === dateRange) ?? RANGE_OPTIONS[2];
   const pendingFailedCalls = metrics?.failedCalls || 0;
   const reviewTasksCount =
     (pendingFailedCalls > 0 ? 1 : 0) + (sourcesCount > 0 ? 1 : 0) + customTasks.length;
 
+  const totalCalls = metrics?.totalCalls ?? 0;
   const connectedMinutes = Math.round((metrics?.totalDuration ?? 0) / 60);
+  const billableMinutes = Math.round((metrics?.totalBillableDuration ?? 0) / 60);
   const failedAndNoAnswer = (metrics?.failedCalls ?? 0) + (metrics?.noAnswer ?? 0);
   const unbilledInr = billingInfo?.unbilledUsageInr ?? metrics?.estimatedChargesInr ?? 0;
   const creditLimitInr = billingInfo?.creditLimitInr ?? 25000;
+  const isPrepaid = (billingInfo?.billingMode || '').toUpperCase() === 'PREPAID';
+  const totalAgents = metrics?.totalAgents ?? metrics?.totalMainAgents ?? 0;
+  const activeAgents = metrics?.activeAgents ?? totalAgents;
+  const totalCampaigns = campaignsCount || (metrics?.campaignSummaries?.length ?? 0);
+  const runningCampaigns = (metrics?.campaignSummaries || []).filter((c) =>
+    ['RUNNING', 'ACTIVE'].includes((c.status || '').toUpperCase())
+  ).length;
+  const liveCalls = metrics?.activeCalls ?? 0;
+  const recentCalls = metrics?.recentCalls || [];
+  const isFreshWorkspace = totalAgents === 0 && totalCalls === 0 && recentCalls.length === 0;
 
   return (
-    <div className="space-y-6">
-      {/* 1. Operational Command Center Header */}
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title={`${greeting}, ${userFirstName}`}
-        subtitle={`${organization?.displayName || organization?.name || 'Workspace'} — Real-time voice operations, campaign performance, and call telemetry.`}
+        subtitle={`Overview of ${organization?.displayName || organization?.name || 'your workspace'}, ${rangeMeta.long}.`}
         badge={
-          metrics?.activeCalls && metrics.activeCalls > 0 ? (
+          liveCalls > 0 ? (
             <Badge variant="success" dot size="md">
-              {metrics.activeCalls} Live Call{metrics.activeCalls > 1 ? 's' : ''}
+              {liveCalls} live {liveCalls > 1 ? 'calls' : 'call'}
             </Badge>
           ) : undefined
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Date Range Filter */}
+          <>
             <div
-              className="inline-flex items-center bg-white border border-[#E4E4E7] rounded-[10px] p-0.5"
+              className="inline-flex items-center bg-[#FFFDF8] border border-[#E6DFD1] rounded-[10px] p-0.5"
               role="group"
               aria-label="Date range"
             >
-              {(
-                [
-                  { id: 'today', label: 'Today' },
-                  { id: '7d', label: '7D' },
-                  { id: '30d', label: '30D' },
-                  { id: 'all', label: 'All' },
-                ] as const
-              ).map((opt) => (
+              {RANGE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setDateRange(opt.id)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                  aria-pressed={dateRange === opt.id}
+                  className={`h-7 px-2.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
                     dateRange === opt.id
-                      ? 'bg-[#18181B] text-white'
-                      : 'text-[#71717A] hover:text-[#18181B]'
+                      ? 'bg-[#17150F] text-[#FFFDF8]'
+                      : 'text-[#6E6556] hover:text-[#17150F]'
                   }`}
                 >
                   {opt.label}
@@ -383,117 +436,542 @@ export default function DashboardPage() {
               size="sm"
               onClick={() => fetchDashboardData(dateRange, true)}
               disabled={isRefreshing || loading}
+              aria-label="Refresh dashboard"
               leftIcon={
                 <RotateCw
-                  className={`w-3.5 h-3.5 text-[#EA580C] ${isRefreshing ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 ${isRefreshing ? 'motion-safe:animate-spin' : ''}`}
+                  aria-hidden="true"
                 />
               }
             >
-              {isRefreshing ? 'Refreshing...' : 'Refresh'}
+              {isRefreshing ? 'Refreshing' : 'Refresh'}
             </Button>
 
-            <Link href="/dashboard/call-history">
-              <Button variant="outline" size="sm" leftIcon={<PhoneCall className="w-3.5 h-3.5" />}>
-                Call History
-              </Button>
+            <Link href="/dashboard/campaigns" className={LINK_BTN_OUTLINE}>
+              <Megaphone className="w-3.5 h-3.5" aria-hidden="true" />
+              Start campaign
             </Link>
 
-            <Link href="/dashboard/campaigns">
-              <Button variant="outline" size="sm" leftIcon={<Megaphone className="w-3.5 h-3.5" />}>
-                Launch Campaign
-              </Button>
+            <Link href="/dashboard/agents/create" className={LINK_BTN_PRIMARY}>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              New agent
             </Link>
-
-            <Link href="/dashboard/agents/create">
-              <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                New Agent
-              </Button>
-            </Link>
-          </div>
+          </>
         }
       />
 
-      {error && (
-        <div className="p-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] text-xs flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-          <span>{error}</span>
+      {/* Account status alerts */}
+      {billingInfo?.callingSuspended && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-[#C62828]" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-medium text-[#A61F1F]">Calling is paused for this workspace</p>
+              <p className="text-xs text-[#A61F1F]/80 mt-0.5">
+                {billingInfo.suspensionReason ||
+                  'Outbound calls are on hold until the account is back in good standing.'}
+              </p>
+            </div>
+          </div>
+          <Link href="/dashboard/billing" className={LINK_BTN_OUTLINE}>
+            Review billing
+          </Link>
         </div>
       )}
 
-      {/* 2. KPI Metrics Row (6 Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {!billingInfo?.callingSuspended && (billingInfo?.overdueAmountInr ?? 0) > 0 && (
+        <div
+          role="status"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-[#F2D9A6] bg-[#FFF7E6]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#B26A00]" aria-hidden="true" />
+            <p className="text-sm text-[#8F5300]">
+              {formatInr(billingInfo!.overdueAmountInr, 2)} is overdue. Settle it to avoid a pause in calling.
+            </p>
+          </div>
+          <Link href="/dashboard/billing" className={LINK_BTN_OUTLINE}>
+            View invoices
+          </Link>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] text-[#A61F1F]"
+        >
+          <div className="flex items-center gap-2.5 text-sm">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>We couldn&apos;t load your dashboard. {error}.</span>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => fetchDashboardData(dateRange, true)}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {/* Key metrics */}
+      <section aria-label="Key metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricCard
-          title="Total Calls"
-          value={(metrics?.totalCalls ?? 0).toLocaleString('en-IN')}
-          icon={PhoneCall}
-          variant="brand"
+          title="Calls"
+          value={totalCalls.toLocaleString('en-IN')}
+          status={liveCalls > 0 ? 'live' : undefined}
           description={
-            metrics?.activeCalls
-              ? `${metrics.activeCalls} active right now`
-              : `${metrics?.queuedCalls ?? 0} queued`
+            liveCalls > 0
+              ? `${liveCalls} live now, ${metrics?.queuedCalls ?? 0} queued`
+              : failedAndNoAnswer > 0
+                ? `${failedAndNoAnswer.toLocaleString('en-IN')} failed or unanswered`
+                : `${metrics?.queuedCalls ?? 0} queued`
           }
           href="/dashboard/call-history"
         />
         <MetricCard
-          title="Successful Calls"
-          value={(metrics?.successfulCalls ?? 0).toLocaleString('en-IN')}
-          icon={CheckCircle2}
-          variant="success"
-          description="Completed connections"
-          href="/dashboard/call-history"
-        />
-        <MetricCard
-          title="Failed / No Answer"
-          value={failedAndNoAnswer.toLocaleString('en-IN')}
-          icon={PhoneMissed}
-          variant="danger"
-          description={`${metrics?.failedCalls ?? 0} failed · ${metrics?.noAnswer ?? 0} missed`}
-          href="/dashboard/call-history?status=FAILED"
-        />
-        <MetricCard
-          title="Connected Mins"
-          value={connectedMinutes.toLocaleString('en-IN')}
-          unit="min"
-          icon={Clock}
-          variant="teal"
-          description="Verified talk duration"
-        />
-        <MetricCard
-          title="Success Rate"
+          title="Connect rate"
           value={successRate}
-          icon={TrendingUp}
-          variant="default"
-          description="Completed / total calls"
+          description={`${(metrics?.successfulCalls ?? 0).toLocaleString('en-IN')} calls completed`}
           href="/dashboard/reports"
         />
         <MetricCard
-          title="Unbilled Usage"
-          value={`₹${unbilledInr.toLocaleString('en-IN', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}`}
-          icon={IndianRupee}
-          variant="warning"
-          description={`Limit: ₹${creditLimitInr.toLocaleString('en-IN')} (${usagePercentage}%)`}
-          href="/dashboard/billing"
+          title="Talk time"
+          value={connectedMinutes.toLocaleString('en-IN')}
+          unit="min"
+          description={
+            billableMinutes > 0
+              ? `${billableMinutes.toLocaleString('en-IN')} billable minutes`
+              : 'Connected minutes across all agents'
+          }
         />
-      </div>
+        {isPrepaid && billingInfo?.walletBalanceInr !== null && billingInfo?.walletBalanceInr !== undefined ? (
+          <MetricCard
+            title="Wallet balance"
+            value={formatInr(billingInfo.walletBalanceInr)}
+            status={billingInfo.walletBalanceInr <= 0 ? 'attention' : undefined}
+            description={`${formatInr(unbilledInr, 2)} used this cycle`}
+            href="/dashboard/billing"
+          />
+        ) : (
+          <MetricCard
+            title="Usage this cycle"
+            value={formatInr(unbilledInr)}
+            meter={usagePercentage}
+            meterTone={usagePercentage >= 85 ? 'danger' : usagePercentage >= 60 ? 'warning' : 'accent'}
+            description={`${usagePercentage}% of ${formatInr(creditLimitInr)} credit limit`}
+            href="/dashboard/billing"
+          />
+        )}
+      </section>
 
-      {/* 3. Main Analytics Grid: Volume Trends & Outcome Breakdown */}
+      {/* Getting started (only for a brand-new workspace) */}
+      {isFreshWorkspace && (
+        <Card padding="lg" className="space-y-5">
+          <div>
+            <h2 className="font-display text-xl text-[#17150F]">Set up your first calling flow</h2>
+            <p className="text-sm text-[#6E6556] mt-1">
+              Three steps and your agents will start filling this page with real activity.
+            </p>
+          </div>
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                n: 1,
+                title: 'Create a voice agent',
+                body: 'Choose a language, voice and script for the conversation.',
+                href: '/dashboard/agents/create',
+                cta: 'Create agent',
+                icon: Bot,
+              },
+              {
+                n: 2,
+                title: 'Import your leads',
+                body: 'Upload a CSV or add contacts you have consent to call.',
+                href: '/dashboard/leads',
+                cta: 'Import leads',
+                icon: Users,
+              },
+              {
+                n: 3,
+                title: 'Start a campaign',
+                body: 'Schedule calls within permitted hours and track outcomes.',
+                href: '/dashboard/campaigns',
+                cta: 'Start campaign',
+                icon: Megaphone,
+              },
+            ].map((step) => (
+              <li
+                key={step.n}
+                className="flex flex-col justify-between gap-4 p-4 rounded-xl border border-[#E6DFD1] bg-[#FAF7F0]"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full border border-[#D6CCB9] bg-[#FFFDF8] text-xs font-medium text-[#17150F] flex items-center justify-center shrink-0 tabular-nums">
+                    {step.n}
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium text-[#17150F]">{step.title}</p>
+                    <p className="text-xs text-[#6E6556] mt-0.5 leading-relaxed">{step.body}</p>
+                  </div>
+                </div>
+                <Link
+                  href={step.href}
+                  className={step.n === 1 ? LINK_BTN_PRIMARY + ' self-start' : LINK_BTN_OUTLINE + ' self-start'}
+                >
+                  <step.icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  {step.cta}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
+      {/* Volume + outcomes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 xl:col-span-8">
           <VolumeTrends trends={metrics?.callVolumeTrends || []} />
         </div>
-        <div className="lg:col-span-5">
-          <OutcomeChart
-            outcomes={metrics?.callOutcomes || []}
-            totalCalls={metrics?.totalCalls || 0}
-          />
+        <div className="lg:col-span-5 xl:col-span-4">
+          <OutcomeChart outcomes={metrics?.callOutcomes || []} totalCalls={totalCalls} />
         </div>
       </div>
 
-      {/* 4. Secondary Analytics: Conversion Funnel & Campaign Summary */}
+      {/* Recent calls + workspace status */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0">
+          <CardHeader className="items-center">
+            <div className="min-w-0">
+              <CardTitle>Recent calls</CardTitle>
+              <CardDescription>The latest conversations across your agents</CardDescription>
+            </div>
+            <Link href="/dashboard/call-history" className={TEXT_LINK}>
+              View call history
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </CardHeader>
+
+          <CardContent className="p-0 flex-1">
+            {recentCalls.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  compact
+                  icon={<PhoneCall className="w-5 h-5" aria-hidden="true" />}
+                  title="No calls yet"
+                  description="When your agents place or receive calls, each one appears here with its status, duration, recording and transcript."
+                  action={
+                    totalAgents === 0 ? (
+                      <Link href="/dashboard/agents/create" className={LINK_BTN_PRIMARY}>
+                        Create an agent
+                      </Link>
+                    ) : (
+                      <Link href="/dashboard/campaigns" className={LINK_BTN_OUTLINE}>
+                        Start a campaign
+                      </Link>
+                    )
+                  }
+                  className="bg-transparent border-0"
+                />
+              </div>
+            ) : (
+              <>
+                {/* Mobile list */}
+                <ul className="sm:hidden divide-y divide-[#EDE6D8]">
+                  {recentCalls.slice(0, 8).map((call) => (
+                    <li key={call.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#17150F] truncate">
+                          {call.contact_name || maskPhone(call.recipient_phone)}
+                        </p>
+                        <p className="text-xs text-[#6E6556] truncate">
+                          {call.agent_name || 'Default agent'}
+                        </p>
+                        <p className="text-xs text-[#A3998A] tabular-nums mt-0.5">
+                          {formatEventTime(call.call_started_at || call.started_at || call.created_at)}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <Badge variant={getCallStatusBadgeVariant(call.status)} dot>
+                          {humanizeStatus(call.status)}
+                        </Badge>
+                        <span className="text-xs text-[#17150F] tabular-nums">
+                          {formatDuration(call.duration_seconds)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Table */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E6DFD1] text-xs text-[#6E6556]">
+                        <th scope="col" className="py-2.5 px-5 font-medium">Contact</th>
+                        <th scope="col" className="py-2.5 px-3 font-medium">Agent</th>
+                        <th scope="col" className="py-2.5 px-3 font-medium">Status</th>
+                        <th scope="col" className="py-2.5 px-3 font-medium text-right">Duration</th>
+                        <th scope="col" className="py-2.5 px-3 font-medium">Media</th>
+                        <th scope="col" className="py-2.5 px-5 font-medium text-right">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EDE6D8]">
+                      {recentCalls.slice(0, 8).map((call) => {
+                        const hasRecording = Boolean(call.has_recording || call.recording_url);
+                        const hasTranscript = Boolean(call.has_transcript || call.transcript_text);
+                        const hasAi = Boolean(call.has_ai_analysis || call.extraction_data);
+
+                        return (
+                          <tr key={call.id} className="hover:bg-[#FAF7F0] transition-colors">
+                            <td className="py-3 px-5">
+                              <Link
+                                href="/dashboard/call-history"
+                                className="font-medium text-[#17150F] hover:text-[#E65C00] focus-visible:outline-none focus-visible:underline"
+                              >
+                                {call.contact_name || maskPhone(call.recipient_phone)}
+                              </Link>
+                              {call.contact_name && call.recipient_phone && (
+                                <div className="text-xs text-[#A3998A] tabular-nums">
+                                  {maskPhone(call.recipient_phone)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-[#17150F] max-w-[180px] truncate">
+                              {call.agent_name || 'Default agent'}
+                            </td>
+                            <td className="py-3 px-3">
+                              <Badge variant={getCallStatusBadgeVariant(call.status)} dot>
+                                {humanizeStatus(call.status)}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-3 text-right tabular-nums text-[#17150F] whitespace-nowrap">
+                              {formatDuration(call.duration_seconds)}
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="flex items-center gap-1">
+                                {hasRecording && (
+                                  <Link
+                                    href="/dashboard/calls/recordings"
+                                    aria-label="Recording available, open recordings"
+                                    title="Recording"
+                                    className="p-1 rounded-md text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                                  >
+                                    <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {hasTranscript && (
+                                  <Link
+                                    href="/dashboard/calls/transcripts"
+                                    aria-label="Transcript available, open transcripts"
+                                    title="Transcript"
+                                    className="p-1 rounded-md text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                                  >
+                                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {hasAi && (
+                                  <span
+                                    title="AI analysis available"
+                                    className="p-1 text-[#E65C00]"
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span className="sr-only">AI analysis available</span>
+                                  </span>
+                                )}
+                                {!hasRecording && !hasTranscript && !hasAi && (
+                                  <span className="text-[#A3998A]">—</span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-5 text-right text-xs text-[#6E6556] tabular-nums whitespace-nowrap">
+                              {formatEventTime(call.call_started_at || call.started_at || call.created_at)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-5 xl:col-span-4 flex flex-col">
+          <CardHeader className="border-b-0 pb-0">
+            <div className="min-w-0">
+              <CardTitle>Workspace</CardTitle>
+              <CardDescription>What is set up and running</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col gap-5">
+            <ul className="divide-y divide-[#EDE6D8]">
+              {[
+                {
+                  label: 'Active agents',
+                  value: `${activeAgents.toLocaleString('en-IN')} of ${totalAgents.toLocaleString('en-IN')}`,
+                  href: '/dashboard/agents',
+                  icon: Bot,
+                },
+                {
+                  label: 'Campaigns',
+                  value:
+                    runningCampaigns > 0
+                      ? `${runningCampaigns} running of ${totalCampaigns}`
+                      : totalCampaigns.toLocaleString('en-IN'),
+                  href: '/dashboard/campaigns',
+                  icon: Megaphone,
+                },
+                {
+                  label: 'Knowledge sources',
+                  value: sourcesCount.toLocaleString('en-IN'),
+                  href: '/dashboard/knowledge',
+                  icon: BookOpen,
+                },
+                {
+                  label: 'Live and queued calls',
+                  value: `${liveCalls} live, ${metrics?.queuedCalls ?? 0} queued`,
+                  href: '/dashboard/call-history',
+                  icon: PhoneCall,
+                },
+              ].map((row) => (
+                <li key={row.label}>
+                  <Link
+                    href={row.href}
+                    className="group flex items-center justify-between gap-3 py-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                  >
+                    <span className="flex items-center gap-2.5 text-sm text-[#17150F]">
+                      <row.icon className="w-4 h-4 text-[#A3998A]" aria-hidden="true" />
+                      {row.label}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-sm text-[#6E6556] tabular-nums">
+                      {row.value}
+                      <ArrowUpRight
+                        className="w-3.5 h-3.5 text-[#D6CCB9] group-hover:text-[#E65C00] transition-colors"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            {!isPrepaid && (
+              <div className="mt-auto pt-4 border-t border-[#EDE6D8] space-y-2">
+                <div className="flex items-baseline justify-between gap-3 text-xs">
+                  <span className="text-[#6E6556]">Credit used this cycle</span>
+                  <span className="text-[#17150F] tabular-nums">
+                    {formatInr(unbilledInr, 2)} of {formatInr(creditLimitInr)}
+                  </span>
+                </div>
+                <div
+                  className="h-1.5 w-full bg-[#EDE6D8] rounded-full overflow-hidden"
+                  role="meter"
+                  aria-label="Credit used this cycle"
+                  aria-valuenow={usagePercentage}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    style={{ width: `${usagePercentage}%` }}
+                    className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 ${
+                      usagePercentage >= 85
+                        ? 'bg-[#C62828]'
+                        : usagePercentage >= 60
+                          ? 'bg-[#B26A00]'
+                          : 'bg-[#FF6A00]'
+                    }`}
+                  />
+                </div>
+                <Link href="/dashboard/billing" className={TEXT_LINK}>
+                  Billing and usage
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Campaign progress + conversion */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-7 flex flex-col">
+          <CardHeader className="items-center">
+            <div className="min-w-0">
+              <CardTitle>Campaign progress</CardTitle>
+              <CardDescription>Leads called against each campaign&apos;s list</CardDescription>
+            </div>
+            <Link href="/dashboard/campaigns" className={TEXT_LINK}>
+              All campaigns
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </CardHeader>
+
+          <CardContent className="flex-1 flex flex-col">
+            {!metrics?.campaignSummaries || metrics.campaignSummaries.length === 0 ? (
+              <EmptyState
+                compact
+                icon={<Megaphone className="w-5 h-5" aria-hidden="true" />}
+                title="No campaigns yet"
+                description="Start an outbound campaign to track how many leads have been called and how many converted."
+                action={
+                  <Link href="/dashboard/campaigns" className={LINK_BTN_OUTLINE}>
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    Start campaign
+                  </Link>
+                }
+                className="flex-1 bg-transparent border-0"
+              />
+            ) : (
+              <ul className="divide-y divide-[#EDE6D8] -my-2">
+                {metrics.campaignSummaries.map((cp) => {
+                  const total = cp.total_leads ?? 0;
+                  const completed = cp.completed_leads ?? 0;
+                  const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+
+                  return (
+                    <li key={cp.id}>
+                      <Link
+                        href={`/dashboard/campaigns/${cp.id}`}
+                        className="py-3 flex items-center justify-between gap-4 -mx-2 px-2 rounded-xl hover:bg-[#FAF7F0] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-medium text-[#17150F] truncate">
+                              {cp.name}
+                            </span>
+                            <Badge variant={getCampaignStatusBadgeVariant(cp.status)}>
+                              {humanizeStatus(cp.status)}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-[#6E6556] mt-0.5 truncate">
+                            {cp.agent_name || 'No agent assigned'}
+                          </p>
+                        </div>
+
+                        <div className="w-32 shrink-0 space-y-1.5">
+                          <div className="flex items-baseline justify-between text-xs tabular-nums">
+                            <span className="text-[#6E6556]">
+                              {completed}/{total}
+                            </span>
+                            <span className="font-medium text-[#17150F]">{pct}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-[#EDE6D8] rounded-full overflow-hidden">
+                            <div
+                              style={{ width: `${pct}%` }}
+                              className="h-full bg-[#FF6A00] rounded-full"
+                            />
+                          </div>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
         <div className="lg:col-span-5">
           <ConversionFunnel
             totalLeads={metrics?.totalLeads || 0}
@@ -502,596 +980,247 @@ export default function DashboardPage() {
             appointments={metrics?.appointments || 0}
           />
         </div>
-
-        <div className="lg:col-span-7">
-          <Card className="flex flex-col h-full">
-            <CardHeader className="items-center">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Megaphone className="w-4 h-4 text-[#EA580C]" />
-                <span>Campaign Summary &amp; Cycle Capacity</span>
-              </CardTitle>
-              <Link
-                href="/dashboard/campaigns"
-                className="text-xs font-semibold text-[#EA580C] hover:text-[#C2410C] inline-flex items-center gap-1"
-              >
-                <span>All Campaigns</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </CardHeader>
-
-            <CardContent className="flex-1 flex flex-col justify-between gap-4">
-              {!metrics?.campaignSummaries || metrics.campaignSummaries.length === 0 ? (
-                <EmptyState
-                  compact
-                  icon={<Megaphone className="w-5 h-5" />}
-                  title="No campaigns created yet"
-                  description="Launch an outbound voice campaign to track lead progress and conversion velocity here."
-                  action={
-                    <Link href="/dashboard/campaigns">
-                      <Button variant="primary" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                        Launch Campaign
-                      </Button>
-                    </Link>
-                  }
-                  className="border-dashed bg-[#F4F4F5]/50"
-                />
-              ) : (
-                <div className="divide-y divide-[#E4E4E7]">
-                  {metrics.campaignSummaries.map((cp) => {
-                    const total = cp.total_leads ?? 0;
-                    const completed = cp.completed_leads ?? 0;
-                    const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
-
-                    return (
-                      <Link
-                        key={cp.id}
-                        href={`/dashboard/campaigns/${cp.id}`}
-                        className="py-2.5 flex items-center justify-between gap-4 hover:bg-[#F4F4F5]/60 -mx-2 px-2 rounded-xl transition-colors"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-[#18181B] truncate">
-                              {cp.name}
-                            </span>
-                            <Badge variant={getCampaignStatusBadgeVariant(cp.status)} size="sm">
-                              {cp.status}
-                            </Badge>
-                          </div>
-                          <div className="text-[11px] text-[#71717A] mt-0.5 truncate">
-                            Agent: {cp.agent_name || 'Unassigned'} · {completed}/{total} leads
-                          </div>
-                        </div>
-
-                        <div className="w-28 shrink-0 text-right space-y-1">
-                          <div className="text-xs font-mono font-semibold text-[#18181B]">
-                            {pct}%
-                          </div>
-                          <div className="h-1.5 w-full bg-[#F4F4F5] rounded-full overflow-hidden border border-[#E4E4E7]">
-                            <div
-                              style={{ width: `${pct}%` }}
-                              className="h-full bg-[#EA580C] rounded-full"
-                            />
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Billing Cycle Credit Utilization Bar */}
-              <div className="p-3.5 rounded-xl bg-[#F4F4F5]/80 border border-[#E4E4E7] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#18181B]">
-                    Billing Cycle Credit Utilization
-                  </span>
-                  <Link
-                    href="/dashboard/billing"
-                    className="font-mono font-semibold text-[#EA580C] hover:underline"
-                  >
-                    ₹{unbilledInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })} / ₹
-                    {creditLimitInr.toLocaleString('en-IN')} ({usagePercentage}%)
-                  </Link>
-                </div>
-                <div className="h-2 w-full bg-white rounded-full overflow-hidden border border-[#E4E4E7]">
-                  <div
-                    style={{ width: `${usagePercentage}%` }}
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      usagePercentage >= 85
-                        ? 'bg-[#DC2626]'
-                        : usagePercentage >= 60
-                        ? 'bg-[#D97706]'
-                        : 'bg-[#EA580C]'
-                    }`}
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
-      {/* 5. Recent Calls Table */}
-      <Card>
-        <CardHeader className="items-center">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <PhoneCall className="w-4 h-4 text-[#EA580C]" />
-            <span>Recent Calls</span>
-          </CardTitle>
-          <Link
-            href="/dashboard/call-history"
-            className="text-xs font-semibold text-[#EA580C] hover:text-[#C2410C] inline-flex items-center gap-1"
-          >
-            <span>View All Call Logs</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          {!metrics?.recentCalls || metrics.recentCalls.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                compact
-                icon={<PhoneCall className="w-5 h-5" />}
-                title="No recent calls found"
-                description="Once your AI agents initiate or receive calls, live status, duration, recordings, and transcripts will appear here."
-                action={
-                  <Link href="/dashboard/agents">
-                    <Button variant="outline" size="sm">
-                      Configure AI Agent
-                    </Button>
-                  </Link>
-                }
-                className="border-dashed bg-[#F4F4F5]/50"
-              />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[#E4E4E7] bg-[#FAFAFA] text-[#71717A] text-[11px] uppercase tracking-wider">
-                    <th className="py-3 px-5 font-semibold">Recipient</th>
-                    <th className="py-3 px-4 font-semibold">AI Agent</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 font-semibold">Duration</th>
-                    <th className="py-3 px-4 font-semibold">Artifacts</th>
-                    <th className="py-3 px-4 font-semibold">Time</th>
-                    <th className="py-3 px-5 font-semibold text-right">Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E4E4E7]">
-                  {metrics.recentCalls.slice(0, 8).map((call) => {
-                    const hasRecording = Boolean(call.has_recording || call.recording_url);
-                    const hasTranscript = Boolean(call.has_transcript || call.transcript_text);
-                    const hasAi = Boolean(call.has_ai_analysis || call.extraction_data);
-
-                    return (
-                      <tr key={call.id} className="hover:bg-[#F4F4F5]/60 transition-colors">
-                        <td className="py-3 px-5">
-                          <div className="font-semibold text-[#18181B]">
-                            {call.contact_name || maskPhone(call.recipient_phone)}
-                          </div>
-                          {call.contact_name && call.recipient_phone && (
-                            <div className="text-[11px] text-[#71717A] font-mono">
-                              {maskPhone(call.recipient_phone)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="font-medium text-[#18181B]">
-                            {call.agent_name || 'Default Agent'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge variant={getCallStatusBadgeVariant(call.status)} dot size="sm">
-                            {call.status?.replace(/_/g, ' ') || 'UNKNOWN'}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[#18181B]">
-                          {formatDuration(call.duration_seconds)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-1.5">
-                            {hasRecording && (
-                              <Link
-                                href="/dashboard/calls/recordings"
-                                title="Audio Recording Available"
-                                className="p-1 rounded-md bg-[#F4F4F5] border border-[#E4E4E7] text-[#18181B] hover:border-[#EA580C]"
-                              >
-                                <Mic className="w-3 h-3" />
-                              </Link>
-                            )}
-                            {hasTranscript && (
-                              <Link
-                                href="/dashboard/calls/transcripts"
-                                title="Transcript Available"
-                                className="p-1 rounded-md bg-[#F4F4F5] border border-[#E4E4E7] text-[#18181B] hover:border-[#EA580C]"
-                              >
-                                <FileText className="w-3 h-3" />
-                              </Link>
-                            )}
-                            {hasAi && (
-                              <span
-                                title="AI Extraction Available"
-                                className="p-1 rounded-md bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]"
-                              >
-                                <Sparkles className="w-3 h-3" />
-                              </span>
-                            )}
-                            {!hasRecording && !hasTranscript && !hasAi && (
-                              <span className="text-[#A1A1AA]">—</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-[#71717A] font-mono text-[11px] whitespace-nowrap">
-                          {formatEventTime(call.call_started_at || call.started_at || call.created_at)}
-                        </td>
-                        <td className="py-3 px-5 text-right">
-                          <Link
-                            href="/dashboard/call-history"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:text-[#C2410C]"
-                          >
-                            <span>Inspect</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 6. Tasks for Review & Recent Activity */}
+      {/* Review tasks + activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7">
-          <Card className="flex flex-col h-full">
-            <CardHeader className="items-center">
-              <div className="flex items-center gap-2">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <Layers className="w-4 h-4 text-[#EA580C]" />
-                  <span>Tasks for Review</span>
-                </CardTitle>
-                <Badge variant="orange" size="sm">
-                  {reviewTasksCount}
-                </Badge>
-              </div>
+        <Card className="lg:col-span-7 flex flex-col">
+          <CardHeader className="items-center flex-wrap">
+            <div className="min-w-0 flex items-center gap-2">
+              <CardTitle>Needs review</CardTitle>
+              <Badge variant={reviewTasksCount > 0 ? 'orange' : 'neutral'}>{reviewTasksCount}</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <label htmlFor="task-filter" className="sr-only">
+                Review period
+              </label>
+              <select
+                id="task-filter"
+                value={taskFilter}
+                onChange={(e) => setTaskFilter(e.target.value as 'today' | 'this_week' | 'all')}
+                className="ic-select h-8 pl-2.5 pr-7 text-xs rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] text-[#17150F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+              >
+                <option value="today">Today</option>
+                <option value="this_week">This week</option>
+                <option value="all">All</option>
+              </select>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAddTaskModal(true)}
+                leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                Add task
+              </Button>
+            </div>
+          </CardHeader>
 
-              <div className="flex items-center gap-3">
-                {/* Filter Dropdown Popover */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setTaskFilterOpen(!taskFilterOpen)}
-                    className="px-3 py-1.5 rounded-[10px] bg-[#F4F4F5] hover:bg-[#E4E4E7]/70 border border-[#E4E4E7] text-[#18181B] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <span>
-                      {taskFilter === 'today'
-                        ? 'Today'
-                        : taskFilter === 'this_week'
-                        ? 'This Week'
-                        : 'All'}
-                    </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#71717A]" />
-                  </button>
-
-                  {taskFilterOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-30"
-                        onClick={() => setTaskFilterOpen(false)}
-                      />
-                      <div className="absolute right-0 mt-2 w-36 bg-white text-[#18181B] rounded-2xl shadow-xl border border-[#E4E4E7] p-1.5 z-40 text-xs space-y-0.5">
-                        {[
-                          { id: 'today', label: 'Today' },
-                          { id: 'this_week', label: 'This Week' },
-                          { id: 'all', label: 'All' },
-                        ].map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              setTaskFilter(opt.id as 'today' | 'this_week' | 'all');
-                              setTaskFilterOpen(false);
-                            }}
-                            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl font-medium transition-colors cursor-pointer ${
-                              taskFilter === opt.id
-                                ? 'bg-[#FFF7ED] text-[#C2410C] font-semibold'
-                                : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {taskFilter === opt.id && <Check className="w-3.5 h-3.5 text-[#EA580C]" />}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <Link
-                  href="/dashboard/call-history"
-                  className="text-xs font-semibold text-[#18181B] hover:text-[#EA580C] flex items-center gap-1"
-                >
-                  <span>View All</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </CardHeader>
-
-            <CardContent className="flex-1">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                {/* Task 1: Failed Calls Review */}
+          <CardContent className="flex-1 p-0">
+            <ul className="divide-y divide-[#EDE6D8]">
+              <li>
                 <Link
                   href="/dashboard/call-history?status=FAILED"
-                  className="bg-[#F4F4F5]/70 hover:bg-white border border-[#E4E4E7] hover:border-[#FED7AA] rounded-2xl p-4 flex flex-col justify-between transition-all group"
+                  className="group flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#FAF7F0] transition-colors focus-visible:outline-none focus-visible:bg-[#FAF7F0]"
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="w-8 h-8 rounded-xl bg-white border border-[#E4E4E7] flex items-center justify-center text-[#18181B]">
-                      <Headphones className="w-4 h-4 text-[#EA580C]" />
-                    </div>
-                    <Badge variant={pendingFailedCalls > 0 ? 'error' : 'neutral'} size="sm">
-                      {pendingFailedCalls}
-                    </Badge>
-                  </div>
-                  <div>
-                    <div className="font-semibold text-xs text-[#18181B] leading-snug">
-                      Verify {pendingFailedCalls} Failed Calls
-                    </div>
-                    <div className="text-[11px] text-[#71717A] mt-0.5">Call History</div>
-                  </div>
+                  <span className="flex items-start gap-3 min-w-0">
+                    <PhoneCall className="w-4 h-4 mt-0.5 text-[#A3998A] shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm text-[#17150F]">
+                        {pendingFailedCalls > 0
+                          ? `Review ${pendingFailedCalls} failed ${pendingFailedCalls === 1 ? 'call' : 'calls'}`
+                          : 'No failed calls to review'}
+                      </span>
+                      <span className="block text-xs text-[#6E6556]">Call history</span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    {pendingFailedCalls > 0 && <Badge variant="error">{pendingFailedCalls}</Badge>}
+                    <ArrowRight className="w-4 h-4 text-[#D6CCB9] group-hover:text-[#E65C00] transition-colors" aria-hidden="true" />
+                  </span>
                 </Link>
-
-                {/* Task 2: Knowledge Base Update */}
+              </li>
+              <li>
                 <Link
                   href="/dashboard/knowledge"
-                  className="bg-[#F4F4F5]/70 hover:bg-white border border-[#E4E4E7] hover:border-[#FED7AA] rounded-2xl p-4 flex flex-col justify-between transition-all group"
+                  className="group flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#FAF7F0] transition-colors focus-visible:outline-none focus-visible:bg-[#FAF7F0]"
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="w-8 h-8 rounded-xl bg-white border border-[#E4E4E7] flex items-center justify-center text-[#18181B]">
-                      <Layers className="w-4 h-4 text-[#2563EB]" />
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[#71717A] group-hover:text-[#EA580C] transition-colors" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-xs text-[#18181B] leading-snug">
-                      Update Knowledge Base
-                    </div>
-                    <div className="text-[11px] text-[#71717A] mt-0.5">
-                      {sourcesCount} Sources
-                    </div>
-                  </div>
+                  <span className="flex items-start gap-3 min-w-0">
+                    <Layers className="w-4 h-4 mt-0.5 text-[#A3998A] shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm text-[#17150F]">Keep the knowledge base current</span>
+                      <span className="block text-xs text-[#6E6556]">
+                        {sourcesCount} {sourcesCount === 1 ? 'source' : 'sources'}
+                      </span>
+                    </span>
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#D6CCB9] group-hover:text-[#E65C00] transition-colors shrink-0" aria-hidden="true" />
                 </Link>
-
-                {/* Custom User Tasks */}
-                {customTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="bg-[#FFF7ED]/70 border border-[#FED7AA] rounded-2xl p-4 flex flex-col justify-between"
+              </li>
+              {customTasks.map((task) => (
+                <li key={task.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-[#17150F] truncate">{task.title}</span>
+                    <span className="block text-xs text-[#6E6556]">{task.category}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomTask(task.id)}
+                    className="p-1.5 rounded-lg text-[#A3998A] hover:text-[#C62828] hover:bg-[#FDF1EF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+                    title="Remove task"
+                    aria-label={`Remove task ${task.title}`}
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <Badge variant="orange" size="sm">
-                        {task.category}
-                      </Badge>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveCustomTask(task.id)}
-                        className="p-1 rounded-lg text-[#71717A] hover:text-[#DC2626] hover:bg-white transition-colors cursor-pointer"
-                        title="Remove task"
-                        aria-label={`Remove task ${task.title}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="font-semibold text-xs text-[#18181B] leading-snug">
-                      {task.title}
-                    </div>
-                  </div>
-                ))}
-
-                {/* Add Task Dashed Button */}
-                <button
-                  type="button"
-                  onClick={() => setShowAddTaskModal(true)}
-                  className="border-2 border-dashed border-[#E4E4E7] hover:border-[#EA580C] rounded-2xl p-4 flex flex-col items-center justify-center text-center transition-colors bg-[#F4F4F5]/40 hover:bg-[#FFF7ED]/50 cursor-pointer min-h-[108px]"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181B]">
-                    <Plus className="w-4 h-4 text-[#EA580C]" />
-                    <span>Add Task</span>
-                  </div>
-                </button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
 
         <div className="lg:col-span-5">
           <RecentActivity activities={metrics?.recentActivity || []} />
         </div>
       </div>
 
-      {/* 7. AI Workspace Modules Overview */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Shortcuts */}
+      <section aria-labelledby="shortcuts-heading" className="space-y-4 pt-2">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-[#18181B] tracking-tight">
-              AI Workspace Modules
+            <h2 id="shortcuts-heading" className="font-display text-xl text-[#17150F]">
+              Shortcuts
             </h2>
-            <p className="text-xs text-[#71717A]">
-              Jump directly into agents, outbound campaigns, and grounding documents.
+            <p className="text-sm text-[#6E6556]">
+              Jump into agents, campaigns and the knowledge your agents rely on.
             </p>
           </div>
-          <div className="flex items-center bg-white border border-[#E4E4E7] p-1 rounded-xl">
+          <div
+            className="flex items-center bg-[#FFFDF8] border border-[#E6DFD1] p-0.5 rounded-[10px] shrink-0"
+            role="group"
+            aria-label="Layout"
+          >
             <button
               type="button"
               onClick={() => setModuleViewMode('grid')}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                moduleViewMode === 'grid'
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#71717A] hover:text-[#18181B]'
+              aria-pressed={moduleViewMode === 'grid'}
+              className={`p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
+                moduleViewMode === 'grid' ? 'bg-[#17150F] text-[#FFFDF8]' : 'text-[#6E6556] hover:text-[#17150F]'
               }`}
-              title="Grid View"
-              aria-label="Grid View"
+              title="Grid view"
+              aria-label="Grid view"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setModuleViewMode('list')}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                moduleViewMode === 'list'
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#71717A] hover:text-[#18181B]'
+              aria-pressed={moduleViewMode === 'list'}
+              className={`p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
+                moduleViewMode === 'list' ? 'bg-[#17150F] text-[#FFFDF8]' : 'text-[#6E6556] hover:text-[#17150F]'
               }`}
-              title="List View"
-              aria-label="List View"
+              title="List view"
+              aria-label="List view"
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div
-          className={`grid ${
-            moduleViewMode === 'grid' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1'
-          } gap-4`}
-        >
-          <Link href="/dashboard/agents" className="block group">
-            <Card padding="lg" hoverable className="h-full flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-base text-[#18181B] tracking-tight">
-                    AI Agent Studio
-                  </h3>
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
-                    <Bot className="w-4 h-4" />
+        <div className={`grid ${moduleViewMode === 'grid' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1'} gap-4`}>
+          {[
+            {
+              href: '/dashboard/agents',
+              title: 'Agents',
+              body: 'Voices, Indic languages, prompts and call routing.',
+              meta: `${totalAgents} ${totalAgents === 1 ? 'agent' : 'agents'}`,
+              icon: Bot,
+            },
+            {
+              href: '/dashboard/campaigns',
+              title: 'Campaigns',
+              body: 'Schedule and monitor TRAI-compliant outbound calling.',
+              meta: `${totalCampaigns} ${totalCampaigns === 1 ? 'campaign' : 'campaigns'}`,
+              icon: Megaphone,
+            },
+            {
+              href: '/dashboard/knowledge',
+              title: 'Knowledge base',
+              body: 'Documents your agents use to answer accurately.',
+              meta: `${sourcesCount} ${sourcesCount === 1 ? 'source' : 'sources'}`,
+              icon: Layers,
+            },
+          ].map((mod) => (
+            <Link
+              key={mod.href}
+              href={mod.href}
+              className="block group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F1E8]"
+            >
+              <Card
+                padding="md"
+                hoverable
+                className={`h-full flex ${moduleViewMode === 'grid' ? 'flex-col justify-between gap-5' : 'items-center justify-between gap-4'}`}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center text-[#17150F] shrink-0">
+                    <mod.icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-[#17150F]">{mod.title}</h3>
+                    <p className="text-xs text-[#6E6556] mt-0.5 leading-relaxed">{mod.body}</p>
                   </div>
                 </div>
-                <p className="text-xs text-[#71717A] leading-relaxed">
-                  Manage voice personas, Indic languages, prompts, and call routing.
-                </p>
-              </div>
-              <div className="flex items-center justify-between pt-5 mt-4 border-t border-[#E4E4E7]">
-                <Badge variant="neutral" size="sm">
-                  {metrics?.totalAgents ?? metrics?.totalMainAgents ?? 0} Agents
-                </Badge>
-                <ArrowRight className="w-4 h-4 text-[#71717A] group-hover:text-[#EA580C] group-hover:translate-x-0.5 transition-all" />
-              </div>
-            </Card>
-          </Link>
-
-          <Link href="/dashboard/campaigns" className="block group">
-            <Card padding="lg" hoverable className="h-full flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-base text-[#18181B] tracking-tight">
-                    Campaign Manager
-                  </h3>
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
-                    <Megaphone className="w-4 h-4" />
-                  </div>
+                <div className="flex items-center justify-between gap-3 shrink-0">
+                  <span className="text-xs text-[#6E6556] tabular-nums">{mod.meta}</span>
+                  <ArrowRight
+                    className="w-4 h-4 text-[#D6CCB9] group-hover:text-[#E65C00] motion-safe:group-hover:translate-x-0.5 transition-[color,transform]"
+                    aria-hidden="true"
+                  />
                 </div>
-                <p className="text-xs text-[#71717A] leading-relaxed">
-                  Create, schedule, and monitor TRAI-compliant outbound campaigns.
-                </p>
-              </div>
-              <div className="flex items-center justify-between pt-5 mt-4 border-t border-[#E4E4E7]">
-                <Badge variant="neutral" size="sm">
-                  {campaignsCount || (metrics?.campaignSummaries?.length ?? 0)} Campaigns
-                </Badge>
-                <ArrowRight className="w-4 h-4 text-[#71717A] group-hover:text-[#EA580C] group-hover:translate-x-0.5 transition-all" />
-              </div>
-            </Card>
-          </Link>
-
-          <Link href="/dashboard/knowledge" className="block group">
-            <Card padding="lg" hoverable className="h-full flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-base text-[#18181B] tracking-tight">
-                    Knowledge Base
-                  </h3>
-                  <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                </div>
-                <p className="text-xs text-[#71717A] leading-relaxed">
-                  Upload, index, and manage RAG grounding documents for your agents.
-                </p>
-              </div>
-              <div className="flex items-center justify-between pt-5 mt-4 border-t border-[#E4E4E7]">
-                <Badge variant="neutral" size="sm">
-                  {sourcesCount} Sources
-                </Badge>
-                <ArrowRight className="w-4 h-4 text-[#71717A] group-hover:text-[#EA580C] group-hover:translate-x-0.5 transition-all" />
-              </div>
-            </Card>
-          </Link>
+              </Card>
+            </Link>
+          ))}
         </div>
-      </div>
+      </section>
 
       {/* Add Task Modal */}
       <Modal
         open={showAddTaskModal}
         onClose={() => setShowAddTaskModal(false)}
         size="sm"
-        title="Add New Review Task"
-        description="Pin an operational follow-up item to your command center."
+        title="Add a review task"
+        description="Pin a follow-up to this dashboard. Tasks stay until you remove them or leave the page."
       >
         <form onSubmit={handleAddCustomTask} className="space-y-4">
-          <div>
-            <label
-              htmlFor="new-task-title"
-              className="block text-xs font-semibold text-[#18181B] mb-1.5"
-            >
-              Task Title
-            </label>
-            <input
+          <FormField label="Task" htmlFor="new-task-title" required>
+            <Input
               id="new-task-title"
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="e.g., Audit campaign prompts"
+              placeholder="For example, audit campaign prompts"
               required
-              className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-[10px] bg-white text-[#18181B] placeholder-[#A1A1AA] focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="new-task-category"
-              className="block text-xs font-semibold text-[#18181B] mb-1.5"
-            >
-              Category
-            </label>
-            <select
+          <FormField label="Category" htmlFor="new-task-category">
+            <Select
               id="new-task-category"
               value={newTaskCategory}
               onChange={(e) => setNewTaskCategory(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-[#E4E4E7] rounded-[10px] bg-white text-[#18181B] focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
             >
-              <option value="AI Agents">AI Agents</option>
+              <option value="AI Agents">Agents</option>
               <option value="Campaigns">Campaigns</option>
-              <option value="Knowledge Base">Knowledge Base</option>
-              <option value="Call History">Call History</option>
+              <option value="Knowledge Base">Knowledge base</option>
+              <option value="Call History">Call history</option>
               <option value="Billing">Billing</option>
-            </select>
-          </div>
+            </Select>
+          </FormField>
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowAddTaskModal(false)}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowAddTaskModal(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Add Task
+              Add task
             </Button>
           </div>
         </form>

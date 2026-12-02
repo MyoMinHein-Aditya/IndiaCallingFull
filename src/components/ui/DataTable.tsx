@@ -77,15 +77,20 @@ export function DataTable<T>({
   return (
     <div
       className={twMerge(
-        'bg-white border border-[#E4E4E7] rounded-2xl shadow-[0_1px_2px_rgba(24,24,27,0.04)] overflow-hidden',
+        'bg-[#FFFDF8] border border-[#E6DFD1] rounded-2xl shadow-[0_1px_2px_rgba(23,21,15,0.04)] overflow-hidden',
         className
       )}
     >
-      <div className="overflow-x-auto">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Data table"
+        className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-inset"
+      >
         <table className="w-full border-collapse text-left">
           <thead
             className={clsx(
-              'bg-[#FAFAFA] border-b border-[#E4E4E7]',
+              'bg-[#FAF7F0] border-b border-[#E6DFD1]',
               stickyHeader && 'sticky top-0 z-10'
             )}
           >
@@ -97,7 +102,7 @@ export function DataTable<T>({
                   style={col.width ? { width: col.width } : undefined}
                   className={twMerge(
                     clsx(
-                      'px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#71717A] whitespace-nowrap',
+                      'px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#6E6556] whitespace-nowrap',
                       ALIGN_CLASSES[col.align || 'left'],
                       col.headerClassName
                     )
@@ -109,7 +114,7 @@ export function DataTable<T>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-[#E4E4E7]">
+          <tbody className="divide-y divide-[#E6DFD1]">
             {loading
               ? Array.from({ length: loadingRows }).map((_, rIdx) => (
                   <tr key={`skeleton-${rIdx}`}>
@@ -140,7 +145,7 @@ export function DataTable<T>({
                       className={clsx(
                         'transition-colors',
                         clickable &&
-                          'cursor-pointer hover:bg-[#FAFAFA] focus-visible:outline-none focus-visible:bg-[#FFF7ED]/60'
+                          'cursor-pointer hover:bg-[#FAF7F0] focus-visible:outline-none focus-visible:bg-[#FFF4E8]/60'
                       )}
                     >
                       {columns.map((col) => {
@@ -156,7 +161,7 @@ export function DataTable<T>({
                             key={col.key}
                             className={twMerge(
                               clsx(
-                                'px-4 py-3.5 text-sm text-[#18181B] align-middle',
+                                'px-4 py-3.5 text-sm text-[#17150F] align-middle',
                                 ALIGN_CLASSES[col.align || 'left'],
                                 col.className
                               )
@@ -174,11 +179,11 @@ export function DataTable<T>({
       </div>
 
       {pagination && pagination.total > 0 && (
-        <div className="px-4 py-3 border-t border-[#E4E4E7] bg-[#FAFAFA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#71717A]">
+        <div className="px-4 py-3 border-t border-[#E6DFD1] bg-[#FAF7F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#6E6556]">
           <div>
-            Showing <span className="font-medium text-[#18181B] font-mono">{startItem}</span>–
-            <span className="font-medium text-[#18181B] font-mono">{endItem}</span> of{' '}
-            <span className="font-medium text-[#18181B] font-mono">{pagination.total}</span>
+            Showing <span className="font-medium text-[#17150F] font-mono">{startItem}</span>–
+            <span className="font-medium text-[#17150F] font-mono">{endItem}</span> of{' '}
+            <span className="font-medium text-[#17150F] font-mono">{pagination.total}</span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -187,12 +192,12 @@ export function DataTable<T>({
               disabled={pagination.page <= 1}
               onClick={() => pagination.onPageChange(pagination.page - 1)}
               aria-label="Previous page"
-              className="h-8 px-2.5 rounded-lg border border-[#E4E4E7] bg-white text-[#18181B] hover:bg-[#F4F4F5] disabled:opacity-45 disabled:pointer-events-none inline-flex items-center gap-1 font-medium transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-[#E6DFD1] bg-[#FFFDF8] text-[#17150F] hover:bg-[#F5F1E8] disabled:opacity-45 disabled:pointer-events-none inline-flex items-center gap-1 font-medium transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Prev
             </button>
-            <span className="px-2.5 font-mono text-[#18181B]">
+            <span className="px-2.5 font-mono text-[#17150F]">
               {pagination.page} / {totalPages}
             </span>
             <button
@@ -200,7 +205,7 @@ export function DataTable<T>({
               disabled={pagination.page >= totalPages}
               onClick={() => pagination.onPageChange(pagination.page + 1)}
               aria-label="Next page"
-              className="h-8 px-2.5 rounded-lg border border-[#E4E4E7] bg-white text-[#18181B] hover:bg-[#F4F4F5] disabled:opacity-45 disabled:pointer-events-none inline-flex items-center gap-1 font-medium transition-colors"
+              className="h-8 px-2.5 rounded-lg border border-[#E6DFD1] bg-[#FFFDF8] text-[#17150F] hover:bg-[#F5F1E8] disabled:opacity-45 disabled:pointer-events-none inline-flex items-center gap-1 font-medium transition-colors"
             >
               Next
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

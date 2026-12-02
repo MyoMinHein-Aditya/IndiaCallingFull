@@ -14,6 +14,7 @@ import {
 import { AgentStudioForm } from '@/components/agents/AgentStudioForm';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
 import { ContextualKnowledgeView } from '@/components/contextual/ContextualKnowledgeView';
+import { effectiveIsActive, syncStatusMeta, voiceLabel, languageLabel } from '@/components/agents/agentDisplay';
 import {
   PageHeader,
   Badge,
@@ -60,7 +61,7 @@ export default function EditAgentPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F4F5]">
+      <div className="min-h-screen bg-[#F5F1E8]">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           <DetailPanelSkeleton />
         </div>
@@ -70,14 +71,14 @@ export default function EditAgentPage() {
 
   if (error || !agent) {
     return (
-      <div className="min-h-screen bg-[#F4F4F5]">
+      <div className="min-h-screen bg-[#F5F1E8]">
         <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-5">
           <Link
             href="/dashboard/agents"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#71717A] hover:text-[#18181B] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6E6556] hover:text-[#17150F] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to AI Agents</span>
+            <span>Back to agents</span>
           </Link>
 
           <Card className="border-[#FECACA]">
@@ -86,7 +87,7 @@ export default function EditAgentPage() {
                 <div className="w-9 h-9 rounded-xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-center shrink-0">
                   <AlertCircle className="w-4 h-4 text-[#DC2626]" />
                 </div>
-                <span>{error || 'Agent not found'}</span>
+                <span>{error || 'We couldn’t find this agent. It may have been deleted.'}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Button
@@ -100,7 +101,7 @@ export default function EditAgentPage() {
                 </Button>
                 <Link href="/dashboard/agents">
                   <Button type="button" variant="outline" size="sm">
-                    Return to Agents List
+                    All agents
                   </Button>
                 </Link>
               </div>
@@ -112,35 +113,33 @@ export default function EditAgentPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F4F5]">
+    <div className="min-h-screen bg-[#F5F1E8]">
       <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
-            { label: 'AI Agents', href: '/dashboard/agents' },
+            { label: 'Agents', href: '/dashboard/agents' },
             { label: agent.name },
           ]}
           title={agent.name}
-          subtitle={agent.objective || agent.description || 'Configure voice behavior, prompts, knowledge grounding, and calling rules.'}
+          subtitle={
+            agent.objective ||
+            agent.description ||
+            `${agent.agent_mode === 'INBOUND' ? 'Inbound' : 'Outbound'} agent speaking ${languageLabel(agent.primary_language)} as ${voiceLabel(agent.voice_provider, agent.voice_id)}.`
+          }
           badge={
             <div className="flex items-center gap-2 flex-wrap">
-              <Badge
-                variant={agent.sync_status === 'SYNCED' ? 'success' : agent.sync_status === 'FAILED' ? 'error' : 'warning'}
-                dot
-              >
-                {agent.sync_status || 'DRAFT'}
+              <Badge variant={effectiveIsActive(agent) ? 'success' : 'neutral'} dot>
+                {effectiveIsActive(agent) ? 'Active' : 'Paused'}
               </Badge>
-              <Badge variant={agent.is_active === false ? 'neutral' : 'orange'}>
-                {agent.is_active === false ? 'Paused' : 'Active'}
+              <Badge variant={syncStatusMeta(agent.sync_status).variant}>
+                {syncStatusMeta(agent.sync_status).label}
               </Badge>
-              <span className="text-[11px] text-[#71717A] font-mono bg-white border border-[#E4E4E7] px-2 py-0.5 rounded-lg">
-                ID: {agentId.slice(0, 8)}...
-              </span>
             </div>
           }
           actions={
             <Link href="/dashboard/agents">
               <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                All Agents
+                All agents
               </Button>
             </Link>
           }
@@ -152,15 +151,21 @@ export default function EditAgentPage() {
           value={activeTab}
           onChange={(id) => setActiveTab(id as AgentDetailTab)}
           items={[
-            { id: 'studio', label: 'Agent Builder Studio', icon: <Sliders className="w-3.5 h-3.5" /> },
-            { id: 'calls', label: 'Call Logs & Dispatches', icon: <PhoneCall className="w-3.5 h-3.5" /> },
-            { id: 'knowledge', label: 'Associated Knowledge', icon: <BookOpen className="w-3.5 h-3.5" /> },
+            { id: 'studio', label: 'Configuration', icon: <Sliders className="w-3.5 h-3.5" /> },
+            { id: 'calls', label: 'Calls', icon: <PhoneCall className="w-3.5 h-3.5" /> },
+            { id: 'knowledge', label: 'Knowledge', icon: <BookOpen className="w-3.5 h-3.5" /> },
           ]}
         />
 
-        {activeTab === 'studio' && (
-          <AgentStudioForm initialData={agent} agentId={agentId} />
-        )}
+        {/* Kept mounted while other tabs are open so unsaved edits are not lost. */}
+        <div hidden={activeTab !== 'studio'}>
+          <AgentStudioForm
+            key={agentId}
+            initialData={agent}
+            agentId={agentId}
+            onSaved={(saved) => setAgent((prev: any) => ({ ...(prev || {}), ...saved }))}
+          />
+        </div>
 
         {activeTab === 'calls' && (
           <ContextualCallLogs agentId={agentId} />

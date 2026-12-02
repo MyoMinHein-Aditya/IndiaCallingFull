@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { projectService } from '@/lib/services/projectService';
 
 export async function GET(
@@ -7,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(req);
+    const session = await requireSession(req, PERMISSIONS.CAMPAIGN_VIEW);
     const { id } = await params;
     const project = await projectService.getProjectById(id, session.organizationId);
     if (!project) {
@@ -15,8 +16,10 @@ export async function GET(
     }
     return NextResponse.json({ success: true, project });
   } catch (err: any) {
-    const status = err.statusCode || 500;
-    return NextResponse.json({ error: err.message || 'Failed to fetch project' }, { status });
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
+    const status = err.statusCode || (/not found/i.test(err?.message || '') ? 404 : 500);
+    if (status === 500) console.error('[projects] error:', err);
+    return NextResponse.json({ error: status === 500 ? 'Something went wrong. Please try again.' : err.message || 'Failed to fetch project' }, { status });
   }
 }
 
@@ -25,7 +28,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(req);
+    const session = await requireSession(req, PERMISSIONS.CAMPAIGN_UPDATE);
     const { id } = await params;
     const body = await req.json();
 
@@ -41,8 +44,10 @@ export async function PUT(
     }
     return NextResponse.json({ success: true, project: updated });
   } catch (err: any) {
-    const status = err.statusCode || 500;
-    return NextResponse.json({ error: err.message || 'Failed to update project' }, { status });
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
+    const status = err.statusCode || (/not found/i.test(err?.message || '') ? 404 : 500);
+    if (status === 500) console.error('[projects] error:', err);
+    return NextResponse.json({ error: status === 500 ? 'Something went wrong. Please try again.' : err.message || 'Failed to update project' }, { status });
   }
 }
 
@@ -51,7 +56,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(req);
+    const session = await requireSession(req, PERMISSIONS.CAMPAIGN_UPDATE);
     const { id } = await params;
     const deleted = await projectService.deleteProject(id, session.organizationId);
     if (!deleted) {
@@ -59,7 +64,9 @@ export async function DELETE(
     }
     return NextResponse.json({ success: true, message: 'Project deleted' });
   } catch (err: any) {
-    const status = err.statusCode || 500;
-    return NextResponse.json({ error: err.message || 'Failed to delete project' }, { status });
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
+    const status = err.statusCode || (/not found/i.test(err?.message || '') ? 404 : 500);
+    if (status === 500) console.error('[projects] error:', err);
+    return NextResponse.json({ error: status === 500 ? 'Something went wrong. Please try again.' : err.message || 'Failed to delete project' }, { status });
   }
 }

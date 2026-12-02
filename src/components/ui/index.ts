@@ -84,3 +84,6 @@ export {
   isValidIndiaMobile,
 } from './IndiaPhoneInput';
 export type { IndiaPhoneInputProps } from './IndiaPhoneInput';
+
+export { Reveal } from './Reveal';
+export type { RevealProps } from './Reveal';

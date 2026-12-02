@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Target, Users } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import Link from 'next/link';
+import { Users } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 interface ConversionFunnelProps {
@@ -19,84 +19,65 @@ export function ConversionFunnel({
   qualifiedLeads,
   appointments,
 }: ConversionFunnelProps) {
-  const interestedPct = totalLeads > 0 ? ((interestedLeads / totalLeads) * 100).toFixed(1) : '0.0';
-  const qualifiedPct = totalLeads > 0 ? ((qualifiedLeads / totalLeads) * 100).toFixed(1) : '0.0';
-  const apptPct = totalLeads > 0 ? ((appointments / totalLeads) * 100).toFixed(1) : '0.0';
+  const pctOf = (n: number) => (totalLeads > 0 ? (n / totalLeads) * 100 : 0);
 
   const stages = [
-    {
-      label: 'Imported Leads',
-      count: totalLeads,
-      pct: '100%',
-      width: '100%',
-      color: 'bg-[#18181B]',
-    },
-    {
-      label: 'Interested Leads',
-      count: interestedLeads,
-      pct: `${interestedPct}%`,
-      width: `${Math.min(100, Number(interestedPct))}%`,
-      color: 'bg-[#2563EB]',
-    },
-    {
-      label: 'Qualified Leads',
-      count: qualifiedLeads,
-      pct: `${qualifiedPct}%`,
-      width: `${Math.min(100, Number(qualifiedPct))}%`,
-      color: 'bg-[#16A34A]',
-    },
-    {
-      label: 'Appointments Booked',
-      count: appointments,
-      pct: `${apptPct}%`,
-      width: `${Math.min(100, Number(apptPct))}%`,
-      color: 'bg-[#EA580C]',
-    },
+    { label: 'Leads', count: totalLeads, pct: 100, color: 'bg-[#C4B8A2]' },
+    { label: 'Interested', count: interestedLeads, pct: pctOf(interestedLeads), color: 'bg-[#C4B8A2]' },
+    { label: 'Qualified', count: qualifiedLeads, pct: pctOf(qualifiedLeads), color: 'bg-[#A3998A]' },
+    { label: 'Appointments booked', count: appointments, pct: pctOf(appointments), color: 'bg-[#FF6A00]' },
   ];
 
   return (
     <Card className="flex flex-col h-full">
-      <CardHeader className="items-center">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Target className="w-4 h-4 text-[#2563EB]" />
-          <span>Lead Conversion Funnel</span>
-        </CardTitle>
-        <Badge variant="neutral" size="sm">
-          {totalLeads.toLocaleString('en-IN')} Contacts
-        </Badge>
+      <CardHeader className="border-b-0 pb-0">
+        <div className="min-w-0">
+          <CardTitle>Lead conversion</CardTitle>
+          <CardDescription>From imported lead to booked appointment</CardDescription>
+        </div>
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col justify-center">
         {totalLeads === 0 ? (
           <EmptyState
             compact
-            icon={<Users className="w-5 h-5" />}
-            title="No leads uploaded"
-            description="Import leads via CSV, Excel, or CRM to view the autonomous qualification funnel and conversion rates."
-            className="border-dashed bg-[#F4F4F5]/50"
+            icon={<Users className="w-5 h-5" aria-hidden="true" />}
+            title="No leads yet"
+            description="Import leads to see how many become interested, qualified and booked."
+            action={
+              <Link
+                href="/dashboard/leads"
+                className="inline-flex items-center h-8 px-3 text-xs font-medium rounded-[10px] bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] hover:bg-[#F5F1E8] hover:border-[#D6CCB9] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+              >
+                Import leads
+              </Link>
+            }
+            className="bg-transparent border-0"
           />
         ) : (
-          <div className="space-y-4">
+          <ol className="space-y-4">
             {stages.map((st) => (
-              <div key={st.label} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#18181B]">{st.label}</span>
-                  <span className="text-[#18181B] font-semibold font-mono">
-                    {st.count.toLocaleString('en-IN')}{' '}
-                    <span className="text-[11px] text-[#71717A] font-sans font-normal">
-                      ({st.pct})
+              <li key={st.label} className="space-y-1.5">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-[#17150F]">{st.label}</span>
+                  <span className="flex items-baseline gap-2 tabular-nums">
+                    <span className="font-medium text-[#17150F]">
+                      {st.count.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-xs text-[#A3998A] w-12 text-right">
+                      {st.pct.toFixed(st.pct === 100 ? 0 : 1)}%
                     </span>
                   </span>
                 </div>
-                <div className="h-2.5 w-full bg-[#F4F4F5] rounded-full overflow-hidden border border-[#E4E4E7]">
+                <div className="h-1.5 w-full bg-[#F5F1E8] rounded-full overflow-hidden">
                   <div
-                    style={{ width: st.width }}
-                    className={`h-full rounded-full transition-all duration-300 ${st.color}`}
+                    style={{ width: `${Math.min(100, st.pct)}%` }}
+                    className={`h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 ${st.color}`}
                   />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         )}
       </CardContent>
     </Card>

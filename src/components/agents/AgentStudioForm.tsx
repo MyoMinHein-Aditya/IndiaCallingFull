@@ -8,8 +8,6 @@ import {
   Brain,
   Languages,
   PhoneCall,
-  Settings2,
-  Wrench,
   FileSpreadsheet,
   BookOpen,
   Save,
@@ -19,31 +17,16 @@ import {
   AlertCircle,
   Plus,
   Trash2,
-  Calendar,
-  PhoneForwarded,
-  Volume2,
-  ShieldCheck,
   ArrowLeft,
   ArrowRight,
-  Cpu,
-  Info,
   Play,
   Square,
-  Lock,
-  MessageSquare,
   Rocket,
-  Briefcase,
-  Globe2,
-  UserCheck,
   Check,
 } from 'lucide-react';
 import {
   Button,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
   Input,
   Textarea,
   Select,
@@ -54,13 +37,17 @@ import {
 } from '@/components/ui';
 import { SinglePromptBuilder } from '@/components/agents/SinglePromptBuilder';
 import { GeneratedAgentConfig } from '@/lib/services/promptBuilderService';
+import { APPROVED_VOICE_LIST, resolveApprovedVoice } from '@/lib/services/voiceRegistry';
 import {
-  APPROVED_ELEVENLABS_VOICES,
-  APPROVED_VOICE_LIST,
-  FIXED_TTS_PROVIDER,
-  FIXED_TTS_MODEL,
-  resolveApprovedVoice,
-} from '@/lib/services/voiceRegistry';
+  StudioSectionHeader,
+  StudioGroup,
+  ToggleRow,
+  Segmented,
+  Chip,
+  RangeField,
+  Notice,
+} from '@/components/agents/studio/StudioPrimitives';
+import { voiceLabel, languageLabel, syncStatusMeta } from '@/components/agents/agentDisplay';
 import {
   SUPPORTED_LANGUAGES,
   SUPPORTED_LLM_PROVIDERS,
@@ -106,32 +93,42 @@ const PROMPT_TEMPLATES = [
   },
 ];
 
-const INDIC_LANGUAGE_OPTIONS = [
-  { code: 'hi-IN', label: 'Hindi (हिन्दी)' },
-  { code: 'en-IN', label: 'Indian English' },
-  { code: 'mr-IN', label: 'Marathi (मराठी)' },
-  { code: 'ta-IN', label: 'Tamil (தமிழ்)' },
-  { code: 'te-IN', label: 'Telugu (తెలుగు)' },
-  { code: 'or-IN', label: 'Odia (ଓଡ଼ିଆ)' },
-];
+// Multilingual code-switching chips come straight from the provider catalog (Indic languages).
+const INDIC_LANGUAGE_OPTIONS = SUPPORTED_LANGUAGES.filter((l) => l.region === 'India').map((l) => ({
+  code: l.code,
+  label: l.nativeName && l.nativeName !== l.name ? `${l.name} (${l.nativeName})` : l.name,
+}));
+
+const ALL_DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+
+/** Errors from the backend when no voice engine credentials are configured for the workspace. */
+function isBolnaNotConfigured(message?: string | null): boolean {
+  if (!message) return false;
+  return /BOLNA_API_KEY|not configured|live credentials|active credentials|Authentication Failed/i.test(message);
+}
 
 interface AgentStudioFormProps {
   initialData?: any;
   agentId?: string;
+  /** Called with the saved agent row after a successful save. */
+  onSaved?: (agent: any) => void;
 }
 
-export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) {
+export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(agentId);
+  const cc = initialData?.canonical_config || {};
 
-  // Active builder step (0 - 6)
+  // Active builder section (0 - 7)
   const [activeStep, setActiveStep] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const isInitialMount = useRef(true);
+  const [saveWarning, setSaveWarning] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string>(initialData?.sync_status || 'DRAFT');
+  const [bolnaAgentId, setBolnaAgentId] = useState<string | null>(initialData?.bolna_agent_id || null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   const [showConfigPreview, setShowConfigPreview] = useState(false);
   const [previewingConfig, setPreviewingConfig] = useState(false);
@@ -142,7 +139,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   // -------------------------------------------------------------
   const [name, setName] = useState(initialData?.name || '');
   const [description, setDescription] = useState(initialData?.description || '');
-  const [agentType, setAgentType] = useState(initialData?.agent_type || 'sales');
+  const [agentType, setAgentType] = useState(cc.agentType || initialData?.agent_type || 'sales');
   const [agentPurpose, setAgentPurpose] = useState(
     initialData?.objective ||
       initialData?.canonical_config?.agentPurpose ||
@@ -151,8 +148,13 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const [agentMode, setAgentMode] = useState<'OUTBOUND' | 'INBOUND'>(
     initialData?.agent_mode || 'OUTBOUND'
   );
+  // The PUT endpoint persists the active flag in canonical_config, so prefer it over the column.
   const [isActive, setIsActive] = useState<boolean>(
-    initialData?.is_active !== undefined ? Boolean(initialData.is_active) : true
+    typeof cc.isActive === 'boolean'
+      ? cc.isActive
+      : initialData?.is_active !== undefined
+      ? Boolean(initialData.is_active)
+      : true
   );
 
   // -------------------------------------------------------------
@@ -162,30 +164,33 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     initialData?.primary_language || initialData?.canonical_config?.primaryLanguage || 'hi-IN'
   );
   const [supportedLanguages, setSupportedLanguages] = useState<string[]>(
-    Array.isArray(initialData?.supported_languages)
+    Array.isArray(cc.supportedLanguages) && cc.supportedLanguages.length > 0
+      ? cc.supportedLanguages
+      : Array.isArray(initialData?.supported_languages)
       ? initialData.supported_languages
-      : Array.isArray(initialData?.canonical_config?.supportedLanguages)
-      ? initialData.canonical_config.supportedLanguages
       : ['hi-IN', 'en-IN']
   );
   const [voiceProvider, setVoiceProvider] = useState<string>(
     initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs'
   );
   const [voiceModel, setVoiceModel] = useState<string>(
-    initialData?.voice_model || initialData?.canonical_config?.voiceModel || 'eleven_multilingual_v2'
+    cc.voiceModel || cc.ttsModel || initialData?.voice_model || 'eleven_multilingual_v2'
   );
   const [voiceId, setVoiceId] = useState(() => {
     const raw = initialData?.voice_id || initialData?.canonical_config?.voiceId;
-    return raw ? resolveApprovedVoice(raw).id : 'zara';
+    const provider = initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs';
+    if (!raw) return 'zara';
+    // Only ElevenLabs ids are normalised through the approved registry; other providers keep their own ids.
+    return provider === 'elevenlabs' ? resolveApprovedVoice(raw).id : raw;
   });
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [speakingRate, setSpeakingRate] = useState(initialData?.canonical_config?.speakingRate || 1.0);
   const [sttProvider, setSttProvider] = useState<string>(
-    initialData?.stt_provider || initialData?.canonical_config?.sttProvider || 'deepgram'
+    cc.sttProvider || initialData?.stt_provider || 'deepgram'
   );
   const [sttModel, setSttModel] = useState<string>(
-    initialData?.stt_model || initialData?.canonical_config?.sttModel || 'nova-3'
+    cc.sttModel || initialData?.stt_model || 'nova-3'
   );
   const [sttLanguage, setSttLanguage] = useState(initialData?.canonical_config?.sttLanguage || 'hi');
   const [endpointingDelayMs, setEndpointingDelayMs] = useState(
@@ -270,12 +275,12 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       : (initialData?.llm_model || initialData?.canonical_config?.llmModel || 'gpt-4o-mini')
   );
   const [temperature, setTemperature] = useState(
-    initialData?.temperature ?? initialData?.canonical_config?.temperature ?? 0.15
+    Number(initialData?.temperature ?? initialData?.canonical_config?.temperature ?? 0.15)
   );
   const [maxTokens, setMaxTokens] = useState(
     initialData?.maxTokens ?? initialData?.canonical_config?.maxTokens ?? 300
   );
-  const [strictGuardrails, setStrictGuardrails] = useState(true);
+  const [strictGuardrails, setStrictGuardrails] = useState<boolean>(cc.strictGuardrails ?? true);
 
   const [callingTimezone] = useState(initialData?.canonical_config?.callingTimezone || 'Asia/Kolkata');
   const [callingHoursStart, setCallingHoursStart] = useState(
@@ -375,8 +380,8 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const [extractions, setExtractions] = useState<
     Array<{ key: string; description: string; type: string; required: boolean }>
   >(
-    initialData?.extraction_schema ||
-      initialData?.canonical_config?.extractions || [
+    (Array.isArray(initialData?.extraction_schema) && initialData.extraction_schema) ||
+      (Array.isArray(cc.extractions) && cc.extractions) || [
         { key: 'customer_name', description: 'Full name of customer', type: 'string', required: true },
         { key: 'budget_range', description: 'Customer property budget in Lakhs/Crores', type: 'string', required: true },
         { key: 'site_visit_interest', description: 'Whether customer agreed to site visit', type: 'boolean', required: true },
@@ -424,56 +429,38 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
     };
   }, []);
 
-  // Track unsaved changes after initial render
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    setHasUnsavedChanges(true);
-  }, [
-    name,
-    description,
-    agentType,
-    agentPurpose,
-    agentMode,
-    isActive,
-    rawPrompt,
-    welcomeMessage,
-    inboundWelcomeMessage,
-    hangupMessage,
-    unresponsiveCheckMessage,
-    primaryLanguage,
-    supportedLanguages,
-    voiceId,
-    speakingRate,
-    sttLanguage,
-    endpointingDelayMs,
-    temperature,
-    maxTokens,
-    callingHoursStart,
-    callingHoursEnd,
-    allowedDays,
-    telephonyProvider,
-    voicemailDetection,
-    interruptionSensitivity,
-    silenceTimeout,
-    maxCallDuration,
-    noiseCancellation,
-    enableTransferTool,
-    transferDestType,
-    transferDestination,
-    transferPrompt,
-    transferPreToolMessage,
-    enableAppointmentTool,
-    calendarWorkingHoursStart,
-    calendarWorkingHoursEnd,
-    extractions,
-    pronunciationList,
-    associatedKnowledgeIds,
-    webhookUrl,
-    webhookSecret,
+  // Unsaved-changes awareness: compare a snapshot of every persisted field against the
+  // snapshot taken at load (or at the last successful save).
+  const formSnapshot = JSON.stringify([
+    name, description, agentType, agentPurpose, agentMode, isActive,
+    primaryLanguage, supportedLanguages, voiceProvider, voiceModel, voiceId, speakingRate,
+    sttProvider, sttModel, sttLanguage, endpointingDelayMs,
+    rawPrompt, inboundWelcomeMessage, welcomeMessage, hangupMessage, unresponsiveCheckMessage,
+    associatedKnowledgeIds, pronunciationList,
+    llmProvider, llmModel, temperature, maxTokens, strictGuardrails,
+    callingHoursStart, callingHoursEnd, allowedDays, telephonyProvider, voicemailDetection, enforceTraiHours,
+    interruptionSensitivity, silenceTimeout, maxCallDuration, noiseCancellation, callRecordingEnabled, transcriptEnabled,
+    enableTransferTool, transferDestType, transferDestination, transferPrompt, transferPreToolMessage,
+    enableAppointmentTool, calendarWorkingHoursStart, calendarWorkingHoursEnd,
+    extractions, webhookUrl, webhookSecret,
   ]);
+  const baselineRef = useRef<string | null>(null);
+  if (baselineRef.current === null) baselineRef.current = formSnapshot;
+  const hasUnsavedChanges = baselineRef.current !== formSnapshot;
+  const markSaved = () => {
+    baselineRef.current = formSnapshot;
+  };
+
+  // Warn before leaving the page with unsaved edits.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedChanges]);
 
   // Load Knowledge Base documents
   useEffect(() => {
@@ -569,62 +556,80 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         }))
       );
     }
-    toast.success('AI-generated configuration applied across all builder steps!');
+    toast.success('Generated configuration applied to every section');
   };
 
   const steps = [
     {
       id: 0,
-      title: 'Identity & Mode',
-      subtitle: 'Name, objective & direction',
+      title: 'Basics & objective',
+      subtitle: 'Name, goal and call direction',
       icon: Bot,
       isComplete: Boolean(name.trim() && agentPurpose.trim()),
     },
     {
       id: 1,
-      title: 'Voice & Language',
-      subtitle: 'ElevenLabs persona & turn speed',
+      title: 'Voice & language',
+      subtitle: 'How the agent sounds',
       icon: Languages,
       isComplete: Boolean(primaryLanguage && voiceId),
     },
     {
       id: 2,
-      title: 'Master Prompt & Templates',
-      subtitle: 'AI prompt builder & system canvas',
+      title: 'Behaviour & prompt',
+      subtitle: 'Prompt, greetings and closing',
       icon: Sparkles,
-      isComplete: Boolean(rawPrompt.trim()),
+      isComplete: Boolean(rawPrompt.trim() && welcomeMessage.trim()),
     },
     {
       id: 3,
-      title: 'Greetings & Closing',
-      subtitle: 'Inbound, outbound & hangup lines',
-      icon: MessageSquare,
-      isComplete: Boolean(welcomeMessage.trim() && inboundWelcomeMessage.trim() && hangupMessage.trim()),
-    },
-    {
-      id: 4,
-      title: 'Knowledge & Pronunciation',
-      subtitle: 'RAG docs & Indic dictionary',
+      title: 'Knowledge',
+      subtitle: 'Documents and pronunciation',
       icon: BookOpen,
       isComplete: pronunciationList.length > 0 || associatedKnowledgeIds.length > 0,
     },
     {
-      id: 5,
-      title: 'Conversation & Calling Rules',
-      subtitle: 'LLM, TRAI hours, transfer & schema',
-      icon: Settings2,
+      id: 4,
+      title: 'Calling & transfer',
+      subtitle: 'Hours, call rules and handoff',
+      icon: PhoneCall,
       isComplete: allowedDays.length > 0 && (!enableTransferTool || Boolean(transferDestination.trim())),
     },
     {
+      id: 5,
+      title: 'Data extraction',
+      subtitle: 'Fields captured after each call',
+      icon: FileSpreadsheet,
+      isComplete: extractions.length > 0,
+    },
+    {
       id: 6,
-      title: 'Test & Deploy Summary',
-      subtitle: 'Checklist, sync & test call',
+      title: 'Advanced & providers',
+      subtitle: 'LLM, transcriber and tuning',
+      icon: Brain,
+      isComplete: Boolean(llmProvider && llmModel && sttProvider && sttModel),
+    },
+    {
+      id: 7,
+      title: 'Test & deploy',
+      subtitle: 'Checklist, sync and test call',
       icon: Rocket,
-      isComplete: Boolean(name.trim() && rawPrompt.trim() && initialData?.sync_status === 'SYNCED'),
+      isComplete: Boolean(name.trim() && rawPrompt.trim() && syncStatus === 'SYNCED'),
     },
   ];
 
-  // Reverse Sync (Pull from Bolna) Handler
+  const goToStep = (idx: number) => {
+    setActiveStep(idx);
+    if (typeof window !== 'undefined' && panelRef.current) {
+      const top = panelRef.current.getBoundingClientRect().top + window.scrollY - 24;
+      if (window.scrollY > top) {
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+      }
+    }
+  };
+
+  // Reverse Sync (Pull from voice engine) Handler
   const [pullingFromBolna, setPullingFromBolna] = useState(false);
 
   const handlePullFromBolna = async () => {
@@ -638,7 +643,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || data.message || 'Failed to sync from Bolna Cloud');
+        throw new Error(data.error || data.message || 'Failed to sync from voice engine');
       }
 
       if (data.extractedConfig) {
@@ -662,11 +667,11 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         if (ext.silenceTimeout !== undefined) setSilenceTimeout(ext.silenceTimeout * 1000);
       }
 
-      toast.success('Successfully synchronized latest configuration from Bolna Cloud!');
-      setSaveSuccess('Agent configuration refreshed from Bolna Cloud.');
+      toast.success('Pulled the latest configuration from voice engine');
+      setSaveSuccess('Configuration refreshed from voice engine. Review the changes, then save to keep them.');
     } catch (err: any) {
-      toast.error(err.message || 'Failed to sync from Bolna');
-      setSaveError(err.message || 'Failed to sync from Bolna');
+      toast.error(err.message || 'Failed to sync from voice engine');
+      setSaveError(err.message || 'Failed to sync from voice engine');
     } finally {
       setPullingFromBolna(false);
     }
@@ -675,15 +680,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   // Save Agent Handler
   const handleSave = async (shouldSync = false) => {
     if (!name.trim()) {
-      setSaveError('Please enter an Agent Name');
-      setActiveStep(0);
-      toast.error('Agent Name is required');
+      setSaveError('Give the agent a name before saving.');
+      goToStep(0);
+      toast.error('Agent name is required');
       return;
     }
     if (!rawPrompt.trim()) {
-      setSaveError('Please enter a Master Prompt');
-      setActiveStep(2);
-      toast.error('Master Prompt is required');
+      setSaveError('Write the agent prompt before saving.');
+      goToStep(2);
+      toast.error('Agent prompt is required');
       return;
     }
 
@@ -691,12 +696,13 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
       setSaving(true);
       setSaveError(null);
       setSaveSuccess(null);
+      setSaveWarning(null);
 
       if (enableTransferTool) {
         const cleanDest = transferDestination.trim();
         if (!cleanDest) {
           setSaveError('Transfer destination is required when Transfer Call is enabled');
-          setActiveStep(5);
+          goToStep(4);
           toast.error('Transfer destination is required');
           setSaving(false);
           return;
@@ -704,7 +710,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         if (transferDestType === 'PHONE') {
           if (!/^\+[1-9]\d{6,14}$/.test(cleanDest)) {
             setSaveError('Destination phone number must be in E.164 format (e.g. +91XXXXXXXXXX)');
-            setActiveStep(5);
+            goToStep(4);
             toast.error('Destination phone number must be in E.164 format (e.g. +91XXXXXXXXXX)');
             setSaving(false);
             return;
@@ -715,7 +721,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
             !/^sips?:.+/.test(cleanDest)
           ) {
             setSaveError('Destination must be a valid SIP URI (e.g. sip:agent@pbx.example.com)');
-            setActiveStep(5);
+            goToStep(4);
             toast.error('Destination must be a valid SIP URI (e.g. sip:agent@pbx.example.com)');
             setSaving(false);
             return;
@@ -867,16 +873,32 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to save agent configuration');
+        throw new Error(data.error || data.message || 'Failed to save agent configuration');
       }
 
-      setHasUnsavedChanges(false);
-      setSaveSuccess(
-        shouldSync
-          ? 'Agent successfully saved and synchronized with Voice AI Cloud!'
-          : 'Agent configuration draft saved successfully.'
-      );
-      toast.success(shouldSync ? 'Agent Saved & Synchronized!' : 'Agent Draft Saved!');
+      markSaved();
+      const saved = data.agent || null;
+      const savedSync: string = saved?.sync_status || syncStatus;
+      if (saved) {
+        setSyncStatus(savedSync);
+        if (saved.bolna_agent_id) setBolnaAgentId(saved.bolna_agent_id);
+        onSaved?.(saved);
+      }
+      if (savedSync === 'SYNCED') {
+        setSaveSuccess(shouldSync ? 'Agent saved and synced to voice engine.' : 'Agent saved.');
+        toast.success(shouldSync ? 'Agent saved and synced' : 'Agent saved');
+      } else {
+        // Saved locally, but provisioning on voice engine did not succeed: say so plainly.
+        const reason: string = saved?.sync_error || data.message || '';
+        setSaveSuccess('Agent saved.');
+        setSaveWarning(
+          shouldSync || reason
+            ? reason || 'The agent was saved but has not been synced to voice engine yet.'
+            : null
+        );
+        toast.success('Agent saved');
+        if (shouldSync) toast.error('Saved, but not synced to voice engine');
+      }
 
       if (!isEdit && data.agent?.id) {
         setTimeout(() => {
@@ -965,9 +987,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
         body: JSON.stringify({ phone: quickTestPhone.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Test call failed to initiate');
+      if (!res.ok) throw new Error((data.reason ? `${data.reason}${data.nextPermittedWindow ? ` Next window: ${typeof data.nextPermittedWindow === 'string' ? data.nextPermittedWindow : JSON.stringify(data.nextPermittedWindow)}.` : ''}` : '') || data.error || data.message || 'Test call failed to initiate');
       setQuickTestResult(data);
-      toast.success('Test call queued successfully!');
+      toast.success('Test call queued');
     } catch (err: any) {
       setQuickTestError(err.message || 'Call dispatch failed');
       toast.error(err.message || 'Call dispatch failed');
@@ -980,642 +1002,475 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
   const charCount = rawPrompt.length;
   const estimatedTokens = Math.round(wordCount * 1.35);
   const completedCount = steps.filter((s) => s.isComplete).length;
-  const selectedVoiceObj = resolveApprovedVoice(voiceId);
+  const selectedVoiceName = voiceLabel(voiceProvider, voiceId);
+  const syncMeta = syncStatusMeta(syncStatus);
+  const isLastStep = activeStep === steps.length - 1;
+
+
 
   return (
-    <div className="space-y-5 pb-20">
-      {/* ========================================================= */}
-      {/* STICKY TOP STUDIO HEADER BAR                              */}
-      {/* ========================================================= */}
-      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-sm border border-[#E4E4E7] p-4 rounded-2xl shadow-[0_2px_10px_rgba(24,24,27,0.06)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/dashboard/agents"
-            className="p-2 rounded-xl bg-[#F4F4F5] hover:bg-[#E4E4E7]/70 text-[#18181B] border border-[#E4E4E7] transition-colors shrink-0"
-            title="Back to Agents"
-            aria-label="Back to Agents"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <input
-                type="text"
-                placeholder="Agent Name (e.g. Monica)"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                aria-label="Agent Name"
-                className="bg-transparent border-b border-transparent hover:border-[#E4E4E7] focus:border-[#EA580C] text-base sm:text-lg font-semibold text-[#18181B] focus:outline-none px-1 py-0.5 truncate max-w-[240px] sm:max-w-sm transition-colors"
-              />
-              <Badge variant="neutral" size="sm" className="uppercase">
-                {agentMode}
-              </Badge>
-              <Badge variant={isActive ? 'success' : 'neutral'} dot size="sm">
-                {isActive ? 'Active' : 'Paused'}
-              </Badge>
-            </div>
-
-            <div className="flex items-center gap-2 text-[11px] text-[#71717A] mt-0.5 px-1 flex-wrap">
-              <span className="font-mono">
-                Gateway: {initialData?.bolna_agent_id || 'Sync Pending'}
+    <div className="space-y-5">
+      {/* Status messages */}
+      {(saveSuccess || saveError || saveWarning) && (
+        <div className="space-y-2.5">
+          {saveSuccess && !saveWarning && (
+            <Notice tone="success">
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {saveSuccess}
               </span>
-              <span>&bull;</span>
-              <span
-                className={`font-semibold ${
-                  initialData?.sync_status === 'SYNCED' ? 'text-[#15803D]' : 'text-[#B45309]'
-                }`}
-              >
-                {initialData?.sync_status || 'DRAFT'}
-              </span>
-              <span>&bull;</span>
-              <span>
-                Step {activeStep + 1} of {steps.length}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto flex-wrap">
-          <Badge variant={hasUnsavedChanges ? 'warning' : 'success'} dot size="sm">
-            {hasUnsavedChanges ? 'Unsaved changes' : 'All saved'}
-          </Badge>
-
-          {agentId && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handlePullFromBolna}
-              disabled={pullingFromBolna || saving}
-              loading={pullingFromBolna}
-              leftIcon={<RotateCw className={`w-3.5 h-3.5 ${pullingFromBolna ? 'animate-spin text-[#EA580C]' : ''}`} />}
-              title="Pull and synchronize the latest configuration from Bolna Cloud"
-            >
-              {pullingFromBolna ? 'Syncing...' : 'Sync from Bolna'}
-            </Button>
+            </Notice>
           )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => handleSave(false)}
-            disabled={saving || pullingFromBolna}
-          >
-            Save Draft
-          </Button>
-
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={() => handleSave(true)}
-            loading={saving}
-            disabled={pullingFromBolna}
-            leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
-          >
-            {saving ? 'Synchronizing...' : 'Save & Sync'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Notifications */}
-      {saveSuccess && (
-        <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs flex items-center gap-2.5" role="status">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16A34A]" />
-          <span>{saveSuccess}</span>
-        </div>
-      )}
-      {saveError && (
-        <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2.5" role="alert">
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-          <span>{saveError}</span>
+          {saveWarning && (
+            <Notice
+              tone="warning"
+              action={
+                isBolnaNotConfigured(saveWarning) ? (
+                  <Link
+                    href="/dashboard/settings/integrations"
+                    className="text-sm font-medium text-[#E65C00] hover:text-[#C24D00] underline-offset-2 hover:underline"
+                  >
+                    Open integrations
+                  </Link>
+                ) : undefined
+              }
+            >
+              <p className="font-medium">Saved, but not synced to voice engine.</p>
+              <p className="text-xs mt-0.5 opacity-90">
+                {isBolnaNotConfigured(saveWarning)
+                  ? 'Voice engine credentials are not configured for this workspace, so the agent could not be provisioned. Your configuration is stored and will sync once a voice engine API key is added.'
+                  : saveWarning}
+              </p>
+            </Notice>
+          )}
+          {saveError && (
+            <Notice tone="error">
+              <span className="inline-flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {saveError}
+              </span>
+            </Notice>
+          )}
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* MOBILE HORIZONTAL STEPPER                                 */}
-      {/* ========================================================= */}
-      <div className="lg:hidden overflow-x-auto no-scrollbar pb-1">
-        <div className="flex items-center gap-1.5 min-w-max">
+      {/* Mobile and tablet: horizontal section picker */}
+      <nav aria-label="Agent sections" className="lg:hidden -mx-1 overflow-x-auto no-scrollbar">
+        <ol className="flex items-center gap-1.5 min-w-max px-1 pb-1">
           {steps.map((step) => {
-            const Icon = step.icon;
             const isSelected = activeStep === step.id;
             return (
-              <button
-                key={step.id}
-                type="button"
-                onClick={() => setActiveStep(step.id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap border ${
-                  isSelected
-                    ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
-                    : 'bg-white text-[#71717A] border-[#E4E4E7] hover:text-[#18181B]'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-md text-[11px] font-mono font-semibold flex items-center justify-center ${
-                    isSelected
-                      ? 'bg-[#EA580C] text-white'
-                      : step.isComplete
-                      ? 'bg-[#F0FDF4] text-[#16A34A]'
-                      : 'bg-[#F4F4F5] text-[#71717A]'
-                  }`}
-                >
-                  {step.id + 1}
-                </span>
-                <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#EA580C]' : ''}`} />
-                <span>{step.title}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ========================================================= */}
-      {/* MAIN BUILDER WORKSPACE: LEFT RAIL + CONTENT PANEL         */}
-      {/* ========================================================= */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Desktop Left-Rail Vertical Steps */}
-        <aside className="hidden lg:flex lg:flex-col w-72 shrink-0 sticky top-24 space-y-3">
-          <Card padding="sm" className="space-y-1.5">
-            <div className="px-2.5 py-2 border-b border-[#E4E4E7] mb-1 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#18181B]">Builder Steps</span>
-              <Badge variant="orange" size="sm">
-                {completedCount}/{steps.length} Ready
-              </Badge>
-            </div>
-
-            {steps.map((step) => {
-              const Icon = step.icon;
-              const isSelected = activeStep === step.id;
-              return (
+              <li key={step.id}>
                 <button
-                  key={step.id}
                   type="button"
-                  onClick={() => setActiveStep(step.id)}
-                  className={`w-full text-left p-2.5 rounded-xl transition-all flex items-start gap-3 border ${
+                  onClick={() => goToStep(step.id)}
+                  aria-current={isSelected ? 'step' : undefined}
+                  className={`flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full text-xs font-medium border transition-colors duration-200 ease-calm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
                     isSelected
-                      ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
-                      : 'bg-transparent border-transparent hover:bg-[#F4F4F5] text-[#18181B]'
+                      ? 'bg-[#17150F] text-[#FFFDF8] border-[#17150F]'
+                      : 'bg-[#FFFDF8] text-[#6E6556] border-[#E6DFD1] hover:text-[#17150F]'
                   }`}
                 >
-                  <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-mono font-semibold ${
+                  <span
+                    className={`w-5 h-5 rounded-full text-[11px] flex items-center justify-center tabular-nums ${
                       isSelected
-                        ? 'bg-[#EA580C] text-white'
+                        ? 'bg-[#FFFDF8] text-[#17150F]'
                         : step.isComplete
-                        ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#BBF7D0]'
-                        : 'bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]'
+                        ? 'bg-[#EEF7EF] text-[#138A4B]'
+                        : 'bg-[#F1ECE1] text-[#6E6556]'
                     }`}
                   >
-                    {step.isComplete && !isSelected ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : (
-                      step.id + 1
-                    )}
-                  </div>
+                    {step.isComplete && !isSelected ? <Check className="w-3 h-3" aria-hidden="true" /> : step.id + 1}
+                  </span>
+                  {step.title}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <Icon
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isSelected ? 'text-[#EA580C]' : 'text-[#71717A]'
-                        }`}
-                      />
-                      <span className="text-xs font-semibold truncate">{step.title}</span>
-                    </div>
-                    <p
-                      className={`text-[11px] truncate mt-0.5 ${
-                        isSelected ? 'text-[#A1A1AA]' : 'text-[#71717A]'
+      <div className="grid grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+        {/* Desktop section navigation */}
+        <aside className="hidden lg:block sticky top-6 space-y-6">
+          <nav aria-label="Agent sections">
+            <div className="flex items-center justify-between px-3 mb-2">
+              <span className="text-xs font-medium text-[#6E6556]">Sections</span>
+              <span className="text-xs text-[#A3998A] tabular-nums">
+                {completedCount} of {steps.length} ready
+              </span>
+            </div>
+            <ol className="space-y-0.5">
+              {steps.map((step) => {
+                const isSelected = activeStep === step.id;
+                return (
+                  <li key={step.id}>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(step.id)}
+                      aria-current={isSelected ? 'step' : undefined}
+                      className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-3 transition-colors duration-200 ease-calm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] ${
+                        isSelected ? 'bg-[#FFFDF8] border border-[#E6DFD1] shadow-[0_1px_2px_rgba(23,21,15,0.05)]' : 'border border-transparent hover:bg-[#EDE6D8]/60'
                       }`}
                     >
-                      {step.subtitle}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </Card>
+                      <span
+                        className={`mt-0.5 w-5 h-5 rounded-full text-[11px] flex items-center justify-center shrink-0 tabular-nums ${
+                          isSelected
+                            ? 'bg-[#17150F] text-[#FFFDF8]'
+                            : step.isComplete
+                            ? 'bg-[#EEF7EF] text-[#138A4B] border border-[#C7E8D0]'
+                            : 'bg-[#F1ECE1] text-[#6E6556] border border-[#E6DFD1]'
+                        }`}
+                      >
+                        {step.isComplete && !isSelected ? <Check className="w-3 h-3" aria-hidden="true" /> : step.id + 1}
+                      </span>
+                      <span className="min-w-0">
+                        <span className={`block text-sm ${isSelected ? 'font-medium text-[#17150F]' : 'text-[#17150F]'}`}>
+                          {step.title}
+                        </span>
+                        <span className="block text-xs text-[#6E6556] mt-0.5 truncate">{step.subtitle}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
 
-          {/* Compact Live Summary Rail Card */}
-          <Card padding="sm" className="bg-[#18181B] text-white border-[#27272A] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
-                Active Engine Profile
-              </span>
-              <Badge variant="orange" size="sm">{agentMode}</Badge>
+          {/* Quiet summary */}
+          <dl className="px-3 pt-5 border-t border-[#E6DFD1] space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#6E6556]">Direction</dt>
+              <dd className="text-[#17150F]">{agentMode === 'INBOUND' ? 'Inbound' : 'Outbound'}</dd>
             </div>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[#A1A1AA]">Voice</span>
-                <span className="font-medium text-white">{selectedVoiceObj.displayName}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#A1A1AA]">Language</span>
-                <span className="font-mono text-white">{primaryLanguage}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#A1A1AA]">LLM</span>
-                <span className="font-mono text-[11px] text-white">{llmModel || 'gpt-4o-mini'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#A1A1AA]">Extractions</span>
-                <span className="font-mono text-white">{extractions.length} fields</span>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#6E6556]">Voice</dt>
+              <dd className="text-[#17150F] truncate">{selectedVoiceName}</dd>
             </div>
-          </Card>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#6E6556]">Language</dt>
+              <dd className="text-[#17150F]">{languageLabel(primaryLanguage)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#6E6556]">Model</dt>
+              <dd className="text-[#17150F] font-mono text-[11px] truncate">{llmModel || 'gpt-4o-mini'}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-[#6E6556]">Extracted fields</dt>
+              <dd className="text-[#17150F] tabular-nums">{extractions.length}</dd>
+            </div>
+            {isEdit && (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-[#6E6556]">Voice engine</dt>
+                <dd>
+                  <Badge variant={syncMeta.variant} size="sm" dot>
+                    {syncMeta.label}
+                  </Badge>
+                </dd>
+              </div>
+            )}
+          </dl>
         </aside>
 
-        {/* Main Step Content Card */}
-        <div className="flex-1 min-w-0 w-full space-y-5">
+        {/* Active section panel */}
+        <div ref={panelRef} className="min-w-0 space-y-5 scroll-mt-6">
           <Card padding="lg">
             {/* ===================================================== */}
-            {/* STEP 1: IDENTITY & MODE                               */}
+            {/* 1. BASICS & OBJECTIVE                                  */}
             {/* ===================================================== */}
             {activeStep === 0 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                      <Bot className="w-4 h-4 text-[#EA580C]" />
-                      Step 1 — Identity &amp; Operational Mode
-                    </h2>
-                    <p className="text-xs text-[#71717A] mt-0.5">
-                      Define your agent&apos;s persona name, business objective, calling direction, and live status.
-                    </p>
+              <div>
+                <StudioSectionHeader
+                  step={1}
+                  title="Basics and objective"
+                  helper="Name the agent, describe what a successful call looks like, and choose whether it places or answers calls."
+                />
+
+                <StudioGroup title="Call direction" first>
+                  <Segmented
+                    label="Call direction"
+                    value={agentMode}
+                    onChange={(v) => setAgentMode(v)}
+                    options={[
+                      { value: 'OUTBOUND', label: 'Outbound calling' },
+                      { value: 'INBOUND', label: 'Inbound reception' },
+                    ]}
+                  />
+                </StudioGroup>
+
+                <StudioGroup title="Identity">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Agent name" required>
+                      <Input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Monica, real estate advisor"
+                      />
+                    </FormField>
+
+                    <FormField label="Agent type">
+                      <Select
+                        value={agentType}
+                        onChange={(e) => setAgentType(e.target.value)}
+                        options={[
+                          { value: 'sales', label: 'Sales and lead qualification' },
+                          { value: 'support', label: 'Customer support and helpline' },
+                          { value: 'appointment', label: 'Appointment and site visit booking' },
+                          { value: 'feedback', label: 'Survey and feedback collection' },
+                          { value: 'collections', label: 'Payment reminders and follow-up' },
+                          { value: 'general', label: 'General voice assistant' },
+                        ]}
+                      />
+                    </FormField>
                   </div>
 
-                  {/* Mode Selector */}
-                  <div className="flex items-center gap-1 bg-[#F4F4F5] p-1 rounded-xl border border-[#E4E4E7] text-xs font-semibold shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setAgentMode('OUTBOUND')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        agentMode === 'OUTBOUND'
-                          ? 'bg-[#EA580C] text-white shadow-xs'
-                          : 'text-[#71717A] hover:text-[#18181B]'
-                      }`}
-                    >
-                      Outbound Calling
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAgentMode('INBOUND')}
-                      className={`px-3 py-1.5 rounded-lg transition-all ${
-                        agentMode === 'INBOUND'
-                          ? 'bg-[#EA580C] text-white shadow-xs'
-                          : 'text-[#71717A] hover:text-[#18181B]'
-                      }`}
-                    >
-                      Inbound Reception
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField label="Agent Display Name" required>
+                  <FormField
+                    label="Business objective"
+                    required
+                    hint="One line describing what success looks like on every call."
+                  >
                     <Input
                       type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Monica — Real Estate Advisor"
+                      value={agentPurpose}
+                      onChange={(e) => setAgentPurpose(e.target.value)}
+                      placeholder="e.g. Qualify the lead and book a site visit"
                     />
                   </FormField>
 
-                  <FormField label="Agent Type">
-                    <Select
-                      value={agentType}
-                      onChange={(e) => setAgentType(e.target.value)}
-                      options={[
-                        { value: 'sales', label: 'Sales & Lead Qualification' },
-                        { value: 'support', label: 'Customer Support & Helpline' },
-                        { value: 'appointment', label: 'Appointment & Site Visit Booking' },
-                        { value: 'feedback', label: 'Survey & Feedback Collection' },
-                        { value: 'collections', label: 'Payment Reminders & Follow-up' },
-                        { value: 'general', label: 'General Voice Assistant' },
-                      ]}
+                  <FormField label="Description" hint="For your team. Not spoken to callers.">
+                    <Textarea
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Who this agent calls, what it handles, and when it hands off to a person."
                     />
                   </FormField>
-                </div>
+                </StudioGroup>
 
-                <FormField
-                  label="Primary Business Objective"
-                  required
-                  hint="Summarizes what success looks like on every call."
-                >
-                  <Input
-                    type="text"
-                    value={agentPurpose}
-                    onChange={(e) => setAgentPurpose(e.target.value)}
-                    placeholder="e.g. Lead Qualification & Appointment Booking"
-                  />
-                </FormField>
-
-                <FormField label="Description">
-                  <Textarea
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Describe the agent's role, target audience, and handoff responsibilities for your team..."
-                  />
-                </FormField>
-
-                {/* Active Toggle */}
-                <div className="flex items-center justify-between p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                  <div>
-                    <div className="text-xs font-semibold text-[#18181B]">Agent Active Status</div>
-                    <div className="text-[11px] text-[#71717A] mt-0.5">
-                      Enable or pause this agent from accepting new campaign dispatches or inbound routing.
-                    </div>
-                  </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
+                <StudioGroup title="Availability">
+                  <div className="rounded-xl border border-[#E6DFD1] px-4">
+                    <ToggleRow
+                      label="Agent is active"
+                      helper="Paused agents are skipped by campaigns and inbound routing until you activate them again."
                       checked={isActive}
-                      onChange={(e) => setIsActive(e.target.checked)}
-                      className="w-4 h-4 accent-[#EA580C] rounded"
+                      onChange={setIsActive}
+                      trailing={
+                        <Badge variant={isActive ? 'success' : 'neutral'} size="sm" dot>
+                          {isActive ? 'Active' : 'Paused'}
+                        </Badge>
+                      }
                     />
-                    <Badge variant={isActive ? 'success' : 'neutral'} size="sm">
-                      {isActive ? 'Active' : 'Paused'}
-                    </Badge>
-                  </label>
-                </div>
+                  </div>
+                </StudioGroup>
               </div>
             )}
 
             {/* ===================================================== */}
-            {/* STEP 2: VOICE & LANGUAGE                              */}
+            {/* 2. VOICE & LANGUAGE                                    */}
             {/* ===================================================== */}
             {activeStep === 1 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <Languages className="w-4 h-4 text-[#EA580C]" />
-                    Step 2 — Voice Persona &amp; Indic Languages
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Configure primary and supported Indic languages, audition approved ElevenLabs voices, and tune speech &amp; turn cadence.
-                  </p>
-                </div>
+              <div>
+                <StudioSectionHeader
+                  step={2}
+                  title="Voice and language"
+                  helper="Pick the language callers hear first, the languages the agent can switch into, and the voice that speaks for your brand."
+                />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <FormField
-                    label="Primary Language"
-                    hint="Full Indic & Global languages supported on Bolna."
-                  >
-                    <Select
-                      value={primaryLanguage}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        setPrimaryLanguage(next);
-                        setSttLanguage(next.split('-')[0] || 'hi');
-                        if (!supportedLanguages.includes(next)) {
-                          setSupportedLanguages((prev) => [...prev, next]);
-                        }
-                      }}
-                      options={SUPPORTED_LANGUAGES.map((lang) => ({
-                        value: lang.code,
-                        label: `${lang.name} (${lang.nativeName}) • ${lang.region === 'India' ? 'Indic' : 'Global'}`,
-                      }))}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="TTS Synthesizer Provider"
-                    hint="Voice synthesis provider on Bolna."
-                  >
-                    <Select
-                      value={voiceProvider}
-                      onChange={(e) => {
-                        const nextProvider = e.target.value;
-                        setVoiceProvider(nextProvider);
-                        const models = getTtsModelsForProvider(nextProvider);
-                        if (models.length > 0) setVoiceModel(models[0].id);
-                        const voices = getVoicesForProvider(nextProvider);
-                        if (voices.length > 0) setVoiceId(voices[0].id);
-                      }}
-                      options={SUPPORTED_TTS_PROVIDERS.map((p) => ({
-                        value: p.id,
-                        label: p.description ? `${p.name} — ${p.description}` : p.name,
-                      }))}
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="TTS Model"
-                    hint="Voice model deployment."
-                  >
-                    <Select
-                      value={voiceModel}
-                      onChange={(e) => setVoiceModel(e.target.value)}
-                      options={getTtsModelsForProvider(voiceProvider).map((m) => ({
-                        value: m.id,
-                        label: m.name,
-                      }))}
-                    />
-                  </FormField>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-medium text-[#18181B]">Voice Persona</span>
-                      {voiceProvider === 'elevenlabs' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const v = resolveApprovedVoice(voiceId);
-                            toggleAudioPreview(v.previewAudioUrl, v.id);
-                          }}
-                          className="text-[11px] font-semibold text-[#EA580C] hover:text-[#C2410C] flex items-center gap-1 bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]"
-                        >
-                          {playingVoiceId === voiceId ? (
-                            <>
-                              <Square className="w-3 h-3 fill-current" />
-                              <span>Stop</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3 h-3 fill-current" />
-                              <span>Preview</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                    <Select
-                      value={voiceId}
-                      onChange={(e) => {
-                        setVoiceId(e.target.value);
-                        if (audioRef.current) {
-                          audioRef.current.pause();
-                          setPlayingVoiceId(null);
-                        }
-                      }}
-                      options={getVoicesForProvider(voiceProvider).map((v) => ({
-                        value: v.id,
-                        label: `${v.name}${v.gender ? ` (${v.gender})` : ''}${v.language ? ` • ${v.language}` : ''}`,
-                      }))}
-                    />
-                  </div>
-                </div>
-
-                {/* Supported Indic Languages Multi-select */}
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-[#18181B]">
-                    Supported Indic Languages (Multilingual Code-Switching)
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {INDIC_LANGUAGE_OPTIONS.map((lang) => {
-                      const isSelected = supportedLanguages.includes(lang.code);
-                      return (
-                        <button
-                          key={lang.code}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected && supportedLanguages.length > 1) {
-                              setSupportedLanguages((prev) => prev.filter((c) => c !== lang.code));
-                            } else if (!isSelected) {
-                              setSupportedLanguages((prev) => [...prev, lang.code]);
-                            }
-                          }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
-                            isSelected
-                              ? 'bg-[#FFF7ED] border-[#EA580C] text-[#C2410C]'
-                              : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#71717A] hover:text-[#18181B]'
-                          }`}
-                        >
-                          {lang.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4 Approved Voice Audition Cards */}
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-[#18181B]">
-                    Approved ElevenLabs Multilingual Voices (Select or Audition)
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {APPROVED_VOICE_LIST.map((v) => {
-                      const isSelected = voiceId === v.id;
-                      const isAudioPlaying = playingVoiceId === v.id;
-                      return (
-                        <div
-                          key={v.id}
-                          onClick={() => setVoiceId(v.id)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setVoiceId(v.id);
-                            }
-                          }}
-                          className={`cursor-pointer p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                            isSelected
-                              ? 'border-[#EA580C] bg-[#FFF7ED] ring-1 ring-[#EA580C]'
-                              : 'border-[#E4E4E7] bg-[#F4F4F5]/70 hover:bg-white hover:border-[#D4D4D8]'
-                          }`}
-                        >
-                          <div className="flex items-start gap-3 min-w-0">
-                            <div
-                              className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center shrink-0 ${
-                                isSelected ? 'border-[#EA580C] bg-[#EA580C]' : 'border-[#A1A1AA] bg-white'
-                              }`}
-                            >
-                              {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-semibold text-[#18181B]">{v.displayName}</span>
-                                <Badge variant={v.gender === 'female' ? 'error' : 'info'} size="sm">
-                                  {v.gender === 'female' ? 'Female' : 'Male'}
-                                </Badge>
-                              </div>
-                              <p className="text-[11px] text-[#71717A] mt-0.5">{v.description}</p>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleAudioPreview(v.previewAudioUrl, v.id);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all shrink-0 ${
-                              isAudioPlaying
-                                ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                                : 'bg-white text-[#18181B] border-[#E4E4E7] hover:border-[#EA580C] hover:text-[#EA580C]'
-                            }`}
-                          >
-                            {isAudioPlaying ? (
-                              <>
-                                <Square className="w-3 h-3 fill-current" />
-                                <span className="text-[11px] font-semibold">Stop</span>
-                              </>
-                            ) : (
-                              <>
-                                <Play className="w-3 h-3 fill-current" />
-                                <span className="text-[11px] font-semibold">Sample</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Speech & Turn Settings */}
-                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
-                  <div className="text-xs font-semibold text-[#18181B]">Speech &amp; Turn Settings</div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-medium text-[#18181B]">Speech Speed Rate</span>
-                      <span className="font-mono text-[#EA580C] font-semibold">{speakingRate}x</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.8"
-                      max="1.3"
-                      step="0.05"
-                      value={speakingRate}
-                      onChange={(e) => setSpeakingRate(parseFloat(e.target.value))}
-                      className="w-full accent-[#EA580C]"
-                    />
-                    <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
-                      <span>0.8x (Unhurried, Polite)</span>
-                      <span>1.0x (Standard)</span>
-                      <span>1.3x (Fast Paced)</span>
-                    </div>
-                  </div>
-
+                <StudioGroup title="Language" first>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField
-                      label="STT Recognition Language (Deepgram Nova-3)"
-                      hint="Matches caller accent for low-latency ASR."
-                    >
+                    <FormField label="Primary language" hint="The agent opens the call in this language.">
+                      <Select
+                        value={primaryLanguage}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setPrimaryLanguage(next);
+                          setSttLanguage(next.split('-')[0] || 'hi');
+                          if (!supportedLanguages.includes(next)) {
+                            setSupportedLanguages((prev) => [...prev, next]);
+                          }
+                        }}
+                        options={SUPPORTED_LANGUAGES.map((lang) => ({
+                          value: lang.code,
+                          label: `${lang.name} (${lang.nativeName})`,
+                        }))}
+                      />
+                    </FormField>
+
+                    <FormField label="Speech recognition language" hint="Match the accent most callers speak with.">
                       <Select
                         value={sttLanguage}
                         onChange={(e) => setSttLanguage(e.target.value)}
                         options={[
-                          { value: 'hi', label: 'Hindi / Hinglish (hi)' },
+                          { value: 'hi', label: 'Hindi and Hinglish (hi)' },
                           { value: 'en', label: 'Indian English (en)' },
                           { value: 'mr', label: 'Marathi (mr)' },
                           { value: 'ta', label: 'Tamil (ta)' },
                           { value: 'te', label: 'Telugu (te)' },
-                          { value: 'multi', label: 'Multilingual Auto-Detect' },
+                          { value: 'multi', label: 'Detect automatically (multi)' },
                         ]}
                       />
                     </FormField>
+                  </div>
 
+                  <div>
+                    <p className="text-xs font-medium text-[#17150F] mb-2" id="supported-langs-label">
+                      Languages the agent can switch into
+                    </p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-labelledby="supported-langs-label">
+                      {INDIC_LANGUAGE_OPTIONS.map((lang) => {
+                        const isSelected = supportedLanguages.includes(lang.code);
+                        return (
+                          <Chip
+                            key={lang.code}
+                            selected={isSelected}
+                            onClick={() => {
+                              if (isSelected && supportedLanguages.length > 1) {
+                                setSupportedLanguages((prev) => prev.filter((c) => c !== lang.code));
+                              } else if (!isSelected) {
+                                setSupportedLanguages((prev) => [...prev, lang.code]);
+                              }
+                            }}
+                          >
+                            {lang.label}
+                          </Chip>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-[#A3998A] mt-2">At least one language stays selected.</p>
+                  </div>
+                </StudioGroup>
+
+                <StudioGroup title="Voice" helper="Voices and models come from the provider catalog configured for voice engine.">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <FormField label="Voice provider">
+                      <Select
+                        value={voiceProvider}
+                        onChange={(e) => {
+                          const nextProvider = e.target.value;
+                          setVoiceProvider(nextProvider);
+                          const models = getTtsModelsForProvider(nextProvider);
+                          if (models.length > 0) setVoiceModel(models[0].id);
+                          const voices = getVoicesForProvider(nextProvider);
+                          if (voices.length > 0) setVoiceId(voices[0].id);
+                          if (audioRef.current) {
+                            audioRef.current.pause();
+                            setPlayingVoiceId(null);
+                          }
+                        }}
+                        options={SUPPORTED_TTS_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))}
+                      />
+                    </FormField>
+
+                    <FormField label="Voice model">
+                      <Select
+                        value={voiceModel}
+                        onChange={(e) => setVoiceModel(e.target.value)}
+                        options={getTtsModelsForProvider(voiceProvider).map((m) => ({
+                          value: m.id,
+                          label: m.name,
+                        }))}
+                      />
+                    </FormField>
+
+                    <FormField label="Voice">
+                      <Select
+                        value={voiceId}
+                        onChange={(e) => {
+                          setVoiceId(e.target.value);
+                          if (audioRef.current) {
+                            audioRef.current.pause();
+                            setPlayingVoiceId(null);
+                          }
+                        }}
+                        options={getVoicesForProvider(voiceProvider).map((v) => ({
+                          value: v.id,
+                          label: `${v.name}${v.gender ? `, ${v.gender}` : ''}${v.language ? ` (${v.language})` : ''}`,
+                        }))}
+                      />
+                    </FormField>
+                  </div>
+
+                  {voiceProvider === 'elevenlabs' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Approved ElevenLabs voices">
+                      {APPROVED_VOICE_LIST.map((v) => {
+                        const isSelected = voiceId === v.id;
+                        const isAudioPlaying = playingVoiceId === v.id;
+                        return (
+                          <div
+                            key={v.id}
+                            className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors duration-200 ease-calm ${
+                              isSelected
+                                ? 'border-[#17150F] bg-[#FFFDF8] ring-1 ring-[#17150F]'
+                                : 'border-[#E6DFD1] bg-[#FAF7F0] hover:bg-[#FFFDF8] hover:border-[#D6CCB9]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => setVoiceId(v.id)}
+                              className="flex items-start gap-3 min-w-0 text-left flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] rounded-lg"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                  isSelected ? 'border-[#17150F] bg-[#17150F]' : 'border-[#A3998A] bg-[#FFFDF8]'
+                                }`}
+                              >
+                                {isSelected && <span className="w-1.5 h-1.5 bg-[#FFFDF8] rounded-full" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium text-[#17150F]">
+                                  {v.displayName}
+                                  <span className="ml-2 text-xs font-normal text-[#6E6556]">
+                                    {v.gender === 'female' ? 'Female' : 'Male'}
+                                  </span>
+                                </span>
+                                <span className="block text-xs text-[#6E6556] mt-0.5">{v.description}</span>
+                              </span>
+                            </button>
+
+                            <Button
+                              type="button"
+                              variant={isAudioPlaying ? 'primary' : 'outline'}
+                              size="sm"
+                              onClick={() => toggleAudioPreview(v.previewAudioUrl, v.id)}
+                              aria-label={isAudioPlaying ? `Stop ${v.displayName} sample` : `Play ${v.displayName} sample`}
+                              leftIcon={
+                                isAudioPlaying ? (
+                                  <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                                ) : (
+                                  <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                                )
+                              }
+                              className="shrink-0"
+                            >
+                              {isAudioPlaying ? 'Stop' : 'Sample'}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </StudioGroup>
+
+                <StudioGroup title="Pace and turn-taking">
+                  <RangeField
+                    label="Speaking rate"
+                    value={speakingRate}
+                    display={`${speakingRate}x`}
+                    min={0.8}
+                    max={1.3}
+                    step={0.05}
+                    onChange={setSpeakingRate}
+                    scale={['0.8x unhurried', '1.3x brisk', '1.0x standard']}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
-                      label="Endpointing Speech Pause (ms)"
-                      hint="Recommended: 250ms – 500ms for natural Indian cadence."
+                      label="End-of-speech pause (ms)"
+                      hint="How long the caller can pause before the agent replies. 250 to 500 ms feels natural."
                     >
                       <Input
                         type="number"
@@ -1627,754 +1482,443 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       />
                     </FormField>
                   </div>
-                </div>
+                </StudioGroup>
               </div>
             )}
 
             {/* ===================================================== */}
-            {/* STEP 3: MASTER PROMPT & TEMPLATES                     */}
+            {/* 3. BEHAVIOUR & PROMPT                                  */}
             {/* ===================================================== */}
             {activeStep === 2 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#EA580C]" />
-                    Step 3 — Master Prompt &amp; Templates
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Use the AI Prompt Builder to auto-extract a full configuration, start from an industry preset, or refine your system prompt directly.
-                  </p>
-                </div>
-
-                {/* Integrated SinglePromptBuilder */}
-                <SinglePromptBuilder
-                  initialPrompt={rawPrompt}
-                  agentMode={agentMode}
-                  isEdit={isEdit}
-                  onApplyConfig={handleApplyGeneratedConfig}
+              <div>
+                <StudioSectionHeader
+                  step={3}
+                  title="Behaviour and prompt"
+                  helper="Describe how the agent should think and speak. Generate a full configuration from a brief, start from a preset, or write the prompt yourself."
                 />
 
-                {/* Starter Presets */}
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#18181B]">
-                    Quick Starter Presets (Click to Load into Canvas)
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <StudioGroup title="Generate from a brief" first>
+                  <SinglePromptBuilder
+                    initialPrompt={rawPrompt}
+                    agentMode={agentMode}
+                    isEdit={isEdit}
+                    onApplyConfig={handleApplyGeneratedConfig}
+                  />
+                </StudioGroup>
+
+                <StudioGroup title="Start from a preset" helper="Loading a preset replaces the prompt below.">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                     {PROMPT_TEMPLATES.map((tmpl, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => {
                           setRawPrompt(tmpl.prompt);
-                          toast.info(`Loaded "${tmpl.title}" template`);
+                          toast.info(`Loaded the "${tmpl.title}" preset`);
                         }}
-                        className="p-3 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]/70 hover:border-[#EA580C] hover:bg-[#FFF7ED] text-left transition-all"
+                        className="p-3 rounded-xl border border-[#E6DFD1] bg-[#FAF7F0] hover:bg-[#FFFDF8] hover:border-[#D6CCB9] text-left transition-colors duration-200 ease-calm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
                       >
-                        <span className="text-[10px] font-bold text-[#EA580C] block uppercase tracking-wider">
-                          {tmpl.badge}
-                        </span>
-                        <span className="text-xs font-semibold text-[#18181B] line-clamp-1 mt-0.5 block">
-                          {tmpl.title}
-                        </span>
+                        <span className="text-xs text-[#E65C00] block">{tmpl.badge}</span>
+                        <span className="text-sm text-[#17150F] line-clamp-2 mt-0.5 block">{tmpl.title}</span>
                       </button>
                     ))}
                   </div>
-                </div>
+                </StudioGroup>
 
-                {/* Master System Prompt Editor */}
-                <div className="space-y-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <label htmlFor="master-system-prompt" className="text-xs font-semibold text-[#18181B]">
-                        Master System Prompt / Canvas (Behavior, Rules &amp; Knowledge)
-                      </label>
-                      <p className="text-[11px] text-[#71717A]">
-                        Full multiline behavior, objections, instructions and compliance canvas. Preserves markdown formatting.
-                      </p>
-                    </div>
-                    <div className="text-[11px] font-mono text-[#71717A] flex items-center gap-2 shrink-0">
-                      <span>{charCount} chars</span>
-                      <span>&bull;</span>
-                      <span>{wordCount} words</span>
-                      <span>&bull;</span>
-                      <span>~{estimatedTokens} tokens</span>
-                    </div>
-                  </div>
-
+                <StudioGroup
+                  title="Agent prompt"
+                  helper="Identity, objectives, tone, objection handling, handoff rules and AI disclosure. Markdown is preserved."
+                  action={
+                    <span className="text-xs text-[#6E6556] tabular-nums">
+                      {wordCount} words, about {estimatedTokens} tokens
+                      <span className="sr-only">, {charCount} characters</span>
+                    </span>
+                  }
+                >
                   <Textarea
                     id="master-system-prompt"
-                    rows={12}
+                    aria-label="Agent prompt"
+                    rows={14}
                     value={rawPrompt}
                     onChange={(e) => setRawPrompt(e.target.value)}
-                    placeholder="You are Monica, calling from Alaska City team in a calm, soothing voice..."
-                    className="font-mono text-xs bg-[#F4F4F5]/70 focus:bg-white leading-relaxed"
+                    placeholder="You are Monica, calling from the Alaska City team in a calm, soothing voice..."
+                    className="font-mono text-xs leading-relaxed"
                   />
 
-                  {/* Variable Hints */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#71717A]">
-                    <span className="font-medium text-[#18181B]">Variable hints:</span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6E6556]">
+                    <span>Insert variable:</span>
                     {['{{customer_name}}', '{{phone}}', '{{company_name}}', '{{appointment_date}}'].map((v) => (
                       <button
                         key={v}
                         type="button"
                         onClick={() => setRawPrompt((prev: string) => `${prev}${prev.endsWith(' ') || !prev ? '' : ' '}${v}`)}
-                        className="px-2 py-0.5 rounded-md bg-[#F4F4F5] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#FED7AA] font-mono text-[10px] text-[#18181B] transition-colors"
+                        className="px-2 py-0.5 rounded-md bg-[#FAF7F0] hover:bg-[#FFFDF8] border border-[#E6DFD1] hover:border-[#D6CCB9] font-mono text-[11px] text-[#17150F] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
                       >
                         {v}
                       </button>
                     ))}
                   </div>
-                </div>
 
-                {/* Master Prompt Guidelines + Engine Preview */}
-                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
-                      What to include in your Master Prompt
-                    </h4>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <p className="text-xs text-[#6E6556] max-w-xl">
+                      Check how the engine reads your prompt: name, opening line and objective.
+                    </p>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handlePreviewPromptConfig}
                       loading={previewingConfig}
-                      leftIcon={!previewingConfig ? <Info className="w-3.5 h-3.5 text-[#EA580C]" /> : undefined}
+                      disabled={!rawPrompt.trim()}
                     >
-                      Preview Parsed Engine Config
+                      Preview parsed configuration
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-[#52525B]">
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">1. Agent identity &amp; role</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">2. Inbound &amp; outbound opening</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">3. Conversation objectives</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">4. Natural pacing &amp; tone</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">5. Indic pronunciations</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">6. Objection handling</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">7. Human handoff dialogue</div>
-                    <div className="p-2 rounded-lg bg-white border border-[#E4E4E7]">8. AI identity disclosure</div>
-                  </div>
-                </div>
+                  {showConfigPreview && generatedPreviewData && (
+                    <div className="rounded-xl border border-[#E6DFD1] bg-[#FAF7F0] p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-sm font-medium text-[#17150F]">Parsed configuration</h4>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setShowConfigPreview(false)}>
+                          Close
+                        </Button>
+                      </div>
+                      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                        <div className="min-w-0">
+                          <dt className="text-xs text-[#6E6556]">Name</dt>
+                          <dd className="text-[#17150F] truncate">
+                            {generatedPreviewData.name || generatedPreviewData.persona?.name || 'Not detected'}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-[#6E6556]">Opening line</dt>
+                          <dd className="text-[#17150F] truncate">
+                            {generatedPreviewData.outboundWelcomeMessage ||
+                              generatedPreviewData.greetings?.outboundWelcome ||
+                              'Not detected'}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-[#6E6556]">Objective</dt>
+                          <dd className="text-[#17150F] line-clamp-2">
+                            {generatedPreviewData.objective ||
+                              generatedPreviewData.businessContext?.productName ||
+                              'Not detected'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+                </StudioGroup>
 
-                {showConfigPreview && generatedPreviewData && (
-                  <div className="p-4 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#EA580C]" />
-                        Engine Parsing Preview
-                      </h4>
-                      <button
-                        type="button"
-                        onClick={() => setShowConfigPreview(false)}
-                        className="text-xs text-[#71717A] hover:text-[#18181B]"
-                      >
-                        Close Preview
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
-                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Identified Name</span>
-                        <span className="font-semibold text-[#18181B]">
-                          {generatedPreviewData.name || generatedPreviewData.persona?.name || 'Monica'}
-                        </span>
-                      </div>
-                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
-                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Outbound Greeting</span>
-                        <span className="text-[#18181B] truncate block">
-                          {generatedPreviewData.outboundWelcomeMessage || generatedPreviewData.greetings?.outboundWelcome || 'Namaste'}
-                        </span>
-                      </div>
-                      <div className="p-3 bg-white rounded-xl border border-[#E4E4E7]">
-                        <span className="text-[10px] text-[#71717A] block uppercase font-bold">Objective</span>
-                        <span className="font-semibold text-[#18181B] line-clamp-1">
-                          {generatedPreviewData.objective || generatedPreviewData.businessContext?.productName || 'Site Visit'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <StudioGroup
+                  title="Greetings and closing"
+                  helper="Spoken word for word. These are sent to the voice engine separately from the prompt."
+                >
+                  <FormField
+                    label="Outbound opening line"
+                    hint="Spoken as soon as an outbound call connects."
+                  >
+                    <Textarea
+                      id="outbound-welcome"
+                      rows={2}
+                      value={welcomeMessage}
+                      onChange={(e) => setWelcomeMessage(e.target.value)}
+                      placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से।"
+                    />
+                  </FormField>
+                  <FormField label="Inbound welcome" hint="Spoken when a caller dials your inbound number.">
+                    <Textarea
+                      id="inbound-welcome"
+                      rows={2}
+                      value={inboundWelcomeMessage}
+                      onChange={(e) => setInboundWelcomeMessage(e.target.value)}
+                      placeholder="नमस्ते जी! India Calling में आपका स्वागत है।"
+                    />
+                  </FormField>
+                  <FormField label="Closing line" hint="Spoken once before the call ends.">
+                    <Textarea
+                      id="hangup-message"
+                      rows={2}
+                      value={hangupMessage}
+                      onChange={(e) => setHangupMessage(e.target.value)}
+                      placeholder="धन्यवाद जी, आपका दिन शुभ रहे।"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Silence check-in"
+                    hint="Spoken when the caller stays silent past the silence timeout."
+                  >
+                    <Input
+                      type="text"
+                      value={unresponsiveCheckMessage}
+                      onChange={(e) => setUnresponsiveCheckMessage(e.target.value)}
+                      placeholder="जी, क्या आप मुझे सुन पा रहे हैं?"
+                    />
+                  </FormField>
+                </StudioGroup>
               </div>
             )}
 
             {/* ===================================================== */}
-            {/* STEP 4: GREETINGS & CLOSING                           */}
+            {/* 4. KNOWLEDGE                                           */}
             {/* ===================================================== */}
             {activeStep === 3 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-[#EA580C]" />
-                    Step 4 — Greetings &amp; Closing Messages
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Configure independent spoken openings for inbound vs outbound calls, plus closing and silence check-in fallbacks.
-                  </p>
-                </div>
+              <div>
+                <StudioSectionHeader
+                  step={4}
+                  title="Knowledge"
+                  helper="Ground answers in your own documents and teach the voice how to say local names, places and amounts."
+                />
 
-                {/* Outbound Welcome */}
-                <div className="p-4 rounded-xl bg-[#FFFBEB]/60 border border-[#FDE68A] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <label htmlFor="outbound-welcome" className="text-xs font-semibold text-[#18181B]">
-                        Outbound Calling Greeting (Spoken upon Outbound Connect)
-                      </label>
-                      <p className="text-[11px] text-[#71717A] mt-0.5">
-                        Passed directly to the voice welcome engine without merging into the system prompt.
-                      </p>
-                    </div>
-                    <Badge variant="warning" size="sm">OUTBOUND</Badge>
-                  </div>
-                  <Textarea
-                    id="outbound-welcome"
-                    rows={2}
-                    value={welcomeMessage}
-                    onChange={(e) => setWelcomeMessage(e.target.value)}
-                    placeholder="नमस्ते जी! मैं Monica बोल रही हूँ, Alaska City से। क्या मेरी बात श्रीमान से हो रही है?"
-                  />
-                </div>
-
-                {/* Inbound Welcome */}
-                <div className="p-4 rounded-xl bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <label htmlFor="inbound-welcome" className="text-xs font-semibold text-[#18181B]">
-                        Inbound Spoken Welcome (Incoming Helpline Greeting)
-                      </label>
-                      <p className="text-[11px] text-[#71717A] mt-0.5">
-                        Spoken immediately when a customer dials your inbound number.
-                      </p>
-                    </div>
-                    <Badge variant="info" size="sm">INBOUND</Badge>
-                  </div>
-                  <Textarea
-                    id="inbound-welcome"
-                    rows={2}
-                    value={inboundWelcomeMessage}
-                    onChange={(e) => setInboundWelcomeMessage(e.target.value)}
-                    placeholder="नमस्ते जी! India Calling में आपका स्वागत है। मैं आपकी क्या सहायता कर सकती हूँ?"
-                  />
-                </div>
-
-                {/* Hangup / Closing Message */}
-                <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <label htmlFor="hangup-message" className="text-xs font-semibold text-[#18181B]">
-                        Closing &amp; Hangup Message (Final Spoken Message)
-                      </label>
-                      <p className="text-[11px] text-[#71717A] mt-0.5">
-                        Spoken once aloud before executing call disconnection.
-                      </p>
-                    </div>
-                    <Badge variant="success" size="sm">Separate Field</Badge>
-                  </div>
-                  <Textarea
-                    id="hangup-message"
-                    rows={2}
-                    value={hangupMessage}
-                    onChange={(e) => setHangupMessage(e.target.value)}
-                    placeholder="धन्यवाद जी, आपका दिन शुभ रहे।"
-                  />
-                </div>
-
-                {/* Fallback / Unresponsive Check-in */}
-                <FormField
-                  label="Silence / Unresponsive Check-in Fallback"
-                  hint="Spoken when caller remains silent beyond the configured silence timeout."
-                >
-                  <Input
-                    type="text"
-                    value={unresponsiveCheckMessage}
-                    onChange={(e) => setUnresponsiveCheckMessage(e.target.value)}
-                    placeholder="जी, क्या आप मुझे सुन पा रहे हैं?"
-                  />
-                </FormField>
-              </div>
-            )}
-
-            {/* ===================================================== */}
-            {/* STEP 5: KNOWLEDGE & PRONUNCIATION                     */}
-            {/* ===================================================== */}
-            {activeStep === 4 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#EA580C]" />
-                    Step 5 — Knowledge Grounding &amp; Indian Pronunciation
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Attach verified RAG documents or URLs and customize phonetic rules for Indian cities, currency, and brand terms.
-                  </p>
-                </div>
-
-                {/* Ingest new URL */}
-                <form onSubmit={handleAddKnowledgeUrl} className="flex flex-col sm:flex-row gap-2">
-                  <Input
-                    type="url"
-                    placeholder="https://yourcompany.com/faqs or project brochure URL..."
-                    value={newUrlInput}
-                    onChange={(e) => setNewUrlInput(e.target.value)}
-                    className="flex-1"
-                  />
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={addingSource}
-                    disabled={!newUrlInput.trim()}
-                    leftIcon={!addingSource ? <Plus className="w-3.5 h-3.5" /> : undefined}
-                  >
-                    {addingSource ? 'Ingesting...' : 'Add Knowledge URL'}
-                  </Button>
-                </form>
-
-                {/* Attached Knowledge Sources */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold text-[#18181B]">
-                      Linked Knowledge Base Documents ({associatedKnowledgeIds.length} selected)
-                    </h3>
-                    <Link href="/dashboard/knowledge" className="text-xs font-medium text-[#EA580C] hover:underline">
-                      Manage Full Knowledge Base &rarr;
+                <StudioGroup
+                  title="Linked documents"
+                  helper={`${associatedKnowledgeIds.length} selected. The agent only answers from documents linked here.`}
+                  action={
+                    <Link
+                      href="/dashboard/knowledge"
+                      className="text-sm font-medium text-[#E65C00] hover:text-[#C24D00] hover:underline underline-offset-2"
+                    >
+                      Manage knowledge base
                     </Link>
-                  </div>
+                  }
+                  first
+                >
+                  <form onSubmit={handleAddKnowledgeUrl} className="flex flex-col sm:flex-row gap-2">
+                    <Input
+                      type="url"
+                      aria-label="Knowledge source URL"
+                      placeholder="https://yourcompany.com/faqs"
+                      value={newUrlInput}
+                      onChange={(e) => setNewUrlInput(e.target.value)}
+                      className="flex-1"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      loading={addingSource}
+                      disabled={!newUrlInput.trim()}
+                      leftIcon={!addingSource ? <Plus className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+                    >
+                      {addingSource ? 'Adding' : 'Add URL'}
+                    </Button>
+                  </form>
 
                   {loadingKnowledge ? (
-                    <div className="p-6 text-center text-xs text-[#71717A]">Loading knowledge library...</div>
+                    <p className="py-6 text-center text-sm text-[#6E6556]">Loading documents…</p>
                   ) : knowledgeSources.length === 0 ? (
-                    <div className="p-6 text-center border border-dashed border-[#E4E4E7] rounded-xl bg-[#F4F4F5] text-xs text-[#71717A]">
-                      No knowledge documents uploaded yet. Add a public URL above or upload PDFs from the Knowledge Base page.
+                    <div className="py-8 px-4 text-center border border-dashed border-[#D6CCB9] rounded-xl">
+                      <p className="text-sm text-[#17150F]">No documents yet</p>
+                      <p className="text-xs text-[#6E6556] mt-1">
+                        Add a public URL above, or upload PDFs from the knowledge base.
+                      </p>
                     </div>
                   ) : (
-                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                    <ul className="divide-y divide-[#E6DFD1] border border-[#E6DFD1] rounded-xl max-h-80 overflow-y-auto">
                       {knowledgeSources.map((doc: any) => {
                         const isAttached = associatedKnowledgeIds.includes(doc.id);
                         const chunks = doc.chunk_count ?? doc.chunks_count ?? doc.metadata?.chunkCount ?? 0;
                         const sType = doc.metadata?.sourceType || doc.source_type || 'document';
+                        const checkboxId = `kb-${doc.id}`;
                         return (
-                          <div
-                            key={doc.id}
-                            onClick={() => {
-                              setAssociatedKnowledgeIds((prev) =>
-                                isAttached ? prev.filter((id) => id !== doc.id) : [...prev, doc.id]
-                              );
-                            }}
-                            className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-3 transition-all ${
-                              isAttached
-                                ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#18181B]'
-                                : 'bg-[#F4F4F5]/70 border-[#E4E4E7] text-[#71717A] hover:bg-white'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <input
-                                type="checkbox"
-                                checked={isAttached}
-                                onChange={() => {}}
-                                className="w-4 h-4 accent-[#EA580C] rounded shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <div className="text-xs font-semibold text-[#18181B] truncate">
-                                  {doc.title || doc.name || 'Document'}
-                                </div>
-                                <div className="text-[11px] text-[#71717A]">
-                                  {String(sType).toUpperCase()} &bull; Status: {doc.status || 'INDEXED'}
-                                </div>
-                              </div>
-                            </div>
-                            <Badge variant="neutral" size="sm" className="shrink-0">
-                              {chunks} chunks
-                            </Badge>
-                          </div>
+                          <li key={doc.id} className={isAttached ? 'bg-[#FAF7F0]' : ''}>
+                            <label
+                              htmlFor={checkboxId}
+                              className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#FAF7F0]"
+                            >
+                              <span className="flex items-center gap-3 min-w-0">
+                                <input
+                                  id={checkboxId}
+                                  type="checkbox"
+                                  checked={isAttached}
+                                  onChange={() =>
+                                    setAssociatedKnowledgeIds((prev) =>
+                                      isAttached ? prev.filter((id) => id !== doc.id) : [...prev, doc.id]
+                                    )
+                                  }
+                                  className="w-4 h-4 accent-[#17150F] rounded shrink-0"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-sm text-[#17150F] truncate">
+                                    {doc.title || doc.name || 'Untitled document'}
+                                  </span>
+                                  <span className="block text-xs text-[#6E6556] capitalize">
+                                    {String(sType).toLowerCase()}, {String(doc.status || 'indexed').toLowerCase()}
+                                  </span>
+                                </span>
+                              </span>
+                              <span className="text-xs text-[#6E6556] tabular-nums shrink-0">{chunks} chunks</span>
+                            </label>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   )}
-                </div>
+                </StudioGroup>
 
-                {/* Indic Pronunciation Dictionary */}
-                <div className="pt-4 border-t border-[#E4E4E7] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-xs font-semibold text-[#18181B] flex items-center gap-2">
-                        <Volume2 className="w-4 h-4 text-[#EA580C]" />
-                        Custom Indian Pronunciation Dictionary
-                      </h3>
-                      <p className="text-[11px] text-[#71717A] mt-0.5">
-                        Phonetic replacement rules for Indian cities, currency (&ldquo;₹45 Lakh&rdquo;), and local project names.
-                      </p>
-                    </div>
+                <StudioGroup
+                  title="Pronunciation"
+                  helper="Replace a written word with how it should be spoken: cities, project names, amounts."
+                  action={
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setPronunciationList([...pronunciationList, { term: '', phonetic: '' }])}
-                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
                     >
-                      Add Rule
+                      Add rule
                     </Button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {pronunciationList.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] flex items-center gap-2"
-                      >
-                        <Input
-                          type="text"
-                          placeholder="Word (e.g. Indore)"
-                          value={item.term}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setPronunciationList((prev) =>
-                              prev.map((p, i) => (i === idx ? { ...p, term: val } : p))
-                            );
-                          }}
-                          inputClassName="font-mono text-xs h-8"
-                        />
-                        <span className="text-[#71717A] text-xs shrink-0">&rarr;</span>
-                        <Input
-                          type="text"
-                          placeholder="Phonetic (e.g. इन्दौर)"
-                          value={item.phonetic}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setPronunciationList((prev) =>
-                              prev.map((p, i) => (i === idx ? { ...p, phonetic: val } : p))
-                            );
-                          }}
-                          inputClassName="font-mono text-xs text-[#EA580C] h-8"
-                        />
-                        <button
-                          type="button"
-                          aria-label="Remove pronunciation rule"
-                          onClick={() => setPronunciationList(pronunciationList.filter((_, i) => i !== idx))}
-                          className="text-[#71717A] hover:text-[#DC2626] p-1 shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                  }
+                >
+                  {pronunciationList.length === 0 ? (
+                    <p className="text-sm text-[#6E6556]">No pronunciation rules yet.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {pronunciationList.map((item, idx) => (
+                        <li key={idx} className="flex items-center gap-2">
+                          <Input
+                            type="text"
+                            aria-label={`Written word ${idx + 1}`}
+                            placeholder="Written as, e.g. Indore"
+                            value={item.term}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPronunciationList((prev) =>
+                                prev.map((p, i) => (i === idx ? { ...p, term: val } : p))
+                              );
+                            }}
+                            inputClassName="text-sm"
+                          />
+                          <ArrowRight className="w-4 h-4 text-[#A3998A] shrink-0" aria-hidden="true" />
+                          <Input
+                            type="text"
+                            aria-label={`Spoken as ${idx + 1}`}
+                            placeholder="Spoken as, e.g. इन्दौर"
+                            value={item.phonetic}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPronunciationList((prev) =>
+                                prev.map((p, i) => (i === idx ? { ...p, phonetic: val } : p))
+                              );
+                            }}
+                            inputClassName="text-sm"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove pronunciation rule ${item.term || idx + 1}`}
+                            onClick={() => setPronunciationList(pronunciationList.filter((_, i) => i !== idx))}
+                            className="shrink-0 px-2 hover:text-[#C62828]"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </StudioGroup>
               </div>
             )}
 
             {/* ===================================================== */}
-            {/* STEP 6: CONVERSATION & CALLING RULES                  */}
+            {/* 5. CALLING & TRANSFER                                  */}
             {/* ===================================================== */}
-            {activeStep === 5 && (
-              <div className="space-y-8">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <Settings2 className="w-4 h-4 text-[#EA580C]" />
-                    Step 6 — Conversation, Calling Rules &amp; Tools
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Configure LLM parameters, TRAI calling windows, interruption &amp; hangup controls, live transfer, calendar booking, and lead extraction schemas.
-                  </p>
-                </div>
+            {activeStep === 4 && (
+              <div>
+                <StudioSectionHeader
+                  step={5}
+                  title="Calling and transfer"
+                  helper="When the agent may call, how it behaves on the line, and when it hands the caller to a person."
+                />
 
-                {/* A. LLM Configuration */}
-                <section className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                    <Brain className="w-3.5 h-3.5 text-[#EA580C]" />
-                    LLM Reasoning Engine (Centrally Managed)
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField
-                      label="LLM Reasoning Provider"
-                      hint="Select cloud AI reasoning engine."
-                    >
-                      <Select
-                        value={llmProvider}
-                        onChange={(e) => {
-                          const nextProvider = e.target.value;
-                          setLlmProvider(nextProvider);
-                          const models = getLlmModelsForProvider(nextProvider);
-                          if (models.length > 0) {
-                            setLlmModel(models[0].id);
-                          }
-                        }}
-                        options={SUPPORTED_LLM_PROVIDERS.map((p) => ({
-                          value: p.id,
-                          label: `${p.name} — ${p.description}`,
-                        }))}
-                      />
+                <StudioGroup
+                  title="Calling window"
+                  helper={`Calls only between ${callingHoursStart} and ${callingHoursEnd} IST, on ${
+                    allowedDays.length === 7
+                      ? 'every day'
+                      : allowedDays.length === 0
+                      ? 'no days (select at least one)'
+                      : ALL_DAYS.filter((d) => allowedDays.includes(d))
+                          .map((d) => d.charAt(0) + d.slice(1, 3).toLowerCase())
+                          .join(', ')
+                  }.`}
+                  first
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <FormField label="Start time (IST)">
+                      <Input type="time" value={callingHoursStart} onChange={(e) => setCallingHoursStart(e.target.value)} />
                     </FormField>
-
-                    <FormField
-                      label="LLM Model"
-                      hint="Conversational turn taking and reasoning model."
-                    >
-                      <Select
-                        value={llmModel}
-                        onChange={(e) => setLlmModel(e.target.value)}
-                        options={getLlmModelsForProvider(llmProvider).map((m) => ({
-                          value: m.id,
-                          label: `${m.name}${m.description ? ` (${m.description})` : ''}`,
-                        }))}
-                      />
+                    <FormField label="End time (IST)">
+                      <Input type="time" value={callingHoursEnd} onChange={(e) => setCallingHoursEnd(e.target.value)} />
                     </FormField>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField
-                      label="STT Speech-to-Text Provider"
-                      hint="Streaming audio transcription provider."
-                    >
-                      <Select
-                        value={sttProvider}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setSttProvider(next);
-                          const models = getSttModelsForProvider(next);
-                          if (models.length > 0) {
-                            setSttModel(models[0].id);
-                          }
-                        }}
-                        options={SUPPORTED_STT_PROVIDERS.map((s) => ({
-                          value: s.id,
-                          label: `${s.name} — ${s.description}`,
-                        }))}
-                      />
-                    </FormField>
-
-                    <FormField
-                      label="Transcriber Model"
-                      hint="Model optimized for Indian & multi-accented speech."
-                    >
-                      <Select
-                        value={sttModel}
-                        onChange={(e) => setSttModel(e.target.value)}
-                        options={getSttModelsForProvider(sttProvider).map((m) => ({
-                          value: m.id,
-                          label: `${m.name}${m.description ? ` (${m.description})` : ''}`,
-                        }))}
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-semibold text-[#18181B]">Temperature (Creativity vs Adherence)</span>
-                        <span className="font-mono text-[#EA580C] font-semibold">{temperature}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="0.0"
-                        max="1.0"
-                        step="0.05"
-                        value={temperature}
-                        onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                        className="w-full accent-[#EA580C]"
-                      />
-                      <div className="flex justify-between text-[10px] text-[#71717A] mt-1">
-                        <span>0.0 (Strict script following)</span>
-                        <span className="text-[#EA580C] font-medium">0.15 (Voice AI Standard)</span>
-                        <span>1.0 (Creative)</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-semibold text-[#18181B]">Maximum Tokens per LLM Output</span>
-                        <span className="font-mono text-[#EA580C] font-semibold">{maxTokens} tokens</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="50"
-                        max="4000"
-                        step="25"
-                        value={maxTokens}
-                        onChange={(e) => setMaxTokens(parseInt(e.target.value, 10))}
-                        className="w-full accent-[#EA580C]"
-                      />
-                      <p className="text-[10px] text-[#71717A] mt-1">
-                        Standard: 300 tokens keeps phone replies concise and eliminates caller wait times.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Strict Anti-Hallucination &amp; AI Disclosure</div>
-                        <div className="text-[11px] text-[#71717A]">
-                          Enforces factual grounding and prevents impersonating a human representative.
-                        </div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={strictGuardrails}
-                        onChange={(e) => setStrictGuardrails(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                {/* B. Calling Windows & Telephony */}
-                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                    <PhoneCall className="w-3.5 h-3.5 text-[#EA580C]" />
-                    Calling Windows, TRAI Boundaries &amp; Telephony
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Calling Timezone">
+                    <FormField label="Timezone">
                       <Input type="text" value={callingTimezone} disabled />
                     </FormField>
-
-                    <FormField label="Telephony Carrier Routing" hint="Carrier gateway for outbound / inbound calling.">
+                    <FormField label="Telephony route">
                       <Select
                         value={telephonyProvider}
                         onChange={(e) => setTelephonyProvider(e.target.value)}
-                        options={SUPPORTED_TELEPHONY_PROVIDERS.map((t) => ({
-                          value: t.id,
-                          label: `${t.name} — ${t.description}`,
-                        }))}
-                      />
-                    </FormField>
-
-                    <FormField label="Daily Calling Start (IST)">
-                      <Input
-                        type="time"
-                        value={callingHoursStart}
-                        onChange={(e) => setCallingHoursStart(e.target.value)}
-                      />
-                    </FormField>
-
-                    <FormField label="Daily Calling End (IST)">
-                      <Input
-                        type="time"
-                        value={callingHoursEnd}
-                        onChange={(e) => setCallingHoursEnd(e.target.value)}
+                        options={SUPPORTED_TELEPHONY_PROVIDERS.map((t) => ({ value: t.id, label: t.name }))}
                       />
                     </FormField>
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="text-xs font-medium text-[#18181B]">
-                      Permitted Calling Days (TRAI Compliance Enforced)
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].map((day) => {
+                  <div>
+                    <p className="text-xs font-medium text-[#17150F] mb-2" id="calling-days-label">
+                      Calling days
+                    </p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-labelledby="calling-days-label">
+                      {ALL_DAYS.map((day) => {
                         const isChecked = allowedDays.includes(day);
+                        const label = day.charAt(0) + day.slice(1).toLowerCase();
                         return (
-                          <button
+                          <Chip
                             key={day}
-                            type="button"
-                            onClick={() => {
-                              if (isChecked) {
-                                setAllowedDays(allowedDays.filter((d) => d !== day));
-                              } else {
-                                setAllowedDays([...allowedDays, day]);
-                              }
-                            }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                              isChecked
-                                ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs'
-                                : 'bg-[#F4F4F5] text-[#71717A] border-[#E4E4E7] hover:text-[#18181B]'
-                            }`}
+                            selected={isChecked}
+                            ariaLabel={label}
+                            onClick={() =>
+                              setAllowedDays(isChecked ? allowedDays.filter((d) => d !== day) : [...allowedDays, day])
+                            }
                           >
-                            {day.substring(0, 3)}
-                          </button>
+                            {label.slice(0, 3)}
+                          </Chip>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Answering Machine Detection</div>
-                        <div className="text-[11px] text-[#71717A]">Auto-disconnect on voicemail beep</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={voicemailDetection}
-                        onChange={(e) => setVoicemailDetection(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Enforce TRAI 9 AM – 7 PM IST</div>
-                        <div className="text-[11px] text-[#71717A]">Statutory commercial calling window</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={enforceTraiHours}
-                        onChange={(e) => setEnforceTraiHours(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
+                  <div className="rounded-xl border border-[#E6DFD1] px-4 divide-y divide-[#E6DFD1]">
+                    <ToggleRow
+                      label="Enforce TRAI hours (09:00 to 21:00 IST)"
+                      helper="Commercial calls outside 09:00 to 21:00 IST are always refused by the server, whatever the hours above say."
+                      checked={enforceTraiHours}
+                      onChange={setEnforceTraiHours}
+                    />
+                    <ToggleRow
+                      label="Answering machine detection"
+                      helper="Hang up when a voicemail greeting is detected."
+                      checked={voicemailDetection}
+                      onChange={setVoicemailDetection}
+                    />
                   </div>
-                </section>
+                </StudioGroup>
 
-                {/* C. Interruption, Hangup & Pipeline Engine */}
-                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-[#EA580C]" />
-                    Interruption, Hangup &amp; Voice Pipeline Controls
-                  </h3>
-
-                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#18181B]">
-                        Standard Pipeline Engine Configuration (Fixed)
-                      </span>
-                      <Badge variant="orange" size="sm" icon={<Lock className="w-2.5 h-2.5" />}>
-                        System Optimized
-                      </Badge>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Audio Format</div>
-                        <div className="font-semibold text-[#18181B]">WAV (PCM 16-bit)</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Audio Streaming</div>
-                        <div className="font-semibold text-[#18181B]">Enabled (Stream: true)</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Buffer Size</div>
-                        <div className="font-semibold text-[#18181B]">100 bytes</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Latency Mode</div>
-                        <div className="font-semibold text-[#18181B]">optimize_latency: true</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Incremental Delay</div>
-                        <div className="font-semibold text-[#18181B]">900ms</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E4E4E7]">
-                        <div className="text-[10px] text-[#71717A]">Welcome Delay</div>
-                        <div className="font-semibold text-[#18181B]">800ms</div>
-                      </div>
-                    </div>
-                  </div>
-
+                <StudioGroup title="On the call" helper="Barge-in, silence and length limits.">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField label="Interruption Sensitivity">
+                    <FormField label="Interruption sensitivity">
                       <Select
                         value={interruptionSensitivity}
                         onChange={(e) => setInterruptionSensitivity(e.target.value)}
                         options={[
-                          { value: 'low', label: 'Low (Rarely stops speaking)' },
-                          { value: 'medium', label: 'Medium (Natural conversation)' },
-                          { value: 'high', label: 'High (Instant barge-in pause)' },
+                          { value: 'low', label: 'Low, rarely stops speaking' },
+                          { value: 'medium', label: 'Medium, natural conversation' },
+                          { value: 'high', label: 'High, pauses on any barge-in' },
                         ]}
                       />
                     </FormField>
-
-                    <FormField
-                      label="Silence Check-in Timeout (ms)"
-                      hint="Wait before asking 'Are you still there?'"
-                    >
+                    <FormField label="Silence timeout (ms)" hint="Wait before the silence check-in.">
                       <Input
                         type="number"
                         min={1500}
@@ -2384,10 +1928,9 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         onChange={(e) => setSilenceTimeout(parseInt(e.target.value, 10) || 3000)}
                       />
                     </FormField>
-
                     <FormField
-                      label="Max Call Duration (Seconds)"
-                      hint="600s = 10 minutes max"
+                      label="Maximum call length (s)"
+                      hint={`${Math.round((Number(maxCallDuration) || 0) / 60)} minutes`}
                     >
                       <Input
                         type="number"
@@ -2400,69 +1943,40 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                     </FormField>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Noise Suppression</div>
-                        <div className="text-[11px] text-[#71717A]">DeepFilterNet traffic filter</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={noiseCancellation}
-                        onChange={(e) => setNoiseCancellation(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Call Recording</div>
-                        <div className="text-[11px] text-[#71717A]">Store dual-channel audio</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={callRecordingEnabled}
-                        onChange={(e) => setCallRecordingEnabled(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7]">
-                      <div>
-                        <div className="text-xs font-semibold text-[#18181B]">Live Transcript</div>
-                        <div className="text-[11px] text-[#71717A]">Turn-by-turn text log</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={transcriptEnabled}
-                        onChange={(e) => setTranscriptEnabled(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded"
-                      />
-                    </div>
+                  <div className="rounded-xl border border-[#E6DFD1] px-4 divide-y divide-[#E6DFD1]">
+                    <ToggleRow
+                      label="Noise suppression"
+                      helper="Filters traffic and background noise from the caller's audio."
+                      checked={noiseCancellation}
+                      onChange={setNoiseCancellation}
+                    />
+                    <ToggleRow
+                      label="Call recording"
+                      helper="Store audio for every call."
+                      checked={callRecordingEnabled}
+                      onChange={setCallRecordingEnabled}
+                    />
+                    <ToggleRow
+                      label="Transcript"
+                      helper="Keep a turn-by-turn text log of each call."
+                      checked={transcriptEnabled}
+                      onChange={setTranscriptEnabled}
+                    />
                   </div>
-                </section>
+                </StudioGroup>
 
-                {/* D. Call Transfer & Calendar Booking */}
-                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                    <Wrench className="w-3.5 h-3.5 text-[#EA580C]" />
-                    Live Transfer &amp; Calendar Tools
-                  </h3>
-
-                  {/* Live Call Transfer */}
-                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
-                            <PhoneForwarded className="w-4 h-4 text-[#EA580C]" />
-                            Live Call Transfer to Human Manager
-                          </h4>
+                <StudioGroup title="Transfer to a person">
+                  <div className="rounded-xl border border-[#E6DFD1] px-4">
+                    <ToggleRow
+                      label="Allow live transfer"
+                      helper="Lets the agent bridge the call to a phone number or SIP trunk when the caller needs a human."
+                      checked={enableTransferTool}
+                      onChange={setEnableTransferTool}
+                      trailing={
+                        enableTransferTool ? (
                           <Badge
                             variant={
-                              !enableTransferTool
-                                ? 'neutral'
-                                : transferSyncStatus === 'SYNCED'
+                              transferSyncStatus === 'SYNCED'
                                 ? 'success'
                                 : transferSyncStatus === 'FAILED'
                                 ? 'error'
@@ -2470,36 +1984,24 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                             }
                             size="sm"
                           >
-                            {enableTransferTool
-                              ? transferSyncStatus === 'SYNCED'
-                                ? 'Transfer Tool Synced'
-                                : transferSyncStatus === 'FAILED'
-                                ? 'Sync Mismatch'
-                                : 'Pending Sync'
-                              : 'Tool Disabled'}
+                            {transferSyncStatus === 'SYNCED'
+                              ? 'Synced'
+                              : transferSyncStatus === 'FAILED'
+                              ? 'Sync mismatch'
+                              : 'Pending sync'}
                           </Badge>
-                        </div>
-                        <p className="text-[11px] text-[#71717A] mt-0.5">
-                          Configures the voice engine&apos;s real-time function tool to bridge the call to a human representative or SIP trunk.
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={enableTransferTool}
-                        onChange={(e) => setEnableTransferTool(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded cursor-pointer shrink-0"
-                      />
-                    </div>
+                        ) : undefined
+                      }
+                    />
 
                     {enableTransferTool && (
-                      <div className="space-y-4 pt-3 border-t border-[#E4E4E7]">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-semibold text-[#18181B]">Quick Presets:</span>
+                      <div className="space-y-4 pt-2 pb-4 border-t border-[#E6DFD1]">
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          <span className="text-xs text-[#6E6556]">Presets:</span>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            leftIcon={<Rocket className="w-3 h-3 text-[#EA580C]" />}
                             onClick={() => {
                               setTransferPrompt(
                                 "Transfer the call to our sales team when the customer asks to speak with sales, asks for pricing/plot confirmation, or says 'मुझे सेल्स टीम से बात करनी है' / 'Main sales team se baat karna chahta hoon'."
@@ -2507,16 +2009,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                               setTransferPreToolMessage(
                                 'बिल्कुल जी! मैं आपकी कॉल सेल्स टीम से कनेक्ट करवा रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।'
                               );
-                              toast.success('Loaded Sales Team (Hindi) transfer preset');
+                              toast.success('Loaded the sales team preset');
                             }}
                           >
-                            Sales Team (Hindi)
+                            Sales team (Hindi)
                           </Button>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            leftIcon={<Briefcase className="w-3 h-3 text-[#18181B]" />}
                             onClick={() => {
                               setTransferPrompt(
                                 "Transfer the call to our senior manager when customer insists on speaking with manager, human supervisor, or says 'अपने मैनेजर से बात कराओ' / 'Connect me to manager'."
@@ -2524,16 +2025,15 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                               setTransferPreToolMessage(
                                 'जी ज़रूर! मैं आपकी कॉल हमारे मैनेजर से कनेक्ट कर रही हूँ। कृपया थोड़ी देर लाइन पर बने रहिए।'
                               );
-                              toast.success('Loaded Manager Escalation (Hindi) preset');
+                              toast.success('Loaded the manager escalation preset');
                             }}
                           >
-                            Manager Escalation
+                            Manager escalation
                           </Button>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            leftIcon={<Globe2 className="w-3 h-3 text-[#2563EB]" />}
                             onClick={() => {
                               setTransferPrompt(
                                 'Transfer the call to human representative when customer requests human support, specialist assistance, or explicit transfer.'
@@ -2541,16 +2041,16 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                               setTransferPreToolMessage(
                                 "Sure, I'll transfer the call for you right away. Please wait a moment while I connect you."
                               );
-                              toast.success('Loaded Human Specialist (English) preset');
+                              toast.success('Loaded the human agent preset');
                             }}
                           >
-                            Human Agent (English)
+                            Human agent (English)
                           </Button>
                         </div>
 
                         <FormField
-                          label="Tool Description & LLM Transfer Instructions (Prompt)"
-                          hint="Explains to the reasoning engine exactly when and why to trigger the telephony transfer."
+                          label="When to transfer"
+                          hint="Instructions the model follows to decide when to hand off."
                         >
                           <Textarea
                             rows={3}
@@ -2562,34 +2062,19 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-[#18181B]">Transfer Destination</span>
-                              <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E4E4E7] text-[10px]">
-                                <button
-                                  type="button"
-                                  onClick={() => setTransferDestType('PHONE')}
-                                  className={`px-2 py-0.5 rounded transition-colors ${
-                                    transferDestType === 'PHONE'
-                                      ? 'bg-[#EA580C] text-white font-semibold'
-                                      : 'text-[#71717A] hover:text-[#18181B]'
-                                  }`}
-                                >
-                                  Phone Number
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setTransferDestType('SIP')}
-                                  className={`px-2 py-0.5 rounded transition-colors ${
-                                    transferDestType === 'SIP'
-                                      ? 'bg-[#EA580C] text-white font-semibold'
-                                      : 'text-[#71717A] hover:text-[#18181B]'
-                                  }`}
-                                >
-                                  SIP Trunk URI
-                                </button>
-                              </div>
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-xs font-medium text-[#17150F]">Transfer to</span>
+                              <Segmented
+                                label="Transfer destination type"
+                                size="sm"
+                                value={transferDestType}
+                                onChange={(v) => setTransferDestType(v)}
+                                options={[
+                                  { value: 'PHONE', label: 'Phone number' },
+                                  { value: 'SIP', label: 'SIP URI' },
+                                ]}
+                              />
                             </div>
-
                             {transferDestType === 'PHONE' ? (
                               <IndiaPhoneInput
                                 value={transferDestination}
@@ -2600,12 +2085,13 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                               <FormField
                                 hint={
                                   transferDestination && /^sips?:.+/.test(transferDestination.trim())
-                                    ? 'Valid SIP trunk URI'
-                                    : 'Must start with sip: (e.g. sip:sales@sip.provider.com)'
+                                    ? 'Valid SIP URI'
+                                    : 'Starts with sip:, e.g. sip:sales@sip.provider.com'
                                 }
                               >
                                 <Input
                                   type="text"
+                                  aria-label="SIP URI"
                                   value={transferDestination}
                                   onChange={(e) => setTransferDestination(e.target.value)}
                                   placeholder="sip:sales@sip.provider.com"
@@ -2615,10 +2101,7 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                             )}
                           </div>
 
-                          <FormField
-                            label="Pre-tool Announcement Message (Spoken before Transfer)"
-                            hint="Spoken aloud to the customer before telephony bridging executes."
-                          >
+                          <FormField label="Said before transferring" hint="Spoken to the caller just before the bridge.">
                             <Input
                               type="text"
                               value={transferPreToolMessage}
@@ -2630,37 +2113,26 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       </div>
                     )}
                   </div>
+                </StudioGroup>
 
-                  {/* Calendar Appointment Booking */}
-                  <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <h4 className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-[#EA580C]" />
-                          Calendar Appointment &amp; Site Visit Scheduling
-                        </h4>
-                        <p className="text-[11px] text-[#71717A] mt-0.5">
-                          Allow agent to confirm meeting slots and record appointments directly into your CRM.
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={enableAppointmentTool}
-                        onChange={(e) => setEnableAppointmentTool(e.target.checked)}
-                        className="w-4 h-4 accent-[#EA580C] rounded cursor-pointer shrink-0"
-                      />
-                    </div>
-
+                <StudioGroup title="Appointment booking">
+                  <div className="rounded-xl border border-[#E6DFD1] px-4">
+                    <ToggleRow
+                      label="Let the agent book appointments"
+                      helper="The agent confirms a slot with the caller and records the appointment."
+                      checked={enableAppointmentTool}
+                      onChange={setEnableAppointmentTool}
+                    />
                     {enableAppointmentTool && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#E4E4E7]">
-                        <FormField label="Working Hours Start">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-4 border-t border-[#E6DFD1]">
+                        <FormField label="Bookable from">
                           <Input
                             type="time"
                             value={calendarWorkingHoursStart}
                             onChange={(e) => setCalendarWorkingHoursStart(e.target.value)}
                           />
                         </FormField>
-                        <FormField label="Working Hours End">
+                        <FormField label="Bookable until">
                           <Input
                             type="time"
                             value={calendarWorkingHoursEnd}
@@ -2670,20 +2142,25 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                       </div>
                     )}
                   </div>
-                </section>
+                </StudioGroup>
+              </div>
+            )}
 
-                {/* E. Extraction Schema & Webhooks */}
-                <section className="pt-6 border-t border-[#E4E4E7] space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-[#EA580C]" />
-                        Post-Call Lead Extraction Schema &amp; Webhooks
-                      </h3>
-                      <p className="text-[11px] text-[#71717A] mt-0.5">
-                        Define structured keys extracted from transcripts and sent to your CRM webhook.
-                      </p>
-                    </div>
+            {/* ===================================================== */}
+            {/* 6. DATA EXTRACTION                                     */}
+            {/* ===================================================== */}
+            {activeStep === 5 && (
+              <div>
+                <StudioSectionHeader
+                  step={6}
+                  title="Data extraction"
+                  helper="Fields pulled from each transcript after the call ends, and where to send them."
+                />
+
+                <StudioGroup
+                  title="Fields"
+                  helper="Use snake_case keys. Required fields are always attempted."
+                  action={
                     <Button
                       type="button"
                       variant="outline"
@@ -2699,93 +2176,106 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                           },
                         ])
                       }
-                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
                     >
-                      Add Field
+                      Add field
                     </Button>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {extractions.map((field, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs"
-                      >
-                        <div className="sm:col-span-3">
-                          <Input
-                            type="text"
-                            value={field.key}
-                            placeholder="field_key"
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setExtractions((prev) =>
-                                prev.map((f, i) => (i === idx ? { ...f, key: val } : f))
-                              );
-                            }}
-                            inputClassName="font-mono text-xs h-8"
-                          />
-                        </div>
-                        <div className="sm:col-span-5">
-                          <Input
-                            type="text"
-                            value={field.description}
-                            placeholder="Field description"
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setExtractions((prev) =>
-                                prev.map((f, i) => (i === idx ? { ...f, description: val } : f))
-                              );
-                            }}
-                            inputClassName="text-xs h-8"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <Select
-                            value={field.type}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setExtractions((prev) =>
-                                prev.map((f, i) => (i === idx ? { ...f, type: val } : f))
-                              );
-                            }}
-                            className="h-8 text-xs"
-                            options={[
-                              { value: 'string', label: 'String' },
-                              { value: 'number', label: 'Number' },
-                              { value: 'boolean', label: 'Boolean' },
-                            ]}
-                          />
-                        </div>
-                        <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
-                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#71717A] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(field.required)}
+                  }
+                  first
+                >
+                  {extractions.length === 0 ? (
+                    <div className="py-8 px-4 text-center border border-dashed border-[#D6CCB9] rounded-xl">
+                      <p className="text-sm text-[#17150F]">No fields yet</p>
+                      <p className="text-xs text-[#6E6556] mt-1">Add a field such as customer_name or budget_range.</p>
+                    </div>
+                  ) : (
+                    <div className="border border-[#E6DFD1] rounded-xl divide-y divide-[#E6DFD1]">
+                      <div className="hidden sm:grid grid-cols-12 gap-2.5 px-3 py-2 text-xs text-[#6E6556] bg-[#FAF7F0] rounded-t-xl">
+                        <span className="col-span-3">Key</span>
+                        <span className="col-span-5">Description</span>
+                        <span className="col-span-2">Type</span>
+                        <span className="col-span-2 text-right">Required</span>
+                      </div>
+                      {extractions.map((field, idx) => (
+                        <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                          <div className="sm:col-span-3">
+                            <Input
+                              type="text"
+                              aria-label={`Field ${idx + 1} key`}
+                              value={field.key}
+                              placeholder="field_key"
                               onChange={(e) => {
-                                const checked = e.target.checked;
+                                const val = e.target.value;
+                                setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, key: val } : f)));
+                              }}
+                              inputClassName="font-mono text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-5">
+                            <Input
+                              type="text"
+                              aria-label={`Field ${idx + 1} description`}
+                              value={field.description}
+                              placeholder="What to capture"
+                              onChange={(e) => {
+                                const val = e.target.value;
                                 setExtractions((prev) =>
-                                  prev.map((f, i) => (i === idx ? { ...f, required: checked } : f))
+                                  prev.map((f, i) => (i === idx ? { ...f, description: val } : f))
                                 );
                               }}
-                              className="w-3.5 h-3.5 accent-[#EA580C] rounded"
+                              inputClassName="text-sm"
                             />
-                            <span>Req</span>
-                          </label>
-                          <button
-                            type="button"
-                            aria-label={`Remove ${field.key}`}
-                            onClick={() => setExtractions(extractions.filter((_, i) => i !== idx))}
-                            className="text-[#71717A] hover:text-[#DC2626] p-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <Select
+                              aria-label={`Field ${idx + 1} type`}
+                              value={field.type}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setExtractions((prev) => prev.map((f, i) => (i === idx ? { ...f, type: val } : f)));
+                              }}
+                              options={[
+                                { value: 'string', label: 'Text' },
+                                { value: 'number', label: 'Number' },
+                                { value: 'boolean', label: 'Yes / no' },
+                              ]}
+                            />
+                          </div>
+                          <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
+                            <label className="inline-flex items-center gap-1.5 text-xs text-[#6E6556] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(field.required)}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setExtractions((prev) =>
+                                    prev.map((f, i) => (i === idx ? { ...f, required: checked } : f))
+                                  );
+                                }}
+                                className="w-4 h-4 accent-[#17150F] rounded"
+                              />
+                              <span className="sm:sr-only">Required</span>
+                            </label>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Remove field ${field.key || idx + 1}`}
+                              onClick={() => setExtractions(extractions.filter((_, i) => i !== idx))}
+                              className="px-2 hover:text-[#C62828]"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
+                </StudioGroup>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                    <FormField label="Webhook Destination URL">
+                <StudioGroup title="Webhook" helper="Optional. Extracted data is posted here after every completed call.">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Webhook URL">
                       <Input
                         type="url"
                         placeholder="https://crm.yourcompany.in/webhooks/call-completed"
@@ -2793,263 +2283,411 @@ export function AgentStudioForm({ initialData, agentId }: AgentStudioFormProps) 
                         onChange={(e) => setWebhookUrl(e.target.value)}
                       />
                     </FormField>
-                    <FormField label="Webhook Secret Token">
+                    <FormField label="Signing secret">
                       <Input
                         type="text"
-                        placeholder="whsec_abc123..."
+                        placeholder="whsec_..."
                         value={webhookSecret}
                         onChange={(e) => setWebhookSecret(e.target.value)}
                         inputClassName="font-mono"
+                        autoComplete="off"
                       />
                     </FormField>
                   </div>
-                </section>
+                </StudioGroup>
               </div>
             )}
 
             {/* ===================================================== */}
-            {/* STEP 7: TEST & DEPLOY SUMMARY                         */}
+            {/* 7. ADVANCED & PROVIDERS                                */}
             {/* ===================================================== */}
             {activeStep === 6 && (
-              <div className="space-y-6">
-                <div className="border-b border-[#E4E4E7] pb-4">
-                  <h2 className="text-base font-semibold text-[#18181B] flex items-center gap-2">
-                    <Rocket className="w-4 h-4 text-[#EA580C]" />
-                    Step 7 — Readiness Checklist, Deploy &amp; Test Call
-                  </h2>
-                  <p className="text-xs text-[#71717A] mt-0.5">
-                    Review completeness across all builder steps, save and synchronize to the Voice Engine, and place a live test call.
-                  </p>
-                </div>
+              <div>
+                <StudioSectionHeader
+                  step={7}
+                  title="Advanced and providers"
+                  helper="The reasoning model and transcriber behind the agent. The defaults suit most Indian voice calls."
+                />
 
-                {/* Completeness Checklist */}
-                <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-[#18181B]">
-                    Configuration Completeness Checklist
+                <StudioGroup title="Language model" first>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="LLM provider">
+                      <Select
+                        value={llmProvider}
+                        onChange={(e) => {
+                          const nextProvider = e.target.value;
+                          setLlmProvider(nextProvider);
+                          const models = getLlmModelsForProvider(nextProvider);
+                          if (models.length > 0) setLlmModel(models[0].id);
+                        }}
+                        options={SUPPORTED_LLM_PROVIDERS.map((p) => ({ value: p.id, label: p.name }))}
+                      />
+                    </FormField>
+                    <FormField label="Model">
+                      <Select
+                        value={llmModel}
+                        onChange={(e) => setLlmModel(e.target.value)}
+                        options={getLlmModelsForProvider(llmProvider).map((m) => ({
+                          value: m.id,
+                          label: `${m.name}${m.description ? `, ${m.description}` : ''}`,
+                        }))}
+                      />
+                    </FormField>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+                  <RangeField
+                    label="Temperature"
+                    value={temperature}
+                    display={String(temperature)}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    onChange={setTemperature}
+                    scale={['0 follows the script', '1 more creative', '0.15 recommended']}
+                  />
+                  <RangeField
+                    label="Maximum tokens per reply"
+                    value={maxTokens}
+                    display={`${maxTokens} tokens`}
+                    min={50}
+                    max={4000}
+                    step={25}
+                    onChange={(v) => setMaxTokens(Math.round(v))}
+                  />
+                  <p className="text-xs text-[#6E6556] -mt-2">
+                    Around 300 keeps phone replies short so callers are not left waiting.
+                  </p>
+
+                  <div className="rounded-xl border border-[#E6DFD1] px-4">
+                    <ToggleRow
+                      label="Strict grounding and AI disclosure"
+                      helper="Keeps answers to known facts and stops the agent presenting itself as a human."
+                      checked={strictGuardrails}
+                      onChange={setStrictGuardrails}
+                    />
+                  </div>
+                </StudioGroup>
+
+                <StudioGroup title="Transcriber">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Speech-to-text provider">
+                      <Select
+                        value={sttProvider}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setSttProvider(next);
+                          const models = getSttModelsForProvider(next);
+                          if (models.length > 0) setSttModel(models[0].id);
+                        }}
+                        options={SUPPORTED_STT_PROVIDERS.map((s) => ({ value: s.id, label: s.name }))}
+                      />
+                    </FormField>
+                    <FormField label="Transcriber model">
+                      <Select
+                        value={sttModel}
+                        onChange={(e) => setSttModel(e.target.value)}
+                        options={getSttModelsForProvider(sttProvider).map((m) => ({
+                          value: m.id,
+                          label: `${m.name}${m.description ? `, ${m.description}` : ''}`,
+                        }))}
+                      />
+                    </FormField>
+                  </div>
+                </StudioGroup>
+
+                <StudioGroup title="Voice pipeline" helper="Managed by the platform and not editable.">
+                  <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
                     {[
-                      {
-                        label: 'Agent Identity & Objective',
-                        ok: Boolean(name.trim() && agentPurpose.trim()),
-                        stepIdx: 0,
-                        detail: name.trim() ? `${name} (${agentMode})` : 'Missing agent name',
-                      },
-                      {
-                        label: 'Voice & Language Pipeline',
-                        ok: Boolean(voiceId && primaryLanguage),
-                        stepIdx: 1,
-                        detail: `${voiceProvider.toUpperCase()} (${voiceId}) • ${primaryLanguage}`,
-                      },
-                      {
-                        label: 'Master System Prompt',
-                        ok: Boolean(rawPrompt.trim()),
-                        stepIdx: 2,
-                        detail: `${wordCount} words (~${estimatedTokens} tokens)`,
-                      },
-                      {
-                        label: 'Inbound, Outbound & Closing Messages',
-                        ok: Boolean(welcomeMessage.trim() && hangupMessage.trim()),
-                        stepIdx: 3,
-                        detail: welcomeMessage.trim() ? 'Greetings configured' : 'Missing opening greeting',
-                      },
-                      {
-                        label: 'Pronunciation & Knowledge Grounding',
-                        ok: pronunciationList.length > 0 || associatedKnowledgeIds.length > 0,
-                        stepIdx: 4,
-                        detail: `${pronunciationList.length} phonetic rules • ${associatedKnowledgeIds.length} docs`,
-                      },
-                      {
-                        label: 'TRAI Windows, Tools & Extractions',
-                        ok: allowedDays.length > 0 && (!enableTransferTool || Boolean(transferDestination.trim())),
-                        stepIdx: 5,
-                        detail: `${callingHoursStart}–${callingHoursEnd} IST • ${extractions.length} schema fields`,
-                      },
-                    ].map((item) => (
-                      <div
-                        key={item.label}
-                        className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          {item.ok ? (
-                            <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-                          ) : (
-                            <AlertCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-                          )}
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#18181B]">{item.label}</div>
-                            <div className="text-[11px] text-[#71717A] truncate">{item.detail}</div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveStep(item.stepIdx)}
-                          className="text-[11px] font-semibold text-[#EA580C] hover:underline shrink-0"
-                        >
-                          Edit
-                        </button>
+                      ['Audio format', 'WAV, PCM 16-bit'],
+                      ['Streaming', 'On'],
+                      ['Buffer size', '100 bytes'],
+                      ['Latency mode', 'Optimised'],
+                      ['Incremental delay', '900 ms'],
+                      ['Welcome delay', '800 ms'],
+                    ].map(([k, v]) => (
+                      <div key={k}>
+                        <dt className="text-xs text-[#6E6556]">{k}</dt>
+                        <dd className="text-[#17150F] tabular-nums">{v}</dd>
                       </div>
                     ))}
-                  </div>
-                </div>
-
-                {/* Deploy & Sync Action Panel */}
-                <div className="p-5 rounded-2xl bg-[#18181B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#EA580C]" />
-                      <span className="text-sm font-semibold">Deploy to Voice AI Cloud</span>
-                    </div>
-                    <p className="text-xs text-[#A1A1AA]">
-                      Synchronizes system prompt, ElevenLabs voice, conversational LLM parameters, and call tools.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleSave(false)}
-                      disabled={saving}
-                      className="bg-[#27272A] text-white border-[#3F3F46] hover:bg-[#3F3F46]"
-                    >
-                      Save Draft
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleSave(true)}
-                      loading={saving}
-                      leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
-                    >
-                      Save &amp; Sync to Voice Engine
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Quick Test Call Panel */}
-                <Card className="bg-[#F4F4F5]/70">
-                  <CardHeader>
-                    <div>
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <PhoneCall className="w-4 h-4 text-[#EA580C]" />
-                        Quick Test Call
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        {isEdit
-                          ? 'Place a live test call using this agent right away.'
-                          : 'Save & Sync your agent first to generate an agent ID and unlock live test calling.'}
-                      </CardDescription>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0 space-y-3">
-                    {isEdit ? (
-                      <form onSubmit={handleQuickTestCall} className="space-y-3">
-                        <div className="flex flex-col sm:flex-row gap-3 items-start">
-                          <div className="flex-1 w-full">
-                            <IndiaPhoneInput
-                              value={quickTestPhone}
-                              onChange={(val) => setQuickTestPhone(val)}
-                              required
-                            />
-                          </div>
-                          <Button
-                            type="submit"
-                            variant="primary"
-                            loading={quickTestCalling}
-                            disabled={!quickTestPhone.trim()}
-                            leftIcon={!quickTestCalling ? <PhoneCall className="w-3.5 h-3.5" /> : undefined}
-                            className="shrink-0"
-                          >
-                            {quickTestCalling ? 'Dialing...' : 'Place Test Call'}
-                          </Button>
-                        </div>
-
-                        {quickTestError && (
-                          <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2" role="alert">
-                            <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
-                            <span>{quickTestError}</span>
-                          </div>
-                        )}
-
-                        {quickTestResult && (
-                          <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs space-y-1">
-                            <div className="flex items-center gap-1.5 font-semibold">
-                              <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
-                              <span>Test Call Queued Successfully</span>
-                            </div>
-                            <div className="font-mono text-[11px] text-[#71717A]">
-                              Execution ID: {quickTestResult.callRecordId || quickTestResult.executionId || 'Dispatched'}
-                            </div>
-                          </div>
-                        )}
-                      </form>
-                    ) : (
-                      <div className="flex items-center justify-between gap-3 text-xs text-[#71717A]">
-                        <span>Click &ldquo;Save &amp; Sync to Voice Engine&rdquo; above to create this agent and launch test calls.</span>
-                        <Link href="/dashboard/agents" className="text-[#EA580C] font-semibold hover:underline shrink-0">
-                          Back to Agents
-                        </Link>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                  </dl>
+                </StudioGroup>
               </div>
             )}
-          </Card>
 
-          {/* ========================================================= */}
-          {/* STICKY BOTTOM STEP NAVIGATION & SAVE BAR                  */}
-          {/* ========================================================= */}
-          <div className="sticky bottom-3 z-20 md:mr-36 bg-white/95 backdrop-blur-sm border border-[#E4E4E7] px-4 py-3 rounded-2xl shadow-[0_6px_20px_rgba(24,24,27,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            {/* ===================================================== */}
+            {/* 8. TEST & DEPLOY                                       */}
+            {/* ===================================================== */}
+            {activeStep === 7 && (
+              <div>
+                <StudioSectionHeader
+                  step={8}
+                  title="Test and deploy"
+                  helper="Review each section, sync the agent to voice engine, then place a real test call to your own phone."
+                />
+
+                <StudioGroup title="Readiness" first>
+                  <ul className="border border-[#E6DFD1] rounded-xl divide-y divide-[#E6DFD1]">
+                    {[
+                      {
+                        label: 'Basics and objective',
+                        ok: Boolean(name.trim() && agentPurpose.trim()),
+                        stepIdx: 0,
+                        detail: name.trim()
+                          ? `${name}, ${agentMode === 'INBOUND' ? 'inbound' : 'outbound'}`
+                          : 'Agent name is missing',
+                      },
+                      {
+                        label: 'Voice and language',
+                        ok: Boolean(voiceId && primaryLanguage),
+                        stepIdx: 1,
+                        detail: `${selectedVoiceName}, ${languageLabel(primaryLanguage)}`,
+                      },
+                      {
+                        label: 'Behaviour and prompt',
+                        ok: Boolean(rawPrompt.trim() && welcomeMessage.trim() && hangupMessage.trim()),
+                        stepIdx: 2,
+                        detail: rawPrompt.trim()
+                          ? `${wordCount} words, about ${estimatedTokens} tokens`
+                          : 'Prompt is missing',
+                      },
+                      {
+                        label: 'Knowledge',
+                        ok: pronunciationList.length > 0 || associatedKnowledgeIds.length > 0,
+                        stepIdx: 3,
+                        detail: `${associatedKnowledgeIds.length} documents, ${pronunciationList.length} pronunciation rules`,
+                      },
+                      {
+                        label: 'Calling and transfer',
+                        ok: allowedDays.length > 0 && (!enableTransferTool || Boolean(transferDestination.trim())),
+                        stepIdx: 4,
+                        detail: `${callingHoursStart} to ${callingHoursEnd} IST${enableTransferTool ? ', transfer on' : ''}`,
+                      },
+                      {
+                        label: 'Data extraction',
+                        ok: extractions.length > 0,
+                        stepIdx: 5,
+                        detail: `${extractions.length} fields${webhookUrl ? ', webhook set' : ''}`,
+                      },
+                    ].map((item) => (
+                      <li key={item.label} className="px-4 py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          {item.ok ? (
+                            <CheckCircle2 className="w-4 h-4 text-[#138A4B] shrink-0 mt-0.5" aria-label="Ready" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-[#B26A00] shrink-0 mt-0.5" aria-label="Needs attention" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm text-[#17150F]">{item.label}</div>
+                            <div className="text-xs text-[#6E6556] truncate">{item.detail}</div>
+                          </div>
+                        </div>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => goToStep(item.stepIdx)}>
+                          Edit
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </StudioGroup>
+
+                <StudioGroup
+                  title="Voice engine sync"
+                  helper="Saving pushes the prompt, voice, model settings and call tools to voice engine, which places the calls."
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E6DFD1] p-4">
+                    <div className="min-w-0 space-y-1">
+                      <Badge variant={syncMeta.variant} dot size="sm">
+                        {isEdit ? syncMeta.label : 'Not created yet'}
+                      </Badge>
+                      <p className="text-xs text-[#6E6556] font-mono truncate">
+                        {bolnaAgentId ? `Voice engine agent ${bolnaAgentId}` : 'No voice engine agent id yet'}
+                      </p>
+                      {initialData?.sync_error && syncStatus !== 'SYNCED' && !saveWarning && (
+                        <p className="text-xs text-[#8A5200]">
+                          {isBolnaNotConfigured(initialData.sync_error)
+                            ? 'Voice engine credentials are not configured for this workspace.'
+                            : initialData.sync_error}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      {agentId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handlePullFromBolna}
+                          disabled={pullingFromBolna || saving}
+                          loading={pullingFromBolna}
+                          leftIcon={!pullingFromBolna ? <RotateCw className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+                        >
+                          Pull from voice engine
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleSave(true)}
+                        loading={saving}
+                        disabled={pullingFromBolna}
+                        leftIcon={!saving ? <Save className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+                      >
+                        Save and sync
+                      </Button>
+                    </div>
+                  </div>
+                </StudioGroup>
+
+                <StudioGroup
+                  title="Test call"
+                  helper={
+                    isEdit
+                      ? 'Places a real call through voice engine to the number you enter. Standard call charges apply.'
+                      : 'Save the agent first. Test calls unlock once it has an id.'
+                  }
+                >
+                  {isEdit ? (
+                    <form onSubmit={handleQuickTestCall} className="space-y-3">
+                      <div className="flex flex-col sm:flex-row gap-3 items-start">
+                        <div className="flex-1 w-full">
+                          <IndiaPhoneInput
+                            value={quickTestPhone}
+                            onChange={(val) => setQuickTestPhone(val)}
+                            required
+                          />
+                        </div>
+                        <Button
+                          type="submit"
+                          variant="accent"
+                          loading={quickTestCalling}
+                          disabled={!quickTestPhone.trim()}
+                          leftIcon={!quickTestCalling ? <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+                          className="shrink-0"
+                        >
+                          {quickTestCalling ? 'Dialling' : 'Place test call'}
+                        </Button>
+                      </div>
+
+                      {quickTestError &&
+                        (isBolnaNotConfigured(quickTestError) ? (
+                          <Notice
+                            tone="warning"
+                            action={
+                              <Link
+                                href="/dashboard/settings/integrations"
+                                className="text-sm font-medium text-[#E65C00] hover:text-[#C24D00] hover:underline underline-offset-2"
+                              >
+                                Open integrations
+                              </Link>
+                            }
+                          >
+                            <p className="font-medium">Calling isn&apos;t connected</p>
+                            <p className="text-xs mt-0.5">
+                              Voice engine credentials are not configured for this workspace, so no call was placed. Add a voice engine
+                              API key, sync the agent, then try again.
+                            </p>
+                            <p className="text-[11px] mt-1 opacity-80 font-mono break-words">{quickTestError}</p>
+                          </Notice>
+                        ) : (
+                          <Notice tone="error">{quickTestError}</Notice>
+                        ))}
+
+                      {quickTestResult && (
+                        <Notice tone="success">
+                          <p className="font-medium">Test call queued</p>
+                          <p className="text-xs font-mono mt-0.5">
+                            Execution {quickTestResult.callRecordId || quickTestResult.executionId || 'dispatched'}
+                          </p>
+                        </Notice>
+                      )}
+                    </form>
+                  ) : (
+                    <p className="text-sm text-[#6E6556]">
+                      Use <span className="text-[#17150F] font-medium">Save and sync</span> below to create the agent.
+                    </p>
+                  )}
+                </StudioGroup>
+              </div>
+            )}
+
+            {/* Section pager */}
+            <div className="mt-8 pt-5 border-t border-[#E6DFD1] flex items-center justify-between gap-3">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={activeStep === 0}
-                onClick={() => setActiveStep((prev) => Math.max(0, prev - 1))}
-                leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+                onClick={() => goToStep(Math.max(0, activeStep - 1))}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                Previous
+                {activeStep > 0 ? steps[activeStep - 1].title : 'Previous'}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={activeStep === steps.length - 1}
-                onClick={() => setActiveStep((prev) => Math.min(steps.length - 1, prev + 1))}
-                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-              >
-                Next Step
-              </Button>
+              {!isLastStep && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToStep(Math.min(steps.length - 1, activeStep + 1))}
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
+                >
+                  {steps[activeStep + 1].title}
+                </Button>
+              )}
             </div>
+          </Card>
+        </div>
+      </div>
 
-            <div className="flex items-center gap-2.5 justify-end flex-wrap">
-              <span className="text-xs text-[#71717A] hidden md:inline">
-                {hasUnsavedChanges ? 'Unsaved edits' : 'Synced with form state'}
-              </span>
+      {/* Sticky save bar */}
+      <div className="sticky bottom-[84px] md:bottom-4 z-20 md:mr-44">
+        <div className="ic-float bg-[#FFFDF8]/95 backdrop-blur-sm border border-[#E6DFD1] px-4 py-3 rounded-2xl shadow-[0_8px_24px_rgba(23,21,15,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0" aria-live="polite">
+            <span
+              aria-hidden="true"
+              className={`w-2 h-2 rounded-full shrink-0 ${hasUnsavedChanges ? 'bg-[#FF6A00]' : 'bg-[#00C853]'}`}
+            />
+            <span className="text-sm text-[#17150F]">
+              {hasUnsavedChanges ? 'Unsaved changes' : isEdit ? 'All changes saved' : 'New agent, not saved yet'}
+            </span>
+            {isEdit && (
+              <span className="hidden sm:inline text-xs text-[#6E6556] truncate">{syncMeta.label}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 justify-end flex-wrap">
+            {agentId && activeStep !== 7 && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                onClick={() => handleSave(false)}
-                disabled={saving}
+                onClick={handlePullFromBolna}
+                disabled={pullingFromBolna || saving}
+                loading={pullingFromBolna}
+                title="Replace these settings with the agent's current configuration on voice engine"
               >
-                Save Draft
+                Pull from voice engine
               </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => handleSave(true)}
-                loading={saving}
-                leftIcon={!saving ? <Save className="w-3.5 h-3.5" /> : undefined}
-              >
-                {saving ? 'Synchronizing...' : 'Save & Synchronize'}
-              </Button>
-            </div>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleSave(false)}
+              disabled={saving || pullingFromBolna}
+            >
+              Save draft
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => handleSave(true)}
+              loading={saving}
+              disabled={pullingFromBolna}
+              leftIcon={!saving ? <Save className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+            >
+              {saving ? 'Saving' : 'Save and sync'}
+            </Button>
           </div>
         </div>
       </div>

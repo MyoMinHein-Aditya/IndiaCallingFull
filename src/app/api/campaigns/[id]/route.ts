@@ -8,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CAMPAIGN_VIEW);
     const { id } = await params;
 
     const details = await campaignService.getCampaignDetails(id, session.organizationId);
@@ -18,6 +18,7 @@ export async function GET(
       ...details,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to fetch campaign' },
@@ -73,6 +74,7 @@ export async function PATCH(
       campaign: updated,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     const isClientError = error.message?.includes('does not belong');
 
@@ -105,6 +107,7 @@ export async function DELETE(
       message: 'Campaign deleted successfully',
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to delete campaign' },

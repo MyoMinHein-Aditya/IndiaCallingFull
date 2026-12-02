@@ -116,7 +116,7 @@ export class SubAgentService {
   }
 
   /**
-   * Creates a sub-agent with full database persistence and optional Bolna cloud synchronization
+   * Creates a sub-agent with full database persistence and optional voice engine cloud synchronization
    */
   async createSubAgent(input: SubAgentCreationInput) {
     const { organizationId, parentAgentId } = input;
@@ -135,7 +135,7 @@ export class SubAgentService {
     const resolved = this.resolveInheritedConfig(parent, input);
     const subAgentId = `subagent_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-    // Sync subagent to Bolna
+    // Sync subagent to voice engine
     const syncRes = await bolnaService.syncAgent(
       {
         name: resolved.name,

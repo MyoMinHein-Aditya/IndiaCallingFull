@@ -708,7 +708,7 @@ export class CampaignService {
       }
     }
 
-    // 3. Ensure Bolna Agent exists and is synchronized
+    // 3. Ensure voice engine Agent exists and is synchronized
     let bolnaAgentId = campaign.bolna_agent_id;
     if (!bolnaAgentId || bolnaAgentId.startsWith('mock-') || bolnaAgentId.startsWith('local-')) {
       const orgRes = await db.query(
@@ -927,7 +927,7 @@ export class CampaignService {
         continue;
       }
 
-      // Step B: Dispatch via Bolna Voice AI
+      // Step B: Dispatch via IndiaCalling Voice AI
       try {
         const dispatchResult = await bolnaService.dispatchCall({
           agentId: bolnaAgentId,
@@ -1352,10 +1352,11 @@ export class CampaignService {
         [campaignId, organizationId]
       );
       if (campRes.rows[0]?.status === 'RUNNING') {
+        // Auto-advance respects the TRAI calling window (no bypass).
         await this.dispatchNextBatch({
           campaignId,
           organizationId,
-          bypassCallingHours: true,
+          bypassCallingHours: false,
         });
       }
     } catch (err: any) {

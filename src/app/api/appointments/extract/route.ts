@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { appointmentService } from '@/lib/services/appointmentService';
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const body = await request.json().catch(() => ({}));
     const { agentId, callRecordId, leadId, extractedData } = body;
 
@@ -29,6 +30,7 @@ export async function POST(request: NextRequest) {
       appointment,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isConflict =
       error.message?.includes('conflict') ||
       error.message?.includes('Duplicate') ||

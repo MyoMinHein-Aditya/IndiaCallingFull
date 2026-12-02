@@ -13,7 +13,7 @@ import { query } from '@/lib/db/db';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.KNOWLEDGE_VIEW);
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get('agentId');
     const status = searchParams.get('status');
@@ -93,6 +93,7 @@ export async function GET(request: NextRequest) {
       totalCount: documents.length,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = error.statusCode || 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch knowledge documents' },
@@ -191,6 +192,7 @@ export async function POST(request: NextRequest) {
       document: doc,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     console.error('Knowledge ingestion error:', error);
     const isDuplicate = error.message && error.message.toLowerCase().includes('duplicate');
     const status = isDuplicate ? 409 : (error.statusCode || 500);
@@ -230,6 +232,7 @@ export async function PUT(request: NextRequest) {
       document: updated,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = error.statusCode || (error.message.includes('not found') ? 404 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to update knowledge document' },
@@ -260,6 +263,7 @@ export async function DELETE(request: NextRequest) {
       message: 'Knowledge document and all associated indexed chunks permanently deleted.',
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = error.statusCode || (error.message.includes('not found') ? 404 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to delete knowledge document' },

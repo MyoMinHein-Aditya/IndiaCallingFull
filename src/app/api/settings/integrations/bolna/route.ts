@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/session';
+import { requireSession, requireSuperAdminSession } from '@/lib/auth/session';
 import { bolnaService } from '@/lib/services/bolnaService';
-import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 import fs from 'node:fs';
 import path from 'node:path';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    // Any authenticated member may read the masked, read-only status.
+    await requireSession(request);
     return NextResponse.json({
       success: true,
       isConfigured: bolnaService.isLive,
@@ -24,12 +24,21 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
-
-    if (!hasPermission(session.role, PERMISSIONS.ORG_MANAGE_PROFILE, session.permissions)) {
+    // The voice engine API key is PLATFORM-WIDE (process.env + .env.local) and drives calling for
+    // every tenant, so only platform super admins may change it. Org owners/admins get 403.
+    try {
+      await requireSuperAdminSession(request);
+    } catch (authErr: any) {
+      const status = authErr?.statusCode === 401 || authErr?.statusCode === 503 ? authErr.statusCode : 403;
       return NextResponse.json(
-        { error: 'Forbidden: Insufficient permissions to update integration keys' },
-        { status: 403 }
+        {
+          error: status === 403 ? 'Forbidden' : 'Authentication required',
+          message:
+            status === 403
+              ? 'The telephony gateway key is platform-wide and can only be changed by a platform administrator.'
+              : 'Authentication required',
+        },
+        { status }
       );
     }
 

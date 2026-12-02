@@ -397,7 +397,7 @@ export async function POST(req: NextRequest) {
       sectionG_extractions: extractions,
     };
 
-    // Synchronize with Bolna Voice AI Cloud API with full configuration fidelity
+    // Synchronize with IndiaCalling Voice AI Cloud API with full configuration fidelity
     const syncRes = await bolnaService.syncAgent(
       {
         name,

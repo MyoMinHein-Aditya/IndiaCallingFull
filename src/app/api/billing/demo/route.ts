@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { demoBillingService } from '@/lib/billing/demoBillingService';
 import { generateCorrelationId, logServerError } from '@/lib/utils/structuredLogger';
 
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
     const overview = await demoBillingService.getDemoOverview(session.organizationId, taxRate);
     return NextResponse.json({ success: true, ...overview, correlationId });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch demo billing data', correlationId },
@@ -26,7 +28,7 @@ export async function POST(request: NextRequest) {
   const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('demo_billing_post');
 
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.BILLING_MANAGE);
     const body = await request.json().catch(() => ({}));
     const action = body.action || 'GENERATE_INVOICE';
 
@@ -67,6 +69,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to process demo billing request', correlationId },

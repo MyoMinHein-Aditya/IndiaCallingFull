@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { db } from '@/lib/db/db';
 import { billingService } from '@/lib/billing/billingService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { isPlatformOperatorSession } from '@/lib/auth/platform';
 
 export async function GET(request: NextRequest) {
   try {
@@ -140,14 +141,32 @@ export async function POST(request: NextRequest) {
     const session = await requireSession(request);
     await billingService.ensureSchema();
 
-    if (!hasPermission(session.role, PERMISSIONS.BILLING_MANAGE, session.permissions)) {
+    const body = await request.json().catch(() => ({}));
+    const { action = 'generate', invoiceId, amount, paymentMethod, paymentReference, notes, billingCycle } = body;
+    const isPlatformOperator = isPlatformOperatorSession(session);
+
+    if (!isPlatformOperator && !hasPermission(session.role, PERMISSIONS.BILLING_MANAGE, session.permissions)) {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 
-    const body = await request.json().catch(() => ({}));
-    const { action = 'generate', invoiceId, amount, paymentMethod, paymentReference, notes, billingCycle } = body;
-
     if (action === 'pay') {
+      // Recording a payment marks an invoice paid and changes balances. With no payment gateway
+      // connected this is a manual, platform-operator-only action.
+      if (!isPlatformOperator) {
+        return NextResponse.json(
+          {
+            error: 'Forbidden',
+            message: 'Invoice payments are recorded by IndiaCalling. Contact IndiaCalling to settle this invoice.',
+          },
+          { status: 403 }
+        );
+      }
+      if (session.organizationId === 'platform') {
+        return NextResponse.json(
+          { error: 'Open the organization (impersonate) to record a payment against its invoice.' },
+          { status: 400 }
+        );
+      }
       if (!invoiceId) {
         return NextResponse.json({ error: 'invoiceId is required to record payment' }, { status: 400 });
       }

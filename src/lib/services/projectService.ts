@@ -1,5 +1,30 @@
 import { query } from '@/lib/db/db';
 
+// Columns projectService depends on. Also applied by the db.ts incremental migrations; repeated
+// lazily here so a process whose schema check already ran still self-heals on first use.
+const PROJECT_COLUMN_DDL = [
+  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS main_agent_id VARCHAR(100);",
+  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';",
+  "ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;",
+  "ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);",
+  "ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);"
+];
+const globalForProjects = globalThis as unknown as { __projectColumnsReady?: Promise<void> };
+function ensureProjectColumns(): Promise<void> {
+  if (!globalForProjects.__projectColumnsReady) {
+    globalForProjects.__projectColumnsReady = (async () => {
+      for (const stmt of PROJECT_COLUMN_DDL) {
+        try {
+          await query(stmt);
+        } catch (err) {
+          console.warn('[projects] schema self-heal skipped:', err instanceof Error ? err.message : err);
+        }
+      }
+    })();
+  }
+  return globalForProjects.__projectColumnsReady;
+}
+
 export interface ProjectRecord {
   id: string;
   organization_id: string;
@@ -17,6 +42,7 @@ export interface ProjectRecord {
 
 export const projectService = {
   async listProjects(organizationId: string): Promise<ProjectRecord[]> {
+    await ensureProjectColumns();
     const res = await query(
       `
       SELECT 
@@ -38,6 +64,7 @@ export const projectService = {
   },
 
   async getProjectById(id: string, organizationId: string): Promise<ProjectRecord | null> {
+    await ensureProjectColumns();
     const res = await query(
       `
       SELECT 
@@ -63,6 +90,7 @@ export const projectService = {
     description?: string;
     mainAgentId?: string;
   }): Promise<ProjectRecord> {
+    await ensureProjectColumns();
     const res = await query(
       `
       INSERT INTO public.projects (organization_id, name, description, main_agent_id)
@@ -89,6 +117,7 @@ export const projectService = {
       status?: string;
     }
   ): Promise<ProjectRecord | null> {
+    await ensureProjectColumns();
     const updates: string[] = [];
     const values: any[] = [id, organizationId];
     let idx = 3;
@@ -130,6 +159,7 @@ export const projectService = {
   },
 
   async deleteProject(id: string, organizationId: string): Promise<boolean> {
+    await ensureProjectColumns();
     const res = await query(
       `DELETE FROM public.projects WHERE id = $1 AND organization_id = $2;`,
       [id, organizationId]

@@ -12,7 +12,6 @@ import {
   PhoneCall,
   TrendingUp,
   Clock,
-  ShieldCheck,
   RefreshCw,
   Download,
   FileJson,
@@ -31,6 +30,7 @@ import {
 } from '@/components/ui';
 import { ContextualCallLogs } from '@/components/contextual/ContextualCallLogs';
 import { ContextualLeadsView } from '@/components/contextual/ContextualLeadsView';
+import { describeCadence } from '@/components/calling/campaignCadence';
 
 type CampaignTab = 'overview' | 'leads' | 'calls';
 
@@ -100,14 +100,24 @@ export default function CampaignDetailPage() {
       const res = await fetch(`/api/campaigns/${campaignId}/start`, {
         method: 'POST',
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Failed to start campaign');
+        throw new Error(data.error || data.message || 'Failed to start campaign');
       }
-      toast.success('Campaign dispatch started');
+      if (data.success === false) {
+        // Refused by the server, e.g. outside the TRAI window (09:00 to 21:00 IST).
+        toast.error(
+          data.action === 'RESTRICTED'
+            ? `${data.message || 'Outside the permitted calling window.'} Calls can be placed between 09:00 and 21:00 IST.`
+            : data.message || 'The campaign could not start'
+        );
+        await fetchCampaign();
+        return;
+      }
+      toast.success(data.message || 'Campaign started');
       await fetchCampaign();
     } catch (err: any) {
-      toast.error(`Error starting campaign: ${err.message}`);
+      toast.error(err.message || 'The campaign could not start');
     } finally {
       setActionLoading(false);
     }
@@ -126,7 +136,7 @@ export default function CampaignDetailPage() {
       toast.success('Campaign paused');
       await fetchCampaign();
     } catch (err: any) {
-      toast.error(`Error pausing campaign: ${err.message}`);
+      toast.error(err.message || 'The campaign could not be paused');
     } finally {
       setActionLoading(false);
     }
@@ -134,10 +144,10 @@ export default function CampaignDetailPage() {
 
   const handleCancel = async () => {
     const ok = await confirm({
-      title: 'Cancel Campaign',
+      title: 'Cancel this campaign?',
       message:
-        'Are you sure you want to cancel this campaign? Pending contacts will not be called.',
-      confirmText: 'Cancel Campaign',
+        'Contacts still in the queue will not be called. Completed calls and their records are kept. A cancelled campaign cannot be restarted.',
+      confirmText: 'Cancel campaign',
       variant: 'warning',
     });
     if (!ok) return;
@@ -154,7 +164,7 @@ export default function CampaignDetailPage() {
       toast.success('Campaign cancelled');
       await fetchCampaign();
     } catch (err: any) {
-      toast.error(`Error cancelling campaign: ${err.message}`);
+      toast.error(err.message || 'The campaign could not be cancelled');
     } finally {
       setActionLoading(false);
     }
@@ -170,10 +180,10 @@ export default function CampaignDetailPage() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'Failed to reconcile campaign');
       }
-      toast.success('Sequential queue & calls reconciled');
+      toast.success('Call statuses reconciled');
       await fetchCampaign();
     } catch (err: any) {
-      toast.error(`Error reconciling campaign: ${err.message}`);
+      toast.error(err.message || 'Call statuses could not be reconciled');
     } finally {
       setReconciling(false);
     }
@@ -189,26 +199,26 @@ export default function CampaignDetailPage() {
 
   if (error || !campaign) {
     return (
-      <div className="p-6 max-w-4xl mx-auto space-y-4">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-4">
         <Link
           href="/dashboard/campaigns"
-          className="hover:text-[#18181B] inline-flex items-center gap-1.5 text-xs text-[#71717A] transition-colors font-medium"
+          className="hover:text-[#17150F] inline-flex items-center gap-1.5 text-xs text-[#6E6556] transition-colors font-medium"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Campaigns</span>
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Back to campaigns</span>
         </Link>
-        <Card padding="lg" className="border-[#FECACA] space-y-4">
-          <div className="flex items-center gap-3 text-[#B91C1C] text-xs font-medium">
-            <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-            <span>{error || 'Campaign not found'}</span>
+        <Card padding="lg" className="space-y-4">
+          <div role="alert" className="flex items-center gap-3 text-[#A61F1F] text-sm">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{error || 'We couldn’t find this campaign. It may have been deleted.'}</span>
           </div>
           <Button
             variant="primary"
             size="sm"
             onClick={() => fetchCampaign(true)}
-            leftIcon={<RotateCw className="w-3.5 h-3.5" />}
+            leftIcon={<RotateCw className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Retry
+            Try again
           </Button>
         </Card>
       </div>
@@ -227,34 +237,50 @@ export default function CampaignDetailPage() {
       ? Math.min(100, Math.round((completedContacts / totalContacts) * 100))
       : 0;
 
-  const statusBadge =
-    campaign.status === 'RUNNING' ? (
-      <Badge variant="orange" dot>
-        {campaign.status}
-      </Badge>
-    ) : campaign.status === 'COMPLETED' ? (
-      <Badge variant="success" dot>
-        {campaign.status}
-      </Badge>
-    ) : campaign.status === 'PAUSED' ? (
-      <Badge variant="warning" dot>
-        {campaign.status}
-      </Badge>
-    ) : campaign.status === 'CANCELLED' ? (
-      <Badge variant="error" dot>
-        {campaign.status}
-      </Badge>
-    ) : (
-      <Badge variant="neutral" dot>
-        {campaign.status}
-      </Badge>
-    );
+  const statusLabel: Record<string, string> = {
+    RUNNING: 'Running',
+    COMPLETED: 'Completed',
+    PAUSED: 'Paused',
+    CANCELLED: 'Cancelled',
+    DRAFT: 'Draft',
+    SCHEDULED: 'Scheduled',
+  };
+  const statusVariant =
+    campaign.status === 'RUNNING'
+      ? 'orange'
+      : campaign.status === 'COMPLETED'
+      ? 'success'
+      : campaign.status === 'PAUSED'
+      ? 'warning'
+      : campaign.status === 'CANCELLED'
+      ? 'error'
+      : 'neutral';
+  const statusBadge = (
+    <Badge variant={statusVariant as any} dot>
+      {statusLabel[campaign.status] || campaign.status}
+    </Badge>
+  );
+
+  const isClosed = campaign.status === 'COMPLETED' || campaign.status === 'CANCELLED';
+  const windowOpen = scheduleStatus ? Boolean(scheduleStatus.isPermittedNow) : null;
+  const cadence = describeCadence({
+    maxAttempts: campaign.max_attempts_per_lead ?? campaign.retry_limit,
+    retryDelayMinutes: campaign.retry_delay_minutes,
+    start: campaign.daily_start_time,
+    end: campaign.daily_end_time,
+    retryOnUnanswered: campaign.retry_on_unanswered,
+    retryOnBusy: campaign.retry_on_busy,
+    days: campaign.calling_days,
+  });
+
+  const quietLink =
+    'h-8 px-3 inline-flex items-center gap-1.5 rounded-[10px] text-xs font-medium text-[#6E6556] hover:text-[#17150F] hover:bg-[#EDE6D8]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]';
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title={campaign.name}
-        subtitle={`Assigned AI Agent: ${campaign.agent_name || 'Default Agent'}`}
+        subtitle={`Called by ${campaign.agent_name || 'the default agent'}.`}
         breadcrumbs={[
           { label: 'Campaigns', href: '/dashboard/campaigns' },
           { label: campaign.name },
@@ -262,108 +288,125 @@ export default function CampaignDetailPage() {
         badge={statusBadge}
         actions={
           <>
+            <a href={`/api/campaigns/${campaignId}/leads/export/xlsx`} className={quietLink} title="Export contacts as Excel">
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Excel
+            </a>
+            <a href={`/api/campaigns/${campaignId}/leads/export/json`} className={quietLink} title="Export contacts as JSON">
+              <FileJson className="w-3.5 h-3.5" aria-hidden="true" />
+              JSON
+            </a>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleReconcile}
+              loading={reconciling}
+              leftIcon={!reconciling ? <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+              title="Re-check the status of every dispatched call"
+            >
+              Reconcile
+            </Button>
+            {!isClosed && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCancel}
+                disabled={actionLoading}
+                leftIcon={<XCircle className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                Cancel
+              </Button>
+            )}
             {campaign.status === 'RUNNING' ? (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handlePause}
                 loading={actionLoading}
-                className="border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
-                leftIcon={<Pause className="w-3.5 h-3.5" />}
+                leftIcon={<Pause className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                Pause Campaign
+                Pause
               </Button>
-            ) : campaign.status !== 'COMPLETED' && campaign.status !== 'CANCELLED' ? (
+            ) : !isClosed ? (
               <Button
                 variant="primary"
                 size="sm"
                 onClick={handleStartResume}
                 loading={actionLoading}
-                leftIcon={<Play className="w-3.5 h-3.5" />}
+                leftIcon={<Play className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                Start / Resume
+                {campaign.status === 'PAUSED' ? 'Resume campaign' : 'Start campaign'}
               </Button>
             ) : null}
-
-            {campaign.status !== 'COMPLETED' && campaign.status !== 'CANCELLED' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCancel}
-                disabled={actionLoading}
-                leftIcon={<XCircle className="w-3.5 h-3.5 text-[#DC2626]" />}
-              >
-                Cancel
-              </Button>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleReconcile}
-              loading={reconciling}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-            >
-              Reconcile
-            </Button>
-
-            <a
-              href={`/api/campaigns/${campaignId}/leads/export/xlsx`}
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-xs font-medium text-[#18181B]"
-            >
-              <Download className="w-3.5 h-3.5 text-[#16A34A]" />
-              XLSX
-            </a>
-            <a
-              href={`/api/campaigns/${campaignId}/leads/export/json`}
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4E4E7] bg-white hover:bg-[#F4F4F5] text-xs font-medium text-[#18181B]"
-            >
-              <FileJson className="w-3.5 h-3.5 text-[#2563EB]" />
-              JSON
-            </a>
           </>
         }
       />
 
-      {/* Campaign Summary & Compliance Bar */}
-      <Card padding="md" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <Badge
-              variant={scheduleStatus?.isPermittedNow ? 'success' : 'warning'}
-              icon={<Clock className="w-3 h-3" />}
+      {/* Progress, cadence and calling window */}
+      <Card padding="lg" className="space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6">
+          <div className="space-y-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-xs text-[#6E6556]">Progress</p>
+                <p className="font-display text-3xl text-[#17150F] tabular-nums leading-tight">{pct}%</p>
+              </div>
+              <p className="text-sm text-[#6E6556] tabular-nums">
+                {completedContacts} of {totalContacts} contacts called
+              </p>
+            </div>
+            <div
+              className="w-full h-1.5 rounded-full bg-[#EDE6D8] overflow-hidden"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Campaign progress"
             >
-              {scheduleStatus?.isPermittedNow
-                ? `TRAI Window Open (${campaign.daily_start_time || '09:00'} - ${campaign.daily_end_time || '21:00'} IST)`
-                : `TRAI Window Closed (${scheduleStatus?.currentIstTime || 'Outside hours'})`}
-            </Badge>
-
-            <Badge variant="neutral" icon={<ShieldCheck className="w-3 h-3 text-[#16A34A]" />}>
-              Max Concurrent: {campaign.concurrency_limit || 5}
-            </Badge>
+              <div
+                className="h-full rounded-full bg-[#E65C00] motion-safe:transition-[width] motion-safe:duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#71717A]">Completion:</span>
-            <span className="font-mono font-bold text-[#18181B]">{pct}%</span>
-          </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-[#6E6556]">Cadence</dt>
+              <dd className="text-[#17150F] leading-relaxed">{cadence}.</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#6E6556]">Calls at a time</dt>
+              <dd className="text-[#17150F] tabular-nums">{campaign.concurrency_limit || 1}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#6E6556]">Calling window</dt>
+              <dd className="flex items-center gap-1.5 text-[#17150F]">
+                <Clock className="w-3.5 h-3.5 text-[#6E6556]" aria-hidden="true" />
+                {windowOpen === null
+                  ? 'Unknown'
+                  : windowOpen
+                  ? `Open now${scheduleStatus?.currentIstTime ? `, ${scheduleStatus.currentIstTime}` : ''}`
+                  : `Closed${scheduleStatus?.currentIstTime ? `, ${scheduleStatus.currentIstTime}` : ''}`}
+              </dd>
+            </div>
+          </dl>
         </div>
 
-        <div className="w-full h-2 rounded-full bg-[#F4F4F5] overflow-hidden border border-[#E4E4E7]/60">
+        {windowOpen === false && (
           <div
-            className="h-full rounded-full bg-[#EA580C] transition-all duration-300"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-
-        {scheduleStatus && !scheduleStatus.isPermittedNow && (
-          <div className="p-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-[#D97706]" />
-            <span>
-              {scheduleStatus.reason ||
-                'Outbound calling is restricted outside statutory TRAI hours (09:00 - 21:00 IST).'}
+            role="status"
+            className="px-4 py-3 rounded-xl bg-[#FDF6EA] border border-[#EFD9B4] text-[#8A5200] text-sm flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="leading-relaxed">
+              {scheduleStatus?.reason ||
+                'Calls can be placed between 09:00 and 21:00 IST. This campaign will resume in the next window.'}
             </span>
           </div>
+        )}
+        {campaign.status === 'PAUSED' && campaign.config?.pause_reason && (
+          <p className="text-sm text-[#8A5200]">Paused: {campaign.config.pause_reason}</p>
         )}
       </Card>
 
@@ -371,189 +414,108 @@ export default function CampaignDetailPage() {
         value={activeTab}
         onChange={(id) => setActiveTab(id as CampaignTab)}
         items={[
-          {
-            id: 'overview',
-            label: 'Performance Overview',
-            icon: <TrendingUp className="w-3.5 h-3.5" />,
-          },
-          {
-            id: 'leads',
-            label: 'Campaign Leads & Import',
-            icon: <Users className="w-3.5 h-3.5" />,
-          },
-          {
-            id: 'calls',
-            label: 'Call Logs & Dispatches',
-            icon: <PhoneCall className="w-3.5 h-3.5" />,
-          },
+          { id: 'overview', label: 'Overview', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+          { id: 'leads', label: 'Contacts', icon: <Users className="w-3.5 h-3.5" /> },
+          { id: 'calls', label: 'Calls', icon: <PhoneCall className="w-3.5 h-3.5" /> },
         ]}
       />
 
       {activeTab === 'overview' && (
-        <div className="space-y-5">
-          {/* Sequential Queue Engine Tracker */}
-          <Card padding="md" className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2.5 w-2.5 rounded-full bg-[#16A34A] animate-pulse" />
-                <span className="text-xs font-semibold text-[#18181B] uppercase tracking-wider">
-                  Sequential Engine Tracker
-                </span>
-                <Badge variant="success">Strictly 1 Active Call at a Time</Badge>
-              </div>
-              <span className="text-[11px] text-[#71717A]">
-                Max Campaign Limit: <strong className="text-[#18181B]">100 Contacts</strong>
-              </span>
+        <div className="space-y-6">
+          {/* Counts */}
+          <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {[
+              { label: 'Contacts', value: totalContacts, note: 'of 100 allowed per campaign' },
+              { label: 'Completed', value: completedContacts },
+              {
+                label: 'Calling now',
+                value: seqQueue?.inFlightContacts ?? (metrics?.inFlightCalls ? 1 : 0),
+                note: 'One call at a time',
+              },
+              { label: 'Waiting', value: seqQueue?.pendingContacts ?? metrics?.pendingLeads ?? 0 },
+              { label: 'Failed or needs review', value: seqQueue?.failedContacts ?? metrics?.failedCalls ?? 0 },
+            ].map((m) => (
+              <Card key={m.label} padding="sm">
+                <dt className="text-xs text-[#6E6556]">{m.label}</dt>
+                <dd className="font-display text-2xl text-[#17150F] tabular-nums mt-0.5">{m.value}</dd>
+                {m.note && <dd className="text-xs text-[#A3998A] mt-0.5">{m.note}</dd>}
+              </Card>
+            ))}
+          </dl>
+
+          {/* Sequential queue */}
+          <Card>
+            <div className="px-5 py-4 border-b border-[#E6DFD1] flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+                {campaign.status === 'RUNNING' && (
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#00C853] motion-safe:animate-pulse" />
+                )}
+                Queue
+              </h2>
+              <span className="text-xs text-[#6E6556]">Contacts are called one after another</span>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-1">
-                <div className="text-[10px] font-semibold text-[#71717A] uppercase">
-                  Currently Processing
-                </div>
-                {seqQueue?.activeCall ? (
-                  <div>
-                    <div className="font-semibold text-[#18181B] flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-[#16A34A] animate-ping" />
-                      <span>{seqQueue.activeCall.leadName}</span>
-                      <span className="text-[11px] font-mono font-normal text-[#71717A]">
-                        ({seqQueue.activeCall.phone})
+            <dl className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E6DFD1] text-sm">
+              <div className="px-5 py-4">
+                <dt className="text-xs text-[#6E6556]">On the line</dt>
+                <dd className="mt-1">
+                  {seqQueue?.activeCall ? (
+                    <>
+                      <span className="text-[#17150F]">{seqQueue.activeCall.leadName}</span>{' '}
+                      <span className="text-xs font-mono text-[#6E6556]">{seqQueue.activeCall.phone}</span>
+                      <span className="block text-xs text-[#6E6556] mt-0.5">
+                        {String(seqQueue.activeCall.status || '').toLowerCase().replace(/_/g, ' ')}
                       </span>
-                    </div>
-                    <div className="text-[11px] text-[#15803D] font-semibold mt-1">
-                      Status: {seqQueue.activeCall.status}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[#71717A] italic">
-                    No call currently active (idle)
-                  </div>
-                )}
+                    </>
+                  ) : (
+                    <span className="text-[#6E6556]">No call in progress</span>
+                  )}
+                </dd>
               </div>
-
-              <div className="p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-1">
-                <div className="text-[10px] font-semibold text-[#71717A] uppercase">
-                  Last Completed Outcome
-                </div>
-                {seqQueue?.lastCompletedCall ? (
-                  <div>
-                    <div className="font-semibold text-[#18181B]">
-                      {seqQueue.lastCompletedCall.leadName}{' '}
-                      <span className="text-[11px] font-mono font-normal text-[#71717A]">
-                        ({seqQueue.lastCompletedCall.phone})
+              <div className="px-5 py-4">
+                <dt className="text-xs text-[#6E6556]">Last finished</dt>
+                <dd className="mt-1">
+                  {seqQueue?.lastCompletedCall ? (
+                    <>
+                      <span className="text-[#17150F]">{seqQueue.lastCompletedCall.leadName}</span>{' '}
+                      <span className="text-xs font-mono text-[#6E6556]">{seqQueue.lastCompletedCall.phone}</span>
+                      <span className="block text-xs text-[#6E6556] mt-0.5 tabular-nums">
+                        {String(seqQueue.lastCompletedCall.status || '').toLowerCase().replace(/_/g, ' ')},{' '}
+                        {seqQueue.lastCompletedCall.durationSeconds}s
                       </span>
-                    </div>
-                    <div className="text-[11px] text-[#71717A] mt-1">
-                      Outcome:{' '}
-                      <strong
-                        className={`font-semibold ${
-                          seqQueue.lastCompletedCall.status === 'COMPLETED'
-                            ? 'text-[#16A34A]'
-                            : 'text-[#D97706]'
-                        }`}
-                      >
-                        {seqQueue.lastCompletedCall.status}
-                      </strong>{' '}
-                      ({seqQueue.lastCompletedCall.durationSeconds}s)
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[#71717A] italic">
-                    No prior completed calls yet
-                  </div>
-                )}
+                    </>
+                  ) : (
+                    <span className="text-[#6E6556]">No finished calls yet</span>
+                  )}
+                </dd>
               </div>
-
-              <div className="p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-1">
-                <div className="text-[10px] font-semibold text-[#71717A] uppercase">
-                  Next Eligible Contact
-                </div>
-                {seqQueue?.nextEligibleLead ? (
-                  <div>
-                    <div className="font-semibold text-[#18181B]">
-                      {seqQueue.nextEligibleLead.leadName}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#71717A] mt-1">
-                      {seqQueue.nextEligibleLead.phone} (Attempt{' '}
-                      {seqQueue.nextEligibleLead.attempt})
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[#16A34A] font-medium italic">
-                    Queue completed (no pending leads)
-                  </div>
-                )}
+              <div className="px-5 py-4">
+                <dt className="text-xs text-[#6E6556]">Up next</dt>
+                <dd className="mt-1">
+                  {seqQueue?.nextEligibleLead ? (
+                    <>
+                      <span className="text-[#17150F]">{seqQueue.nextEligibleLead.leadName}</span>{' '}
+                      <span className="text-xs font-mono text-[#6E6556]">{seqQueue.nextEligibleLead.phone}</span>
+                      <span className="block text-xs text-[#6E6556] mt-0.5 tabular-nums">
+                        Attempt {seqQueue.nextEligibleLead.attempt}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[#6E6556]">
+                      {totalContacts === 0 ? 'No contacts yet. Import them in the Contacts tab.' : 'Nobody waiting'}
+                    </span>
+                  )}
+                </dd>
               </div>
-            </div>
+            </dl>
           </Card>
 
-          {/* Database-Backed Progress Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <Card padding="sm" className="space-y-1">
-              <div className="text-[10px] text-[#71717A] font-semibold uppercase">
-                Total Contacts
-              </div>
-              <div className="text-xl font-bold text-[#18181B] font-mono">
-                {totalContacts}
-                <span className="text-[10px] text-[#71717A] font-normal ml-1">
-                  / 100 max
-                </span>
-              </div>
-            </Card>
-
-            <Card padding="sm" className="space-y-1">
-              <div className="text-[10px] text-[#71717A] font-semibold uppercase">
-                Completed
-              </div>
-              <div className="text-xl font-bold text-[#16A34A] font-mono">
-                {completedContacts}
-              </div>
-            </Card>
-
-            <Card padding="sm" className="space-y-1">
-              <div className="text-[10px] text-[#71717A] font-semibold uppercase">
-                Currently Calling
-              </div>
-              <div className="text-xl font-bold text-[#EA580C] font-mono flex items-center gap-1.5">
-                <span>
-                  {seqQueue?.inFlightContacts ?? (metrics?.inFlightCalls ? 1 : 0)}
-                </span>
-                <span className="text-[10px] text-[#71717A] font-normal font-sans">
-                  (Max 1)
-                </span>
-              </div>
-            </Card>
-
-            <Card padding="sm" className="space-y-1">
-              <div className="text-[10px] text-[#71717A] font-semibold uppercase">
-                Pending Queue
-              </div>
-              <div className="text-xl font-bold text-[#D97706] font-mono">
-                {seqQueue?.pendingContacts ?? metrics?.pendingLeads ?? 0}
-              </div>
-            </Card>
-
-            <Card padding="sm" className="space-y-1">
-              <div className="text-[10px] text-[#71717A] font-semibold uppercase">
-                Failed / Review
-              </div>
-              <div className="text-xl font-bold text-[#DC2626] font-mono">
-                {seqQueue?.failedContacts ?? metrics?.failedCalls ?? 0}
-              </div>
-            </Card>
-          </div>
-
-          {/* Quick Contextual Call Log Preview */}
+          {/* Recent calls */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#18181B]">
-              <span>Sequential Call Dispatches (Chronological)</span>
-              <button
-                type="button"
-                onClick={() => setActiveTab('calls')}
-                className="text-[#EA580C] hover:text-[#C2410C] hover:underline font-semibold"
-              >
-                View full logs &rarr;
-              </button>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[#17150F]">Recent calls</h2>
+              <Button variant="ghost" size="sm" onClick={() => setActiveTab('calls')}>
+                All calls
+              </Button>
             </div>
             <ContextualCallLogs campaignId={campaignId} />
           </div>

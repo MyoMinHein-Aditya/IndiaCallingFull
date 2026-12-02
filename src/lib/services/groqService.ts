@@ -5,8 +5,8 @@
  * - This service exclusively powers AI System A: India Calling AI Manager (Internal Application Assistant).
  * - Primary model: openai/gpt-oss-20b (Groq API, OpenAI-compatible chat completions)
  * - Base URL: https://api.groq.com/openai/v1
- * - This service is NEVER used for Bolna live telephone conversations.
- * - Bolna's conversational LLM, STT/TTS, and voice pipeline remain strictly independent.
+ * - This service is NEVER used for voice engine live telephone conversations.
+ * - voice engine's conversational LLM, STT/TTS, and voice pipeline remain strictly independent.
  * 
  * Error Handling & Resilience Rules:
  * - DO NOT retry permanent failures: HTTP 400, 401, 403, 404, invalid model.

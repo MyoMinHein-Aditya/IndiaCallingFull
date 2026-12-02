@@ -140,7 +140,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         onClose={() => {
           if (isOpen) handleCancel();
         }}
-        className="m-auto w-[calc(100vw-2rem)] max-w-md p-0 rounded-2xl bg-white text-[#18181B] border border-[#E4E4E7] shadow-[0_20px_50px_-12px_rgba(24,24,27,0.22)] overflow-hidden"
+        className="m-auto w-[calc(100vw-2rem)] max-w-md p-0 rounded-2xl bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] shadow-[0_20px_50px_-12px_rgba(23,21,15,0.22)] overflow-hidden"
       >
         {isOpen && (
           <div className="p-6">
@@ -151,7 +151,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                     ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
                     : config.variant === 'warning'
                     ? 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]'
-                    : 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
+                    : 'bg-[#FFF4E8] text-[#E65C00] border-[#FCD9B6]'
                 }`}
               >
                 {config.variant === 'danger' ? (
@@ -164,13 +164,13 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
               <div className="flex-1 min-w-0">
                 <h1
                   id={titleId}
-                  className="text-base font-semibold text-[#18181B] leading-snug"
+                  className="text-base font-semibold text-[#17150F] leading-snug"
                 >
                   {config.title}
                 </h1>
                 <p
                   id={messageId}
-                  className="mt-1.5 text-sm text-[#71717A] whitespace-pre-wrap leading-relaxed"
+                  className="mt-1.5 text-sm text-[#6E6556] whitespace-pre-wrap leading-relaxed"
                 >
                   {config.message}
                 </p>
@@ -179,31 +179,31 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] p-1 rounded-lg transition-colors"
+                className="text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] p-1 rounded-lg transition-colors"
                 aria-label="Close confirmation dialog"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-2.5 pt-4 border-t border-[#E4E4E7]">
+            <div className="mt-6 flex items-center justify-end gap-2.5 pt-4 border-t border-[#E6DFD1]">
               <button
                 type="button"
                 autoFocus={config.variant === 'danger'}
                 onClick={handleCancel}
-                className="h-9 px-4 text-sm font-medium text-[#18181B] bg-white border border-[#E4E4E7] hover:bg-[#F4F4F5] rounded-[10px] transition-colors duration-150"
+                className="h-9 px-4 text-sm font-medium text-[#17150F] bg-[#FFFDF8] border border-[#E6DFD1] hover:bg-[#F5F1E8] rounded-[10px] transition-colors duration-150"
               >
                 {config.cancelText}
               </button>
               <button
                 type="button"
                 onClick={handleConfirm}
-                className={`h-9 px-4 text-sm font-medium text-white rounded-[10px] shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors duration-150 ${
+                className={`h-9 px-4 text-sm font-medium text-white rounded-[10px] shadow-[0_1px_2px_rgba(23,21,15,0.08)] transition-colors duration-150 ${
                   config.variant === 'danger'
                     ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
                     : config.variant === 'warning'
                     ? 'bg-[#D97706] hover:bg-[#B45309]'
-                    : 'bg-[#EA580C] hover:bg-[#C2410C]'
+                    : 'bg-[#E65C00] hover:bg-[#C24D00]'
                 }`}
               >
                 {config.confirmText}

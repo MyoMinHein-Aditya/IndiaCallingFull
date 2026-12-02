@@ -90,7 +90,7 @@ export function parseTranscriptText(rawText: string | null | undefined): Transcr
 }
 
 /**
- * Normalizes various JSON transcript structures (Bolna, Groq, custom format)
+ * Normalizes various JSON transcript structures (Voice engine, Groq, custom format)
  */
 export function normalizeTranscriptJson(jsonArray: any[]): TranscriptTurn[] {
   if (!Array.isArray(jsonArray)) return [];
@@ -171,14 +171,12 @@ export default function TranscriptChat({
   if (turns.length === 0) {
     return (
       <div
-        className={`p-6 text-center rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] ${className}`}
+        className={`px-6 py-10 text-center rounded-2xl bg-[#FAF7F0] border border-dashed border-[#D6CCB9] ${className}`}
       >
-        <MessageSquare className="w-7 h-7 text-[#71717A] mx-auto mb-2 opacity-75" />
-        <p className="text-xs font-medium text-[#18181B]">
-          No conversation transcript recorded for this call.
-        </p>
-        <p className="text-[11px] text-[#71717A] mt-0.5">
-          Transcripts are automatically generated once speech is processed.
+        <MessageSquare className="w-6 h-6 text-[#A3998A] mx-auto mb-2.5" aria-hidden="true" />
+        <p className="text-sm font-medium text-[#17150F]">No transcript for this call</p>
+        <p className="text-xs text-[#6E6556] mt-1">
+          Transcripts appear once the provider has processed the call audio.
         </p>
       </div>
     );
@@ -186,53 +184,55 @@ export default function TranscriptChat({
 
   return (
     <div
-      className={`flex flex-col bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] overflow-hidden ${className}`}
+      className={`flex flex-col bg-[#FFFDF8] rounded-2xl border border-[#E6DFD1] overflow-hidden ${className}`}
     >
-      {/* Header bar */}
-      <div className="px-4 py-2.5 bg-white border-b border-[#E4E4E7] flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-[#18181B] uppercase tracking-wider flex items-center gap-1.5">
-          <MessageSquare className="w-3.5 h-3.5 text-[#EA580C]" />
-          Dialogue ({turns.length} turns)
+      <div className="px-4 py-2.5 border-b border-[#E6DFD1] flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-[#6E6556] flex items-center gap-1.5">
+          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="tabular-nums">
+            {turns.length} {turns.length === 1 ? 'turn' : 'turns'}
+          </span>
         </span>
 
         {showCopyButton && (
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#18181B] bg-[#F4F4F5] hover:bg-[#E4E4E7] rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium text-[#17150F] rounded-lg border border-[#E6DFD1] bg-[#FFFDF8] hover:bg-[#F5F1E8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
             title="Copy full transcript"
+            aria-live="polite"
           >
             {copied ? (
               <>
-                <Check className="w-3 h-3 text-[#16A34A]" />
-                <span className="text-[#16A34A]">Copied</span>
+                <Check className="w-3 h-3 text-[#138A4B]" aria-hidden="true" />
+                <span className="text-[#138A4B]">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-[#71717A]" />
-                <span>Copy</span>
+                <Copy className="w-3 h-3 text-[#6E6556]" aria-hidden="true" />
+                <span>Copy transcript</span>
               </>
             )}
           </button>
         )}
       </div>
 
-      {/* Message List: AI Graphite/Neutral vs Customer Soft-Orange/White */}
-      <div className={`p-4 overflow-y-auto space-y-3.5 ${maxHeight}`}>
+      <ol className={`px-4 py-5 overflow-y-auto space-y-4 bg-[#FAF7F0]/60 ${maxHeight}`} aria-label="Conversation">
         {turns.map((turn, index) => {
           const isAgent = turn.speaker === 'agent';
 
           return (
-            <div
+            <li
               key={turn.id || index}
               className={`flex items-start gap-2.5 ${isAgent ? 'justify-start' : 'justify-end'}`}
             >
               {isAgent && (
                 <div
-                  className="w-7 h-7 rounded-full bg-[#18181B] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
+                  className="w-7 h-7 rounded-full bg-[#17150F] flex items-center justify-center shrink-0 mt-5"
                   title={agentName}
+                  aria-hidden="true"
                 >
-                  <Bot className="w-3.5 h-3.5 text-[#FED7AA]" />
+                  <Bot className="w-3.5 h-3.5 text-[#FFFDF8]" />
                 </div>
               )}
 
@@ -241,22 +241,20 @@ export default function TranscriptChat({
                   isAgent ? 'items-start' : 'items-end'
                 }`}
               >
-                <div className="flex items-center gap-1.5 mb-1 px-1">
-                  <span className="text-[10px] font-semibold text-[#71717A]">
+                <div className="flex items-center gap-2 mb-1 px-1">
+                  <span className="text-xs font-medium text-[#6E6556]">
                     {isAgent ? agentName : customerName}
                   </span>
                   {turn.time && (
-                    <span className="text-[10px] text-[#71717A] font-mono">
-                      {turn.time}
-                    </span>
+                    <span className="text-[11px] text-[#A3998A] tabular-nums">{turn.time}</span>
                   )}
                 </div>
 
                 <div
-                  className={`px-3.5 py-2.5 text-xs leading-relaxed break-words whitespace-pre-wrap rounded-2xl ${
+                  className={`px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap rounded-2xl ${
                     isAgent
-                      ? 'bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7] rounded-tl-xs'
-                      : 'bg-[#FFF7ED] text-[#18181B] border border-[#FED7AA] rounded-tr-xs shadow-2xs'
+                      ? 'bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] rounded-tl-md'
+                      : 'bg-[#FFF4E8] text-[#17150F] border border-[#FCD9B6] rounded-tr-md'
                   }`}
                   style={{ wordBreak: 'break-word' }}
                 >
@@ -266,16 +264,17 @@ export default function TranscriptChat({
 
               {!isAgent && (
                 <div
-                  className="w-7 h-7 rounded-full bg-[#EA580C] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
+                  className="w-7 h-7 rounded-full bg-[#EDE6D8] border border-[#D6CCB9] flex items-center justify-center shrink-0 mt-5"
                   title={customerName}
+                  aria-hidden="true"
                 >
-                  <User className="w-3.5 h-3.5" />
+                  <User className="w-3.5 h-3.5 text-[#6E6556]" />
                 </div>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }

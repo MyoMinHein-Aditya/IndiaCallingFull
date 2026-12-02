@@ -92,8 +92,8 @@ export function Tabs({
           clsx(
             'flex items-center flex-nowrap overflow-x-auto no-scrollbar',
             variant === 'underline'
-              ? 'gap-1 border-b border-[#E4E4E7]'
-              : 'gap-1.5 p-1 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] w-fit max-w-full',
+              ? 'gap-1 border-b border-[#E6DFD1]'
+              : 'gap-1.5 p-1 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] w-fit max-w-full',
             listClassName
           )
         )}
@@ -116,20 +116,20 @@ export function Tabs({
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={clsx(
                 'relative shrink-0 whitespace-nowrap inline-flex items-center gap-2 font-medium text-xs sm:text-sm transition-colors duration-150 select-none',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-inset',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-inset',
                 'disabled:opacity-45 disabled:pointer-events-none',
                 variant === 'underline'
                   ? clsx(
                       'px-3.5 py-2.5 rounded-t-lg',
                       isActive
-                        ? 'text-[#18181B] after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#EA580C]'
-                        : 'text-[#71717A] hover:text-[#18181B]'
+                        ? 'text-[#17150F] after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#E65C00]'
+                        : 'text-[#6E6556] hover:text-[#17150F]'
                     )
                   : clsx(
                       'px-3 py-1.5 rounded-lg',
                       isActive
-                        ? 'bg-white text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.06)]'
-                        : 'text-[#71717A] hover:text-[#18181B]'
+                        ? 'bg-[#FFFDF8] text-[#17150F] shadow-[0_1px_2px_rgba(23,21,15,0.06)]'
+                        : 'text-[#6E6556] hover:text-[#17150F]'
                     )
               )}
             >
@@ -137,7 +137,7 @@ export function Tabs({
                 <span
                   className={clsx(
                     'shrink-0 inline-flex items-center',
-                    isActive ? 'text-[#EA580C]' : 'text-[#71717A]'
+                    isActive ? 'text-[#E65C00]' : 'text-[#6E6556]'
                   )}
                 >
                   {item.icon}
@@ -149,8 +149,8 @@ export function Tabs({
                   className={clsx(
                     'px-1.5 py-0.5 text-[11px] font-mono rounded-md leading-none',
                     isActive
-                      ? 'bg-[#FFF7ED] text-[#C2410C]'
-                      : 'bg-[#E4E4E7]/70 text-[#71717A]'
+                      ? 'bg-[#FFF4E8] text-[#C24D00]'
+                      : 'bg-[#E6DFD1]/70 text-[#6E6556]'
                   )}
                 >
                   {item.count}

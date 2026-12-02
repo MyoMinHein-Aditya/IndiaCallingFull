@@ -1,7 +1,7 @@
 /**
- * IndiaCalling.ai — Bolna AI Provider Service Adapter (TypeScript)
+ * IndiaCalling.ai — voice engine Provider Service Adapter (TypeScript)
  * Server-Side Only Module. NEVER import in client components.
- * Interfaces with official Bolna AI Cloud API (POST /call, /v2/agent, /executions/:id)
+ * Interfaces with official voice engine API (POST /call, /v2/agent, /executions/:id)
  */
 
 import crypto from 'node:crypto';
@@ -387,13 +387,13 @@ Step 3: Transfer Failure Fallback
 }
 
 /**
- * Resolves the authoritative webhook URL for Bolna agent dispatch.
+ * Resolves the authoritative webhook URL for voice engine agent dispatch.
  * 
  * Rules:
  * 1. BOLNA_WEBHOOK_URL env takes precedence (must be valid HTTPS).
  * 2. In Production (or Vercel), defaults to authoritative production URL:
  *    https://indiacallingv2.vercel.app/api/webhooks/bolna (or VERCEL_PROJECT_PRODUCTION_URL).
- * 3. In Local Development without a tunnel: Bolna Cloud cannot reach loopback (localhost/127.0.0.1).
+ * 3. In Local Development without a tunnel: Voice engine cannot reach loopback (localhost/127.0.0.1).
  *    Returns null to prevent connection failures, and logs a clear diagnostic warning.
  */
 export function resolveBolnaWebhookUrl(): string | null {
@@ -434,11 +434,11 @@ export function resolveBolnaWebhookUrl(): string | null {
     return `${appUrl.replace(/\/+$/, '')}/api/webhooks/bolna`;
   }
 
-  // Loopback without public tunnel: Bolna Cloud cannot reach loopback interfaces.
+  // Loopback without public tunnel: Voice engine cannot reach loopback interfaces.
   console.warn(
-    `[Bolna Webhook Guard] Localhost URL detected (${appUrl || 'http://localhost:3000'}). ` +
-    `Bolna Cloud cannot reach loopback interfaces. Omitting webhook_url to prevent remote connection failures. ` +
-    `To receive real-time webhooks locally, set BOLNA_WEBHOOK_URL in .env.local to a public HTTPS tunnel (e.g. ngrok / cloudflare).`
+    `[Voice engine Webhook Guard] Localhost URL detected (${appUrl || 'http://localhost:3000'}). ` +
+    `Voice engine cannot reach loopback interfaces. Omitting webhook_url to prevent remote connection failures. ` +
+    `To receive real-time call updates locally, set the webhook URL in .env.local to a public HTTPS tunnel (e.g. ngrok / cloudflare).`
   );
   return null;
 }
@@ -806,7 +806,7 @@ Step 3: Transfer Failure Fallback
     llmProvider = 'azure';
     bolnaModel = azureConfig.model || 'gpt-4o-mini';
   } else {
-    // Default to Bolna Cloud built-in OpenAI provider
+    // Default to voice engine built-in OpenAI provider
     llmProvider = 'openai';
     bolnaModel = 'gpt-4o-mini';
   }
@@ -886,7 +886,7 @@ Step 3: Transfer Failure Fallback
   );
 
   // Resolve Webhook URL:
-  // Bolna Cloud is remote and cannot reach loopback interfaces (localhost/127.0.0.1).
+  // Voice engine is remote and cannot reach loopback interfaces (localhost/127.0.0.1).
   // If BOLNA_WEBHOOK_URL is set or a public HTTPS URL is detected, use it.
   // In production, defaults to authoritative production webhook URL.
   // Otherwise, set webhook_url to null to prevent remote connection failures.
@@ -926,7 +926,7 @@ Step 3: Transfer Failure Fallback
     agentData.canonicalConfig?.sectionD_calling?.telephonyProvider ||
     'plivo';
 
-  // Normalize telephony provider to Bolna supported enum
+  // Normalize telephony provider to voice engine supported enum
   const validTelephonyProviders = ['twilio', 'exotel', 'plivo', 'vobiz', 'sip-trunk', 'freeswitch', 'trunk', 'default', 'database'];
   if (!validTelephonyProviders.includes(telephonyProvider)) {
     telephonyProvider = 'plivo';
@@ -1216,7 +1216,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     canonicalValue: 'Compiled Prompt Canvas',
     bolnaValue: bolnaPrompt ? `${bolnaPrompt.length} chars` : 'Missing',
     status: bolnaPrompt ? 'SYNCED' : 'MISMATCH',
-    notes: bolnaPrompt ? 'System prompt compiled and provisioned' : 'System prompt missing on Bolna'
+    notes: bolnaPrompt ? 'System prompt compiled and provisioned' : 'System prompt missing on voice engine'
   });
 
   // 2. Intelligence (OpenAI or Azure OpenAI)
@@ -1301,7 +1301,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     canonicalValue: canonicalTtsModel,
     bolnaValue: bolnaTtsModel,
     status: canonicalTtsModel.toLowerCase() === bolnaTtsModel.toLowerCase() ? 'SYNCED' : 'MISMATCH',
-    notes: bolnaTtsModel ? `Synthesizer Model: ${bolnaTtsModel}` : 'Model missing on Bolna',
+    notes: bolnaTtsModel ? `Synthesizer Model: ${bolnaTtsModel}` : 'Model missing on voice engine',
   });
 
   const canonicalVoiceInput = String(canonical.voiceId || canonical.sectionC_languages?.voiceId || 'zara').trim();
@@ -1425,7 +1425,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     canonicalValue: hasPronunciation ? 'Configured' : 'None',
     bolnaValue: prompts.system_prompt?.includes('REGIONAL PHONETIC') ? 'Prompt-level compiled' : 'None',
     status: 'SYNCED',
-    notes: 'Bolna v2 API schema has no native pronunciation dictionary endpoint; phonetics are embedded directly into the system prompt canvas.'
+    notes: 'Voice engine v2 API schema has no native pronunciation dictionary endpoint; phonetics are embedded directly into the system prompt canvas.'
   });
 
   // 6. Tools & Extractions
@@ -1503,7 +1503,7 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
     const promptSynced = !expectedPrompt || bolnaPrompt.includes(expectedPrompt.substring(0, 30)) || expectedPrompt.includes(bolnaPrompt.substring(0, 30));
     const preMessageSynced = !expectedPreMessage || bolnaPreMessage.includes(expectedPreMessage.substring(0, 20)) || expectedPreMessage.includes(bolnaPreMessage.substring(0, 20));
 
-    // In Bolna Cloud v2, custom llm_agent.tools array is not echoed on GET /v2/agent/:id.
+    // In voice engine v2, custom llm_agent.tools array is not echoed on GET /v2/agent/:id.
     // If tools are omitted in response but transfer is compiled into prompt canvas or provisioned in payload:
     const promptHasTransfer = Boolean(
       prompts.system_prompt && (
@@ -1527,9 +1527,9 @@ export function compareConfiguration(canonical: any = {}, rawBolnaAgent: any = {
       bolnaValue: transferTool ? `Enabled (${bolnaDest})` : (promptHasTransfer ? 'Prompt-level compiled' : 'Configured'),
       status: transferSynced ? 'SYNCED' : 'MISMATCH',
       notes: transferSynced
-        ? (transferTool ? `Transfer tool synced (${transferDestType}: ${expectedDest})` : 'Transfer tool provisioned in system prompt & payload (Bolna v2 omits custom tools on GET)')
+        ? (transferTool ? `Transfer tool synced (${transferDestType}: ${expectedDest})` : 'Transfer tool provisioned in system prompt & payload (Voice engine v2 omits custom tools on GET)')
         : !transferTool
-        ? 'Transfer tool missing on remote Bolna agent'
+        ? 'Transfer tool missing on remote voice engine agent'
         : !destSynced
         ? `Destination mismatch: expected ${expectedDest}, got ${bolnaDest}`
         : !promptSynced
@@ -1658,10 +1658,10 @@ export class BolnaApiError extends Error {
 
     this.suggestedAction = options?.suggestedAction || (
       this.category === 'TRIAL_DESTINATION_RESTRICTION'
-        ? 'Complete Bolna Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel) to call external Indian mobile numbers.'
+        ? 'Complete voice engine Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel) to call external Indian mobile numbers.'
         : this.category === 'CALLER_ID_REQUIRED'
         ? 'Assign an authorized and verified originating caller ID registered in your telephony provider inventory.'
-        : 'Review Bolna provider configuration.'
+        : 'Review voice engine provider configuration.'
     );
   }
 }
@@ -1723,24 +1723,24 @@ export class BolnaService {
   }
 
   /**
-   * Verifies Bolna Cloud credentials and balance.
+   * Verifies voice engine credentials and balance.
    */
   async getAccountInfo() {
     if (!this.isLive) {
-      throw new Error('BOLNA_API_KEY is not configured with live credentials (starts with bn-).');
+      throw new Error('The voice engine is not configured with live credentials. Contact IndiaCalling support.');
     }
     const res = await fetch(`${this.baseUrl}/user/me`, {
       headers: { Authorization: `Bearer ${this.apiKey}` },
     });
     if (!res.ok) {
-      throw new Error(`Bolna Auth failed: ${res.status} ${await res.text()}`);
+      throw new Error(`Voice engine Auth failed: ${res.status} ${await res.text()}`);
     }
     return res.json();
   }
 
   /**
-   * Retrieves an agent from Bolna Cloud (GET /v2/agent/:id).
-   * Verifies that the external agent actually exists on the authenticated Bolna account.
+   * Retrieves an agent from voice engine (GET /v2/agent/:id).
+   * Verifies that the external agent actually exists on the authenticated voice engine account.
    */
   async getAgentFromBolna(bolnaAgentId: string): Promise<{
     success: boolean;
@@ -1760,7 +1760,7 @@ export class BolnaService {
       return {
         success: false,
         statusCode: 400,
-        error: `Invalid external Bolna ID format (${bolnaAgentId}). This is an internal or placeholder ID.`,
+        error: `Invalid external voice engine ID format (${bolnaAgentId}). This is an internal or placeholder ID.`,
       };
     }
 
@@ -1768,7 +1768,7 @@ export class BolnaService {
       return {
         success: false,
         statusCode: 503,
-        error: 'Bolna credentials not active.',
+        error: 'Voice engine credentials not active.',
       };
     }
 
@@ -1802,8 +1802,8 @@ export class BolnaService {
           statusCode: response.status,
           error:
             response.status === 404
-              ? `Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`
-              : `Bolna API lookup failed (${response.status}): ${errText}`,
+              ? `Agent not found on voice engine (404). ID: ${bolnaAgentId}`
+              : `Voice engine API lookup failed (${response.status}): ${errText}`,
         };
       } catch (err: any) {
         lastError = err;
@@ -1816,12 +1816,12 @@ export class BolnaService {
     return {
       success: false,
       statusCode: 500,
-      error: lastError?.message || 'Network error communicating with Bolna API after retries',
+      error: lastError?.message || 'Network error communicating with voice engine API after retries',
     };
   }
 
   /**
-   * Creates an agent on Bolna Cloud (POST /v2/agent).
+   * Creates an agent on voice engine (POST /v2/agent).
    */
   async createAgentOnBolna(agentData: any, organization: any = {}) {
     if (!this.isLive) {
@@ -1829,7 +1829,7 @@ export class BolnaService {
         success: false,
         statusCode: 401,
         mode: 'LIVE' as const,
-        error: 'BOLNA_API_KEY is not configured with active credentials. Cannot provision agent on Bolna Cloud.',
+        error: 'The voice engine is not configured with active credentials. Cannot provision agent. Contact IndiaCalling support.',
       };
     }
 
@@ -1861,7 +1861,7 @@ export class BolnaService {
             success: false,
             statusCode: 502,
             mode: 'LIVE' as const,
-            error: 'Bolna API returned ' + response.status + ' but response lacked an agent_id: ' + responseText,
+            error: 'Voice engine API returned ' + response.status + ' but response lacked an agent_id: ' + responseText,
           };
         }
 
@@ -1872,11 +1872,11 @@ export class BolnaService {
             success: false,
             mode: 'LIVE' as const,
             statusCode: verification.statusCode,
-            error: `Agent created on Bolna (${bolnaAgentId}) but post-creation verification failed: ${verification.error}`,
+            error: `Agent created on voice engine (${bolnaAgentId}) but post-creation verification failed: ${verification.error}`,
           };
         }
 
-        // Field parity check to ensure remote Bolna configuration matches canonical intent
+        // Field parity check to ensure remote voice engine configuration matches canonical intent
         const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
         const criticalMismatches = parity.fields.filter(
           f => (f.name === 'llm_provider' || f.name === 'llm_model') && f.status === 'MISMATCH'
@@ -1887,7 +1887,7 @@ export class BolnaService {
             success: false,
             statusCode: 422,
             mode: 'LIVE' as const,
-            error: `Bolna configuration verification failed: ${reasons}`,
+            error: `Voice engine configuration verification failed: ${reasons}`,
             parity,
           };
         }
@@ -1897,7 +1897,7 @@ export class BolnaService {
           bolnaAgentId,
           verified: true,
           mode: 'LIVE' as const,
-          message: 'Agent created and verified successfully on Bolna Cloud.',
+          message: 'Agent created and verified successfully on voice engine.',
           data: verification.agent || responseData,
           parity,
         };
@@ -1907,7 +1907,7 @@ export class BolnaService {
           success: false,
           statusCode: response.status,
           mode: 'LIVE' as const,
-          error: `Bolna API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
+          error: `Voice engine API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
         };
       }
     } catch (err: any) {
@@ -1915,13 +1915,13 @@ export class BolnaService {
         success: false,
         statusCode: 503,
         mode: 'LIVE' as const,
-        error: `Network error communicating with Bolna Cloud: ${err.message || err}`,
+        error: `Network error communicating with voice engine: ${err.message || err}`,
       };
     }
   }
 
   /**
-   * Updates an agent on Bolna Cloud (PUT /v2/agent/:id).
+   * Updates an agent on voice engine (PUT /v2/agent/:id).
    */
   async updateAgentOnBolna(bolnaAgentId: string, agentData: any, organization: any = {}) {
     if (!bolnaAgentId) {
@@ -1934,7 +1934,7 @@ export class BolnaService {
         statusCode: 401,
         bolnaAgentId,
         mode: 'LIVE' as const,
-        error: 'BOLNA_API_KEY is not configured with active credentials. Cannot update agent on Bolna Cloud.',
+        error: 'The voice engine is not configured with active credentials. Cannot update agent. Contact IndiaCalling support.',
       };
     }
 
@@ -1976,11 +1976,11 @@ export class BolnaService {
           return {
             success: false,
             statusCode: verification.statusCode,
-            error: `Agent updated on Bolna (${bolnaAgentId}) but post-update verification failed: ${verification.error}`,
+            error: `Agent updated on voice engine (${bolnaAgentId}) but post-update verification failed: ${verification.error}`,
           };
         }
 
-        // Field parity check to ensure remote Bolna configuration matches canonical intent
+        // Field parity check to ensure remote voice engine configuration matches canonical intent
         const parity = compareConfiguration(agentData.canonicalConfig || agentData, verification.agent);
         const criticalMismatches = parity.fields.filter(
           f => (f.name === 'llm_provider' || f.name === 'llm_model') && f.status === 'MISMATCH'
@@ -1991,7 +1991,7 @@ export class BolnaService {
             success: false,
             statusCode: 422,
             mode: 'LIVE' as const,
-            error: `Bolna configuration verification failed: ${reasons}`,
+            error: `Voice engine configuration verification failed: ${reasons}`,
             parity,
           };
         }
@@ -2000,7 +2000,7 @@ export class BolnaService {
           success: true,
           bolnaAgentId,
           mode: 'LIVE' as const,
-          message: 'Agent synchronized and verified with Bolna Cloud.',
+          message: 'Agent synchronized and verified with voice engine.',
           data: verification.agent || responseData,
           parity,
         };
@@ -2010,7 +2010,7 @@ export class BolnaService {
           success: false,
           statusCode: response.status,
           mode: 'LIVE' as const,
-          error: `Bolna API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
+          error: `Voice engine API error (${response.status}): ${typeof errMessage === 'object' ? JSON.stringify(errMessage) : errMessage}`,
         };
       }
     } catch (err: any) {
@@ -2018,13 +2018,13 @@ export class BolnaService {
         success: false,
         statusCode: 503,
         mode: 'LIVE' as const,
-        error: `Network error communicating with Bolna Cloud: ${err.message || err}`,
+        error: `Network error communicating with voice engine: ${err.message || err}`,
       };
     }
   }
 
   /**
-   * Deletes an agent from Bolna Cloud (DELETE /v2/agent/:id).
+   * Deletes an agent from voice engine (DELETE /v2/agent/:id).
    */
   async deleteAgentFromBolna(bolnaAgentId: string) {
     if (!bolnaAgentId || !this.isLive) return { success: true };
@@ -2040,12 +2040,12 @@ export class BolnaService {
   }
 
   /**
-   * Registers a knowledge base document with Bolna API.
-   * If Bolna cloud endpoint /knowledgebase is supported, registers and returns rag_id.
+   * Registers a knowledge base document with voice engine API.
+   * If voice engine cloud endpoint /knowledgebase is supported, registers and returns rag_id.
    */
   async createKnowledgeBaseOnBolna(name: string, content: string, sourceUrl?: string) {
     if (!this.isLive) {
-      return { success: false, error: 'Bolna API key not configured' };
+      return { success: false, error: 'Voice engine API key not configured' };
     }
     try {
       const res = await fetch(`${this.baseUrl}/knowledgebase`, {
@@ -2071,11 +2071,11 @@ export class BolnaService {
   }
 
   /**
-   * Deletes a knowledge base source from Bolna API.
+   * Deletes a knowledge base source from voice engine API.
    */
   async deleteKnowledgeBaseOnBolna(ragId: string) {
     if (!this.isLive || !ragId) {
-      return { success: false, error: 'Invalid ragId or Bolna API key missing' };
+      return { success: false, error: 'Invalid ragId or voice engine API key missing' };
     }
     try {
       const res = await fetch(`${this.baseUrl}/knowledgebase/${ragId}`, {
@@ -2146,12 +2146,12 @@ export class BolnaService {
         synced: false,
         bolnaAgentId: null,
         syncStatus: 'FAILED',
-        error: 'BOLNA_API_KEY is not configured with active credentials. Synchronization failed.',
+        error: 'The voice engine is not configured with active credentials. Synchronization failed. Contact IndiaCalling support.',
       };
     }
 
     if (existingBolnaId && !isPlaceholder) {
-      // Pre-check: does existing agent actually exist on Bolna?
+      // Pre-check: does existing agent actually exist on voice engine?
       const check = await this.getAgentFromBolna(existingBolnaId);
 
       if (check.success) {
@@ -2162,7 +2162,7 @@ export class BolnaService {
             synced: true,
             bolnaAgentId: existingBolnaId,
             syncStatus: 'SYNCED',
-            message: 'Agent updated and verified on Bolna Cloud.',
+            message: 'Agent updated and verified on voice engine.',
             agent: updateRes.data,
           };
         }
@@ -2172,13 +2172,13 @@ export class BolnaService {
           synced: false,
           bolnaAgentId: existingBolnaId,
           syncStatus: 'FAILED',
-          error: updateRes.error || 'Failed to update existing agent on Bolna Cloud.',
+          error: updateRes.error || 'Failed to update existing agent on voice engine.',
         };
       }
 
-      // If 404: The old external ID no longer exists on Bolna. Auto-recreate safely.
+      // If 404: The old external ID no longer exists on voice engine. Auto-recreate safely.
       if (check.statusCode === 404) {
-        console.warn(`[BolnaService] Agent ${existingBolnaId} not found on Bolna (404). Re-provisioning on Bolna...`);
+        console.warn(`[BolnaService] Agent ${existingBolnaId} not found on voice engine (404). Re-provisioning on voice engine...`);
         const createRes = await this.createAgentOnBolna(agentData, organization);
         if (createRes.success && createRes.bolnaAgentId) {
           return {
@@ -2186,7 +2186,7 @@ export class BolnaService {
             synced: true,
             bolnaAgentId: createRes.bolnaAgentId,
             syncStatus: 'SYNCED',
-            message: 'Agent re-provisioned and verified on Bolna Cloud.',
+            message: 'Agent re-provisioned and verified on voice engine.',
             agent: createRes.data,
           };
         }
@@ -2195,7 +2195,7 @@ export class BolnaService {
           synced: false,
           bolnaAgentId: null,
           syncStatus: 'FAILED',
-          error: createRes.error || 'Failed to re-provision agent on Bolna.',
+          error: createRes.error || 'Failed to re-provision agent on voice engine.',
         };
       }
 
@@ -2204,11 +2204,11 @@ export class BolnaService {
         synced: false,
         bolnaAgentId: existingBolnaId,
         syncStatus: 'FAILED',
-        error: check.error || 'Failed to query agent on Bolna.',
+        error: check.error || 'Failed to query agent on voice engine.',
       };
     }
 
-    // No existing valid ID; create new agent on Bolna
+    // No existing valid ID; create new agent on voice engine
     const createRes = await this.createAgentOnBolna(agentData, organization);
     if (createRes.success && createRes.bolnaAgentId) {
       return {
@@ -2216,7 +2216,7 @@ export class BolnaService {
         synced: true,
         bolnaAgentId: createRes.bolnaAgentId,
         syncStatus: 'SYNCED',
-        message: 'Agent created and verified on Bolna Cloud.',
+        message: 'Agent created and verified on voice engine.',
         agent: createRes.data,
       };
     }
@@ -2226,13 +2226,13 @@ export class BolnaService {
       synced: false,
       bolnaAgentId: null,
       syncStatus: 'FAILED',
-      error: createRes.error || 'Failed to create agent on Bolna Cloud.',
+      error: createRes.error || 'Failed to create agent on voice engine.',
     };
   }
 
   /**
-   * Reverse Synchronizes an agent from Bolna Cloud back into India Calling canonical schema.
-   * Reads supported fields exposed by Bolna GET /v2/agent/:id.
+   * Reverse Synchronizes an agent from voice engine back into India Calling canonical schema.
+   * Reads supported fields exposed by voice engine GET /v2/agent/:id.
    * Unsupported provider fields are explicitly preserved and documented.
    */
   async reverseSyncAgent(bolnaAgentId: string): Promise<{
@@ -2243,7 +2243,7 @@ export class BolnaService {
   }> {
     const lookup = await this.getAgentFromBolna(bolnaAgentId);
     if (!lookup.success || !lookup.agent) {
-      return { success: false, error: lookup.error || 'Failed to fetch agent from Bolna for reverse sync.' };
+      return { success: false, error: lookup.error || 'Failed to fetch agent from voice engine for reverse sync.' };
     }
 
     const b = lookup.agent;
@@ -2293,7 +2293,7 @@ export class BolnaService {
   }
 
   /**
-   * Dispatches an outbound call via Bolna Voice AI API.
+   * Dispatches an outbound call via IndiaCalling Voice AI API.
    */
   async dispatchCall(params: {
     agentId: string;
@@ -2304,7 +2304,7 @@ export class BolnaService {
     bypassCallingHours?: boolean;
     fromPhone?: string;
   }) {
-    // 0. Strict ID Validation: Never pass internal or un-synced IDs to Bolna
+    // 0. Strict ID Validation: Never pass internal or un-synced IDs to voice engine
     if (
       !params.agentId ||
       params.agentId.startsWith('agent_') ||
@@ -2312,7 +2312,7 @@ export class BolnaService {
       params.agentId.startsWith('mock-')
     ) {
       throw new Error(
-        `INVALID_AGENT_ID: Cannot dispatch call using internal or un-synchronized ID "${params.agentId}". Please synchronize the agent to obtain a valid external Bolna agent ID.`
+        `INVALID_AGENT_ID: Cannot dispatch call using internal or un-synchronized ID "${params.agentId}". Please synchronize the agent to obtain a valid external voice engine agent ID.`
       );
     }
 
@@ -2407,7 +2407,7 @@ export class BolnaService {
 
         if (response.status === 401) {
           throw new BolnaApiError(
-            `Bolna Call Dispatch Failed (401): Bolna Cloud Authentication Failed. Please check your BOLNA_API_KEY in Settings > Integrations.`,
+            `Call dispatch failed (401): voice engine authentication failed. Contact IndiaCalling support.`,
             401,
             providerError,
             { category: 'AUTHENTICATION_FAILED', isPermanent: true }
@@ -2416,7 +2416,7 @@ export class BolnaService {
 
         if (response.status === 404) {
           throw new BolnaApiError(
-            `Bolna Call Dispatch Failed (404): Bolna agent "${params.agentId}" was not found on your Bolna account. Please synchronize the agent.`,
+            `Voice engine Call Dispatch Failed (404): Voice engine agent "${params.agentId}" was not found on your voice engine account. Please synchronize the agent.`,
             404,
             providerError,
             { category: 'AGENT_NOT_FOUND', isPermanent: true }
@@ -2424,16 +2424,16 @@ export class BolnaService {
         }
 
         if (isTrial) {
-          const trialMsg = `Trial account destination restriction: Bolna trial tier only permits outbound calls to pre-verified numbers. Recipient ${telecomCompliance.maskPhone(normalizedPhone)} is not verified on this Bolna account. To call arbitrary customer numbers, complete Bolna Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel).`;
+          const trialMsg = `Trial account destination restriction: Voice engine trial tier only permits outbound calls to pre-verified numbers. Recipient ${telecomCompliance.maskPhone(normalizedPhone)} is not verified on this voice engine account. To call arbitrary customer numbers, complete voice engine Production Activation & KYC or connect a verified BYOT provider (Plivo/Exotel).`;
           throw new BolnaApiError(
-            `Bolna Call Dispatch Failed (400): ${trialMsg}`,
+            `Voice engine Call Dispatch Failed (400): ${trialMsg}`,
             400,
             providerError,
             {
               category: 'TRIAL_DESTINATION_RESTRICTION',
               diagnosticCode: 'BOLNA_TRIAL_DESTINATION_RESTRICTION',
               isPermanent: true,
-              suggestedAction: 'Complete Bolna Production Activation & KYC or connect an authorized BYOT provider (Plivo/Exotel) to enable calls to unverified Indian mobile numbers.'
+              suggestedAction: 'Complete voice engine Production Activation & KYC or connect an authorized BYOT provider (Plivo/Exotel) to enable calls to unverified Indian mobile numbers.'
             }
           );
         }
@@ -2441,7 +2441,7 @@ export class BolnaService {
         if (isCallerIdError) {
           const callerIdMsg = `Caller ID verification required: Originating number "${originatingCallerId}" is not registered or owned by your telephony provider. Details: ${parsedMessage}`;
           throw new BolnaApiError(
-            `Bolna Call Dispatch Failed (400): ${callerIdMsg}`,
+            `Voice engine Call Dispatch Failed (400): ${callerIdMsg}`,
             400,
             providerError,
             {
@@ -2456,21 +2456,21 @@ export class BolnaService {
         if (isKycPending) {
           const kycMsg = `Production account activation required: Telephony compliance / KYC verification is pending on provider. Details: ${parsedMessage}`;
           throw new BolnaApiError(
-            `Bolna Call Dispatch Failed (400): ${kycMsg}`,
+            `Voice engine Call Dispatch Failed (400): ${kycMsg}`,
             400,
             providerError,
             {
               category: 'PRODUCTION_ACTIVATION_REQUIRED',
               diagnosticCode: 'BOLNA_PRODUCTION_ACTIVATION_REQUIRED',
               isPermanent: true,
-              suggestedAction: 'Submit and verify business KYC documents (CIN, GSTIN, Signatory ID) in Bolna Compliance Application.'
+              suggestedAction: 'Submit and verify business KYC documents (CIN, GSTIN, Signatory ID) in voice engine Compliance Application.'
             }
           );
         }
 
         if (response.status === 400) {
           throw new BolnaApiError(
-            `Bolna rejected call request (400): ${parsedMessage}`,
+            `Voice engine rejected call request (400): ${parsedMessage}`,
             400,
             providerError,
             { category: 'GENERAL_DISPATCH_ERROR', isPermanent: false }
@@ -2478,7 +2478,7 @@ export class BolnaService {
         }
 
         throw new BolnaApiError(
-          `Bolna Call Dispatch Failed (${response.status}): ${parsedMessage}`,
+          `Voice engine Call Dispatch Failed (${response.status}): ${parsedMessage}`,
           response.status,
           providerError
         );
@@ -2489,19 +2489,19 @@ export class BolnaService {
         status: 'queued',
         executionId: result.execution_id || `exec_${Date.now()}`,
         mode: 'LIVE' as const,
-        message: 'Call successfully queued with Bolna Voice AI.',
+        message: 'Call successfully queued with IndiaCalling Voice AI.',
       };
     }
 
-    throw new Error('BOLNA_API_KEY is not configured. Live calling requires active Bolna credentials.');
+    throw new Error('The voice engine is not configured. Live calling requires active voice engine credentials. Contact IndiaCalling support.');
   }
 
   /**
-   * Polls execution result from Bolna API (GET /executions/:id).
+   * Polls execution result from voice engine API (GET /executions/:id).
    */
   async getExecution(executionId: string) {
     if (!this.isLive) {
-      throw new Error('Live Bolna credentials required.');
+      throw new Error('Live voice engine credentials required.');
     }
     const res = await fetch(`${this.baseUrl}/executions/${executionId}`, {
       headers: { Authorization: `Bearer ${this.apiKey}` },
@@ -2513,7 +2513,7 @@ export class BolnaService {
   }
 
   /**
-   * Verifies Bolna Webhook HMAC Signature safely.
+   * Verifies voice engine Webhook HMAC Signature safely.
    */
   verifyWebhookSignature(signature: string | null, rawBody: string): boolean {
     if (!this.webhookSecret) return true; // Permitted if no secret is configured
@@ -2532,7 +2532,7 @@ export class BolnaService {
   }
 
   /**
-   * Stops/terminates an in-progress call via Bolna Voice Cloud API.
+   * Stops/terminates an in-progress call via voice engine Voice Cloud API.
    */
   async stopCall(executionId: string): Promise<{ success: boolean; message?: string }> {
     try {
@@ -2558,7 +2558,7 @@ export class BolnaService {
         });
         if (!fallbackRes.ok) {
           const errText = await fallbackRes.text().catch(() => '');
-          return { success: false, message: `Bolna stop call failed: ${errText}` };
+          return { success: false, message: `Voice engine stop call failed: ${errText}` };
         }
       }
       return { success: true };

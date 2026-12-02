@@ -1,10 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Activity, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { formatEventTime } from '@/lib/utils/dateTime';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 interface RecentActivityProps {
@@ -19,57 +18,60 @@ interface RecentActivityProps {
   }[];
 }
 
+function humanize(value: string): string {
+  const s = (value || '').replace(/_/g, ' ').toLowerCase().trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
 export function RecentActivity({ activities }: RecentActivityProps) {
   return (
     <Card className="flex flex-col h-full">
-      <CardHeader className="items-center">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Activity className="w-4 h-4 text-[#EA580C]" />
-          <span>Recent Activity &amp; Audit Trail</span>
-        </CardTitle>
-        <Badge variant="neutral" size="sm">
-          {activities.length > 0 ? `Last ${activities.length}` : 'Live Trail'}
-        </Badge>
+      <CardHeader className="border-b-0 pb-0">
+        <div className="min-w-0">
+          <CardTitle>Recent activity</CardTitle>
+          <CardDescription>Audit trail of actions in this workspace</CardDescription>
+        </div>
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col">
         {activities.length === 0 ? (
           <EmptyState
             compact
-            icon={<Clock className="w-5 h-5" />}
-            title="No activity logged yet"
-            description="System actions, security events, call dispatches, and agent updates will appear here."
-            className="border-dashed bg-[#F4F4F5]/50 flex-1"
+            icon={<Clock className="w-5 h-5" aria-hidden="true" />}
+            title="No activity yet"
+            description="Sign-ins, call dispatches and agent changes are recorded here."
+            className="flex-1 bg-transparent border-0"
           />
         ) : (
-          <div className="divide-y divide-[#E4E4E7] overflow-y-auto max-h-[320px] pr-1">
+          <ol className="divide-y divide-[#EDE6D8] overflow-y-auto max-h-[340px] -mr-2 pr-2">
             {activities.map((act) => (
-              <div
-                key={act.id}
-                className="py-2.5 flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#EA580C] shrink-0" />
+              <li key={act.id} className="py-2.5 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span
+                    className="mt-[7px] w-1.5 h-1.5 rounded-full bg-[#D6CCB9] shrink-0"
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
-                    <span className="font-semibold text-[#18181B]">
-                      {act.action.replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-[#71717A] ml-1.5">
-                      on {act.resource_type}
-                    </span>
+                    <p className="text-sm text-[#17150F] truncate">
+                      {humanize(act.action)}
+                      {act.resource_type && (
+                        <span className="text-[#6E6556]"> on {humanize(act.resource_type).toLowerCase()}</span>
+                      )}
+                    </p>
                     {act.user_name && (
-                      <span className="text-[#71717A] ml-1.5 hidden sm:inline">
-                        · {act.user_name}
-                      </span>
+                      <p className="text-xs text-[#6E6556] truncate">{act.user_name}</p>
                     )}
                   </div>
                 </div>
-                <div className="text-right text-[#71717A] font-mono text-[11px] shrink-0">
-                  <span>{formatEventTime(act.created_at)}</span>
-                </div>
-              </div>
+                <time
+                  dateTime={act.created_at}
+                  className="text-xs text-[#A3998A] tabular-nums shrink-0 pt-0.5"
+                >
+                  {formatEventTime(act.created_at)}
+                </time>
+              </li>
             ))}
-          </div>
+          </ol>
         )}
       </CardContent>
     </Card>

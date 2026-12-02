@@ -33,26 +33,26 @@ export function PageHeader({
       className={twMerge(
         clsx(
           'flex flex-col lg:flex-row lg:items-center justify-between gap-4',
-          bordered && 'pb-5 border-b border-[#E4E4E7]',
+          bordered && 'pb-6 border-b border-[#E6DFD1]',
           className
         )
       )}
     >
       <div className="min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1 text-xs text-[#71717A] flex-wrap">
+          <nav aria-label="Breadcrumb" className="mb-1.5 flex items-center gap-1 text-xs text-[#6E6556] flex-wrap">
             {breadcrumbs.map((crumb, idx) => (
               <React.Fragment key={`${crumb.label}-${idx}`}>
-                {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" aria-hidden="true" />}
+                {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-[#A3998A] shrink-0" aria-hidden="true" />}
                 {crumb.href ? (
                   <Link
                     href={crumb.href}
-                    className="hover:text-[#18181B] transition-colors truncate"
+                    className="hover:text-[#17150F] transition-colors truncate"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className="text-[#18181B] font-medium truncate">{crumb.label}</span>
+                  <span className="text-[#17150F] font-medium truncate">{crumb.label}</span>
                 )}
               </React.Fragment>
             ))}
@@ -60,14 +60,14 @@ export function PageHeader({
         )}
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#18181B]">
+          <h1 className="font-display text-[26px] sm:text-[30px] leading-[1.15] font-normal text-[#17150F]">
             {title}
           </h1>
           {badge}
         </div>
 
         {subtitle && (
-          <p className="mt-1 text-sm text-[#71717A] leading-relaxed max-w-2xl">
+          <p className="mt-1 text-sm text-[#6E6556] leading-relaxed max-w-2xl">
             {subtitle}
           </p>
         )}

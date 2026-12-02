@@ -178,3 +178,16 @@ export function hasPermission(
   const rolePerms = ROLE_PERMISSIONS[role] || [];
   return rolePerms.includes(permission) || customPermissions.includes(permission);
 }
+
+/** Higher number = more privileged. Used to stop privilege escalation in member management. */
+export const ROLE_RANK: Record<UserRole, number> = {
+  ORGANIZATION_OWNER: 5,
+  ORGANIZATION_ADMIN: 4,
+  MANAGER: 3,
+  OPERATOR: 2,
+  VIEWER: 1,
+};
+
+export function roleRank(role: string | null | undefined): number {
+  return (role && ROLE_RANK[role as UserRole]) || 0;
+}

@@ -13,7 +13,6 @@ import {
   XCircle,
   Search,
   Plus,
-  Scale,
   Info,
 } from 'lucide-react';
 import {
@@ -69,6 +68,11 @@ interface DeletionRequest {
   status: string;
   reason: string;
   statutory_retention_notes?: string;
+}
+
+function sentence(value?: string | null) {
+  const t = (value || '').replace(/_/g, ' ').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 export default function ComplianceSettingsPage() {
@@ -381,22 +385,22 @@ export default function ComplianceSettingsPage() {
   });
 
   const tabItems: TabItem[] = [
-    { id: 'TELECOM', label: 'Telecom & DLT Rules', icon: <Clock className="w-3.5 h-3.5" /> },
+    { id: 'TELECOM', label: 'Rules and DLT', icon: <Clock className="w-3.5 h-3.5" aria-hidden="true" /> },
     {
       id: 'SUPPRESSION',
-      label: 'Suppression & DND',
+      label: 'Do-not-call list',
       icon: <UserX className="w-3.5 h-3.5" />,
       count: suppressionList.length,
     },
     {
       id: 'CONSENT',
-      label: 'Consent Artifacts',
+      label: 'Consent records',
       icon: <FileText className="w-3.5 h-3.5" />,
       count: consentRecords.length,
     },
     {
       id: 'DPDP',
-      label: 'DPDP Right to Erasure',
+      label: 'Deletion requests',
       icon: <Trash2 className="w-3.5 h-3.5" />,
       count: deletionRequests.length,
     },
@@ -405,28 +409,28 @@ export default function ComplianceSettingsPage() {
   const suppressionColumns: DataTableColumn<SuppressionItem>[] = [
     {
       key: 'phone',
-      header: 'Phone Number',
+      header: 'Phone number',
       render: (item) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B]">
+        <span className="font-mono text-xs font-semibold text-[#17150F]">
           {item.maskedPhone || item.phone}
         </span>
       ),
     },
     {
       key: 'reason',
-      header: 'Suppression Reason',
-      render: (item) => <Badge variant="error">{item.reason}</Badge>,
+      header: 'Reason',
+      render: (item) => <Badge variant="error">{sentence(item.reason)}</Badge>,
     },
     {
       key: 'source',
       header: 'Source',
-      render: (item) => <span className="text-xs text-[#71717A]">{item.source}</span>,
+      render: (item) => <span className="text-xs text-[#6E6556]">{item.source}</span>,
     },
     {
       key: 'created_at',
-      header: 'Added On',
+      header: 'Added',
       render: (item) => (
-        <span className="text-xs text-[#71717A]">{formatEventDate(item.created_at)}</span>
+        <span className="text-xs text-[#6E6556]">{formatEventDate(item.created_at)}</span>
       ),
     },
     {
@@ -438,7 +442,7 @@ export default function ComplianceSettingsPage() {
           variant="ghost"
           size="sm"
           onClick={() => handleRemoveSuppression(item.phone)}
-          className="text-[#DC2626] hover:text-[#B91C1C] hover:bg-[#FEF2F2]"
+          className="text-[#C62828] hover:text-[#A61F1F] hover:bg-[#FDF1EF]"
         >
           Remove
         </Button>
@@ -449,9 +453,9 @@ export default function ComplianceSettingsPage() {
   const consentColumns: DataTableColumn<ConsentRecord>[] = [
     {
       key: 'phone',
-      header: 'Phone Number',
+      header: 'Phone number',
       render: (c) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B]">
+        <span className="font-mono text-xs font-semibold text-[#17150F]">
           {c.maskedPhone || c.phone}
         </span>
       ),
@@ -468,27 +472,27 @@ export default function ComplianceSettingsPage() {
     {
       key: 'consent_source',
       header: 'Source',
-      render: (c) => <span className="text-xs text-[#18181B]">{c.consent_source}</span>,
+      render: (c) => <span className="text-xs text-[#17150F]">{c.consent_source}</span>,
     },
     {
       key: 'consent_scope',
       header: 'Scope',
-      render: (c) => <span className="text-xs text-[#71717A]">{c.consent_scope}</span>,
+      render: (c) => <span className="text-xs text-[#6E6556]">{c.consent_scope}</span>,
     },
     {
       key: 'proof_reference',
-      header: 'Proof Reference',
+      header: 'Proof reference',
       render: (c) => (
-        <span className="font-mono text-[11px] text-[#71717A]">
+        <span className="font-mono text-[11px] text-[#6E6556]">
           {c.proof_reference || 'DIRECT_CONFIRMATION'}
         </span>
       ),
     },
     {
       key: 'recorded_at',
-      header: 'Recorded At',
+      header: 'Recorded',
       render: (c) => (
-        <span className="text-xs text-[#71717A]">{formatEventDateTime(c.recorded_at)}</span>
+        <span className="text-xs text-[#6E6556]">{formatEventDateTime(c.recorded_at)}</span>
       ),
     },
   ];
@@ -496,14 +500,14 @@ export default function ComplianceSettingsPage() {
   const deletionColumns: DataTableColumn<DeletionRequest>[] = [
     {
       key: 'customer_phone',
-      header: 'Phone / Customer',
+      header: 'Customer',
       render: (req) => (
         <div>
-          <div className="font-mono text-xs font-semibold text-[#18181B]">
+          <div className="font-mono text-xs font-semibold text-[#17150F]">
             {req.maskedPhone || req.customer_phone}
           </div>
           {req.customer_email && (
-            <div className="text-[11px] text-[#71717A]">{req.customer_email}</div>
+            <div className="text-[11px] text-[#6E6556]">{req.customer_email}</div>
           )}
         </div>
       ),
@@ -530,14 +534,14 @@ export default function ComplianceSettingsPage() {
       key: 'reason',
       header: 'Reason',
       render: (req) => (
-        <span className="text-xs text-[#71717A] max-w-xs truncate block">{req.reason}</span>
+        <span className="text-xs text-[#6E6556] max-w-xs truncate block">{req.reason}</span>
       ),
     },
     {
       key: 'statutory_retention_notes',
-      header: 'Statutory Retention Notes',
+      header: 'Retention notes',
       render: (req) => (
-        <span className="text-[11px] text-[#71717A] max-w-xs block">
+        <span className="text-[11px] text-[#6E6556] max-w-xs block">
           {req.statutory_retention_notes ||
             (req.status === 'PENDING' ? 'Pending compliance review' : '—')}
         </span>
@@ -566,7 +570,7 @@ export default function ComplianceSettingsPage() {
             </Button>
           </div>
         ) : (
-          <span className="text-xs text-[#71717A]">Processed</span>
+          <span className="text-xs text-[#6E6556]">Processed</span>
         ),
     },
   ];
@@ -574,41 +578,83 @@ export default function ComplianceSettingsPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 pb-12">
       <PageHeader
-        title="Legal & Telecom Regulatory Compliance"
-        subtitle="Telecom Regulatory Authority of India (TRAI), DLT Scrubbing, Consent Records & Digital Personal Data Protection."
+        title="Compliance"
+        subtitle="Calling hours, do-not-call list, consent records and data deletion requests under TRAI TCCCPR rules and the DPDP Act."
         breadcrumbs={[
           { label: 'Settings', href: '/dashboard/settings' },
-          { label: 'Telecom Compliance' },
+          { label: 'Compliance' },
         ]}
-        badge={
-          <Badge variant="orange" icon={<Scale className="w-3 h-3" />}>
-            TCCCPR &amp; DPDP 2023
-          </Badge>
-        }
       />
 
       {/* Regulatory Disclaimer Banner */}
-      <div className="p-4 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] flex items-start gap-3">
-        <Info className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#92400E] leading-relaxed">
-          <span className="font-semibold">Regulatory Notice &amp; Professional Legal Disclaimer:</span>{' '}
-          India Calling automated compliance tools provide operational guardrails under the Telecom
-          Commercial Communications Customer Preference Regulations (TCCCPR, 2018) and the Digital
-          Personal Data Protection Act (DPDP Act, 2023). Passing software validation checks does
-          not constitute legal certification or professional counsel. Organizations are legally
-          responsible for registering Principal Entity IDs on carrier DLT portals and obtaining
-          consent.
-        </div>
+      <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E6DFD1] flex items-start gap-3">
+        <Info className="w-4 h-4 text-[#2F5E8C] shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-xs text-[#6E6556] leading-relaxed">
+          These tools help you follow TRAI TCCCPR 2018 and the DPDP Act 2023, but passing them is not legal advice
+          or certification. Your organization remains responsible for DLT registration and for obtaining consent.
+        </p>
       </div>
+
+      {/* What the server enforces today */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+              What is enforced on every call
+            </CardTitle>
+            <CardDescription>
+              These checks run on the server before a call is placed. Workspace users cannot turn them off.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+            <div>
+              <dt className="font-medium text-[#17150F]">Calling window: 9:00 am to 9:00 pm IST</dt>
+              <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                Single calls, agent test calls and campaign calls are refused outside this window. Campaigns pause
+                and resume when the window opens.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-[#17150F]">National holidays</dt>
+              <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                Non-transactional calls are blocked on Republic Day, Independence Day and Gandhi Jayanti.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-[#17150F]">Do-not-call list</dt>
+              <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                Campaigns skip any number on your do-not-call list, any lead marked DNC and any lead whose consent
+                was revoked. Adding a number here also marks matching leads as DNC.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-[#17150F]">AI disclosure</dt>
+              <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                Your agents always say they are an AI assistant. You can edit the wording, not switch it off.
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-5 pt-4 border-t border-[#E6DFD1] text-xs text-[#6E6556] leading-relaxed">
+            The eligibility check below also applies stricter rules by call category (for example 10:00 am to 7:00
+            pm and recorded opt-in consent for promotional calls, and DLT registration). Use it to check a number
+            before calling.
+          </p>
+        </CardContent>
+      </Card>
 
       {/* Interactive Calling Eligibility Simulator Card */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[#EA580C]" />
-            <CardTitle className="text-sm">Pre-Call Regulatory Eligibility Simulator</CardTitle>
+            <Phone className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+            <div>
+              <CardTitle>Check a number before calling</CardTitle>
+              <CardDescription>Runs every rule for the chosen category at the current time in IST. Nothing is dialled.</CardDescription>
+            </div>
           </div>
-          <Badge variant="neutral">Asia/Kolkata (IST) Engine</Badge>
         </CardHeader>
         <CardContent>
           <form
@@ -616,7 +662,7 @@ export default function ComplianceSettingsPage() {
             className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
           >
             <div className="sm:col-span-5">
-              <FormField label="Recipient Indian Phone Number">
+              <FormField label="Indian mobile number">
                 <Input
                   type="text"
                   value={checkPhone}
@@ -627,26 +673,26 @@ export default function ComplianceSettingsPage() {
             </div>
 
             <div className="sm:col-span-4">
-              <FormField label="Calling Category">
+              <FormField label="Call category">
                 <Select
                   value={checkCategory}
                   onChange={(e) => setCheckCategory(e.target.value as typeof checkCategory)}
                   options={[
                     {
                       value: 'PROMOTIONAL',
-                      label: 'Promotional (10:00 - 19:00 IST, Opt-In)',
+                      label: 'Promotional (10 am to 7 pm, needs opt-in)',
                     },
                     {
                       value: 'SERVICE_IMPLICIT',
-                      label: 'Service Implicit (08:00 - 21:00 IST)',
+                      label: 'Service, implicit consent (8 am to 9 pm)',
                     },
                     {
                       value: 'SERVICE_EXPLICIT',
-                      label: 'Service Explicit (09:00 - 20:00 IST)',
+                      label: 'Service, explicit consent (9 am to 8 pm)',
                     },
                     {
                       value: 'TRANSACTIONAL',
-                      label: 'Transactional (24x7 Critical / OTP)',
+                      label: 'Transactional (any time)',
                     },
                   ]}
                 />
@@ -662,59 +708,59 @@ export default function ComplianceSettingsPage() {
                 loading={checking}
                 leftIcon={!checking ? <ShieldCheck className="w-4 h-4" /> : undefined}
               >
-                Verify Eligibility
+                Check number
               </Button>
             </div>
           </form>
 
           {eligibilityResult && (
-            <div className="mt-4 p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-3">
+            <div className="mt-4 p-4 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {eligibilityResult.isEligible ? (
                   <Badge variant="success" size="md" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                    ELIGIBLE FOR OUTBOUND DISPATCH
+                    Allowed to call now
                   </Badge>
                 ) : (
                   <Badge variant="error" size="md" icon={<XCircle className="w-3.5 h-3.5" />}>
-                    BLOCKED: {eligibilityResult.status}
+                    Blocked: {sentence(eligibilityResult.status.replace(/^BLOCKED_/, ''))}
                   </Badge>
                 )}
-                <span className="text-xs font-mono font-medium text-[#18181B]">
-                  Current Time: {eligibilityResult.details.currentIstTime}
+                <span className="text-xs font-mono font-medium text-[#17150F]">
+                  Checked at {eligibilityResult.details.currentIstTime}
                 </span>
               </div>
 
-              <p className="text-xs text-[#18181B] font-medium">{eligibilityResult.reason}</p>
+              <p className="text-xs text-[#17150F] font-medium">{eligibilityResult.reason}</p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-3 border-t border-[#E4E4E7]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-3 border-t border-[#E6DFD1]">
                 <div>
-                  <span className="text-[#71717A] block text-[11px]">Category Window</span>
-                  <span className="font-semibold text-[#18181B]">
+                  <span className="text-[#6E6556] block text-[11px]">Permitted window</span>
+                  <span className="font-semibold text-[#17150F]">
                     {eligibilityResult.details.permittedTimeWindow}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#71717A] block text-[11px]">DND Suppression</span>
+                  <span className="text-[#6E6556] block text-[11px]">Do-not-call list</span>
                   <span
                     className={`font-semibold ${
                       eligibilityResult.details.dndSuppressed
-                        ? 'text-[#DC2626]'
-                        : 'text-[#16A34A]'
+                        ? 'text-[#C62828]'
+                        : 'text-[#138A4B]'
                     }`}
                   >
-                    {eligibilityResult.details.dndSuppressed ? 'SUPPRESSED (DND)' : 'NOT SUPPRESSED'}
+                    {eligibilityResult.details.dndSuppressed ? 'On the list' : 'Not on the list'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#71717A] block text-[11px]">Consent Status</span>
-                  <span className="font-semibold text-[#18181B]">
-                    {eligibilityResult.details.consentStatus}
+                  <span className="text-[#6E6556] block text-[11px]">Consent</span>
+                  <span className="font-semibold text-[#17150F]">
+                    {sentence(eligibilityResult.details.consentStatus)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#71717A] block text-[11px]">DLT Entity Status</span>
-                  <span className="font-semibold text-[#18181B]">
-                    {eligibilityResult.details.dltStatus}
+                  <span className="text-[#6E6556] block text-[11px]">DLT registration</span>
+                  <span className="font-semibold text-[#17150F]">
+                    {sentence(eligibilityResult.details.dltStatus)}
                   </span>
                 </div>
               </div>
@@ -727,7 +773,7 @@ export default function ComplianceSettingsPage() {
         items={tabItems}
         value={activeTab}
         onChange={setActiveTab}
-        ariaLabel="Compliance Sections"
+        ariaLabel="Compliance sections"
       />
 
       {/* TAB 1: Telecom & DLT Settings */}
@@ -736,16 +782,17 @@ export default function ComplianceSettingsPage() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-sm">DLT Carrier Registration</CardTitle>
+                <CardTitle>DLT registration</CardTitle>
                 <CardDescription>
-                  TRAI mandate: Principal Entity ID and Telemarketer Header configuration.
+                  Your Principal Entity ID, telemarketer ID and header from the carrier DLT portal. Promotional
+                  calls need these.
                 </CardDescription>
               </div>
               <Badge
                 variant={settings.dltRegistrationStatus === 'REGISTERED' ? 'success' : 'warning'}
                 dot
               >
-                DLT: {settings.dltRegistrationStatus}
+                {sentence(settings.dltRegistrationStatus)}
               </Badge>
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -759,7 +806,7 @@ export default function ComplianceSettingsPage() {
                 />
               </FormField>
 
-              <FormField label="Registered Telemarketer ID (TM-ID)">
+              <FormField label="Telemarketer ID (TM-ID)">
                 <Input
                   type="text"
                   value={settings.dltTelemarketerId || ''}
@@ -769,7 +816,7 @@ export default function ComplianceSettingsPage() {
                 />
               </FormField>
 
-              <FormField label="Registered Header / CLI (6-Char)">
+              <FormField label="Header or CLI">
                 <Input
                   type="text"
                   maxLength={11}
@@ -787,40 +834,40 @@ export default function ComplianceSettingsPage() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-sm">Consumer Transparency Safeguards</CardTitle>
-                <CardDescription>
-                  Mandatory AI disclosure greeting and call recording notices.
-                </CardDescription>
+                <CardTitle>What callers hear</CardTitle>
+                <CardDescription>The AI disclosure and the call recording notice your agents read out.</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2">
+              <div className="p-4 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <Lock className="w-3.5 h-3.5 text-[#71717A]" />
-                    <span className="text-xs font-semibold text-[#18181B]">
-                      Mandatory AI Assistant Disclosure (Active &amp; Immutable)
-                    </span>
+                    <Lock className="w-3.5 h-3.5 text-[#6E6556]" aria-hidden="true" />
+                    <label htmlFor="ai-disclosure-text" className="text-xs font-semibold text-[#17150F]">
+                      AI disclosure
+                    </label>
                   </div>
-                  <Badge variant="neutral">Locked Safeguard</Badge>
+                  <Badge variant="neutral">Always on</Badge>
                 </div>
                 <Textarea
+                  id="ai-disclosure-text"
                   rows={2}
                   value={settings.aiDisclosureText}
                   onChange={(e) => setSettings({ ...settings, aiDisclosureText: e.target.value })}
                 />
-                <p className="text-[11px] text-[#71717A]">
-                  In accordance with Indian consumer transparency directives, your AI agent will
-                  always state this disclosure upon answering.
+                <p className="text-[11px] text-[#6E6556]">
+                  Your agents say this when the call is answered. You can change the wording but not turn it
+                  off.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2">
+              <div className="p-4 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#18181B]">
-                    Pre-Call Recording Notice &amp; Announcement
+                  <span id="recording-notice-label" className="text-xs font-semibold text-[#17150F]">
+                    Call recording notice
                   </span>
                   <label className="relative inline-flex items-center cursor-pointer">
+                    <span className="sr-only">Read the call recording notice</span>
                     <input
                       type="checkbox"
                       checked={settings.callRecordingNoticeEnabled}
@@ -832,7 +879,7 @@ export default function ComplianceSettingsPage() {
                       }
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-[#D4D4D8] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E4E7] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]" />
+                    <div className="w-9 h-5 bg-[#D6CCB9] peer-focus-visible:ring-2 peer-focus-visible:ring-[#E65C00] peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#FFFDF8] after:border-[#E6DFD1] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#E65C00]" />
                   </label>
                 </div>
                 <Textarea
@@ -849,34 +896,28 @@ export default function ComplianceSettingsPage() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-sm">Statutory Time Windows &amp; Non-Working Days</CardTitle>
-                <CardDescription>TRAI TCCCPR Regulation 12 calling hour limits.</CardDescription>
+                <CardTitle>Calling hours and days</CardTitle>
+                <CardDescription>Under TRAI TCCCPR 2018.</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3">
+              <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-between gap-3">
                 <div>
-                  <span className="font-semibold text-[#18181B] block">
-                    TRAI Calling Hours Guardrail
-                  </span>
-                  <span className="text-[#71717A] text-[11px]">
-                    Strictly enforced (09:00 - 21:00 IST for Service, 10:00 - 19:00 IST for
-                    Promotional)
+                  <span className="font-semibold text-[#17150F] block">Calling window</span>
+                  <span className="text-[#6E6556] text-[11px]">
+                    9 am to 9 pm IST for every call placed. Always on.
                   </span>
                 </div>
-                <Badge variant="success">Active</Badge>
+                <Badge variant="success">On</Badge>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-between gap-3">
+              <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-between gap-3">
                 <div>
-                  <span className="font-semibold text-[#18181B] block">
-                    Sunday Commercial Calling
-                  </span>
-                  <span className="text-[#71717A] text-[11px]">
-                    Prohibit promotional outreach on Sundays
-                  </span>
+                  <span className="font-semibold text-[#17150F] block">Block promotional calls on Sundays</span>
+                  <span className="text-[#6E6556] text-[11px]">Applied by the eligibility check for the promotional category.</span>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <span className="sr-only">Block promotional calls on Sundays</span>
                   <input
                     type="checkbox"
                     checked={!settings.sundayCallingEnabled}
@@ -885,7 +926,7 @@ export default function ComplianceSettingsPage() {
                     }
                     className="sr-only peer"
                   />
-                  <div className="w-9 h-5 bg-[#D4D4D8] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E4E7] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]" />
+                  <div className="w-9 h-5 bg-[#D6CCB9] peer-focus-visible:ring-2 peer-focus-visible:ring-[#E65C00] peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#FFFDF8] after:border-[#E6DFD1] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#E65C00]" />
                 </label>
               </div>
             </CardContent>
@@ -898,7 +939,7 @@ export default function ComplianceSettingsPage() {
               loading={savingSettings}
               leftIcon={!savingSettings ? <ShieldCheck className="w-4 h-4" /> : undefined}
             >
-              Save Compliance Settings
+              {savingSettings ? 'Saving...' : 'Save compliance settings'}
             </Button>
           </div>
         </form>
@@ -913,7 +954,8 @@ export default function ComplianceSettingsPage() {
                 type="text"
                 value={suppressionSearch}
                 onChange={(e) => setSuppressionSearch(e.target.value)}
-                placeholder="Search suppressed number..."
+                placeholder="Search numbers or reasons"
+                aria-label="Search the do-not-call list"
                 leftIcon={<Search className="w-4 h-4" />}
               />
             </div>
@@ -923,7 +965,7 @@ export default function ComplianceSettingsPage() {
               onClick={() => setShowAddSuppressionModal(true)}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Add Number to DND
+              Add number
             </Button>
           </div>
 
@@ -935,8 +977,8 @@ export default function ComplianceSettingsPage() {
               <EmptyState
                 compact
                 icon={<UserX className="w-5 h-5" />}
-                title="No suppressed numbers found"
-                description="Numbers added to DND or opted-out contacts will appear here."
+                title={suppressionSearch ? 'No numbers match your search' : 'Your do-not-call list is empty'}
+                description="Add numbers that asked not to be called. Campaigns will skip them."
               />
             }
           />
@@ -947,8 +989,8 @@ export default function ComplianceSettingsPage() {
       {activeTab === 'CONSENT' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-[#71717A]">
-              Affirmative consent artifacts stored with timestamps and verifiable proof reference.
+            <p className="text-xs text-[#6E6556]">
+              Proof that a person agreed to be called, with when, how and a reference you can produce if asked.
             </p>
             <Button
               variant="secondary"
@@ -956,7 +998,7 @@ export default function ComplianceSettingsPage() {
               onClick={() => setShowAddConsentModal(true)}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Log Consent Artifact
+              Record consent
             </Button>
           </div>
 
@@ -968,8 +1010,8 @@ export default function ComplianceSettingsPage() {
               <EmptyState
                 compact
                 icon={<FileText className="w-5 h-5" />}
-                title="No consent artifacts logged"
-                description="Log verifiable recipient consent proof for promotional and service calls."
+                title="No consent recorded yet"
+                description="Promotional calls need recorded opt-in consent. Add a record for each number that agreed."
               />
             }
           />
@@ -980,14 +1022,10 @@ export default function ComplianceSettingsPage() {
       {activeTab === 'DPDP' && (
         <div className="space-y-5">
           <Card padding="md" className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
-              <Trash2 className="w-4 h-4" />
-            </div>
+            <Trash2 className="w-4 h-4 text-[#6E6556] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="text-xs space-y-1">
-              <h4 className="font-semibold text-[#18181B]">
-                Digital Personal Data Protection Act (DPDP Act, 2023) Workflows
-              </h4>
-              <p className="text-[#71717A] leading-relaxed">
+              <h3 className="font-semibold text-sm text-[#17150F]">Right to erasure under the DPDP Act 2023</h3>
+              <p className="text-[#6E6556] leading-relaxed">
                 Under the Right to Erasure, customers may request deletion of their personal
                 identification data. Approving a request immediately purges prospect names,
                 conversation notes, and emails from India Calling records, while preserving
@@ -998,14 +1036,14 @@ export default function ComplianceSettingsPage() {
           </Card>
 
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-[#18181B]">Registered Erasure Requests</h3>
+            <h3 className="text-sm font-semibold text-[#17150F]">Requests</h3>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => setShowAddDeletionModal(true)}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Register Deletion Request
+              Log a deletion request
             </Button>
           </div>
 
@@ -1017,8 +1055,8 @@ export default function ComplianceSettingsPage() {
               <EmptyState
                 compact
                 icon={<Trash2 className="w-5 h-5" />}
-                title="No DPDP erasure requests recorded"
-                description="Customer data deletion requests submitted under Section 12 will appear here."
+                title="No deletion requests"
+                description="When a person asks you to delete their data, log it here and process it."
               />
             }
           />
@@ -1030,10 +1068,10 @@ export default function ComplianceSettingsPage() {
         open={showAddSuppressionModal}
         onClose={() => setShowAddSuppressionModal(false)}
         size="sm"
-        title="Add Number to Suppression / DND List"
+        title="Add a number to the do-not-call list"
       >
         <form onSubmit={handleAddSuppression} className="space-y-4">
-          <FormField label="Phone Number" required>
+          <FormField label="Phone number" required>
             <Input
               type="text"
               required
@@ -1042,7 +1080,7 @@ export default function ComplianceSettingsPage() {
               placeholder="+91 98765 43210"
             />
           </FormField>
-          <FormField label="Opt-Out Reason">
+          <FormField label="Reason">
             <Select
               value={newSuppression.reason}
               onChange={(e) => setNewSuppression({ ...newSuppression, reason: e.target.value })}
@@ -1055,7 +1093,7 @@ export default function ComplianceSettingsPage() {
               ]}
             />
           </FormField>
-          <FormField label="Internal Notes">
+          <FormField label="Internal notes">
             <Input
               type="text"
               value={newSuppression.notes}
@@ -1063,12 +1101,12 @@ export default function ComplianceSettingsPage() {
               placeholder="e.g. Opted out during call turn 3"
             />
           </FormField>
-          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setShowAddSuppressionModal(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Add to DND
+              Add to list
             </Button>
           </div>
         </form>
@@ -1079,10 +1117,10 @@ export default function ComplianceSettingsPage() {
         open={showAddConsentModal}
         onClose={() => setShowAddConsentModal(false)}
         size="sm"
-        title="Record Auditable Consent Artifact"
+        title="Record consent"
       >
         <form onSubmit={handleAddConsent} className="space-y-4">
-          <FormField label="Phone Number" required>
+          <FormField label="Phone number" required>
             <Input
               type="text"
               required
@@ -1091,7 +1129,7 @@ export default function ComplianceSettingsPage() {
               placeholder="+91 98765 43210"
             />
           </FormField>
-          <FormField label="Consent Source">
+          <FormField label="How consent was given">
             <Select
               value={newConsent.consentSource}
               onChange={(e) => setNewConsent({ ...newConsent, consentSource: e.target.value })}
@@ -1104,7 +1142,7 @@ export default function ComplianceSettingsPage() {
               ]}
             />
           </FormField>
-          <FormField label="Proof Reference / Timestamp Reference">
+          <FormField label="Proof reference">
             <Input
               type="text"
               value={newConsent.proofReference}
@@ -1112,12 +1150,12 @@ export default function ComplianceSettingsPage() {
               placeholder="e.g. Lead ID, IP Address or Form Submission ID"
             />
           </FormField>
-          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setShowAddConsentModal(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Save Consent
+              Save consent
             </Button>
           </div>
         </form>
@@ -1128,10 +1166,10 @@ export default function ComplianceSettingsPage() {
         open={showAddDeletionModal}
         onClose={() => setShowAddDeletionModal(false)}
         size="sm"
-        title="Register DPDP Data Deletion Request"
+        title="Log a deletion request"
       >
         <form onSubmit={handleAddDeletion} className="space-y-4">
-          <FormField label="Customer Phone Number" required>
+          <FormField label="Customer phone number" required>
             <Input
               type="text"
               required
@@ -1140,7 +1178,7 @@ export default function ComplianceSettingsPage() {
               placeholder="+91 98765 43210"
             />
           </FormField>
-          <FormField label="Customer Email (Optional)">
+          <FormField label="Customer email (optional)">
             <Input
               type="email"
               value={newDeletion.customerEmail}
@@ -1148,7 +1186,7 @@ export default function ComplianceSettingsPage() {
               placeholder="customer@example.com"
             />
           </FormField>
-          <FormField label="Request Reason" required>
+          <FormField label="Reason" required>
             <Textarea
               required
               rows={2}
@@ -1157,12 +1195,12 @@ export default function ComplianceSettingsPage() {
               placeholder="Customer exercised Right to Erasure under Section 12 of DPDP Act 2023"
             />
           </FormField>
-          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E4E4E7]">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setShowAddDeletionModal(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Register Request
+              Log request
             </Button>
           </div>
         </form>

@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'outline' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -16,16 +16,20 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
+  // Primary action: the logo's black, quiet and architectural
   primary:
-    'bg-[#EA580C] text-white hover:bg-[#C2410C] border border-transparent shadow-[0_1px_2px_rgba(24,24,27,0.08)]',
+    'bg-[#0C0D11] text-[#FFFDF8] hover:bg-[#26231E] border border-transparent shadow-[0_1px_2px_rgba(23,21,15,0.10)]',
+  // Saffron accent: reserve for the single most important action on a surface
+  accent:
+    'bg-[#E65C00] text-white hover:bg-[#C24D00] border border-transparent shadow-[0_1px_2px_rgba(23,21,15,0.10)]',
   secondary:
-    'bg-[#18181B] text-white hover:bg-[#27272A] border border-transparent shadow-[0_1px_2px_rgba(24,24,27,0.08)]',
+    'bg-[#EDE6D8] text-[#17150F] hover:bg-[#E3DACA] border border-transparent',
   outline:
-    'bg-white text-[#18181B] border border-[#E4E4E7] hover:bg-[#F4F4F5] hover:border-[#D4D4D8] shadow-[0_1px_2px_rgba(24,24,27,0.03)]',
+    'bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] hover:bg-[#F5F1E8] hover:border-[#D6CCB9]',
   ghost:
-    'bg-transparent text-[#71717A] border border-transparent hover:text-[#18181B] hover:bg-[#F4F4F5]',
+    'bg-transparent text-[#6E6556] border border-transparent hover:text-[#17150F] hover:bg-[#EDE6D8]/60',
   danger:
-    'bg-[#DC2626] text-white hover:bg-[#B91C1C] border border-transparent shadow-[0_1px_2px_rgba(24,24,27,0.08)]',
+    'bg-[#C62828] text-white hover:bg-[#A61F1F] border border-transparent shadow-[0_1px_2px_rgba(23,21,15,0.10)]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -61,8 +65,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={twMerge(
           clsx(
-            'inline-flex items-center justify-center font-medium rounded-[10px] transition-colors duration-150 select-none whitespace-nowrap',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2',
+            'inline-flex items-center justify-center font-medium rounded-[10px] transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-calm select-none whitespace-nowrap',
+            'motion-safe:active:scale-[0.985]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2',
             'disabled:opacity-50 disabled:pointer-events-none',
             VARIANT_CLASSES[variant],
             SIZE_CLASSES[size],

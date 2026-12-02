@@ -64,7 +64,7 @@ export function Tooltip({
           role="tooltip"
           className={twMerge(
             clsx(
-              'absolute z-50 px-2.5 py-1.5 text-xs font-medium text-white bg-[#18181B] rounded-lg shadow-[0_6px_16px_rgba(24,24,27,0.22)] whitespace-nowrap pointer-events-none select-none',
+              'absolute z-50 px-2.5 py-1.5 text-xs font-medium text-white bg-[#17150F] rounded-lg shadow-[0_6px_16px_rgba(23,21,15,0.22)] whitespace-nowrap pointer-events-none select-none',
               PLACEMENT_CLASSES[placement],
               contentClassName
             )

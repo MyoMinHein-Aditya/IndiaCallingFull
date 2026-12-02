@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
 
     // 1. Lead statuses aggregation
     const statusRes = await db.query(
@@ -94,6 +95,7 @@ export async function GET(request: NextRequest) {
       recentExtractions: recentAnalyzed.rows,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = getAuthErrorStatus(error) || 500;
     return NextResponse.json(
       { error: error.message || 'Failed to fetch lead analysis' },

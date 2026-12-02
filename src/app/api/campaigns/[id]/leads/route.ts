@@ -11,7 +11,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CAMPAIGN_VIEW);
     const { id: campaignId } = await params;
     const { searchParams } = new URL(request.url);
 
@@ -209,6 +209,7 @@ export async function GET(
       }),
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     return NextResponse.json(
       { error: error.message || 'Failed to fetch campaign leads' },
       { status: 500 }
@@ -292,6 +293,7 @@ export async function POST(
       message: `Assigned ${result.assignedCount} lead(s) to campaign`,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to assign leads to campaign' },
@@ -326,6 +328,7 @@ export async function DELETE(
       message: 'Lead removed from campaign',
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isNotFound = error.message?.includes('not found');
     return NextResponse.json(
       { error: error.message || 'Failed to remove lead from campaign' },

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { complianceService } from '@/lib/services/complianceService';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const requests = await complianceService.listDeletionRequests(session.organizationId);
 
     return NextResponse.json({
@@ -12,6 +13,7 @@ export async function GET(request: NextRequest) {
       requests,
     });
   } catch (err: any) {
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
     const authStatus = getAuthErrorStatus(err);
     if (authStatus) {
       return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
@@ -26,7 +28,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const body = await request.json();
 
     const { customerPhone, customerEmail, reason } = body;
@@ -51,6 +53,7 @@ export async function POST(request: NextRequest) {
       request: item,
     });
   } catch (err: any) {
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
     const authStatus = getAuthErrorStatus(err);
     if (authStatus) {
       return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
@@ -65,7 +68,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.ORG_MANAGE_PROFILE);
     const body = await request.json();
 
     const { requestId, action, rejectionReason } = body;
@@ -93,6 +96,7 @@ export async function PATCH(request: NextRequest) {
       request: item,
     });
   } catch (err: any) {
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
     if (err.message?.includes('Unauthorized') || err.message?.includes('session')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

@@ -1,7 +1,7 @@
 /**
  * India Calling — Single Prompt Agent Studio Builder Service
  * Converts a comprehensive natural-language prompt into a 7-section structured
- * internal agent configuration with 100% fidelity, Bolna synchronization mapping,
+ * internal agent configuration with 100% fidelity, voice engine synchronization mapping,
  * and zero data loss for unsupported parameters.
  */
 
@@ -127,7 +127,7 @@ export interface ExtractedAgentConfiguration {
   // Canonical Config Ready for DB
   canonicalConfig: Record<string, any>;
 
-  // Bolna Parity & Sync Plan
+  // Voice engine Parity & Sync Plan
   bolnaSyncPlan: {
     supportedSettings: Record<string, any>;
     unsupportedSettingsPreserved: Record<string, any>;
@@ -680,7 +680,7 @@ export function buildAgentFromPrompt(input: PromptBuilderInput): ExtractedAgentC
   };
 
   // ---------------------------------------------------------------------------
-  // 13. Bolna Parity & Sync Plan
+  // 13. Voice engine Parity & Sync Plan
   // ---------------------------------------------------------------------------
   const supportedSettings = {
     agent_name: agentName,

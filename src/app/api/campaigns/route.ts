@@ -6,7 +6,7 @@ import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CAMPAIGN_VIEW);
     const campaigns = await campaignService.listCampaigns(session.organizationId);
 
     return NextResponse.json({
@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
       campaigns,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {
@@ -78,6 +79,7 @@ export async function POST(request: NextRequest) {
       campaign,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const isClientError =
       error.message?.includes('required') ||
       error.message?.includes('not found') ||

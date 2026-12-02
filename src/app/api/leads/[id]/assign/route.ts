@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { salespersonService } from '@/lib/services/salespersonService';
 import { logServerError } from '@/lib/utils/structuredLogger';
 
@@ -8,7 +9,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const { id: leadId } = await params;
     const body = await request.json().catch(() => ({}));
     const { salespersonId, notes } = body;
@@ -29,6 +30,7 @@ export async function POST(
       message: salespersonId ? 'Salesperson assigned successfully.' : 'Lead unassigned successfully.',
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     const correlationId = logServerError(
       {

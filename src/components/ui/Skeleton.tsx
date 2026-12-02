@@ -9,7 +9,7 @@ export function Skeleton({ className = '', ...props }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse bg-[#E4E4E7]/80 rounded-xl ${className}`}
+      className={`animate-pulse bg-[#E6DFD1]/80 rounded-xl ${className}`}
       {...props}
     />
   );
@@ -17,7 +17,7 @@ export function Skeleton({ className = '', ...props }: SkeletonProps) {
 
 export function MetricCardSkeleton() {
   return (
-    <div className="p-5 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-3">
+    <div className="p-5 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-3">
       <div className="flex items-center justify-between">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-8 w-8 rounded-xl" />
@@ -32,7 +32,7 @@ export const MetricSkeleton = MetricCardSkeleton;
 
 export function ChartSkeleton() {
   return (
-    <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
+    <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
       <div className="flex items-center justify-between">
         <div className="space-y-1.5">
           <Skeleton className="h-4 w-36" />
@@ -67,13 +67,13 @@ export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
 
 export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: number }) {
   return (
-    <div className="w-full border border-[#E4E4E7] rounded-2xl overflow-hidden bg-white shadow-xs">
-      <div className="p-4 border-b border-[#E4E4E7] flex items-center gap-4 bg-[#FAFAFA]">
+    <div className="w-full border border-[#E6DFD1] rounded-2xl overflow-hidden bg-[#FFFDF8] shadow-xs">
+      <div className="p-4 border-b border-[#E6DFD1] flex items-center gap-4 bg-[#FAF7F0]">
         {Array.from({ length: cols }).map((_, i) => (
           <Skeleton key={i} className="h-4 flex-1" />
         ))}
       </div>
-      <div className="divide-y divide-[#E4E4E7]">
+      <div className="divide-y divide-[#E6DFD1]">
         {Array.from({ length: rows }).map((_, r) => (
           <TableRowSkeleton key={r} cols={cols} />
         ))}
@@ -84,7 +84,7 @@ export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: nu
 
 export function CardSkeleton() {
   return (
-    <div className="p-5 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
+    <div className="p-5 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
           <Skeleton className="w-10 h-10 rounded-xl" />
@@ -97,7 +97,7 @@ export function CardSkeleton() {
       </div>
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-4/5" />
-      <div className="pt-2 border-t border-[#E4E4E7] flex items-center justify-between">
+      <div className="pt-2 border-t border-[#E6DFD1] flex items-center justify-between">
         <Skeleton className="h-7 w-24 rounded-xl" />
         <Skeleton className="h-7 w-20 rounded-xl" />
       </div>
@@ -107,7 +107,7 @@ export function CardSkeleton() {
 
 export function AgentCardSkeleton() {
   return (
-    <div className="p-5 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
+    <div className="p-5 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
           <Skeleton className="w-11 h-11 rounded-2xl" />
@@ -123,7 +123,7 @@ export function AgentCardSkeleton() {
       </div>
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-3/4" />
-      <div className="pt-3 border-t border-[#E4E4E7] flex items-center justify-between">
+      <div className="pt-3 border-t border-[#E6DFD1] flex items-center justify-between">
         <Skeleton className="h-7 w-24 rounded-xl" />
         <div className="flex items-center gap-1.5">
           <Skeleton className="h-7 w-16 rounded-xl" />
@@ -136,7 +136,7 @@ export function AgentCardSkeleton() {
 
 export function CampaignCardSkeleton() {
   return (
-    <div className="p-5 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
+    <div className="p-5 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
       <div className="flex items-start justify-between">
         <div className="space-y-1.5">
           <Skeleton className="h-4 w-40" />
@@ -151,7 +151,7 @@ export function CampaignCardSkeleton() {
         </div>
         <Skeleton className="h-2 w-full rounded-full" />
       </div>
-      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E4E4E7]">
+      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E6DFD1]">
         <Skeleton className="h-8 rounded-lg" />
         <Skeleton className="h-8 rounded-lg" />
         <Skeleton className="h-8 rounded-lg" />
@@ -162,7 +162,7 @@ export function CampaignCardSkeleton() {
 
 export function LeadCardSkeleton() {
   return (
-    <div className="p-4 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-3">
+    <div className="p-4 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-3">
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <Skeleton className="h-4 w-32" />
@@ -174,7 +174,7 @@ export function LeadCardSkeleton() {
         <Skeleton className="h-3 w-20" />
         <Skeleton className="h-4 w-12 rounded-md" />
       </div>
-      <div className="pt-2 border-t border-[#E4E4E7] flex items-center justify-between">
+      <div className="pt-2 border-t border-[#E6DFD1] flex items-center justify-between">
         <Skeleton className="h-6 w-20 rounded-lg" />
         <Skeleton className="h-6 w-16 rounded-lg" />
       </div>
@@ -185,7 +185,7 @@ export function LeadCardSkeleton() {
 export function CalendarSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between p-4 border border-[#E4E4E7] rounded-2xl bg-white shadow-xs">
+      <div className="flex items-center justify-between p-4 border border-[#E6DFD1] rounded-2xl bg-[#FFFDF8] shadow-xs">
         <Skeleton className="h-6 w-36" />
         <div className="flex gap-2">
           <Skeleton className="h-8 w-20 rounded-xl" />
@@ -199,7 +199,7 @@ export function CalendarSkeleton() {
       </div>
       <div className="grid grid-cols-7 gap-2">
         {Array.from({ length: 35 }).map((_, i) => (
-          <div key={i} className="h-24 p-2 rounded-xl border border-[#E4E4E7] bg-white space-y-1.5">
+          <div key={i} className="h-24 p-2 rounded-xl border border-[#E6DFD1] bg-[#FFFDF8] space-y-1.5">
             <Skeleton className="h-3 w-4" />
             {i % 4 === 0 && <Skeleton className="h-5 w-full rounded-md" />}
           </div>
@@ -211,8 +211,8 @@ export function CalendarSkeleton() {
 
 export function FormSkeleton({ fields = 4 }: { fields?: number }) {
   return (
-    <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-5">
-      <div className="space-y-1.5 pb-3 border-b border-[#E4E4E7]">
+    <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-5">
+      <div className="space-y-1.5 pb-3 border-b border-[#E6DFD1]">
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-3 w-64" />
       </div>
@@ -224,7 +224,7 @@ export function FormSkeleton({ fields = 4 }: { fields?: number }) {
           </div>
         ))}
       </div>
-      <div className="pt-3 border-t border-[#E4E4E7] flex justify-end gap-2">
+      <div className="pt-3 border-t border-[#E6DFD1] flex justify-end gap-2">
         <Skeleton className="h-9 w-20 rounded-xl" />
         <Skeleton className="h-9 w-28 rounded-xl" />
       </div>
@@ -235,7 +235,7 @@ export function FormSkeleton({ fields = 4 }: { fields?: number }) {
 export function DetailPanelSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
+      <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-4">
             <Skeleton className="w-14 h-14 rounded-2xl" />
@@ -249,7 +249,7 @@ export function DetailPanelSkeleton() {
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
-          <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-3">
+          <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-3">
             <Skeleton className="h-5 w-36" />
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-full" />
@@ -257,7 +257,7 @@ export function DetailPanelSkeleton() {
           </div>
         </div>
         <div className="space-y-4">
-          <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-3">
+          <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-3">
             <Skeleton className="h-5 w-28" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-full" />
@@ -272,21 +272,21 @@ export const DetailSkeleton = DetailPanelSkeleton;
 
 export function TranscriptSkeleton() {
   return (
-    <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+    <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
+      <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
         <Skeleton className="h-4 w-36" />
         <Skeleton className="h-4 w-20" />
       </div>
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <Skeleton className="w-7 h-7 rounded-lg shrink-0" />
-          <div className="p-4 rounded-2xl bg-[#F4F4F5] max-w-md w-3/4 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#F5F1E8] max-w-md w-3/4 space-y-1.5">
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-4/5" />
           </div>
         </div>
         <div className="flex items-start gap-3 justify-end">
-          <div className="p-4 rounded-2xl bg-[#FFF7ED] max-w-md w-2/3 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#FFF4E8] max-w-md w-2/3 space-y-1.5">
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-1/2" />
           </div>
@@ -294,7 +294,7 @@ export function TranscriptSkeleton() {
         </div>
         <div className="flex items-start gap-3">
           <Skeleton className="w-7 h-7 rounded-lg shrink-0" />
-          <div className="p-4 rounded-2xl bg-[#F4F4F5] max-w-md w-4/5 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-[#F5F1E8] max-w-md w-4/5 space-y-1.5">
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-3/5" />
           </div>
@@ -321,7 +321,7 @@ export function DocumentListSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="p-5 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-3">
+        <div key={i} className="p-5 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-3">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <Skeleton className="w-9 h-9 rounded-xl" />
@@ -333,7 +333,7 @@ export function DocumentListSkeleton({ count = 4 }: { count?: number }) {
             <Skeleton className="h-5 w-16 rounded-lg" />
           </div>
           <Skeleton className="h-3 w-full" />
-          <div className="pt-2 border-t border-[#E4E4E7] flex items-center justify-between">
+          <div className="pt-2 border-t border-[#E6DFD1] flex items-center justify-between">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-6 w-16 rounded-lg" />
           </div>
@@ -345,7 +345,7 @@ export function DocumentListSkeleton({ count = 4 }: { count?: number }) {
 
 export function ListSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="border border-[#E4E4E7] rounded-2xl divide-y divide-[#E4E4E7] bg-white shadow-xs">
+    <div className="border border-[#E6DFD1] rounded-2xl divide-y divide-[#E6DFD1] bg-[#FFFDF8] shadow-xs">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1">
@@ -364,8 +364,8 @@ export function ListSkeleton({ count = 5 }: { count?: number }) {
 
 export function SectionSkeleton() {
   return (
-    <div className="p-6 rounded-2xl border border-[#E4E4E7] bg-white shadow-xs space-y-4">
-      <div className="space-y-1.5 pb-3 border-b border-[#E4E4E7]">
+    <div className="p-6 rounded-2xl border border-[#E6DFD1] bg-[#FFFDF8] shadow-xs space-y-4">
+      <div className="space-y-1.5 pb-3 border-b border-[#E6DFD1]">
         <Skeleton className="h-5 w-36" />
         <Skeleton className="h-3 w-64" />
       </div>
@@ -381,7 +381,7 @@ export function SectionSkeleton() {
 export function DashboardSkeleton() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E4E7] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6DFD1] pb-5">
         <div className="space-y-2">
           <Skeleton className="h-7 w-48" />
           <Skeleton className="h-3.5 w-72" />
@@ -416,14 +416,14 @@ export function DashboardSkeleton() {
 export function ScoringModalSkeleton() {
   return (
     <div className="space-y-6 animate-pulse">
-      <div className="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-3">
+      <div className="bg-[#FAF7F0] rounded-2xl border border-[#E6DFD1] p-4 space-y-3">
         <div className="space-y-1.5">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-3 w-72" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="bg-white p-3 rounded-xl border border-[#E4E4E7] shadow-xs space-y-2">
+            <div key={i} className="bg-[#FFFDF8] p-3 rounded-xl border border-[#E6DFD1] shadow-xs space-y-2">
               <Skeleton className="h-4 w-24" />
               <div className="flex items-center gap-2">
                 <Skeleton className="h-3 w-12" />
@@ -441,7 +441,7 @@ export function ScoringModalSkeleton() {
         </div>
         <div className="space-y-2.5">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-white p-3.5 rounded-2xl border border-[#E4E4E7] flex items-center justify-between gap-3 shadow-xs">
+            <div key={i} className="bg-[#FFFDF8] p-3.5 rounded-2xl border border-[#E6DFD1] flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-3 flex-1">
                 <Skeleton className="w-9 h-5 rounded-full" />
                 <div className="space-y-1.5 flex-1">
@@ -459,10 +459,10 @@ export function ScoringModalSkeleton() {
 }
 
 const KANBAN_COLUMNS = [
-  { label: 'Hot', icon: Flame, iconColor: 'text-[#EA580C]' },
+  { label: 'Hot', icon: Flame, iconColor: 'text-[#E65C00]' },
   { label: 'Warm', icon: Zap, iconColor: 'text-[#D97706]' },
   { label: 'Cold', icon: Snowflake, iconColor: 'text-[#2563EB]' },
-  { label: 'Unqualified', icon: CircleDot, iconColor: 'text-[#71717A]' },
+  { label: 'Unqualified', icon: CircleDot, iconColor: 'text-[#6E6556]' },
 ] as const;
 
 export function KanbanSkeleton() {
@@ -471,10 +471,10 @@ export function KanbanSkeleton() {
       {KANBAN_COLUMNS.map(({ label, icon: Icon, iconColor }) => (
         <div
           key={label}
-          className="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 flex flex-col gap-3 min-h-[480px]"
+          className="bg-[#FAF7F0] rounded-2xl border border-[#E6DFD1] p-4 flex flex-col gap-3 min-h-[480px]"
         >
-          <div className="flex items-center justify-between pb-2 border-b border-[#E4E4E7]">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#71717A]">
+          <div className="flex items-center justify-between pb-2 border-b border-[#E6DFD1]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6556]">
               <Icon className={`w-3.5 h-3.5 ${iconColor}`} aria-hidden="true" />
               {label}
             </span>
@@ -501,7 +501,7 @@ export function PageSkeleton({
 }) {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E4E7] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6DFD1] pb-5">
         <div className="space-y-2">
           <Skeleton className={`h-6 ${titleWidth}`} />
           <Skeleton className={`h-3 ${subtitleWidth}`} />

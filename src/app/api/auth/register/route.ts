@@ -4,30 +4,44 @@ import { z } from 'zod';
 import { query, withTransaction } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { logAudit } from '@/lib/services/auditService';
+import { parseJsonBody, internalErrorResponse, emailSchema, passwordSchema } from '@/lib/http/validation';
 
 const registerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  fullName: z.string().min(2, 'Full name is required'),
-  organizationName: z.string().min(2, 'Organization name is required'),
-  industry: z.string().min(2, 'Industry / business category is required'),
-  phone: z.string().optional(),
+  email: emailSchema,
+  password: passwordSchema,
+  fullName: z.string({ required_error: 'Full name is required' }).trim().min(2, 'Full name is required').max(255, 'Full name is too long'),
+  organizationName: z.string({ required_error: 'Organization name is required' }).trim().min(2, 'Organization name is required').max(255, 'Organization name is too long'),
+  industry: z.string({ required_error: 'Industry / business category is required' }).trim().min(2, 'Industry / business category is required').max(255, 'Industry is too long'),
+  phone: z.string().trim().max(32, 'Phone number is too long').optional(),
+  acceptedTerms: z.literal(true, {
+    errorMap: () => ({ message: 'You must accept the Terms of Service and TRAI calling rules to create an account.' }),
+  }),
 });
+
+const TERMS_VERSION = '2026-12';
+
+// The running process may have finished its schema check before this column existed.
+const globalForTerms = globalThis as unknown as { __termsColumnReady?: Promise<unknown> };
+function ensureTermsColumns() {
+  if (!globalForTerms.__termsColumnReady) {
+    globalForTerms.__termsColumnReady = query(
+      `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;`
+    )
+      .then(() => query(`ALTER TABLE public.users ADD COLUMN IF NOT EXISTS terms_version VARCHAR(50);`))
+      .catch((err) => {
+      globalForTerms.__termsColumnReady = undefined;
+      throw err;
+    });
+  }
+  return globalForTerms.__termsColumnReady;
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const parsed = registerSchema.safeParse(body);
+    const parsed = await parseJsonBody(req, registerSchema);
+    if (parsed.response) return parsed.response;
 
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.flatten() },
-        { status: 400 }
-      );
-    }
-
-    const { email, password, fullName, organizationName, industry, phone } =
-      parsed.data;
+    const { email, password, fullName, organizationName, industry, phone } = parsed.data;
 
     // Check if user already exists
     const existingUser = await query(
@@ -42,6 +56,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await ensureTermsColumns();
     const passwordHash = await bcrypt.hash(password, 10);
     const orgSlug = organizationName
       .toLowerCase()
@@ -54,11 +69,11 @@ export async function POST(req: NextRequest) {
       // 1. Create User
       const userRes = await client.query(
         `
-        INSERT INTO public.users (email, password_hash, full_name, phone, is_active)
-        VALUES ($1, $2, $3, $4, TRUE)
-        RETURNING id, email, full_name, phone;
+        INSERT INTO public.users (email, password_hash, full_name, phone, is_active, terms_accepted_at, terms_version)
+        VALUES ($1, $2, $3, $4, TRUE, NOW(), $5)
+        RETURNING id, email, full_name, phone, terms_accepted_at;
         `,
-        [email.toLowerCase().trim(), passwordHash, fullName, phone || null]
+        [email.toLowerCase().trim(), passwordHash, fullName, phone || null, TERMS_VERSION]
       );
       const user = userRes.rows[0];
 
@@ -155,10 +170,12 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
-    console.error('Registration error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
-      { status: 500 }
-    );
+    if (error?.code === '23505') {
+      return NextResponse.json(
+        { error: 'Email already registered', message: 'An account with this email already exists.' },
+        { status: 409 }
+      );
+    }
+    return internalErrorResponse(error, { route: '/api/auth/register', method: 'POST', category: 'AUTH', errorCode: 'REGISTER_FAILED' });
   }
 }

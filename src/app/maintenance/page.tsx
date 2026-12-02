@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Wrench, RotateCw, Clock, ShieldAlert } from 'lucide-react';
-import { Button, Card, CardContent, Badge, IndiaCallingLogo, useToast } from '@/components/ui';
+import { RotateCw, Clock } from 'lucide-react';
+import { Button, IndiaCallingLogo, useToast } from '@/components/ui';
+
+const DEFAULT_MESSAGE =
+  "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly.";
 
 export default function MaintenancePage() {
   const { toast } = useToast();
@@ -13,8 +16,7 @@ export default function MaintenancePage() {
     estimatedEndTime: string | null;
   }>({
     enabled: true,
-    message:
-      "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly.",
+    message: DEFAULT_MESSAGE,
     estimatedEndTime: null,
   });
 
@@ -26,10 +28,10 @@ export default function MaintenancePage() {
         const data = await res.json();
         setMaintenance(data);
         if (!data.enabled) {
-          toast.success('Maintenance complete! Redirecting to workspace...');
+          toast.success('Maintenance is finished. Taking you to your workspace.');
           window.location.href = '/dashboard';
         } else if (isManualClick) {
-          toast.info('Maintenance is still ongoing. Please check back shortly.');
+          toast.info('Maintenance is still in progress. Please check again shortly.');
         }
       }
     } catch {
@@ -41,81 +43,82 @@ export default function MaintenancePage() {
 
   useEffect(() => {
     checkStatus(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
-    <div className="min-h-dvh bg-[#F4F4F5] text-[#18181B] flex flex-col items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg space-y-6">
-        <div className="flex justify-center">
-          <IndiaCallingLogo size="md" showBadge badgeText="STATUS" />
-        </div>
+    <div className="min-h-dvh flex flex-col text-[#17150F]">
+      <header className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 h-16 flex items-center">
+        <IndiaCallingLogo size="sm" />
+      </header>
 
-        <Card className="shadow-[0_12px_36px_rgba(24,24,27,0.07)] overflow-hidden">
-          {/* Graphite Status Header */}
-          <div className="bg-[#18181B] px-6 py-4 flex items-center justify-between border-b border-[#27272A]">
-            <div className="flex items-center gap-2 text-xs font-medium text-white">
-              <ShieldAlert className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
-              <span>Scheduled Infrastructure Window</span>
-            </div>
-            <Badge
-              variant="warning"
-              size="sm"
-              dot
-              className="bg-[#27272A] border-white/15 text-[#FED7AA]"
-            >
-              Maintenance Active
-            </Badge>
-          </div>
-
-          <CardContent className="p-6 sm:p-10 text-center space-y-6">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
-              <Wrench className="w-7 h-7" aria-hidden="true" />
-            </div>
-
-            <div className="space-y-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#18181B]">
-                We&apos;re Under Maintenance
-              </h1>
-              <div className="text-sm text-[#71717A] leading-relaxed max-w-md mx-auto whitespace-pre-line">
-                {maintenance.message ||
-                  "Our platform is temporarily undergoing scheduled maintenance.\nWe're working to restore services as quickly as possible.\nPlease check back shortly."}
-              </div>
+      <main className="flex-1 flex items-center">
+        <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 py-16 grid gap-12 md:grid-cols-12 md:items-center">
+          <div className="md:col-span-7">
+            <p className="inline-flex items-center gap-2 text-[13px] text-[#6E6556]">
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-[#FF6A00] opacity-60 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FF6A00]" />
+              </span>
+              Scheduled maintenance
+            </p>
+            <h1 className="mt-4 font-display text-[40px] leading-[1.05] sm:text-[56px] text-[#17150F]">
+              We&apos;ll be back shortly.
+            </h1>
+            <div className="mt-5 max-w-md text-[15px] leading-relaxed text-[#6E6556] whitespace-pre-line">
+              {maintenance.message || DEFAULT_MESSAGE}
             </div>
 
             {maintenance.estimatedEndTime && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-[#F4F4F5] border border-[#E4E4E7] text-xs text-[#18181B] font-medium">
-                <Clock className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
-                <span>
-                  Estimated Restoration:{' '}
-                  <span className="font-mono">
-                    {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', {
-                      timeZone: 'Asia/Kolkata',
-                    })}{' '}
-                    IST
-                  </span>
+              <p className="mt-6 inline-flex items-center gap-2 rounded-[10px] border border-[#E6DFD1] bg-[#FFFDF8] px-3.5 py-2 text-[13px] text-[#17150F]">
+                <Clock className="h-4 w-4 text-[#E65C00] shrink-0" aria-hidden="true" />
+                Expected back by
+                <span className="font-medium tabular-nums">
+                  {new Date(maintenance.estimatedEndTime).toLocaleString('en-IN', {
+                    timeZone: 'Asia/Kolkata',
+                  })}{' '}
+                  IST
                 </span>
-              </div>
+              </p>
             )}
 
-            <div className="pt-1 flex justify-center">
+            <div className="mt-9">
               <Button
                 type="button"
                 variant="primary"
                 size="lg"
                 onClick={() => checkStatus(true)}
                 loading={checking}
-                leftIcon={!checking ? <RotateCw className="w-4 h-4" aria-hidden="true" /> : undefined}
+                leftIcon={!checking ? <RotateCw className="h-4 w-4" aria-hidden="true" /> : undefined}
               >
-                {checking ? 'Checking Status...' : 'Refresh / Check Again'}
+                {checking ? 'Checking' : 'Check again'}
               </Button>
             </div>
+          </div>
 
-            <p className="text-xs text-[#71717A] pt-2 border-t border-[#E4E4E7]">
-              IndiaCalling.ai Platform Telephony &amp; Infrastructure Operations
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+          <div className="hidden md:block md:col-span-4 md:col-start-9" aria-hidden="true">
+            <svg viewBox="0 0 240 300" className="w-full max-w-[280px] ml-auto">
+              <path d="M20 300 V120 A100 100 0 0 1 220 120 V300 Z" fill="#E3D8C5" />
+              <path d="M38 300 V126 A86 86 0 0 1 210 126 V300 Z" fill="#FFFDF8" />
+              <path d="M38 300 V250 H210 V300 Z" fill="#F3E7D6" />
+              {/* scaffold lines */}
+              <g stroke="#CDBFA6" strokeWidth="1.25">
+                <line x1="70" x2="70" y1="140" y2="300" />
+                <line x1="178" x2="178" y1="140" y2="300" />
+                <line x1="62" x2="186" y1="180" y2="180" />
+                <line x1="62" x2="186" y1="240" y2="240" />
+                <line x1="70" x2="178" y1="180" y2="240" />
+              </g>
+              <circle cx="124" cy="150" r="9" fill="#FF6A00" opacity="0.9" />
+              <line x1="0" x2="240" y1="299.5" y2="299.5" stroke="#D6CCB9" />
+            </svg>
+          </div>
+        </div>
+      </main>
+
+      <footer className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 py-6 text-[12px] text-[#A3998A]">
+        IndiaCalling.ai platform operations
+      </footer>
     </div>
   );
 }

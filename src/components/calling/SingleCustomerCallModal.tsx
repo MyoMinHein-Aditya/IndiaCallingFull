@@ -1,5 +1,18 @@
 'use client';
 
+/** Turns a dispatch error response into one clear sentence (TRAI window, suppression list, etc.). */
+function dispatchMessage(res: Response, data: any, fallback: string): string {
+  const reason: string = data?.reason || data?.message || '';
+  const err: string = data?.error || '';
+  if (res.status === 422) {
+    return reason || (err && !/^[A-Z_]+$/.test(err) ? err : 'This number is on the suppression list (do not call), so no call was placed.');
+  }
+  if (res.status === 403 && /TRAI|calling hours/i.test(`${err} ${reason}`)) {
+    return `${reason || 'Outside the permitted calling window.'} Calls can be placed between 09:00 and 21:00 IST.`;
+  }
+  return reason || (err && !/^[A-Z_]+$/.test(err) ? err : '') || fallback;
+}
+
 import React, { useState, useEffect } from 'react';
 import {
   PhoneCall,
@@ -139,9 +152,9 @@ export function SingleCustomerCallModal({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.reason || data.error || 'Failed to save customer contact');
+        throw new Error(dispatchMessage(res, data, 'Failed to save customer contact'));
       }
 
       toast.success('Customer contact saved to Leads pipeline successfully');
@@ -181,9 +194,9 @@ export function SingleCustomerCallModal({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.reason || data.error || 'Failed to dispatch call');
+        throw new Error(dispatchMessage(res, data, 'Failed to dispatch call'));
       }
 
       toast.success(
@@ -212,7 +225,7 @@ export function SingleCustomerCallModal({
       size="lg"
       title={
         <span className="inline-flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C]">
+          <span className="w-8 h-8 rounded-xl bg-[#FFF4E8] border border-[#FCD9B6] flex items-center justify-center text-[#E65C00]">
             <PhoneCall className="w-4 h-4" />
           </span>
           <span>Single Customer Call</span>
@@ -233,8 +246,8 @@ export function SingleCustomerCallModal({
 
       {/* Required Contact Details */}
       <div className="space-y-3.5">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-          <User className="w-3.5 h-3.5 text-[#EA580C]" />
+        <div className="text-[11px] font-semibold text-[#6E6556] flex items-center gap-1.5">
+          <User className="w-3.5 h-3.5 text-[#E65C00]" />
           <span>Contact Details</span>
         </div>
 
@@ -286,9 +299,9 @@ export function SingleCustomerCallModal({
       </div>
 
       {/* Optional Customer Context */}
-      <div className="pt-4 border-t border-[#E4E4E7] space-y-3.5">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A] flex items-center gap-1.5">
-          <Building2 className="w-3.5 h-3.5 text-[#71717A]" />
+      <div className="pt-4 border-t border-[#E6DFD1] space-y-3.5">
+        <div className="text-[11px] font-semibold text-[#6E6556] flex items-center gap-1.5">
+          <Building2 className="w-3.5 h-3.5 text-[#6E6556]" />
           <span>Customer Context &amp; Preferences (Optional)</span>
         </div>
 
@@ -372,7 +385,7 @@ export function SingleCustomerCallModal({
             onClick={handleSaveContactOnly}
             loading={savingOnly}
             disabled={dispatchingCall}
-            leftIcon={<BookmarkCheck className="w-3.5 h-3.5 text-[#71717A]" />}
+            leftIcon={<BookmarkCheck className="w-3.5 h-3.5 text-[#6E6556]" />}
             title="Save contact details to pipeline without making a call"
           >
             Save Contact Only

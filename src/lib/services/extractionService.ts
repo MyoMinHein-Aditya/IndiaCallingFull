@@ -225,13 +225,13 @@ export class ExtractionService {
       let val: any = null;
       let quote: string | undefined = undefined;
 
-      // First check if Bolna pre-extracted this field
+      // First check if voice engine pre-extracted this field
       if (bolnaExtraction && bolnaExtraction[def.name] !== undefined) {
         val = bolnaExtraction[def.name];
-        quote = 'Bolna provider pre-extracted value';
+        quote = 'Voice engine provider pre-extracted value';
       }
 
-      // If not yet populated from Bolna, extract from transcript
+      // If not yet populated from voice engine, extract from transcript
       if (val === null || val === undefined) {
         if (def.name === 'customer_name' || def.name === 'patient_name') {
           const nameMatch =
@@ -412,7 +412,7 @@ export class ExtractionService {
     const evidence: string[] = [];
     let reasoning = '';
 
-    // 0. Use Bolna's explicit lead qualification if provided
+    // 0. Use voice engine's explicit lead qualification if provided
     const explicitBolnaQual = String(
       bolnaExtraction.interest_level ||
       bolnaExtraction.qualification_status ||
@@ -425,8 +425,8 @@ export class ExtractionService {
       ['HOT', 'WARM', 'COLD', 'NOT_INTERESTED', 'CALLBACK_REQUESTED', 'APPOINTMENT_REQUESTED', 'UNQUALIFIED'].includes(explicitBolnaQual)
     ) {
       classification = explicitBolnaQual as any;
-      evidence.push(`Direct classification from Bolna extraction: ${explicitBolnaQual}`);
-      reasoning = `Lead was qualified as ${explicitBolnaQual} by Bolna extraction.`;
+      evidence.push(`Direct classification from voice engine extraction: ${explicitBolnaQual}`);
+      reasoning = `Lead was qualified as ${explicitBolnaQual} by voice engine extraction.`;
       fields.final_call_disposition = explicitBolnaQual;
     }
     // A. Rejection / NOT_INTERESTED

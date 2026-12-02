@@ -93,14 +93,14 @@ export default function SuperAdminAnalyticsPage() {
     {
       key: 'industry',
       header: 'Industry Vertical',
-      render: (ind) => <span className="font-semibold text-xs text-[#18181B]">{ind.industry}</span>,
+      render: (ind) => <span className="font-semibold text-xs text-[#17150F]">{ind.industry}</span>,
     },
     {
       key: 'calls',
       header: 'Total Calls',
       align: 'right',
       render: (ind) => (
-        <span className="font-mono text-xs font-medium text-[#18181B]">
+        <span className="font-mono text-xs font-medium text-[#17150F]">
           {ind.calls.toLocaleString()}
         </span>
       ),
@@ -110,7 +110,7 @@ export default function SuperAdminAnalyticsPage() {
       header: 'Duration (Minutes)',
       align: 'right',
       render: (ind) => (
-        <span className="font-mono text-xs font-semibold text-[#EA580C]">
+        <span className="font-mono text-xs font-semibold text-[#E65C00]">
           {ind.minutes.toLocaleString()} min
         </span>
       ),
@@ -120,7 +120,7 @@ export default function SuperAdminAnalyticsPage() {
       header: 'Avg Call Duration',
       align: 'right',
       render: (ind) => (
-        <span className="font-mono text-xs text-[#71717A]">
+        <span className="font-mono text-xs text-[#6E6556]">
           {ind.calls > 0 ? Math.round((ind.minutes * 60) / ind.calls) : 0}s
         </span>
       ),
@@ -130,15 +130,15 @@ export default function SuperAdminAnalyticsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Platform Usage Analytics"
-        subtitle="Aggregated telephony metrics, gross margin breakdown, and platform traffic distributions."
+        title="Usage analytics"
+        subtitle="Minutes, revenue, margin and traffic across all workspaces."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadAnalytics}
             loading={refreshing}
-            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
           >
             Refresh Analytics
           </Button>
@@ -146,7 +146,7 @@ export default function SuperAdminAnalyticsPage() {
       />
 
       {error && (
-        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] flex items-center gap-2">
+        <div className="rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] p-4 text-xs text-[#A61F1F] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -154,73 +154,73 @@ export default function SuperAdminAnalyticsPage() {
 
       {/* Financial & Unit Economics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Total Revenue
             </span>
-            <div className="h-8 w-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-xl bg-[#EEF7EF] border border-[#C7E8D0] text-[#138A4B] flex items-center justify-center">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.telephony.costVsRevenue.totalBilledInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Gross customer billings</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Gross customer billings</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Telephony Cost
             </span>
-            <div className="h-8 w-8 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#C62828] flex items-center justify-center">
               <Layers className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.telephony.costVsRevenue.totalCostInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Underlying provider costs</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Underlying provider costs</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Gross Margin
             </span>
-            <div className="h-8 w-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-xl bg-[#FFF4E8] border border-[#FCD9B6] text-[#E65C00] flex items-center justify-center">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#EA580C]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             ₹
             {data?.telephony.costVsRevenue.grossMarginInr.toLocaleString('en-IN', {
               minimumFractionDigits: 2,
             }) || '0.00'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Platform operational margin</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Platform operational margin</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <span className="text-xs font-medium text-[#6E6556]">
               Margin Percentage
             </span>
-            <div className="h-8 w-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-xl bg-[#FFF7E6] border border-[#F2D9A6] text-[#B26A00] flex items-center justify-center">
               <Percent className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#D97706]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             {data?.telephony.costVsRevenue.grossMarginPercent || 0}%
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Effective margin rate</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Effective margin rate</p>
         </Card>
       </div>
 
@@ -229,14 +229,14 @@ export default function SuperAdminAnalyticsPage() {
         <CardHeader className="flex-col sm:flex-row sm:items-center">
           <div>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <BarChart3 className="h-4 w-4 text-[#EA580C]" />
+              <BarChart3 className="h-4 w-4 text-[#E65C00]" />
               24-Hour Call Traffic Distribution (IST)
             </CardTitle>
             <CardDescription>
               Aggregate dispatch volume distributed by hour of the day
             </CardDescription>
           </div>
-          <Badge variant="neutral" icon={<Clock className="h-3 w-3 text-[#EA580C]" />}>
+          <Badge variant="neutral" icon={<Clock className="h-3 w-3 text-[#E65C00]" />}>
             09:00 - 21:00 Compliant Window
           </Badge>
         </CardHeader>
@@ -250,18 +250,18 @@ export default function SuperAdminAnalyticsPage() {
                   key={item.hour}
                   className="flex-1 flex flex-col items-center gap-2 group relative"
                 >
-                  <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18181B] text-white text-[10px] py-0.5 px-1.5 rounded pointer-events-none whitespace-nowrap z-10 shadow-md">
+                  <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition-opacity bg-[#17150F] text-white text-[10px] py-0.5 px-1.5 rounded pointer-events-none whitespace-nowrap z-10 shadow-md">
                     {item.hour.toString().padStart(2, '0')}:00 — {item.calls} calls
                   </div>
-                  <div className="w-full bg-[#F4F4F5] rounded-t h-32 flex items-end overflow-hidden border-b border-[#E4E4E7]">
+                  <div className="w-full bg-[#F5F1E8] rounded-t h-32 flex items-end overflow-hidden border-b border-[#E6DFD1]">
                     <div
                       style={{ height: `${pct}%` }}
                       className={`w-full transition-all duration-500 rounded-t ${
-                        item.hour >= 9 && item.hour < 21 ? 'bg-[#EA580C]' : 'bg-[#A1A1AA]'
+                        item.hour >= 9 && item.hour < 21 ? 'bg-[#E65C00]' : 'bg-[#A3998A]'
                       }`}
                     />
                   </div>
-                  <span className="text-[10px] text-[#71717A] font-mono">
+                  <span className="text-[10px] text-[#6E6556] font-mono">
                     {item.hour % 3 === 0 ? item.hour.toString().padStart(2, '0') : ''}
                   </span>
                 </div>
@@ -275,11 +275,11 @@ export default function SuperAdminAnalyticsPage() {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
-              <PieChart className="h-4 w-4 text-[#16A34A]" />
+            <h3 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+              <PieChart className="h-4 w-4 text-[#138A4B]" />
               Volume by Customer Industry Sector
             </h3>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-[#6E6556]">
               Calls and billable duration segmented across customer verticals
             </p>
           </div>
@@ -296,7 +296,7 @@ export default function SuperAdminAnalyticsPage() {
             <EmptyState
               compact
               icon={<PieChart className="w-5 h-5" />}
-              title="No industry vertical data recorded yet"
+              title="No industry data yet"
               description="Sector-level call volume metrics will appear here once calls complete."
             />
           }

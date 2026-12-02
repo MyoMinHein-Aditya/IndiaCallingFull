@@ -6,10 +6,25 @@ import { logServerError } from '../utils/structuredLogger';
 import { isSuperAdminEnabled } from '../config/features';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  process.env.JWT_SECRET ||
+// Development-only fallback. Never used when NODE_ENV === 'production'.
+const DEV_FALLBACK_SESSION_SECRET =
   'e7bf6329d47913cf58bb033501a34316fa9c84e1b8b21c43d7890b3aef192b45';
+
+/**
+ * Resolve the JWT signing secret lazily (so `next build` can still import this module).
+ * In production we fail closed: with no SESSION_SECRET/JWT_SECRET configured, every
+ * sign/verify throws instead of silently using a publicly known key.
+ */
+function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET || process.env.JWT_SECRET;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'SESSION_SECRET (or JWT_SECRET) must be set in production. Refusing to sign or verify sessions with the development fallback secret.'
+    );
+  }
+  return DEV_FALLBACK_SESSION_SECRET;
+}
 
 export interface ImpersonationContext {
   isImpersonating: boolean;
@@ -70,12 +85,15 @@ export interface AuthContext {
 }
 
 export function signSessionToken(payload: SessionTokenPayload): string {
-  return jwt.sign(payload, SESSION_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, getSessionSecret(), { expiresIn: '7d' });
 }
 
 export function verifySessionToken(token: string): SessionTokenPayload | null {
+  // Resolved outside the try so a production misconfiguration surfaces as a clear error
+  // rather than being swallowed as an "invalid token".
+  const secret = getSessionSecret();
   try {
-    return jwt.verify(token, SESSION_SECRET) as SessionTokenPayload;
+    return jwt.verify(token, secret) as SessionTokenPayload;
   } catch {
     return null;
   }

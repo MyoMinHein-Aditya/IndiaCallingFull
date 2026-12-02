@@ -1,7 +1,7 @@
 /**
  * India Calling — Call Data Synchronization Service
  * 
- * Handles complete call execution synchronization from Bolna AI:
+ * Handles complete call execution synchronization from voice engine:
  * - Real-time webhook processing
  * - Direct execution retrieval (GET /executions/:id)
  * - Idempotent billing settlement
@@ -117,7 +117,7 @@ export class CallSyncService {
       };
     }
 
-    // 2. Fetch latest execution details from Bolna if webhook payload is missing crucial data
+    // 2. Fetch latest execution details from voice engine if webhook payload is missing crucial data
     let fullExecution = webhookPayload ? { ...webhookPayload } : {};
     const rawStatus = (fullExecution.status || '').toLowerCase();
     const needsBolnaFetch =
@@ -149,7 +149,7 @@ export class CallSyncService {
           };
         }
       } catch (err: any) {
-        console.warn(`[CallSyncService] Could not fetch live execution from Bolna (${executionId}):`, err.message);
+        console.warn(`[CallSyncService] Could not fetch live execution from voice engine (${executionId}):`, err.message);
       }
     }
 
@@ -441,7 +441,7 @@ export class CallSyncService {
       if (transcriptText || ['FAILED', 'BUSY', 'NO_ANSWER', 'REJECTED', 'CANCELLED'].includes(normalizedStatus)) {
         syncStatus = 'COMPLETED';
       } else {
-        // Delayed Bolna post-processing (transcript still compiling)
+        // Delayed voice engine post-processing (transcript still compiling)
         syncStatus = 'PENDING';
       }
     }
@@ -765,7 +765,7 @@ export class CallSyncService {
   }
 
   /**
-   * Reconciles incomplete, pending, or stale calls directly from Bolna Cloud.
+   * Reconciles incomplete, pending, or stale calls directly from voice engine.
    * Ensures missed or delayed webhooks are recovered and settled idempotently.
    */
   async reconcileIncompleteCalls(organizationId?: string): Promise<{
@@ -825,7 +825,7 @@ export class CallSyncService {
   }
 
   /**
-   * Explicitly fetches and ingests complete call execution data from Bolna Cloud:
+   * Explicitly fetches and ingests complete call execution data from voice engine:
    * GET /executions/:id
    * Ingests transcript_text, transcript_json, recording_url, summary,
    * extraction_data, duration, provider cost, and termination reason.
@@ -836,7 +836,7 @@ export class CallSyncService {
     options: { organizationId?: string } = {}
   ): Promise<SyncExecutionResult> {
     if (!bolnaExecutionId) {
-      throw new Error('Bolna execution ID is required');
+      throw new Error('Voice engine execution ID is required');
     }
 
     let bolnaData: any = null;

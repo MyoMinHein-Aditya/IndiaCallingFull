@@ -6,7 +6,7 @@ import { logServerError } from '@/lib/utils/structuredLogger';
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
 
     if (!hasPermission(session.role, PERMISSIONS.LEAD_VIEW, session.permissions)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       report,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const correlationId = logServerError(
       {
         route: '/api/leads/recover',
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
-  return POST(request);
+export async function GET() {
+  // Mutating operation: GET is refused so a cross-site link cannot trigger writes.
+  return NextResponse.json({ error: 'Method Not Allowed. Use POST.' }, { status: 405, headers: { Allow: 'POST' } });
 }

@@ -3,7 +3,7 @@
  *
  * Provides organization-scoped call queries, server-side pagination,
  * rich filtering (Main vs Sub-Agents, campaigns, projects, status, media availability),
- * detailed transcript/recording views, and direct Bolna API synchronization.
+ * detailed transcript/recording views, and direct voice engine API synchronization.
  */
 
 import { db } from '../db/db';
@@ -469,7 +469,7 @@ export class CallHistoryService {
     // Sanitize provider metadata
     const rawMeta = row.provider_metadata || {};
     const safeProviderMetadata = {
-      provider: rawMeta.provider || rawMeta.telephony_data?.provider || 'Bolna Telephony',
+      provider: rawMeta.provider || rawMeta.telephony_data?.provider || 'Voice engine Telephony',
       carrier: rawMeta.carrier || rawMeta.telephony_data?.to_number_carrier || null,
       hangupReason: rawMeta.telephony_data?.hangup_reason || row.termination_reason || null,
       hangupBy: rawMeta.telephony_data?.hangup_by || null,
@@ -546,7 +546,7 @@ export class CallHistoryService {
   }
 
   /**
-   * Synchronizes an individual call execution from Bolna API on demand.
+   * Synchronizes an individual call execution from voice engine API on demand.
    */
   async syncCall(
     callId: string,

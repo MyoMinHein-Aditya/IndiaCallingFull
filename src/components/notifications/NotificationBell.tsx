@@ -176,17 +176,17 @@ export function NotificationBell() {
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'CAMPAIGN':
-        return <Megaphone className="w-4 h-4 text-[#EA580C]" />;
+        return <Megaphone className="w-4 h-4 text-[#E65C00]" />;
       case 'CALL':
-        return <PhoneCall className="w-4 h-4 text-[#16A34A]" />;
+        return <PhoneCall className="w-4 h-4 text-[#138A4B]" />;
       case 'APPOINTMENT':
-        return <CalendarCheck className="w-4 h-4 text-[#2563EB]" />;
+        return <CalendarCheck className="w-4 h-4 text-[#2F5E8C]" />;
       case 'BILLING':
-        return <CreditCard className="w-4 h-4 text-[#D97706]" />;
+        return <CreditCard className="w-4 h-4 text-[#B26A00]" />;
       case 'INTEGRATION':
-        return <Network className="w-4 h-4 text-[#2563EB]" />;
+        return <Network className="w-4 h-4 text-[#2F5E8C]" />;
       default:
-        return <Info className="w-4 h-4 text-[#71717A]" />;
+        return <Info className="w-4 h-4 text-[#6E6556]" />;
     }
   };
 
@@ -214,14 +214,14 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={handleToggle}
-        className="w-8 h-8 rounded-[10px] bg-white hover:bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center text-[#71717A] hover:text-[#18181B] transition-colors relative cursor-pointer"
+        className="w-8 h-8 rounded-[10px] bg-[#FFFDF8] hover:bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center text-[#6E6556] hover:text-[#17150F] transition-colors relative cursor-pointer"
         title="Notifications"
         aria-label="View notifications"
         aria-expanded={isOpen}
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[16px] h-[16px] px-1 text-[9px] font-semibold text-white bg-[#EA580C] rounded-full">
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[16px] h-[16px] px-1 text-[9px] font-semibold text-white bg-[#E65C00] rounded-full">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -236,11 +236,11 @@ export function NotificationBell() {
             aria-hidden="true"
           />
 
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-[0_16px_40px_rgba(24,24,27,0.14)] border border-[#E4E4E7] overflow-hidden z-50 text-[#18181B]">
+          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#FFFDF8] rounded-2xl shadow-[0_16px_40px_rgba(23,21,15,0.14)] border border-[#E6DFD1] overflow-hidden z-50 text-[#17150F]">
             {/* Header */}
-            <div className="px-4 py-3 border-b border-[#E4E4E7] flex items-center justify-between bg-[#FAFAFA]">
+            <div className="px-4 py-3 border-b border-[#E6DFD1] flex items-center justify-between bg-[#FAF7F0]">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-[#18181B]">Notifications</h3>
+                <h3 className="text-xs font-semibold text-[#17150F]">Notifications</h3>
                 {unreadCount > 0 && (
                   <Badge variant="orange" size="sm">
                     {unreadCount} unread
@@ -256,10 +256,10 @@ export function NotificationBell() {
                       e.stopPropagation();
                       handleMarkAllAsRead(e);
                     }}
-                    className="text-[11px] font-medium text-[#71717A] hover:text-[#18181B] flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#F4F4F5] transition-colors cursor-pointer"
+                    className="text-[11px] font-medium text-[#6E6556] hover:text-[#17150F] flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#F5F1E8] transition-colors cursor-pointer"
                     title="Mark all as read"
                   >
-                    <CheckCheck className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <CheckCheck className="w-3.5 h-3.5 text-[#E65C00]" />
                     <span>Mark all read</span>
                   </button>
                 )}
@@ -271,7 +271,7 @@ export function NotificationBell() {
                     fetchNotifications();
                   }}
                   disabled={loading}
-                  className="p-1.5 text-[#71717A] hover:text-[#18181B] rounded-lg hover:bg-[#F4F4F5] transition-colors cursor-pointer disabled:opacity-50"
+                  className="p-1.5 text-[#6E6556] hover:text-[#17150F] rounded-lg hover:bg-[#F5F1E8] transition-colors cursor-pointer disabled:opacity-50"
                   title="Refresh notifications"
                   aria-label="Refresh notifications"
                 >
@@ -280,7 +280,7 @@ export function NotificationBell() {
                 <Link
                   href="/dashboard/settings/notifications"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 text-[#71717A] hover:text-[#18181B] rounded-lg hover:bg-[#F4F4F5] transition-colors cursor-pointer"
+                  className="p-1.5 text-[#6E6556] hover:text-[#17150F] rounded-lg hover:bg-[#F5F1E8] transition-colors cursor-pointer"
                   title="Notification Preferences"
                 >
                   <Settings className="w-3.5 h-3.5" />
@@ -289,7 +289,7 @@ export function NotificationBell() {
             </div>
 
             {/* Quick Filters */}
-            <div className="px-4 py-2 border-b border-[#E4E4E7] flex items-center gap-2 text-xs bg-white">
+            <div className="px-4 py-2 border-b border-[#E6DFD1] flex items-center gap-2 text-xs bg-[#FFFDF8]">
               <button
                 type="button"
                 onClick={(e) => {
@@ -298,8 +298,8 @@ export function NotificationBell() {
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   filter === 'ALL'
-                    ? 'bg-[#18181B] text-white'
-                    : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
+                    ? 'bg-[#17150F] text-white'
+                    : 'text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8]'
                 }`}
               >
                 All ({notifications.length})
@@ -312,8 +312,8 @@ export function NotificationBell() {
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   filter === 'UNREAD'
-                    ? 'bg-[#18181B] text-white'
-                    : 'text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5]'
+                    ? 'bg-[#17150F] text-white'
+                    : 'text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8]'
                 }`}
               >
                 Unread ({unreadCount})
@@ -321,19 +321,19 @@ export function NotificationBell() {
             </div>
 
             {/* Notification Items List */}
-            <div className="max-h-80 overflow-y-auto divide-y divide-[#E4E4E7] bg-white">
+            <div className="max-h-80 overflow-y-auto divide-y divide-[#E6DFD1] bg-[#FFFDF8]">
               {loading && notifications.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#71717A] flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-[#EA580C] border-t-transparent rounded-full animate-spin" />
+                <div className="p-8 text-center text-xs text-[#6E6556] flex items-center justify-center gap-2">
+                  <div className="w-4 h-4 border-2 border-[#E65C00] border-t-transparent rounded-full animate-spin" />
                   <span>Loading notifications...</span>
                 </div>
               ) : filteredNotifications.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#71717A]">
-                  <div className="w-10 h-10 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center mx-auto mb-2.5 text-[#71717A]">
+                <div className="p-8 text-center text-xs text-[#6E6556]">
+                  <div className="w-10 h-10 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center mx-auto mb-2.5 text-[#6E6556]">
                     <Bell className="w-5 h-5" />
                   </div>
-                  <p className="font-semibold text-[#18181B]">No notifications</p>
-                  <p className="text-[11px] text-[#71717A] mt-0.5">
+                  <p className="font-semibold text-[#17150F]">No notifications</p>
+                  <p className="text-[11px] text-[#6E6556] mt-0.5">
                     {filter === 'UNREAD'
                       ? "You're all caught up! No unread notifications."
                       : 'You will receive updates here for campaigns, calls, and appointments.'}
@@ -346,24 +346,24 @@ export function NotificationBell() {
                     onClick={() => handleNotificationClick(item)}
                     className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
                       !item.isRead
-                        ? 'bg-[#FFF7ED]/70 hover:bg-[#FFF7ED]'
-                        : 'bg-white hover:bg-[#F4F4F5]/60'
+                        ? 'bg-[#FFF4E8]/70 hover:bg-[#FFF4E8]'
+                        : 'bg-[#FFFDF8] hover:bg-[#F5F1E8]/60'
                     }`}
                   >
-                    <div className="mt-0.5 w-8 h-8 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                    <div className="mt-0.5 w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] flex items-center justify-center shrink-0">
                       {getCategoryIcon(item.category)}
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-[#18181B] truncate">
+                        <h4 className="text-xs font-semibold text-[#17150F] truncate">
                           {item.title}
                         </h4>
-                        <span className="text-[10px] text-[#71717A] shrink-0">
+                        <span className="text-[10px] text-[#6E6556] shrink-0">
                           {formatRelativeTime(item.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#71717A] mt-0.5 line-clamp-2 leading-relaxed">
+                      <p className="text-[11px] text-[#6E6556] mt-0.5 line-clamp-2 leading-relaxed">
                         {item.message}
                       </p>
                     </div>
@@ -377,15 +377,15 @@ export function NotificationBell() {
                             e.stopPropagation();
                             handleMarkAsRead(item.id, e);
                           }}
-                          className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-[#FED7AA]/40 transition-colors cursor-pointer"
+                          className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-[#FCD9B6]/40 transition-colors cursor-pointer"
                           title="Mark as read"
                           aria-label="Mark as read"
                         >
-                          <span className="block w-2 h-2 rounded-full bg-[#EA580C]" />
+                          <span className="block w-2 h-2 rounded-full bg-[#E65C00]" />
                         </button>
                       ) : (
                         <span
-                          className="w-6 h-6 flex items-center justify-center text-[#A1A1AA]"
+                          className="w-6 h-6 flex items-center justify-center text-[#A3998A]"
                           title="Read"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -398,16 +398,16 @@ export function NotificationBell() {
             </div>
 
             {/* Footer */}
-            <div className="px-4 py-2.5 border-t border-[#E4E4E7] bg-[#FAFAFA] flex items-center justify-between text-xs">
+            <div className="px-4 py-2.5 border-t border-[#E6DFD1] bg-[#FAF7F0] flex items-center justify-between text-xs">
               <Link
                 href="/dashboard/settings/notifications"
                 onClick={() => setIsOpen(false)}
-                className="text-[#71717A] hover:text-[#18181B] font-medium flex items-center gap-1.5 transition-colors"
+                className="text-[#6E6556] hover:text-[#17150F] font-medium flex items-center gap-1.5 transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Preferences</span>
               </Link>
-              <span className="text-[10px] text-[#71717A] font-medium">IndiaCalling.ai</span>
+              <span className="text-[10px] text-[#6E6556] font-medium">IndiaCalling.ai</span>
             </div>
           </div>
         </>

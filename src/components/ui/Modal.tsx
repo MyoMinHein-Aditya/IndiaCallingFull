@@ -127,7 +127,7 @@ export function Modal({
       onClose={handleNativeClose}
       className={twMerge(
         clsx(
-          'm-auto w-[calc(100vw-2rem)] p-0 rounded-2xl bg-white text-[#18181B] border border-[#E4E4E7] shadow-[0_20px_50px_-12px_rgba(24,24,27,0.22)]',
+          'm-auto w-[calc(100vw-2rem)] p-0 rounded-2xl bg-[#FFFDF8] text-[#17150F] border border-[#E6DFD1] shadow-[0_20px_50px_-12px_rgba(23,21,15,0.22)]',
           'overflow-hidden',
           SIZE_CLASSES[size],
           className
@@ -137,12 +137,12 @@ export function Modal({
       {open && (
         <div className="flex flex-col max-h-[calc(100dvh-2rem)]">
           {(title || showCloseButton) && (
-            <div className="px-5 py-4 border-b border-[#E4E4E7] flex items-start justify-between gap-4 shrink-0">
+            <div className="px-5 py-4 border-b border-[#E6DFD1] flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">
                 {title && (
                   <h1
                     id={titleId}
-                    className="text-base sm:text-lg font-semibold text-[#18181B] tracking-tight leading-snug"
+                    className="text-base sm:text-lg font-semibold text-[#17150F] tracking-tight leading-snug"
                   >
                     {title}
                   </h1>
@@ -150,7 +150,7 @@ export function Modal({
                 {description && (
                   <p
                     id={descriptionId}
-                    className="mt-1 text-xs sm:text-sm text-[#71717A] leading-relaxed"
+                    className="mt-1 text-xs sm:text-sm text-[#6E6556] leading-relaxed"
                   >
                     {description}
                   </p>
@@ -161,7 +161,7 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close dialog"
-                  className="p-1.5 rounded-lg text-[#71717A] hover:text-[#18181B] hover:bg-[#F4F4F5] transition-colors shrink-0"
+                  className="p-1.5 rounded-lg text-[#6E6556] hover:text-[#17150F] hover:bg-[#F5F1E8] transition-colors shrink-0"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -190,7 +190,7 @@ export function ModalFooter({
   return (
     <div
       className={twMerge(
-        'px-5 py-3.5 border-t border-[#E4E4E7] bg-[#FAFAFA] flex items-center justify-end gap-2.5 shrink-0',
+        'px-5 py-3.5 border-t border-[#E6DFD1] bg-[#FAF7F0] flex items-center justify-end gap-2.5 shrink-0',
         className
       )}
     >

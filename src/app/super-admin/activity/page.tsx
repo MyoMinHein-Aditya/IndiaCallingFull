@@ -96,12 +96,12 @@ export default function SuperAdminActivityPage() {
       header: 'Organization',
       render: (org) => (
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#FFF4E8] border border-[#FCD9B6] text-[#E65C00] flex items-center justify-center shrink-0">
             <Building2 className="h-4 w-4" />
           </div>
           <div>
-            <p className="font-semibold text-xs text-[#18181B]">{org.organizationName}</p>
-            <p className="text-[11px] text-[#71717A] font-mono">{org.slug}</p>
+            <p className="font-semibold text-xs text-[#17150F]">{org.organizationName}</p>
+            <p className="text-[11px] text-[#6E6556] font-mono">{org.slug}</p>
           </div>
         </div>
       ),
@@ -109,14 +109,14 @@ export default function SuperAdminActivityPage() {
     {
       key: 'industry',
       header: 'Industry',
-      render: (org) => <span className="text-xs text-[#71717A]">{org.industry}</span>,
+      render: (org) => <span className="text-xs text-[#6E6556]">{org.industry}</span>,
     },
     {
       key: 'totalCalls',
       header: 'Total Calls',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-semibold text-[#18181B]">
+        <span className="font-mono text-xs font-semibold text-[#17150F]">
           {org.totalCalls.toLocaleString()}
         </span>
       ),
@@ -126,7 +126,7 @@ export default function SuperAdminActivityPage() {
       header: 'Completed',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-semibold text-[#16A34A]">
+        <span className="font-mono text-xs font-semibold text-[#138A4B]">
           {org.completedCalls.toLocaleString()}
         </span>
       ),
@@ -136,7 +136,7 @@ export default function SuperAdminActivityPage() {
       header: 'Failed',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-semibold text-[#DC2626]">
+        <span className="font-mono text-xs font-semibold text-[#C62828]">
           {org.failedCalls.toLocaleString()}
         </span>
       ),
@@ -146,7 +146,7 @@ export default function SuperAdminActivityPage() {
       header: 'Duration (Mins)',
       align: 'right',
       render: (org) => (
-        <span className="font-mono text-xs font-medium text-[#18181B]">
+        <span className="font-mono text-xs font-medium text-[#17150F]">
           {org.durationMinutes.toLocaleString()} min
         </span>
       ),
@@ -156,7 +156,7 @@ export default function SuperAdminActivityPage() {
       header: 'Last Activity',
       align: 'right',
       render: (org) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">
           {org.lastActivityAt
             ? new Date(org.lastActivityAt).toLocaleDateString('en-IN', {
                 hour: '2-digit',
@@ -171,20 +171,15 @@ export default function SuperAdminActivityPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title="Cross-Organization Activity Monitoring"
-        subtitle="Real-time platform activity, tenant throughput counters, and underlying telephony infrastructure status."
-        badge={
-          <Badge variant="success" dot>
-            Live Health
-          </Badge>
-        }
+        title="Activity"
+        subtitle="Calls and campaigns across every workspace, with the status of the services behind them."
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadActivity}
             loading={refreshing}
-            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#EA580C]" /> : undefined}
+            leftIcon={!refreshing ? <RefreshCw className="h-3.5 w-3.5 text-[#E65C00]" /> : undefined}
           >
             Refresh Activity
           </Button>
@@ -192,7 +187,7 @@ export default function SuperAdminActivityPage() {
       />
 
       {error && (
-        <div className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] flex items-center gap-2">
+        <div className="rounded-2xl border border-[#F3C9C2] bg-[#FDF1EF] p-4 text-xs text-[#A61F1F] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -200,64 +195,64 @@ export default function SuperAdminActivityPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Calls Today
+            <span className="text-xs font-medium text-[#6E6556]">
+              Calls today
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <PhoneCall className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             {data?.summary.callsToday.toLocaleString() || '0'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Initiated since 00:00 IST</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Initiated since 00:00 IST</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              7-Day Calls
+            <span className="text-xs font-medium text-[#6E6556]">
+              Calls, last 7 days
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <Activity className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#16A34A]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             {data?.summary.callsLast7Days.toLocaleString() || '0'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Weekly platform volume</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Weekly platform volume</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Active Campaigns
+            <span className="text-xs font-medium text-[#6E6556]">
+              Active campaigns
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <Megaphone className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#18181B]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             {data?.summary.activeCampaigns || '0'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Running across all organizations</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Running across all organizations</p>
         </Card>
 
-        <Card padding="md" hoverable>
+        <Card padding="md">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-              AI Agents Active
+            <span className="text-xs font-medium text-[#6E6556]">
+              Agents configured
             </span>
-            <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center">
               <Bot className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-2xl font-bold font-mono text-[#2563EB]">
+          <p className="mt-3 font-display text-[28px] leading-none font-normal tabular-nums text-[#17150F]">
             {data?.summary.totalAgents || '0'}
           </p>
-          <p className="mt-1 text-xs text-[#71717A]">Configured client agents</p>
+          <p className="mt-1 text-xs text-[#6E6556]">Configured client agents</p>
         </Card>
       </div>
 
@@ -265,7 +260,7 @@ export default function SuperAdminActivityPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Server className="h-4 w-4 text-[#EA580C]" />
+            <Server className="h-4 w-4 text-[#E65C00]" />
             Core Platform Component Health
           </CardTitle>
         </CardHeader>
@@ -273,11 +268,11 @@ export default function SuperAdminActivityPage() {
           {data?.systemHealth.map((comp, idx) => (
             <div
               key={idx}
-              className="flex items-start justify-between gap-3 p-4 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]"
+              className="flex items-start justify-between gap-3 p-4 rounded-xl border border-[#E6DFD1] bg-[#F5F1E8]"
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-[#18181B]">{comp.component}</span>
+                  <span className="text-xs font-semibold text-[#17150F]">{comp.component}</span>
                   <Badge
                     variant={
                       comp.status === 'OPERATIONAL'
@@ -291,9 +286,9 @@ export default function SuperAdminActivityPage() {
                     {comp.status}
                   </Badge>
                 </div>
-                <p className="text-xs text-[#71717A]">{comp.description}</p>
+                <p className="text-xs text-[#6E6556]">{comp.description}</p>
               </div>
-              <span className="text-xs text-[#18181B] font-mono bg-white border border-[#E4E4E7] px-2 py-1 rounded-lg shrink-0">
+              <span className="text-xs text-[#17150F] font-mono bg-[#FFFDF8] border border-[#E6DFD1] px-2 py-1 rounded-lg shrink-0">
                 {comp.latencyMs}ms
               </span>
             </div>
@@ -305,10 +300,10 @@ export default function SuperAdminActivityPage() {
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#18181B]">
+            <h3 className="text-sm font-semibold text-[#17150F]">
               Organization Call Volume Distribution
             </h3>
-            <p className="text-xs text-[#71717A]">
+            <p className="text-xs text-[#6E6556]">
               Aggregated dispatch counters per customer tenant (Strict Zero-PII)
             </p>
           </div>
@@ -325,7 +320,7 @@ export default function SuperAdminActivityPage() {
             <EmptyState
               compact
               icon={<Activity className="w-5 h-5" />}
-              title="No active call activity recorded yet"
+              title="No calls yet"
               description="Organization call throughput will appear here once dispatches begin."
             />
           }

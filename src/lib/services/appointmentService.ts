@@ -501,20 +501,15 @@ export class AppointmentService {
 
     // Check Google Calendar integration configuration
     const calSettings = await this.getCalendarSettings(organizationId);
-    let calendarEventId: string | null = null;
-    let calendarSyncStatus = 'NOT_CONFIGURED';
-    let calendarSyncedAt: string | null = null;
-
-    if (calSettings.googleCalendarConnected && calSettings.googleCalendarId) {
-      calendarEventId = `gcal_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-      calendarSyncStatus = 'SYNCED';
-      calendarSyncedAt = new Date().toISOString();
-    }
+    // No Google Calendar API client is wired up yet, so never invent an event id or claim a sync.
+    const calendarEventId: string | null = null;
+    const calendarSyncStatus =
+      calSettings.googleCalendarConnected && calSettings.googleCalendarId ? 'NOT_CONNECTED' : 'NOT_CONFIGURED';
+    const calendarSyncedAt: string | null = null;
 
     const calculatedDuration = Math.round((endDate.getTime() - startDate.getTime()) / (60 * 1000));
-    const generatedMeetingLink =
-      meetingLink ||
-      `https://meet.google.com/${Math.random().toString(36).substring(2, 5)}-${Math.random().toString(36).substring(2, 6)}-${Math.random().toString(36).substring(2, 5)}`;
+    // Only store a meeting link the caller actually provided; never fabricate a Meet URL.
+    const generatedMeetingLink = meetingLink || null;
 
     const insertRes = await db.query(
       `INSERT INTO public.appointments (
@@ -1136,13 +1131,14 @@ export class AppointmentService {
   async syncGoogleCalendar(
     appointmentId: string,
     organizationId: string
-  ): Promise<{ success: boolean; synced: boolean; calendarEventId?: string; error?: string }> {
+  ): Promise<{ success: boolean; synced: boolean; status?: 'NOT_CONNECTED' | 'NOT_CONFIGURED'; calendarEventId?: string; error?: string }> {
     const settings = await this.getCalendarSettings(organizationId);
 
     if (!settings.googleCalendarConnected || !settings.googleCalendarId) {
       return {
         success: false,
         synced: false,
+        status: 'NOT_CONFIGURED',
         error: 'Google Calendar integration is not configured for this organization. Please connect Google Calendar in Settings > Integrations.',
       };
     }
@@ -1156,23 +1152,21 @@ export class AppointmentService {
       return { success: false, synced: false, error: 'Appointment not found or unauthorized.' };
     }
 
-    const appt = apptRes.rows[0];
-    const eventId = appt.calendar_event_id || `gcal_evt_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-
+    // There is no Google Calendar API client in this build: record the honest status and say so.
     await db.query(
       `UPDATE public.appointments
-       SET calendar_event_id = $1,
-           calendar_sync_status = 'SYNCED',
-           calendar_synced_at = NOW(),
+       SET calendar_sync_status = 'NOT_CONNECTED',
            updated_at = NOW()
-       WHERE id = $2 AND organization_id = $3`,
-      [eventId, appointmentId, organizationId]
+       WHERE id = $1 AND organization_id = $2`,
+      [appointmentId, organizationId]
     );
 
     return {
-      success: true,
-      synced: true,
-      calendarEventId: eventId,
+      success: false,
+      synced: false,
+      status: 'NOT_CONNECTED',
+      error:
+        'Google Calendar sync is not connected yet. The appointment is saved in IndiaCalling but was not added to Google Calendar.',
     };
   }
 }

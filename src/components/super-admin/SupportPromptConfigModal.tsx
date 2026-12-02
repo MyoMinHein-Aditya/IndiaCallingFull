@@ -253,7 +253,7 @@ export function SupportPromptConfigModal({
       size="xl"
       title={
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#EA580C]" />
+          <Sparkles className="h-4 w-4 text-[#E65C00]" />
           <span>Managed Prompt &amp; Agent Studio</span>
           <Badge variant="orange">Chargeable Support Service</Badge>
         </div>
@@ -261,7 +261,7 @@ export function SupportPromptConfigModal({
       description={
         <span>
           Configuring voice agents &amp; prompt behavior on behalf of{' '}
-          <strong className="text-[#18181B]">{organizationName}</strong>
+          <strong className="text-[#17150F]">{organizationName}</strong>
         </span>
       }
     >
@@ -270,8 +270,8 @@ export function SupportPromptConfigModal({
           <div
             className={`rounded-xl p-3.5 text-xs flex items-center gap-2.5 border ${
               notification.type === 'success'
-                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
-                : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                ? 'bg-[#EEF7EF] border-[#C7E8D0] text-[#0F7240]'
+                : 'bg-[#FDF1EF] border-[#F3C9C2] text-[#A61F1F]'
             }`}
           >
             {notification.type === 'success' ? (
@@ -286,8 +286,8 @@ export function SupportPromptConfigModal({
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <div className="flex flex-col items-center gap-3">
-              <RotateCw className="h-6 w-6 animate-spin text-[#EA580C]" />
-              <p className="text-xs text-[#71717A]">
+              <RotateCw className="h-6 w-6 animate-spin text-[#E65C00]" />
+              <p className="text-xs text-[#6E6556]">
                 Loading Organization Agents &amp; Configuration...
               </p>
             </div>
@@ -296,7 +296,7 @@ export function SupportPromptConfigModal({
           <form onSubmit={handleSave} className="space-y-5">
             {/* Agent Selector */}
             <div>
-              <span className="block text-xs font-medium text-[#18181B] mb-2">
+              <span className="block text-xs font-medium text-[#17150F] mb-2">
                 Select Organization Agent to Configure
               </span>
               <div className="flex flex-wrap gap-2">
@@ -309,8 +309,8 @@ export function SupportPromptConfigModal({
                       onClick={() => handleSelectAgent(ag.id)}
                       className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors border ${
                         selected
-                          ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
-                          : 'bg-[#F4F4F5] text-[#18181B] hover:bg-[#E4E4E7]/60 border-[#E4E4E7]'
+                          ? 'bg-[#FFF4E8] text-[#C24D00] border-[#FCD9B6]'
+                          : 'bg-[#F5F1E8] text-[#17150F] hover:bg-[#E6DFD1]/60 border-[#E6DFD1]'
                       }`}
                     >
                       <Bot className="h-3.5 w-3.5" />
@@ -324,23 +324,23 @@ export function SupportPromptConfigModal({
                   onClick={() => handleSelectAgent('NEW')}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors border ${
                     selectedAgentId === 'NEW'
-                      ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
-                      : 'bg-white text-[#71717A] hover:bg-[#F4F4F5] border-dashed border-[#E4E4E7]'
+                      ? 'bg-[#FFF4E8] text-[#C24D00] border-[#FCD9B6]'
+                      : 'bg-[#FFFDF8] text-[#6E6556] hover:bg-[#F5F1E8] border-dashed border-[#E6DFD1]'
                   }`}
                 >
-                  <Plus className="h-3.5 w-3.5 text-[#EA580C]" />
+                  <Plus className="h-3.5 w-3.5 text-[#E65C00]" />
                   <span>Create New Agent</span>
                 </button>
               </div>
             </div>
 
             {/* Template Presets Bar */}
-            <div className="rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] p-3.5">
+            <div className="rounded-xl border border-[#E6DFD1] bg-[#F5F1E8] p-3.5">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+                <span className="text-xs font-medium text-[#6E6556]">
                   Quick Industry Prompt Presets
                 </span>
-                <span className="text-[11px] text-[#71717A]">
+                <span className="text-[11px] text-[#6E6556]">
                   Click to autofill structured prompts
                 </span>
               </div>
@@ -350,12 +350,12 @@ export function SupportPromptConfigModal({
                     key={idx}
                     type="button"
                     onClick={() => handleApplyPreset(preset)}
-                    className="text-left p-2.5 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] hover:bg-[#FFF7ED]/40 transition-colors text-xs group"
+                    className="text-left p-2.5 rounded-xl bg-[#FFFDF8] border border-[#E6DFD1] hover:border-[#E65C00] hover:bg-[#FFF4E8]/40 transition-colors text-xs group"
                   >
-                    <div className="font-semibold text-[#18181B] group-hover:text-[#EA580C] truncate">
+                    <div className="font-semibold text-[#17150F] group-hover:text-[#E65C00] truncate">
                       {preset.title}
                     </div>
-                    <div className="text-[11px] text-[#71717A] mt-0.5">{preset.badge}</div>
+                    <div className="text-[11px] text-[#6E6556] mt-0.5">{preset.badge}</div>
                   </button>
                 ))}
               </div>
@@ -396,7 +396,7 @@ export function SupportPromptConfigModal({
                   step="0.05"
                   value={temperature}
                   onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                  className="w-full mt-2 accent-[#EA580C]"
+                  className="w-full mt-2 accent-[#E65C00]"
                 />
               </FormField>
             </div>
@@ -416,7 +416,7 @@ export function SupportPromptConfigModal({
               label={
                 <span className="flex items-center justify-between w-full">
                   <span>System Prompt Instructions &amp; Persona Guidelines</span>
-                  <span className="text-[11px] font-normal text-[#71717A] font-mono">
+                  <span className="text-[11px] font-normal text-[#6E6556] font-mono">
                     {prompt.length} chars
                   </span>
                 </span>
@@ -427,18 +427,18 @@ export function SupportPromptConfigModal({
                 rows={8}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                className="font-mono text-xs bg-[#FAFAFA]"
+                className="font-mono text-xs bg-[#FAF7F0]"
                 placeholder="Detailed persona, conversational flow, objection handling rules, pricing constraints, and qualification criteria..."
                 required
               />
             </FormField>
 
             {/* Chargeable Professional Support Billing Card */}
-            <div className="rounded-2xl border border-[#FED7AA] bg-[#FFF7ED]/50 p-4 space-y-3">
+            <div className="rounded-2xl border border-[#FCD9B6] bg-[#FFF4E8]/50 p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <IndianRupee className="h-4 w-4 text-[#EA580C]" />
-                  <span className="text-xs font-semibold text-[#18181B]">
+                  <IndianRupee className="h-4 w-4 text-[#E65C00]" />
+                  <span className="text-xs font-semibold text-[#17150F]">
                     Bill Organization for Managed Configuration Support
                   </span>
                 </div>
@@ -449,18 +449,18 @@ export function SupportPromptConfigModal({
                     onChange={(e) => setChargeSupport(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-9 h-5 bg-[#D4D4D8] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E4E7] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#EA580C]" />
+                  <div className="w-9 h-5 bg-[#D6CCB9] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#FFFDF8] after:border-[#E6DFD1] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#E65C00]" />
                 </label>
               </div>
-              <p className="text-xs text-[#71717A]">
+              <p className="text-xs text-[#6E6556]">
                 Enabling this logs a professional support charge to the tenant&apos;s financial
                 ledger.
               </p>
 
               {chargeSupport && (
-                <div className="space-y-3 pt-3 border-t border-[#FED7AA]">
+                <div className="space-y-3 pt-3 border-t border-[#FCD9B6]">
                   <div>
-                    <span className="block text-xs font-medium text-[#18181B] mb-1.5">
+                    <span className="block text-xs font-medium text-[#17150F] mb-1.5">
                       Support Packages
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -490,12 +490,12 @@ export function SupportPromptConfigModal({
                           }}
                           className={`rounded-xl p-2.5 text-left text-xs border transition-colors ${
                             supportFeeInr === pkg.fee
-                              ? 'border-[#EA580C] bg-white ring-1 ring-[#EA580C]'
-                              : 'border-[#E4E4E7] bg-white/80 hover:bg-white'
+                              ? 'border-[#E65C00] bg-[#FFFDF8] ring-1 ring-[#E65C00]'
+                              : 'border-[#E6DFD1] bg-white/80 hover:bg-[#FFFDF8]'
                           }`}
                         >
-                          <div className="font-semibold text-[#18181B]">{pkg.label}</div>
-                          <div className="text-xs font-mono text-[#EA580C] font-semibold">
+                          <div className="font-semibold text-[#17150F]">{pkg.label}</div>
+                          <div className="text-xs font-mono text-[#E65C00] font-semibold">
                             ₹{pkg.fee.toLocaleString('en-IN')}
                           </div>
                         </button>
@@ -528,7 +528,7 @@ export function SupportPromptConfigModal({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
               <Button type="button" variant="outline" size="sm" onClick={onClose}>
                 Cancel
               </Button>

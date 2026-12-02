@@ -17,7 +17,6 @@ import {
   AlertCircle,
   Bell,
   Webhook,
-  RotateCw,
   AlertTriangle,
   Trash2,
   ArrowUpRight,
@@ -46,17 +45,19 @@ import { PERMISSIONS, hasPermission } from '@/lib/auth/rbac';
 type SettingsTab =
   | 'profile'
   | 'organization'
+  | 'security'
   | 'preferences'
   | 'integrations'
-  | 'security'
+  | 'compliance'
   | 'reset';
 
 const VALID_TABS: readonly SettingsTab[] = [
   'profile',
   'organization',
+  'security',
   'preferences',
   'integrations',
-  'security',
+  'compliance',
   'reset',
 ];
 
@@ -221,7 +222,7 @@ function SettingsContent() {
         throw new Error(data.message || data.error || 'Failed to update organization profile');
       }
 
-      toast.success('Workspace profile updated successfully');
+      toast.success('Workspace saved');
       await refreshAuth();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error updating workspace';
@@ -256,7 +257,7 @@ function SettingsContent() {
         throw new Error(data.message || data.error || 'Failed to update profile');
       }
 
-      toast.success('Personal profile updated successfully');
+      toast.success('Profile saved');
       try {
         await refreshAuth();
       } catch (authErr) {
@@ -276,12 +277,12 @@ function SettingsContent() {
     setPasswordSuccess(null);
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setPasswordError('New password and confirm password do not match');
+      setPasswordError('The new passwords do not match. Type the same password in both fields.');
       return;
     }
 
     if (passwordForm.newPassword.length < 8) {
-      setPasswordError('Password must be at least 8 characters long');
+      setPasswordError('Use at least 8 characters for the new password.');
       return;
     }
 
@@ -301,13 +302,13 @@ function SettingsContent() {
         throw new Error(data.error || 'Failed to change password');
       }
 
-      setPasswordSuccess('Password changed successfully');
+      setPasswordSuccess('Password updated. Use the new password next time you sign in.');
       setPasswordForm({
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
       });
-      toast.success('Password changed successfully');
+      toast.success('Password updated');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error changing password';
       setPasswordError(msg);
@@ -337,7 +338,7 @@ function SettingsContent() {
       setResetSummary(data.summary);
       setResetModalOpen(false);
       setConfirmationPhrase('');
-      toast.success('Organization application operational data reset successfully');
+      toast.success('Workspace data reset');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error executing reset';
       setResetError(msg);
@@ -363,12 +364,13 @@ function SettingsContent() {
     membership?.role === 'ORGANIZATION_OWNER' || membership?.role === 'ORGANIZATION_ADMIN';
 
   const tabItems: TabItem[] = [
-    { id: 'profile', label: 'Profile', icon: <User className="w-3.5 h-3.5" /> },
-    { id: 'organization', label: 'Workspace', icon: <Building2 className="w-3.5 h-3.5" /> },
-    { id: 'preferences', label: 'Notifications', icon: <Bell className="w-3.5 h-3.5" /> },
-    { id: 'integrations', label: 'Integrations', icon: <Webhook className="w-3.5 h-3.5" /> },
-    { id: 'security', label: 'Security', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
-    { id: 'reset', label: 'Data Reset', icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+    { id: 'profile', label: 'Profile', icon: <User className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'organization', label: 'Workspace', icon: <Building2 className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'security', label: 'Security', icon: <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'preferences', label: 'Notifications', icon: <Bell className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'integrations', label: 'Integrations', icon: <Webhook className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'compliance', label: 'Compliance', icon: <Scale className="w-3.5 h-3.5" aria-hidden="true" /> },
+    { id: 'reset', label: 'Danger zone', icon: <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" /> },
   ];
 
   const industryLabel =
@@ -390,22 +392,22 @@ function SettingsContent() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
       <PageHeader
         title="Settings"
-        subtitle="Manage your personal profile, workspace identity, notification preferences, integrations, and security."
+        subtitle="Your profile, the workspace, security, notifications, integrations and compliance."
         actions={
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#E4E4E7] text-xs shadow-[0_1px_2px_rgba(24,24,27,0.03)]">
-            <span className="text-[#71717A]">Workspace ID:</span>
-            <span className="font-mono text-[#18181B] font-semibold truncate max-w-[130px]">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[#FFFDF8] border border-[#E6DFD1] text-xs">
+            <span className="text-[#6E6556]">Workspace ID</span>
+            <span className="font-mono text-[#17150F] truncate max-w-[130px]">
               {organization?.id}
             </span>
             <button
               type="button"
               onClick={handleCopyOrgId}
-              className="p-1 rounded-md hover:bg-[#F4F4F5] text-[#71717A] hover:text-[#18181B] transition-colors"
-              title="Copy ID"
-              aria-label="Copy Workspace ID"
+              className="p-1 rounded-md hover:bg-[#F5F1E8] text-[#6E6556] hover:text-[#17150F] transition-colors"
+              title="Copy workspace ID"
+              aria-label="Copy workspace ID"
             >
               {copiedOrgId ? (
-                <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                <Check className="w-3.5 h-3.5 text-[#138A4B]" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
@@ -418,7 +420,7 @@ function SettingsContent() {
         items={tabItems}
         value={activeTab}
         onChange={handleTabChange}
-        ariaLabel="Settings Sections"
+        ariaLabel="Settings sections"
       />
 
       {/* TAB 1: PERSONAL PROFILE */}
@@ -427,17 +429,15 @@ function SettingsContent() {
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <User className="w-4 h-4 text-[#EA580C]" />
-                Personal Profile
+                <User className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                Your profile
               </CardTitle>
-              <CardDescription>
-                Update your individual display name, authenticated email, and direct mobile number.
-              </CardDescription>
+              <CardDescription>How you appear to teammates in this workspace.</CardDescription>
             </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSaveUserProfile} className="space-y-4 max-w-xl">
-              <FormField label="Full Name" required>
+              <FormField label="Full name" required>
                 <Input
                   type="text"
                   value={userProfileForm.fullName}
@@ -449,13 +449,13 @@ function SettingsContent() {
               </FormField>
 
               <FormField
-                label="Email Address (Account Identifier)"
-                hint="Primary email address cannot be changed directly for security compliance."
+                label="Email"
+                hint="Your sign-in email. Contact support to change it."
               >
                 <Input type="email" value={user?.email || ''} disabled />
               </FormField>
 
-              <FormField label="Mobile Number">
+              <FormField label="Mobile number">
                 <Input
                   type="tel"
                   value={userProfileForm.phone}
@@ -473,7 +473,7 @@ function SettingsContent() {
                   loading={savingUser}
                   leftIcon={!savingUser ? <Save className="w-4 h-4" /> : undefined}
                 >
-                  Save Profile Changes
+                  {savingUser ? 'Saving...' : 'Save profile'}
                 </Button>
               </div>
             </form>
@@ -487,19 +487,17 @@ function SettingsContent() {
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#EA580C]" />
-                Organization &amp; Legal Identity
+                <Building2 className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                Workspace
               </CardTitle>
-              <CardDescription>
-                Company branding, sector classification, and official business contact information.
-              </CardDescription>
+              <CardDescription>Your company name, industry and the contact details used on invoices and support.</CardDescription>
             </div>
-            {!canManageOrg && <Badge variant="warning">Read-Only (Requires Org Admin)</Badge>}
+            {!canManageOrg && <Badge variant="neutral">View only, owners and admins can edit</Badge>}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSaveOrganization} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Company Name" required>
+                <FormField label="Company name" required>
                   <Input
                     type="text"
                     value={orgForm.name}
@@ -509,7 +507,7 @@ function SettingsContent() {
                   />
                 </FormField>
 
-                <FormField label="Legal Registered Entity Name">
+                <FormField label="Registered legal name">
                   <Input
                     type="text"
                     value={orgForm.legalName}
@@ -523,16 +521,16 @@ function SettingsContent() {
                 <FormField
                   label={
                     <span className="inline-flex items-center gap-1.5">
-                      <Lock className="w-3 h-3 text-[#71717A]" />
-                      <span>Business Category / Industry</span>
+                      <Lock className="w-3 h-3 text-[#6E6556]" aria-hidden="true" />
+                      <span>Industry</span>
                     </span>
                   }
-                  hint="Business category is locked after onboarding to prevent compliance domain mismatch."
+                  hint="Set during onboarding. Contact support to change it, since compliance rules depend on it."
                 >
                   <Input type="text" readOnly disabled value={industryLabel} />
                 </FormField>
 
-                <FormField label="Support Contact Email">
+                <FormField label="Contact email">
                   <Input
                     type="email"
                     value={orgForm.contactEmail}
@@ -543,7 +541,7 @@ function SettingsContent() {
                   />
                 </FormField>
 
-                <FormField label="Support Contact Phone">
+                <FormField label="Contact phone">
                   <Input
                     type="tel"
                     value={orgForm.contactPhone}
@@ -554,7 +552,7 @@ function SettingsContent() {
                   />
                 </FormField>
 
-                <FormField label="Corporate Website URL">
+                <FormField label="Website">
                   <Input
                     type="url"
                     value={orgForm.website}
@@ -571,11 +569,11 @@ function SettingsContent() {
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                   <Link
                     href="/dashboard/settings/compliance"
-                    className="text-xs font-medium text-[#EA580C] hover:text-[#C2410C] inline-flex items-center gap-1.5"
+                    className="text-xs font-medium text-[#E65C00] hover:text-[#C24D00] inline-flex items-center gap-1.5"
                   >
-                    <Scale className="w-3.5 h-3.5" />
-                    <span>Configure TRAI DLT &amp; DPDP Compliance</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Compliance settings</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </Link>
                   <Button
                     type="submit"
@@ -583,7 +581,7 @@ function SettingsContent() {
                     loading={savingOrg}
                     leftIcon={!savingOrg ? <Save className="w-4 h-4" /> : undefined}
                   >
-                    Save Organization Profile
+                    {savingOrg ? 'Saving...' : 'Save workspace'}
                   </Button>
                 </div>
               )}
@@ -592,125 +590,95 @@ function SettingsContent() {
         </Card>
       )}
 
-      {/* TAB 3: PREFERENCES & NOTIFICATIONS */}
+      {/* NOTIFICATIONS */}
       {activeTab === 'preferences' && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-col sm:flex-row">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#EA580C]" />
-                Account Preferences &amp; Notification Alerts
+                <Bell className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                Notifications
               </CardTitle>
               <CardDescription>
-                Control alert delivery preferences for call completions, low balances, and campaign
-                milestones.
+                Choose which events reach you in the app and by email: calls, campaigns, leads, billing and more.
               </CardDescription>
             </div>
             <Link href="/dashboard/settings/notifications">
-              <Button variant="outline" size="sm" rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}>
-                Full Matrix
+              <Button variant="primary" size="sm" rightIcon={<ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Open notification settings
               </Button>
             </Link>
           </CardHeader>
-          <CardContent className="space-y-4 max-w-xl">
-            <div className="flex items-center justify-between p-4 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]">
-              <div>
-                <div className="text-xs font-semibold text-[#18181B]">
-                  Low Credit Balance Warning
-                </div>
-                <div className="text-xs text-[#71717A] mt-0.5">
-                  Receive email notifications when balance falls below ₹500
-                </div>
-              </div>
-              <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#EA580C] rounded" />
-            </div>
-
-            <div className="flex items-center justify-between p-4 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]">
-              <div>
-                <div className="text-xs font-semibold text-[#18181B]">
-                  Campaign Completion Summary
-                </div>
-                <div className="text-xs text-[#71717A] mt-0.5">
-                  Receive executive summary report upon campaign completion
-                </div>
-              </div>
-              <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#EA580C] rounded" />
-            </div>
-
-            <div className="flex items-center justify-between p-4 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5]">
-              <div>
-                <div className="text-xs font-semibold text-[#18181B]">
-                  High-Value Lead Qualified Alert
-                </div>
-                <div className="text-xs text-[#71717A] mt-0.5">
-                  Instant notification when an agent marks a lead as Interested
-                </div>
-              </div>
-              <input type="checkbox" defaultChecked className="w-4 h-4 accent-[#EA580C] rounded" />
-            </div>
-
-            <div className="pt-2">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => toast.success('Notification preferences updated')}
-                leftIcon={<Save className="w-4 h-4" />}
-              >
-                Save Preferences
-              </Button>
-            </div>
+          <CardContent>
+            <p className="text-sm text-[#6E6556] leading-relaxed max-w-xl">
+              Preferences are saved per person, so your choices do not change what your teammates receive.
+            </p>
           </CardContent>
         </Card>
       )}
 
-      {/* TAB 4: INTEGRATIONS */}
+      {/* INTEGRATIONS */}
       {activeTab === 'integrations' && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-col sm:flex-row">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Webhook className="w-4 h-4 text-[#EA580C]" />
-                Available Integrations
+                <Webhook className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                Integrations
               </CardTitle>
-              <CardDescription>
-                Connect India Calling with external telecommunications, CRM systems, and AI execution
-                pipelines.
-              </CardDescription>
+              <CardDescription>Connect IndiaCalling to your CRM and check the voice platform status.</CardDescription>
             </div>
             <Link href="/dashboard/settings/integrations">
-              <Button variant="primary" size="sm" rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}>
-                Configure Webhooks &amp; Gateways
+              <Button variant="primary" size="sm" rightIcon={<ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Manage integrations
               </Button>
             </Link>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl border border-[#E4E4E7] bg-[#F4F4F5] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#18181B]">
-                  Voice AI Telephony Gateway
-                </span>
-                <Badge variant="success" dot>
-                  CONNECTED
-                </Badge>
+          <CardContent>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
+              <div>
+                <dt className="font-medium text-[#17150F]">CRM webhook</dt>
+                <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                  Signed events for completed calls, lead updates and appointments, sent to your HTTPS endpoint with
+                  retries and a delivery log.
+                </dd>
               </div>
-              <p className="text-xs text-[#71717A] leading-relaxed">
-                Powers real-time speech-to-text, LLM orchestration, and low-latency voice synthesis
-                for your agents. Credentials remain masked and encrypted at rest.
-              </p>
-            </div>
+              <div>
+                <dt className="font-medium text-[#17150F]">Voice calling platform</dt>
+                <dd className="mt-1 text-[#6E6556] leading-relaxed">
+                  Managed by IndiaCalling for every workspace. You can see its connection status; only platform
+                  administrators can change its key.
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+      )}
 
-            <div className="p-4 rounded-2xl border border-[#E4E4E7] bg-[#F4F4F5] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#18181B]">
-                  CRM &amp; Webhook Delivery
-                </span>
-                <Badge variant="orange">CONFIGURABLE</Badge>
-              </div>
-              <p className="text-xs text-[#71717A] leading-relaxed">
-                Deliver HMAC-signed live call transcripts, recordings, and lead extractions directly
-                to your CRM endpoints with retry logs.
-              </p>
+      {/* COMPLIANCE */}
+      {activeTab === 'compliance' && (
+        <Card>
+          <CardHeader className="flex-col sm:flex-row">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Scale className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                Compliance
+              </CardTitle>
+              <CardDescription>
+                Calling hours, do-not-call list, consent records and data deletion requests.
+              </CardDescription>
             </div>
+            <Link href="/dashboard/settings/compliance">
+              <Button variant="primary" size="sm" rightIcon={<ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Open compliance
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-[#6E6556] leading-relaxed max-w-2xl">
+              Calls outside 9:00 am to 9:00 pm IST are refused, and campaigns skip numbers on your do-not-call list.
+              The compliance page shows exactly what is checked and when.
+            </p>
           </CardContent>
         </Card>
       )}
@@ -722,32 +690,31 @@ function SettingsContent() {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Key className="w-4 h-4 text-[#EA580C]" />
-                  Change Password
+                  <Key className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                  Change password
                 </CardTitle>
-                <CardDescription>
-                  Ensure your account uses a strong, unique password with at least 8 characters.
-                </CardDescription>
+                <CardDescription>Use at least 8 characters. A unique password you do not use elsewhere is safest.</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {passwordError && (
-                <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div role="alert" className="p-3 rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#A61F1F] text-sm flex items-center gap-2 max-w-md">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{passwordError}</span>
                 </div>
               )}
               {passwordSuccess && (
-                <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div role="status" className="p-3 rounded-xl bg-[#EEF7EF] border border-[#C7E8D0] text-[#0F7240] text-sm flex items-center gap-2 max-w-md">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{passwordSuccess}</span>
                 </div>
               )}
 
               <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
-                <FormField label="Current Password" required>
+                <FormField label="Current password" required>
                   <Input
                     type="password"
+                    autoComplete="current-password"
                     value={passwordForm.currentPassword}
                     onChange={(e) =>
                       setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))
@@ -756,9 +723,11 @@ function SettingsContent() {
                   />
                 </FormField>
 
-                <FormField label="New Password" required>
+                <FormField label="New password" required hint="At least 8 characters.">
                   <Input
                     type="password"
+                    autoComplete="new-password"
+                    minLength={8}
                     value={passwordForm.newPassword}
                     onChange={(e) =>
                       setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))
@@ -767,9 +736,10 @@ function SettingsContent() {
                   />
                 </FormField>
 
-                <FormField label="Confirm New Password" required>
+                <FormField label="Confirm new password" required>
                   <Input
                     type="password"
+                    autoComplete="new-password"
                     value={passwordForm.confirmPassword}
                     onChange={(e) =>
                       setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
@@ -785,7 +755,7 @@ function SettingsContent() {
                     loading={changingPassword}
                     leftIcon={!changingPassword ? <Lock className="w-4 h-4" /> : undefined}
                   >
-                    Update Password
+                    {changingPassword ? 'Updating...' : 'Update password'}
                   </Button>
                 </div>
               </form>
@@ -795,22 +765,20 @@ function SettingsContent() {
           <Card padding="md">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
-                  <LogOut className="w-4 h-4 text-[#DC2626]" />
-                  Active Session &amp; Sign Out
+                <h3 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+                  <LogOut className="w-4 h-4 text-[#6E6556]" aria-hidden="true" />
+                  Sign out
                 </h3>
-                <p className="text-xs text-[#71717A] mt-0.5">
-                  Terminate your authenticated session on this browser device.
-                </p>
+                <p className="text-xs text-[#6E6556] mt-0.5">Ends your session in this browser.</p>
               </div>
               <Button
                 type="button"
-                variant="danger"
+                variant="outline"
                 size="sm"
                 onClick={logout}
-                leftIcon={<LogOut className="w-3.5 h-3.5" />}
+                leftIcon={<LogOut className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                Log Out of Workspace
+                Sign out
               </Button>
             </div>
           </Card>
@@ -819,28 +787,26 @@ function SettingsContent() {
 
       {/* TAB 6: RESET APPLICATION DATA (DANGER ZONE) */}
       {activeTab === 'reset' && (
-        <Card className="border-[#FECACA]">
-          <CardHeader className="border-[#FECACA]/60">
+        <Card className="border-[#F3C9C2]">
+          <CardHeader className="border-[#F3C9C2]">
             <div>
-              <CardTitle className="text-[#DC2626] flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5" />
-                Reset Application Data
+              <CardTitle className="text-[#A61F1F] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                Reset workspace data
               </CardTitle>
               <CardDescription>
-                Clean operational records and start with a fresh workspace without affecting account
-                logins or organization configuration.
+                Permanently delete operational records and start fresh. Logins, settings and billing records are kept.
               </CardDescription>
             </div>
-            <Badge variant="error">Danger Zone</Badge>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] space-y-2">
-                <h4 className="font-semibold text-[#B91C1C] flex items-center gap-1.5 text-xs">
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Operational Data That Will Be Reset
+              <div className="p-4 rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] space-y-2">
+                <h4 className="font-semibold text-[#A61F1F] flex items-center gap-1.5 text-xs">
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Deleted
                 </h4>
-                <ul className="space-y-1 text-xs text-[#7F1D1D] list-disc list-inside">
+                <ul className="space-y-1 text-xs text-[#6E2A22] list-disc list-inside">
                   <li>Campaigns &amp; Campaign queues</li>
                   <li>Leads &amp; Customer contact records</li>
                   <li>Call records, Transcripts &amp; Audio recordings</li>
@@ -853,16 +819,16 @@ function SettingsContent() {
                 </ul>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] space-y-2">
-                <h4 className="font-semibold text-[#15803D] flex items-center gap-1.5 text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Critical Data That Will Be Preserved
+              <div className="p-4 rounded-xl bg-[#EEF7EF] border border-[#C7E8D0] space-y-2">
+                <h4 className="font-semibold text-[#0F7240] flex items-center gap-1.5 text-xs">
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  Kept
                 </h4>
-                <ul className="space-y-1 text-xs text-[#166534] list-disc list-inside">
+                <ul className="space-y-1 text-xs text-[#0F5A33] list-disc list-inside">
                   <li>User accounts, emails &amp; password hashes</li>
                   <li>Organization identity &amp; business profile</li>
                   <li>Workspace roles, memberships &amp; permissions</li>
-                  <li>Voice Gateway &amp; Groq integration credentials &amp; API keys</li>
+                  <li>Integration and webhook settings</li>
                   <li>Paid invoices &amp; legally required billing records</li>
                   <li>Credit wallet balance ledger records</li>
                   <li>Database structure, schema &amp; system tables</li>
@@ -871,15 +837,14 @@ function SettingsContent() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] leading-relaxed">
-              <strong>Notice:</strong> This action permanently deletes operational data for
-              workspace <strong>{organization?.name}</strong>. It cannot be undone. To prevent
-              accidental execution, you will be required to type a confirmation phrase.
+            <div className="p-4 rounded-xl bg-[#FFF7E6] border border-[#F2D9A6] text-xs text-[#8F5300] leading-relaxed">
+              This permanently deletes operational data for <strong>{organization?.name}</strong> and cannot be
+              undone. You will be asked to type a confirmation phrase.
             </div>
 
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span className="text-xs text-[#71717A]">
-                Action restricted to Organization Owners &amp; Administrators.
+              <span className="text-xs text-[#6E6556]">
+                {isAdminOrOwner ? 'Owners and admins can do this.' : 'Only owners and admins can reset workspace data.'}
               </span>
               <Button
                 type="button"
@@ -890,9 +855,9 @@ function SettingsContent() {
                   setConfirmationPhrase('');
                   setResetError(null);
                 }}
-                leftIcon={<Trash2 className="w-4 h-4" />}
+                leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
               >
-                Reset Application Data
+                Reset workspace data
               </Button>
             </div>
           </CardContent>
@@ -905,19 +870,19 @@ function SettingsContent() {
         onClose={() => setResetModalOpen(false)}
         size="md"
         title={
-          <span className="inline-flex items-center gap-2 text-[#DC2626]">
-            <AlertTriangle className="w-5 h-5" />
-            Confirm Application Data Reset
+          <span className="inline-flex items-center gap-2 text-[#A61F1F]">
+            <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+            Reset workspace data?
           </span>
         }
       >
         <div className="space-y-4 text-xs">
-          <p className="text-[#18181B] leading-relaxed">
+          <p className="text-[#17150F] leading-relaxed">
             You are about to permanently delete all operational records for workspace{' '}
             <strong>{organization?.name}</strong>.
           </p>
 
-          <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B] space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] text-xs text-[#A61F1F] space-y-1">
             <div>All campaigns, leads, calls, transcripts, and appointments will be removed.</div>
             <div>
               Your user login, password, organization settings, and voice gateway credentials will
@@ -929,7 +894,7 @@ function SettingsContent() {
             label={
               <span>
                 Type{' '}
-                <span className="font-mono text-[#DC2626] font-bold">
+                <span className="font-mono text-[#C62828] font-bold">
                   RESET MY ORGANIZATION DATA
                 </span>{' '}
                 below to confirm
@@ -946,12 +911,12 @@ function SettingsContent() {
           </FormField>
 
           {resetError && (
-            <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs">
+            <div role="alert" className="p-3 rounded-xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#A61F1F] text-xs">
               {resetError}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E6DFD1]">
             <Button variant="outline" size="sm" onClick={() => setResetModalOpen(false)}>
               Cancel
             </Button>
@@ -964,7 +929,7 @@ function SettingsContent() {
               onClick={handleExecuteReset}
               leftIcon={!resetting ? <Trash2 className="w-3.5 h-3.5" /> : undefined}
             >
-              Permanently Reset Data
+              Delete permanently
             </Button>
           </div>
         </div>
@@ -976,114 +941,113 @@ function SettingsContent() {
         onClose={() => setResetSummary(null)}
         size="md"
         title={
-          <span className="inline-flex items-center gap-2 text-[#16A34A]">
-            <CheckCircle2 className="w-5 h-5" />
-            Workspace Data Reset Complete
+          <span className="inline-flex items-center gap-2 text-[#138A4B]">
+            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            Workspace data reset
           </span>
         }
       >
         {resetSummary && (
           <div className="space-y-4 text-xs">
-            <p className="text-[#18181B]">
-              Operational test records for <strong>{resetSummary.organizationName}</strong> have
-              been successfully purged.
+            <p className="text-[#17150F]">
+              Operational records for <strong>{resetSummary.organizationName}</strong> were deleted.
             </p>
 
-            <div className="p-3.5 rounded-xl bg-[#F4F4F5] border border-[#E4E4E7] space-y-2">
-              <div className="font-semibold text-[#18181B] flex items-center justify-between text-xs">
-                <span>Operational Records Removed</span>
-                <span className="font-mono text-[#DC2626] font-bold">
+            <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] space-y-2">
+              <div className="font-semibold text-[#17150F] flex items-center justify-between text-xs">
+                <span>Records deleted</span>
+                <span className="tabular-nums text-[#A61F1F] font-semibold">
                   {resetSummary.deleted.totalOperationalRecords} records
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[#71717A]">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[#6E6556]">
                 <div>
                   Campaigns:{' '}
-                  <span className="font-mono text-[#18181B]">{resetSummary.deleted.campaigns}</span>
+                  <span className="tabular-nums text-[#17150F]">{resetSummary.deleted.campaigns}</span>
                 </div>
                 <div>
                   Leads &amp; Contacts:{' '}
-                  <span className="font-mono text-[#18181B]">{resetSummary.deleted.leads}</span>
+                  <span className="tabular-nums text-[#17150F]">{resetSummary.deleted.leads}</span>
                 </div>
                 <div>
                   Call Records:{' '}
-                  <span className="font-mono text-[#18181B]">
+                  <span className="tabular-nums text-[#17150F]">
                     {resetSummary.deleted.callRecords}
                   </span>
                 </div>
                 <div>
                   Appointments:{' '}
-                  <span className="font-mono text-[#18181B]">
+                  <span className="tabular-nums text-[#17150F]">
                     {resetSummary.deleted.appointments}
                   </span>
                 </div>
                 <div>
                   Lead Notes:{' '}
-                  <span className="font-mono text-[#18181B]">{resetSummary.deleted.leadNotes}</span>
+                  <span className="tabular-nums text-[#17150F]">{resetSummary.deleted.leadNotes}</span>
                 </div>
                 <div>
                   AI Conversations:{' '}
-                  <span className="font-mono text-[#18181B]">
+                  <span className="tabular-nums text-[#17150F]">
                     {resetSummary.deleted.aiConversations}
                   </span>
                 </div>
                 <div>
                   Knowledge Docs:{' '}
-                  <span className="font-mono text-[#18181B]">
+                  <span className="tabular-nums text-[#17150F]">
                     {resetSummary.deleted.knowledgeDocuments}
                   </span>
                 </div>
                 <div>
                   Notifications:{' '}
-                  <span className="font-mono text-[#18181B]">
+                  <span className="tabular-nums text-[#17150F]">
                     {resetSummary.deleted.notifications}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] space-y-2">
-              <div className="font-semibold text-[#15803D] text-xs">
-                Critical Configuration &amp; Credentials Preserved
+            <div className="p-3.5 rounded-xl bg-[#EEF7EF] border border-[#C7E8D0] space-y-2">
+              <div className="font-semibold text-[#0F7240] text-xs">
+                Kept
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[#166534]">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[#0F5A33]">
                 <div>
                   Active Users:{' '}
-                  <span className="font-mono font-semibold">{resetSummary.preserved.users}</span>
+                  <span className="tabular-nums font-semibold">{resetSummary.preserved.users}</span>
                 </div>
                 <div>
                   Team Members:{' '}
-                  <span className="font-mono font-semibold">
+                  <span className="tabular-nums font-semibold">
                     {resetSummary.preserved.organizationMembers}
                   </span>
                 </div>
                 <div>
                   Configured Agents:{' '}
-                  <span className="font-mono font-semibold">{resetSummary.preserved.agents}</span>
+                  <span className="tabular-nums font-semibold">{resetSummary.preserved.agents}</span>
                 </div>
                 <div>
                   Paid Invoices:{' '}
-                  <span className="font-mono font-semibold">{resetSummary.preserved.invoices}</span>
+                  <span className="tabular-nums font-semibold">{resetSummary.preserved.invoices}</span>
                 </div>
                 <div>
                   Ledger Balances:{' '}
-                  <span className="font-mono font-semibold">
+                  <span className="tabular-nums font-semibold">
                     {resetSummary.preserved.creditTransactions}
                   </span>
                 </div>
                 <div>
                   Webhook Settings:{' '}
-                  <span className="font-mono font-semibold">
+                  <span className="tabular-nums font-semibold">
                     {resetSummary.preserved.webhookConfigs}
                   </span>
                 </div>
               </div>
-              <div className="text-[11px] text-[#15803D] pt-1 font-medium">
+              <div className="text-[11px] text-[#0F7240] pt-1 font-medium">
                 {resetSummary.preserved.providerSettings}
               </div>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-[#E4E4E7]">
+            <div className="flex justify-end pt-2 border-t border-[#E6DFD1]">
               <Button
                 type="button"
                 variant="primary"

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { aiLeadAnalysisService } from '@/lib/services/aiLeadAnalysisService';
 import { callHistoryService } from '@/lib/services/callHistoryService';
 import { db } from '@/lib/db/db';
@@ -9,7 +10,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const { id: callId } = await params;
 
     // Verify call ownership for this organization
@@ -49,6 +50,7 @@ export async function POST(
       call: updatedCall,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const status = getAuthErrorStatus(error) || 500;
     return NextResponse.json(
       { error: error.message || 'AI Transcript Analysis failed' },

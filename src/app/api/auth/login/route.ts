@@ -5,23 +5,17 @@ import { query } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { logAudit } from '@/lib/services/auditService';
 import { UserRole } from '@/lib/auth/rbac';
+import { parseJsonBody, internalErrorResponse } from '@/lib/http/validation';
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string({ required_error: 'Email is required' }).trim().toLowerCase().email('Enter a valid email address').max(255),
+  password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required').max(256),
 });
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const parsed = loginSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Validation failed', details: parsed.error.flatten() },
-        { status: 400 }
-      );
-    }
+    const parsed = await parseJsonBody(req, loginSchema);
+    if (parsed.response) return parsed.response;
 
     const { email, password } = parsed.data;
 
@@ -213,10 +207,6 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
-    console.error('Login error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
-      { status: 500 }
-    );
+    return internalErrorResponse(error, { route: '/api/auth/login', method: 'POST', category: 'AUTH', errorCode: 'LOGIN_FAILED' });
   }
 }

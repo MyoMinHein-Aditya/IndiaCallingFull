@@ -338,7 +338,7 @@ export async function PUT(
       sectionG_extractions: extractions,
     };
 
-    // Re-sync with Bolna Cloud with full configuration parity
+    // Re-sync with voice engine with full configuration parity
     const syncRes = await bolnaService.syncAgent(
       {
         bolnaAgentId: currentAgent.bolna_agent_id,
@@ -572,12 +572,12 @@ export async function DELETE(
       );
     }
 
-    // Delete in Bolna Cloud
+    // Delete in voice engine
     if (bolnaAgentId) {
       try {
         await bolnaService.deleteAgentFromBolna(bolnaAgentId);
       } catch (bolnaErr: any) {
-        console.warn('Bolna agent delete warning:', bolnaErr.message);
+        console.warn('Voice engine agent delete warning:', bolnaErr.message);
       }
     }
 

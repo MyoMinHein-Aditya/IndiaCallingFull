@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { appointmentService } from '@/lib/services/appointmentService';
 
 export async function POST(
@@ -7,7 +8,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_UPDATE);
     const { id } = await params;
 
     const result = await appointmentService.syncGoogleCalendar(id, session.organizationId);
@@ -17,9 +18,10 @@ export async function POST(
         {
           success: false,
           synced: false,
+          status: result.status,
           error: result.error || 'Failed to synchronize with Google Calendar',
         },
-        { status: 400 }
+        { status: result.status === 'NOT_CONNECTED' ? 501 : result.error?.includes('not found') ? 404 : 400 }
       );
     }
 
@@ -30,6 +32,7 @@ export async function POST(
       calendarEventId: result.calendarEventId,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.name === 'AuthenticationError' ? 401 : 500;
     return NextResponse.json(
       { error: error.message || 'Internal error syncing calendar' },

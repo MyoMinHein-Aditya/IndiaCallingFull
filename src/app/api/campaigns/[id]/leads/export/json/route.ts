@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 
 export async function GET(
@@ -7,7 +8,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_EXPORT);
     const { id: campaignId } = await params;
 
     // Verify campaign belongs to tenant
@@ -126,6 +127,7 @@ export async function GET(
       },
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     return NextResponse.json(
       { error: error.message || 'Failed to export campaign leads JSON' },
       { status: 500 }

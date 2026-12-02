@@ -13,21 +13,21 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  neutral: 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]',
-  orange: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
-  success: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  error: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
-  warning: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
-  info: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  neutral: 'bg-[#F5F1E8] text-[#544C40] border-[#E6DFD1]',
+  orange: 'bg-[#FFF4E8] text-[#C24D00] border-[#FCD9B6]',
+  success: 'bg-[#EEF7EF] text-[#0F7240] border-[#C7E8D0]',
+  error: 'bg-[#FDF1EF] text-[#A61F1F] border-[#F3C9C2]',
+  warning: 'bg-[#FFF7E6] text-[#8F5300] border-[#F2D9A6]',
+  info: 'bg-[#EEF3F8] text-[#2F5E8C] border-[#C9D8E8]',
 };
 
 const DOT_CLASSES: Record<BadgeVariant, string> = {
-  neutral: 'bg-[#71717A]',
-  orange: 'bg-[#EA580C]',
-  success: 'bg-[#16A34A]',
-  error: 'bg-[#DC2626]',
-  warning: 'bg-[#D97706]',
-  info: 'bg-[#2563EB]',
+  neutral: 'bg-[#6E6556]',
+  orange: 'bg-[#E65C00]',
+  success: 'bg-[#138A4B]',
+  error: 'bg-[#C62828]',
+  warning: 'bg-[#B26A00]',
+  info: 'bg-[#2F5E8C]',
 };
 
 const SIZE_CLASSES: Record<BadgeSize, string> = {
@@ -48,7 +48,7 @@ export function Badge({
     <span
       className={twMerge(
         clsx(
-          'inline-flex items-center font-medium rounded-lg border whitespace-nowrap leading-none',
+          'inline-flex items-center font-medium rounded-full border whitespace-nowrap leading-none',
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           className

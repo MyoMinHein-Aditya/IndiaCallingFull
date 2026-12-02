@@ -151,6 +151,7 @@ export default function AppointmentsPage() {
 
   // Google Calendar Sync state
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [calendarNotConnected, setCalendarNotConnected] = useState(false);
 
   const fetchAppointments = async () => {
     try {
@@ -267,13 +268,13 @@ export default function AppointmentsPage() {
         throw new Error(data.message || data.error || 'Failed to schedule appointment');
       }
 
-      toast.success(`${meetingType} confirmed successfully!`);
+      toast.success(`${meetingType} booked`);
       setCreateModalOpen(false);
       resetCreateForm();
       fetchAppointments();
     } catch (err: any) {
       setCreateError(err.message || 'Error scheduling');
-      toast.error(err.message || 'Error scheduling');
+      toast.error(err.message || 'The appointment could not be booked');
     } finally {
       setSaving(false);
     }
@@ -319,12 +320,12 @@ export default function AppointmentsPage() {
         throw new Error(data.error || 'Failed to reschedule');
       }
 
-      toast.success('Appointment rescheduled successfully');
+      toast.success('Appointment rescheduled');
       setRescheduleModalOpen(false);
       fetchAppointments();
     } catch (err: any) {
       setRescheduleError(err.message || 'Error rescheduling');
-      toast.error(err.message || 'Error rescheduling');
+      toast.error(err.message || 'The appointment could not be rescheduled');
     } finally {
       setRescheduling(false);
     }
@@ -353,11 +354,11 @@ export default function AppointmentsPage() {
         throw new Error(data.error || 'Failed to cancel');
       }
 
-      toast.success('Appointment cancelled successfully');
+      toast.success('Appointment cancelled');
       setCancelModalOpen(false);
       fetchAppointments();
     } catch (err: any) {
-      toast.error(err.message || 'Error cancelling appointment');
+      toast.error(err.message || 'The appointment could not be cancelled');
     } finally {
       setCancelling(false);
     }
@@ -371,7 +372,7 @@ export default function AppointmentsPage() {
         body: JSON.stringify({ id, status: newStatus }),
       });
       if (res.ok) {
-        toast.success(`Marked as ${newStatus}`);
+        toast.success(`Marked as ${String(newStatus).toLowerCase().replace(/_/g, ' ')}`);
         fetchAppointments();
       } else {
         const data = await res.json();
@@ -388,8 +389,13 @@ export default function AppointmentsPage() {
       const res = await fetch(`/api/appointments/${id}/sync`, { method: 'POST' });
       const data = await res.json();
 
+      if (res.status === 501 || data.code === 'NOT_CONNECTED' || data.error === 'NOT_CONNECTED') {
+        setCalendarNotConnected(true);
+        toast.error('Google Calendar is not connected. Connect it in Settings, then sync again.');
+        return;
+      }
       if (!res.ok) {
-        toast.error(data.error || 'Google Calendar sync failed');
+        toast.error(data.message || data.error || 'Google Calendar sync failed');
         return;
       }
 
@@ -419,7 +425,7 @@ export default function AppointmentsPage() {
         throw new Error(data.error || 'Failed to save settings');
       }
 
-      toast.success('Business calendar settings updated');
+      toast.success('Calendar rules saved');
       setSettingsModalOpen(false);
     } catch (err: any) {
       toast.error(err.message || 'Failed to update settings');
@@ -433,61 +439,61 @@ export default function AppointmentsPage() {
       case 'CONFIRMED':
         return (
           <Badge variant="success" icon={<CheckCircle2 className="w-3 h-3" />}>
-            CONFIRMED
+            Confirmed
           </Badge>
         );
       case 'PENDING_CONFIRMATION':
       case 'TENTATIVE':
         return (
           <Badge variant="warning" icon={<Clock className="w-3 h-3" />}>
-            {status === 'PENDING_CONFIRMATION' ? 'PENDING CONFIRMATION' : 'TENTATIVE'}
+            {status === 'PENDING_CONFIRMATION' ? 'Pending confirmation' : 'Tentative'}
           </Badge>
         );
       case 'REQUESTED':
       case 'SCHEDULED':
         return (
           <Badge variant="info" icon={<Clock className="w-3 h-3" />}>
-            {status}
+            {status.charAt(0) + status.slice(1).toLowerCase()}
           </Badge>
         );
       case 'RESCHEDULED':
         return (
           <Badge variant="warning" icon={<RotateCw className="w-3 h-3" />}>
-            RESCHEDULED
+            Rescheduled
           </Badge>
         );
       case 'COMPLETED':
         return (
           <Badge variant="neutral" icon={<Check className="w-3 h-3" />}>
-            COMPLETED
+            Completed
           </Badge>
         );
       case 'CANCELLED':
         return (
           <Badge variant="error" icon={<XCircle className="w-3 h-3" />}>
-            CANCELLED
+            Cancelled
           </Badge>
         );
       case 'NO_SHOW':
         return (
           <Badge variant="neutral" icon={<CalendarOff className="w-3 h-3" />}>
-            NO SHOW
+            No show
           </Badge>
         );
       default:
-        return <Badge variant="neutral">{status}</Badge>;
+        return <Badge variant="neutral">{String(status || "").charAt(0) + String(status || "").slice(1).toLowerCase().replace(/_/g, " ")}</Badge>;
     }
   };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="Appointments & Business Calendar"
-        subtitle="Confirmed consultation slots booked autonomously by AI voice agents or manually scheduled with conflict prevention."
+        title="Appointments"
+        subtitle="Consultations and site visits booked by your agents on calls, or added by your team. Overlapping slots are prevented."
         badge={
-          <Badge variant="neutral" icon={<CalendarCheck className="w-3 h-3 text-[#EA580C]" />}>
-            {totalCount} Total
-          </Badge>
+          totalCount > 0 ? (
+            <span className="text-sm text-[#6E6556] tabular-nums">{totalCount} total</span>
+          ) : undefined
         }
         actions={
           <>
@@ -497,7 +503,7 @@ export default function AppointmentsPage() {
               onClick={() => setSettingsModalOpen(true)}
               leftIcon={<Settings className="w-3.5 h-3.5" />}
             >
-              Calendar Rules
+              Calendar rules
             </Button>
             <Button
               variant="outline"
@@ -507,7 +513,7 @@ export default function AppointmentsPage() {
               leftIcon={
                 <RotateCw
                   className={`w-3.5 h-3.5 ${
-                    loading ? 'animate-spin text-[#EA580C]' : ''
+                    loading ? 'motion-safe:animate-spin' : ''
                   }`}
                 />
               }
@@ -520,7 +526,7 @@ export default function AppointmentsPage() {
               onClick={() => setCreateModalOpen(true)}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Book Slot
+              Book appointment
             </Button>
           </>
         }
@@ -534,7 +540,7 @@ export default function AppointmentsPage() {
             value={activeTab}
             onChange={(id) => setActiveTab(id as any)}
             items={[
-              { id: 'calendar', label: 'Calendar View', icon: <Calendar className="w-3.5 h-3.5" /> },
+              { id: 'calendar', label: 'Calendar', icon: <Calendar className="w-3.5 h-3.5" /> },
               { id: 'upcoming', label: 'Upcoming' },
               { id: 'today', label: 'Today' },
               { id: 'past', label: 'Past' },
@@ -543,15 +549,15 @@ export default function AppointmentsPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-[#71717A]">Google Calendar:</span>
-          {calendarSettings?.googleCalendarConnected ? (
+          <span className="text-[#6E6556]">Google Calendar:</span>
+          {calendarSettings?.googleCalendarConnected && !calendarNotConnected ? (
             <Badge variant="success" icon={<ShieldCheck className="w-3 h-3" />}>
               Connected
             </Badge>
           ) : (
             <Link href="/dashboard/settings/integrations">
-              <Badge variant="neutral" className="hover:bg-[#E4E4E7] transition-colors cursor-pointer">
-                Not Configured
+              <Badge variant="neutral" className="hover:bg-[#E6DFD1] transition-colors cursor-pointer">
+                Not connected
                 <ChevronRight className="w-3 h-3 inline ml-0.5" />
               </Badge>
             </Link>
@@ -585,14 +591,14 @@ export default function AppointmentsPage() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="CONFIRMED">Confirmed</option>
-              <option value="PENDING_CONFIRMATION">Pending Confirmation</option>
+              <option value="PENDING_CONFIRMATION">Pending confirmation</option>
               <option value="TENTATIVE">Tentative</option>
               <option value="REQUESTED">Requested</option>
               <option value="RESCHEDULED">Rescheduled</option>
               <option value="COMPLETED">Completed</option>
-              <option value="NO_SHOW">No Show</option>
+              <option value="NO_SHOW">No show</option>
               <option value="CANCELLED">Cancelled</option>
             </Select>
           </div>
@@ -604,7 +610,7 @@ export default function AppointmentsPage() {
             className="w-36"
             title="Start date filter"
           />
-          <span className="text-[#71717A]">to</span>
+          <span className="text-[#6E6556]">to</span>
           <Input
             type="date"
             value={endDateFilter}
@@ -623,7 +629,7 @@ export default function AppointmentsPage() {
                 setStartDateFilter('');
                 setEndDateFilter('');
               }}
-              className="text-[#EA580C]"
+              className="text-[#E65C00]"
             >
               Reset
             </Button>
@@ -647,12 +653,12 @@ export default function AppointmentsPage() {
         )
       ) : activeTab === 'calendar' ? (
         <Card padding="lg" className="space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
-            <h3 className="text-sm font-semibold text-[#18181B] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#EA580C]" />
-              <span>Calendar Overview (Asia/Kolkata IST)</span>
+          <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD1]">
+            <h3 className="text-sm font-semibold text-[#17150F] flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#E65C00]" />
+              <span>Calendar, India Standard Time</span>
             </h3>
-            <span className="text-xs text-[#71717A] font-medium">
+            <span className="text-xs text-[#6E6556] font-medium">
               {appointments.length} Total Bookings
             </span>
           </div>
@@ -678,7 +684,7 @@ export default function AppointmentsPage() {
                   <EmptyState
                     compact
                     icon={<Calendar className="w-5 h-5" />}
-                    title="No appointments scheduled on the calendar yet"
+                    title="No appointments yet"
                     description="Book a slot manually or let AI voice agents schedule consultations."
                   />
                 );
@@ -686,8 +692,8 @@ export default function AppointmentsPage() {
 
               return keys.map((dateStr) => (
                 <div key={dateStr} className="space-y-2.5">
-                  <div className="text-xs font-semibold text-[#18181B] bg-[#F4F4F5] px-3.5 py-2 rounded-xl border border-[#E4E4E7] flex items-center gap-2">
-                    <Calendar className="w-3.5 h-3.5 text-[#EA580C]" />
+                  <div className="text-xs font-semibold text-[#17150F] bg-[#F5F1E8] px-3.5 py-2 rounded-xl border border-[#E6DFD1] flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5 text-[#E65C00]" />
                     <span>
                       {dateStr} ({grouped[dateStr].length} appointment
                       {grouped[dateStr].length > 1 ? 's' : ''})
@@ -698,10 +704,10 @@ export default function AppointmentsPage() {
                       <Card key={apt.id} padding="sm" hoverable className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-semibold text-xs text-[#18181B]">
+                            <span className="font-semibold text-xs text-[#17150F]">
                               {apt.title}
                             </span>
-                            <div className="text-[11px] font-mono text-[#EA580C] mt-0.5">
+                            <div className="text-[11px] font-mono text-[#E65C00] mt-0.5">
                               {new Date(apt.start_time).toLocaleTimeString('en-IN', {
                                 timeZone: 'Asia/Kolkata',
                                 hour: '2-digit',
@@ -712,9 +718,9 @@ export default function AppointmentsPage() {
                           </div>
                           {getStatusBadge(apt.status)}
                         </div>
-                        <div className="text-xs text-[#71717A]">
+                        <div className="text-xs text-[#6E6556]">
                           Attendee:{' '}
-                          <strong className="text-[#18181B]">
+                          <strong className="text-[#17150F]">
                             {apt.attendee_name || apt.lead_name || 'Prospect'}
                           </strong>{' '}
                           <span className="font-mono">
@@ -722,14 +728,14 @@ export default function AppointmentsPage() {
                           </span>
                         </div>
                         {apt.appointment_type === 'SITE_VISIT' && apt.location && (
-                          <div className="text-[11px] text-[#C2410C] bg-[#FFF7ED] px-2.5 py-1 rounded-lg border border-[#FED7AA] flex items-center gap-1.5">
-                            <MapPin className="w-3 h-3 text-[#EA580C] shrink-0" />
+                          <div className="text-[11px] text-[#C24D00] bg-[#FFF4E8] px-2.5 py-1 rounded-lg border border-[#FCD9B6] flex items-center gap-1.5">
+                            <MapPin className="w-3 h-3 text-[#E65C00] shrink-0" />
                             <span>{apt.location}</span>
                           </div>
                         )}
                         {apt.salesperson_name && (
-                          <div className="text-[11px] text-[#71717A] font-medium">
-                            Rep: <strong className="text-[#18181B]">{apt.salesperson_name}</strong>
+                          <div className="text-[11px] text-[#6E6556] font-medium">
+                            Rep: <strong className="text-[#17150F]">{apt.salesperson_name}</strong>
                           </div>
                         )}
                       </Card>
@@ -752,7 +758,7 @@ export default function AppointmentsPage() {
               onClick={() => setCreateModalOpen(true)}
               leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              Book Slot Manually
+              Book appointment Manually
             </Button>
           }
         />
@@ -769,7 +775,7 @@ export default function AppointmentsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold text-[#18181B] text-base leading-snug">
+                      <h3 className="font-semibold text-[#17150F] text-base leading-snug">
                         {apt.title}
                       </h3>
                       <Badge
@@ -789,8 +795,8 @@ export default function AppointmentsPage() {
                           : 'General Appointment'}
                       </Badge>
                     </div>
-                    <div className="text-xs text-[#71717A] flex items-center gap-2 mt-1.5 font-mono">
-                      <Clock className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <div className="text-xs text-[#6E6556] flex items-center gap-2 mt-1.5 font-mono">
+                      <Clock className="w-3.5 h-3.5 text-[#E65C00]" />
                       <span>
                         {new Date(apt.start_time).toLocaleString('en-IN', {
                           timeZone: 'Asia/Kolkata',
@@ -802,8 +808,8 @@ export default function AppointmentsPage() {
                       <Badge variant="neutral">{apt.duration_minutes || 30} mins</Badge>
                     </div>
                     {apt.location && (
-                      <div className="text-xs text-[#18181B] flex items-center gap-1.5 mt-1.5 font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                      <div className="text-xs text-[#17150F] flex items-center gap-1.5 mt-1.5 font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-[#E65C00] shrink-0" />
                         <span>{apt.location}</span>
                       </div>
                     )}
@@ -811,16 +817,16 @@ export default function AppointmentsPage() {
                   <div>{getStatusBadge(apt.status)}</div>
                 </div>
 
-                <div className="mt-3.5 p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-1.5 text-xs text-[#71717A]">
+                <div className="mt-3.5 p-3.5 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-1.5 text-xs text-[#6E6556]">
                   <div className="flex items-center gap-2">
-                    <User className="w-3.5 h-3.5 text-[#71717A]" />
-                    <span className="font-semibold text-[#18181B]">
+                    <User className="w-3.5 h-3.5 text-[#6E6556]" />
+                    <span className="font-semibold text-[#17150F]">
                       {apt.attendee_name || apt.lead_name || 'Prospect Attendee'}
                     </span>
                     {apt.lead_id && (
                       <Link
                         href={`/dashboard/leads/${apt.lead_id}`}
-                        className="text-[11px] text-[#EA580C] hover:text-[#C2410C] hover:underline font-semibold ml-auto"
+                        className="text-[11px] text-[#E65C00] hover:text-[#C24D00] hover:underline font-semibold ml-auto"
                       >
                         View Lead &rarr;
                       </Link>
@@ -828,19 +834,19 @@ export default function AppointmentsPage() {
                   </div>
                   {(apt.maskedPhone || apt.attendee_phone) && (
                     <div className="flex items-center gap-2 font-mono text-[11px]">
-                      <Phone className="w-3.5 h-3.5 text-[#71717A]" />
+                      <Phone className="w-3.5 h-3.5 text-[#6E6556]" />
                       <span>{apt.maskedPhone || apt.attendee_phone}</span>
                     </div>
                   )}
                   {apt.attendee_email && (
                     <div className="flex items-center gap-2 text-[11px]">
-                      <Mail className="w-3.5 h-3.5 text-[#71717A]" />
+                      <Mail className="w-3.5 h-3.5 text-[#6E6556]" />
                       <span>{apt.attendee_email}</span>
                     </div>
                   )}
                   {apt.salesperson_name && (
-                    <div className="flex items-center gap-2 text-[#18181B] font-medium text-[11px] pt-1.5 border-t border-[#E4E4E7]">
-                      <User className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <div className="flex items-center gap-2 text-[#17150F] font-medium text-[11px] pt-1.5 border-t border-[#E6DFD1]">
+                      <User className="w-3.5 h-3.5 text-[#E65C00]" />
                       <span>
                         Assigned Salesperson: <strong>{apt.salesperson_name}</strong>{' '}
                         {apt.salesperson_phone ? `(${apt.salesperson_phone})` : ''}
@@ -851,7 +857,7 @@ export default function AppointmentsPage() {
 
                 <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px]">
                   {apt.agent_name && (
-                    <Badge variant="neutral" icon={<Bot className="w-3 h-3 text-[#EA580C]" />}>
+                    <Badge variant="neutral" icon={<Bot className="w-3 h-3 text-[#E65C00]" />}>
                       Booked by: {apt.agent_name}
                     </Badge>
                   )}
@@ -859,8 +865,8 @@ export default function AppointmentsPage() {
                     <Link href="/dashboard/call-history">
                       <Badge
                         variant="neutral"
-                        icon={<PhoneCall className="w-3 h-3 text-[#16A34A]" />}
-                        className="hover:bg-[#E4E4E7] transition-colors cursor-pointer"
+                        icon={<PhoneCall className="w-3 h-3 text-[#138A4B]" />}
+                        className="hover:bg-[#E6DFD1] transition-colors cursor-pointer"
                       >
                         Associated Call Record
                       </Badge>
@@ -877,30 +883,30 @@ export default function AppointmentsPage() {
 
                 {apt.cancellation_reason && (
                   <p className="mt-2.5 text-xs text-[#B91C1C] bg-[#FEF2F2] p-2.5 rounded-xl border border-[#FECACA]">
-                    <strong>Cancellation Reason:</strong> {apt.cancellation_reason}
+                    <strong>Cancellation reason:</strong> {apt.cancellation_reason}
                   </p>
                 )}
                 {apt.description && !apt.cancellation_reason && (
-                  <p className="mt-2.5 text-xs text-[#71717A] line-clamp-2">
+                  <p className="mt-2.5 text-xs text-[#6E6556] line-clamp-2">
                     {apt.description}
                   </p>
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#E4E4E7] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="pt-3 border-t border-[#E6DFD1] flex flex-wrap items-center justify-between gap-2 text-xs">
                 {apt.meeting_link ? (
                   <a
                     href={apt.meeting_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#EA580C] font-semibold hover:underline inline-flex items-center gap-1"
+                    className="text-[#E65C00] font-semibold hover:underline inline-flex items-center gap-1"
                   >
                     <Video className="w-3.5 h-3.5" />
                     Join Video Slot
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (
-                  <span className="text-[#71717A] font-medium">
+                  <span className="text-[#6E6556] font-medium">
                     Telephony Consultation
                   </span>
                 )}
@@ -933,13 +939,13 @@ export default function AppointmentsPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleStatusChange(apt.id, 'COMPLETED')}
-                      className="h-7 px-2.5 text-[11px] border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]"
+                      className="h-7 px-2.5 text-[11px] border-[#C7E8D0] bg-[#EEF7EF] text-[#0F7240] hover:bg-[#DCFCE7]"
                     >
                       Mark Done
                     </Button>
                   )}
 
-                  {calendarSettings?.googleCalendarConnected &&
+                  {calendarSettings?.googleCalendarConnected && !calendarNotConnected &&
                     apt.calendar_sync_status !== 'SYNCED' && (
                       <Button
                         variant="outline"
@@ -947,11 +953,12 @@ export default function AppointmentsPage() {
                         onClick={() => handleGoogleCalendarSync(apt.id)}
                         disabled={syncingId === apt.id}
                         title="Sync with Google Calendar"
+                        aria-label="Sync with Google Calendar"
                         className="h-7 px-2"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${
-                            syncingId === apt.id ? 'animate-spin text-[#EA580C]' : ''
+                            syncingId === apt.id ? 'motion-safe:animate-spin' : ''
                           }`}
                         />
                       </Button>
@@ -968,7 +975,7 @@ export default function AppointmentsPage() {
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         size="lg"
-        title="Book Consultation Slot"
+        title="Book an appointment"
         description="Schedule a customer appointment with automatic working hours and holiday validation."
       >
         <form onSubmit={handleCreateAppointment} className="space-y-4 text-xs">
@@ -980,7 +987,7 @@ export default function AppointmentsPage() {
           )}
 
           <div>
-            <label className="block text-xs font-medium text-[#18181B] mb-1.5">
+            <label className="block text-xs font-medium text-[#17150F] mb-1.5">
               Appointment Type *
             </label>
             <div className="grid grid-cols-2 gap-2.5">
@@ -991,8 +998,8 @@ export default function AppointmentsPage() {
                   onClick={() => setMeetingType(type)}
                   className={`p-2.5 rounded-xl text-center border font-semibold transition-all flex items-center justify-center gap-1.5 ${
                     meetingType === type
-                      ? 'border-[#EA580C] bg-[#FFF7ED] text-[#EA580C]'
-                      : 'border-[#E4E4E7] bg-white text-[#71717A] hover:bg-[#FAFAFA]'
+                      ? 'border-[#E65C00] bg-[#FFF4E8] text-[#E65C00]'
+                      : 'border-[#E6DFD1] bg-[#FFFDF8] text-[#6E6556] hover:bg-[#FAF7F0]'
                   }`}
                 >
                   {type === 'Site Visit' ? (
@@ -1006,7 +1013,7 @@ export default function AppointmentsPage() {
             </div>
           </div>
 
-          <FormField label="Topic / Title" required>
+          <FormField label="Title" required>
             <Input
               type="text"
               required
@@ -1021,7 +1028,7 @@ export default function AppointmentsPage() {
           </FormField>
 
           {meetingType === 'Site Visit' && (
-            <FormField label="Site Visit Location / Address" required>
+            <FormField label="Site visit address" required>
               <Input
                 type="text"
                 required
@@ -1032,7 +1039,7 @@ export default function AppointmentsPage() {
             </FormField>
           )}
 
-          <FormField label="Assign Salesperson">
+          <FormField label="Salesperson">
             <Select
               value={selectedSalespersonId}
               onChange={(e) => setSelectedSalespersonId(e.target.value)}
@@ -1047,7 +1054,7 @@ export default function AppointmentsPage() {
           </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <FormField label="Attendee Name" required>
+            <FormField label="Attendee name" required>
               <Input
                 type="text"
                 required
@@ -1057,7 +1064,7 @@ export default function AppointmentsPage() {
               />
             </FormField>
 
-            <FormField label="Phone Number (+91)" required>
+            <FormField label="Phone number" required>
               <IndiaPhoneInput
                 value={attendeePhone}
                 onChange={setAttendeePhone}
@@ -1067,7 +1074,7 @@ export default function AppointmentsPage() {
             </FormField>
           </div>
 
-          <FormField label="Email Address (Optional)">
+          <FormField label="Email" hint="Optional">
             <Input
               type="email"
               placeholder="rahul@example.com"
@@ -1078,7 +1085,7 @@ export default function AppointmentsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <FormField
-              label="Date & Start Time (IST)"
+              label="Date and start time (IST)"
               required
               hint={`Working Hours: ${
                 calendarSettings?.workingHoursStart || '09:30'
@@ -1105,7 +1112,7 @@ export default function AppointmentsPage() {
             </FormField>
           </div>
 
-          <FormField label="Notes / Special Instructions">
+          <FormField label="Notes">
             <Textarea
               rows={2}
               placeholder="Location landmark, budget preferences, or meeting notes..."
@@ -1134,7 +1141,7 @@ export default function AppointmentsPage() {
         open={rescheduleModalOpen && Boolean(selectedAppt)}
         onClose={() => setRescheduleModalOpen(false)}
         size="md"
-        title="Reschedule Consultation"
+        title="Reschedule appointment"
         description={
           selectedAppt
             ? `Select a new open slot for "${selectedAppt.title}"`
@@ -1142,7 +1149,7 @@ export default function AppointmentsPage() {
         }
       >
         <form onSubmit={handleRescheduleSubmit} className="space-y-4 text-xs">
-          <FormField label="New Start Time (IST)" required>
+          <FormField label="New start time (IST)" required>
             <Input
               type="datetime-local"
               required
@@ -1151,7 +1158,7 @@ export default function AppointmentsPage() {
             />
           </FormField>
 
-          <FormField label="Reason for Rescheduling">
+          <FormField label="Reason" hint="Optional">
             <Input
               type="text"
               placeholder="e.g. Customer requested evening slot"
@@ -1189,7 +1196,7 @@ export default function AppointmentsPage() {
         title={
           <span className="inline-flex items-center gap-2 text-[#B91C1C]">
             <XCircle className="w-5 h-5 text-[#DC2626]" />
-            <span>Cancel Consultation Slot</span>
+            <span>Cancel appointment</span>
           </span>
         }
         description={
@@ -1199,7 +1206,7 @@ export default function AppointmentsPage() {
         }
       >
         <form onSubmit={handleCancelSubmit} className="space-y-4 text-xs">
-          <FormField label="Reason for Cancellation" required>
+          <FormField label="Reason for cancelling" required>
             <Textarea
               rows={3}
               required
@@ -1231,20 +1238,20 @@ export default function AppointmentsPage() {
         size="md"
         title={
           <span className="inline-flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#EA580C]" />
-            <span>Business Calendar Configuration</span>
+            <Calendar className="w-4 h-4 text-[#E65C00]" />
+            <span>Calendar rules</span>
           </span>
         }
         description="Configure standard operating hours, non-working days, and gazetted holiday policies."
       >
         {calendarSettings && (
           <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
-              <h4 className="font-semibold text-[#18181B]">
+            <div className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-3">
+              <h4 className="font-semibold text-[#17150F]">
                 Daily Operating Hours (IST)
               </h4>
               <div className="grid grid-cols-2 gap-3">
-                <FormField label="Start Time (HH:MM)">
+                <FormField label="Opens at">
                   <Input
                     type="text"
                     value={calendarSettings.workingHoursStart}
@@ -1257,7 +1264,7 @@ export default function AppointmentsPage() {
                     placeholder="09:30"
                   />
                 </FormField>
-                <FormField label="End Time (HH:MM)">
+                <FormField label="Closes at">
                   <Input
                     type="text"
                     value={calendarSettings.workingHoursEnd}
@@ -1273,8 +1280,8 @@ export default function AppointmentsPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-3">
-              <h4 className="font-semibold text-[#18181B]">
+            <div className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-3">
+              <h4 className="font-semibold text-[#17150F]">
                 Working Days of the Week
               </h4>
               <div className="grid grid-cols-4 gap-2">
@@ -1293,8 +1300,8 @@ export default function AppointmentsPage() {
                       key={day.id}
                       className={`flex items-center justify-center p-2 rounded-lg border text-center cursor-pointer transition-colors ${
                         isChecked
-                          ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] font-semibold'
-                          : 'bg-white border-[#E4E4E7] text-[#71717A]'
+                          ? 'bg-[#FFF4E8] border-[#FCD9B6] text-[#C24D00] font-semibold'
+                          : 'bg-[#FFFDF8] border-[#E6DFD1] text-[#6E6556]'
                       }`}
                     >
                       <input
@@ -1322,8 +1329,8 @@ export default function AppointmentsPage() {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] space-y-2">
-              <h4 className="font-semibold text-[#18181B]">
+            <div className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E6DFD1] space-y-2">
+              <h4 className="font-semibold text-[#17150F]">
                 Public Holidays &amp; Non-Working Days
               </h4>
               <label className="flex items-center gap-2 cursor-pointer pt-1">
@@ -1336,13 +1343,13 @@ export default function AppointmentsPage() {
                       allowHolidayBooking: e.target.checked,
                     })
                   }
-                  className="rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]"
+                  className="rounded border-[#D6CCB9] text-[#E65C00] focus:ring-[#E65C00]"
                 />
-                <span className="text-[#18181B]">
+                <span className="text-[#17150F]">
                   Allow slot bookings on Indian Gazetted National Holidays
                 </span>
               </label>
-              <p className="text-[11px] text-[#71717A]">
+              <p className="text-[11px] text-[#6E6556]">
                 By default, bookings are prevented on Republic Day, Holi, Independence Day, Gandhi Jayanti, Diwali, Christmas, etc.
               </p>
             </div>

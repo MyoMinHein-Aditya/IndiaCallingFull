@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { MetricCard } from '@/components/dashboard/MetricCard';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
@@ -8,17 +9,12 @@ import {
   BarChart3,
   Bot,
   Calendar,
-  CheckCircle2,
-  Clock,
-  IndianRupee,
   Megaphone,
-  PhoneCall,
   PhoneMissed,
   PieChart,
   RotateCw,
   Search,
   ShieldAlert,
-  TrendingUp,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -210,7 +206,7 @@ function getCampaignStatusBadge(status: string): { label: string; variant: Badge
     case 'SCHEDULED':
       return { label: 'Scheduled', variant: 'orange' };
     default:
-      return { label: upper || 'Draft', variant: 'neutral' };
+      return { label: upper ? upper.charAt(0) + upper.slice(1).toLowerCase() : 'Draft', variant: 'neutral' };
   }
 }
 
@@ -219,7 +215,7 @@ function getAuditActionBadge(action: string): { label: string; variant: BadgeVar
   const label = upper
     .split('_')
     .filter(Boolean)
-    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .map((part, i) => (i === 0 ? part.charAt(0) + part.slice(1).toLowerCase() : part.toLowerCase()))
     .join(' ');
 
   if (upper.includes('DELETE') || upper.includes('FAIL') || upper.includes('CANCEL') || upper.includes('REVOKE')) {
@@ -333,25 +329,26 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4 text-xs text-[#71717A]">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#18181B]">
+        <div className="flex items-center gap-4 text-xs text-[#6E6556]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#17150F]">
             <span
-              className="w-2.5 h-2.5 rounded-sm bg-[#EA580C]"
+              className="w-2.5 h-2.5 rounded-sm bg-[#FF6A00]"
               aria-hidden="true"
             />
-            {metric === 'calls' ? 'Daily Outbound Calls' : 'Connected Minutes'}
+            {metric === 'calls' ? 'Calls per day' : 'Connected minutes per day'}
           </span>
           <span>{data.length} active {data.length === 1 ? 'day' : 'days'}</span>
         </div>
 
-        <div className="inline-flex items-center rounded-xl bg-[#F4F4F5] p-0.5 border border-[#E4E4E7]">
+        <div className="inline-flex items-center rounded-xl bg-[#F5F1E8] p-0.5 border border-[#E6DFD1]">
           <button
             type="button"
             onClick={() => onMetricChange('calls')}
+            aria-pressed={metric === 'calls'}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
               metric === 'calls'
-                ? 'bg-white text-[#18181B] shadow-2xs'
-                : 'text-[#71717A] hover:text-[#18181B]'
+                ? 'bg-[#FFFDF8] text-[#17150F] shadow-2xs'
+                : 'text-[#6E6556] hover:text-[#17150F]'
             }`}
           >
             Calls
@@ -359,10 +356,11 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
           <button
             type="button"
             onClick={() => onMetricChange('duration')}
+            aria-pressed={metric === 'duration'}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
               metric === 'duration'
-                ? 'bg-white text-[#18181B] shadow-2xs'
-                : 'text-[#71717A] hover:text-[#18181B]'
+                ? 'bg-[#FFFDF8] text-[#17150F] shadow-2xs'
+                : 'text-[#6E6556] hover:text-[#17150F]'
             }`}
           >
             Minutes
@@ -373,17 +371,16 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
       <div className="relative w-full">
         {activeItem && hoveredIdx !== null && (
           <div
-            className="pointer-events-none absolute top-0 z-20 -translate-x-1/2 rounded-xl bg-[#18181B] px-3 py-2 text-xs text-white shadow-lg border border-[#27272A] whitespace-nowrap"
+            className="pointer-events-none absolute top-0 z-20 -translate-x-1/2 rounded-xl bg-[#17150F] px-3 py-2 text-xs text-[#FFFDF8] shadow-lg border border-[#26231E] whitespace-nowrap"
             style={{
               left: `${Math.min(84, Math.max(16, (activeBarX / svgW) * 100))}%`,
             }}
           >
-            <div className="font-semibold text-[#FED7AA]">
+            <div className="font-semibold text-[#FCD9B6]">
               {formatShortDate(activeItem.date)}
             </div>
-            <div className="mt-0.5 flex items-center gap-3 font-mono text-[11px]">
+            <div className="mt-0.5 flex items-center gap-3 tabular-nums text-[11px]">
               <span>{activeItem.calls.toLocaleString('en-IN')} calls</span>
-              <span className="text-[#A1A1AA]">·</span>
               <span>{formatDurationCompact(activeItem.duration)}</span>
             </div>
           </div>
@@ -405,7 +402,7 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
                   x2={svgW - padR}
                   y1={y}
                   y2={y}
-                  stroke="#E4E4E7"
+                  stroke="#E6DFD1"
                   strokeDasharray={idx === yTicks.length - 1 ? undefined : '3 3'}
                   strokeWidth={1}
                 />
@@ -413,7 +410,7 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
                   x={padL - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#71717A] text-[10px] font-mono"
+                  className="fill-[#6E6556] text-[10px] font-mono"
                 >
                   {tickVal}
                 </text>
@@ -445,7 +442,7 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
                   y={padT}
                   width={slotW}
                   height={plotH}
-                  fill={isHovered ? '#FFF7ED' : 'transparent'}
+                  fill={isHovered ? '#F5F1E8' : 'transparent'}
                   opacity={isHovered ? 0.65 : 0}
                   rx={4}
                 />
@@ -456,7 +453,7 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
                     width={barW}
                     height={barH}
                     rx={Math.min(6, barW / 2)}
-                    fill={isHovered ? '#C2410C' : '#EA580C'}
+                    fill={isHovered ? '#E65C00' : '#FF6A00'}
                     className="transition-colors duration-150"
                   />
                 )}
@@ -465,7 +462,7 @@ function CallVolumeChart({ data, metric, onMetricChange, rangeLabel }: CallVolum
                     x={centerX}
                     y={svgH - 6}
                     textAnchor="middle"
-                    className="fill-[#71717A] text-[10px]"
+                    className="fill-[#6E6556] text-[10px]"
                   >
                     {formatShortDate(item.date)}
                   </text>
@@ -496,27 +493,27 @@ function OutcomeDistributionChart({
     return [
       {
         key: 'successful',
-        label: 'Completed / Connected',
+        label: 'Completed',
         count: metrics.successfulCalls || 0,
-        color: '#16A34A',
+        color: '#FF6A00',
       },
       {
         key: 'no_answer',
-        label: 'No Answer / Busy / Cancelled',
+        label: 'No answer, busy or cancelled',
         count: metrics.noAnswer || 0,
-        color: '#D97706',
+        color: '#A3998A',
       },
       {
         key: 'failed',
-        label: 'Failed / Error',
+        label: 'Failed',
         count: metrics.failedCalls || 0,
-        color: '#DC2626',
+        color: '#6E6556',
       },
       {
         key: 'in_progress',
-        label: 'In Progress / Queued',
+        label: 'In progress or queued',
         count: inProgress,
-        color: '#2563EB',
+        color: '#DCD2BF',
       },
     ];
   }, [metrics]);
@@ -556,7 +553,7 @@ function OutcomeDistributionChart({
               cy="70"
               r={radius}
               fill="none"
-              stroke="#F4F4F5"
+              stroke="#F5F1E8"
               strokeWidth={strokeWidth}
             />
             {totalCategorized > 0 &&
@@ -583,11 +580,11 @@ function OutcomeDistributionChart({
               })}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-            <span className="text-2xl font-bold text-[#18181B] font-mono leading-none">
+            <span className="font-display text-3xl text-[#17150F] tabular-nums leading-none">
               {displayTotal.toLocaleString('en-IN')}
             </span>
-            <span className="text-[11px] font-medium text-[#71717A] mt-1">
-              Total Calls
+            <span className="text-[11px] font-medium text-[#6E6556] mt-1">
+              calls
             </span>
           </div>
         </div>
@@ -602,7 +599,7 @@ function OutcomeDistributionChart({
           return (
             <div key={seg.key} className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-2 text-[#18181B] font-medium min-w-0">
+                <span className="inline-flex items-center gap-2 text-[#17150F] font-medium min-w-0">
                   <span
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: seg.color }}
@@ -610,12 +607,12 @@ function OutcomeDistributionChart({
                   />
                   <span className="truncate">{seg.label}</span>
                 </span>
-                <span className="font-mono text-[#18181B] font-semibold shrink-0">
+                <span className="tabular-nums text-[#17150F] font-medium shrink-0">
                   {seg.count.toLocaleString('en-IN')}{' '}
-                  <span className="text-[#71717A] font-normal">({pct}%)</span>
+                  <span className="text-[#6E6556] font-normal">({pct}%)</span>
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[#F4F4F5] overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-[#F5F1E8] overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -890,7 +887,7 @@ function ReportsPageInner() {
     },
     {
       id: 'activity',
-      label: 'Activity Logs',
+      label: 'Activity log',
       icon: <Activity className="w-4 h-4" />,
       count: auditLogs.length > 0 ? filteredAuditLogs.length : undefined,
     },
@@ -901,20 +898,20 @@ function ReportsPageInner() {
   const agentColumns: DataTableColumn<EnrichedAgentRow>[] = [
     {
       key: 'name',
-      header: 'Voice Agent',
+      header: 'Agent',
       render: (row) => (
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
-            <Bot className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-xl bg-[#F5F1E8] border border-[#E6DFD1] text-[#6E6556] flex items-center justify-center shrink-0">
+            <Bot className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="font-medium text-[#18181B] truncate">{row.name}</div>
+            <div className="font-medium text-[#17150F] truncate">{row.name}</div>
             <div className="flex items-center gap-1.5 mt-0.5">
               <Badge variant={row.isSubagent ? 'info' : 'neutral'} size="sm">
-                {row.isSubagent ? 'Sub-Agent' : 'Primary'}
+                {row.isSubagent ? 'Sub-agent' : 'Main agent'}
               </Badge>
               {row.language && (
-                <span className="text-[11px] text-[#71717A] font-mono">
+                <span className="text-[11px] text-[#6E6556] font-mono">
                   {row.language}
                 </span>
               )}
@@ -925,10 +922,10 @@ function ReportsPageInner() {
     },
     {
       key: 'totalCalls',
-      header: 'Total Calls',
+      header: 'Calls',
       align: 'right',
       render: (row) => (
-        <span className="font-mono font-semibold text-[#18181B]">
+        <span className="font-mono font-semibold text-[#17150F]">
           {row.totalCalls.toLocaleString('en-IN')}
         </span>
       ),
@@ -938,23 +935,23 @@ function ReportsPageInner() {
       header: 'Connected',
       align: 'right',
       render: (row) => (
-        <span className="font-mono font-semibold text-[#16A34A]">
+        <span className="tabular-nums font-medium text-[#17150F]">
           {row.successfulCalls.toLocaleString('en-IN')}
         </span>
       ),
     },
     {
       key: 'connectRate',
-      header: 'Connect Rate',
+      header: 'Connect rate',
       render: (row) => (
         <div className="flex items-center gap-2.5 min-w-[120px]">
-          <div className="flex-1 h-1.5 rounded-full bg-[#F4F4F5] overflow-hidden">
+          <div className="flex-1 h-1.5 rounded-full bg-[#F5F1E8] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[#16A34A]"
+              className="h-full rounded-full bg-[#FF6A00]"
               style={{ width: `${row.connectRate}%` }}
             />
           </div>
-          <span className="text-xs font-mono font-medium text-[#18181B] w-11 text-right">
+          <span className="text-xs font-mono font-medium text-[#17150F] w-11 text-right">
             {row.connectRate.toFixed(0)}%
           </span>
         </div>
@@ -962,20 +959,20 @@ function ReportsPageInner() {
     },
     {
       key: 'totalDuration',
-      header: 'Total Talk Time',
+      header: 'Talk time',
       align: 'right',
       render: (row) => (
-        <span className="font-mono text-[#18181B]">
+        <span className="font-mono text-[#17150F]">
           {formatDurationCompact(row.totalDuration)}
         </span>
       ),
     },
     {
       key: 'avgDurationSeconds',
-      header: 'Avg Duration',
+      header: 'Average call',
       align: 'right',
       render: (row) => (
-        <span className="font-mono text-[#71717A]">
+        <span className="font-mono text-[#6E6556]">
           {formatDurationCompact(row.avgDurationSeconds)}
         </span>
       ),
@@ -988,9 +985,9 @@ function ReportsPageInner() {
       header: 'Campaign',
       render: (cp) => (
         <div className="min-w-0">
-          <div className="font-medium text-[#18181B] truncate">{cp.name}</div>
-          <div className="text-xs text-[#71717A] truncate mt-0.5">
-            Agent: {cp.agent_name || 'Unassigned'}
+          <div className="font-medium text-[#17150F] truncate">{cp.name}</div>
+          <div className="text-xs text-[#6E6556] truncate mt-0.5">
+            {cp.agent_name || 'No agent assigned'}
           </div>
         </div>
       ),
@@ -1009,7 +1006,7 @@ function ReportsPageInner() {
     },
     {
       key: 'progress',
-      header: 'Lead Progress',
+      header: 'Lead progress',
       render: (cp) => {
         const total = cp.total_assigned_leads ?? cp.total_leads ?? 0;
         const done = cp.completed_assigned_leads ?? cp.completed_leads ?? 0;
@@ -1019,14 +1016,14 @@ function ReportsPageInner() {
         return (
           <div className="space-y-1 min-w-[130px]">
             <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-[#18181B] font-medium">
+              <span className="text-[#17150F] font-medium">
                 {done}/{total}
               </span>
-              <span className="text-[#71717A]">{pct}%</span>
+              <span className="text-[#6E6556]">{pct}%</span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#F4F4F5] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-[#F5F1E8] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#EA580C]"
+                className="h-full rounded-full bg-[#E65C00]"
                 style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
               />
             </div>
@@ -1036,12 +1033,12 @@ function ReportsPageInner() {
     },
     {
       key: 'verified_successful_calls',
-      header: 'Connected Calls',
+      header: 'Connected',
       align: 'right',
       render: (cp) => {
         const count = cp.verified_successful_calls ?? cp.success_count ?? 0;
         return (
-          <span className="font-mono font-semibold text-[#16A34A]">
+          <span className="tabular-nums font-medium text-[#17150F]">
             {count.toLocaleString('en-IN')}
           </span>
         );
@@ -1049,10 +1046,10 @@ function ReportsPageInner() {
     },
     {
       key: 'estimated_billable_inr',
-      header: 'Est. Spend',
+      header: 'Estimated spend',
       align: 'right',
       render: (cp) => (
-        <span className="font-mono text-[#18181B]">
+        <span className="font-mono text-[#17150F]">
           {formatInr(cp.estimated_billable_inr || 0)}
         </span>
       ),
@@ -1062,7 +1059,7 @@ function ReportsPageInner() {
       header: 'Created',
       align: 'right',
       render: (cp) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap">
           {formatDateTimeIst(cp.created_at)}
         </span>
       ),
@@ -1072,9 +1069,9 @@ function ReportsPageInner() {
   const auditColumns: DataTableColumn<AuditLogItem>[] = [
     {
       key: 'created_at',
-      header: 'Timestamp (IST)',
+      header: 'Time (IST)',
       render: (log) => (
-        <span className="text-xs text-[#71717A] whitespace-nowrap font-mono">
+        <span className="text-xs text-[#6E6556] whitespace-nowrap font-mono">
           {formatDateTimeIst(log.created_at)}
         </span>
       ),
@@ -1084,11 +1081,11 @@ function ReportsPageInner() {
       header: 'Actor',
       render: (log) => (
         <div className="min-w-0">
-          <div className="text-xs font-medium text-[#18181B] truncate">
-            {log.user_name || log.user_email || 'System Automation'}
+          <div className="text-xs font-medium text-[#17150F] truncate">
+            {log.user_name || log.user_email || 'System'}
           </div>
           {log.user_name && log.user_email && (
-            <div className="text-[11px] text-[#71717A] truncate">
+            <div className="text-[11px] text-[#6E6556] truncate">
               {log.user_email}
             </div>
           )}
@@ -1108,11 +1105,11 @@ function ReportsPageInner() {
       header: 'Resource',
       render: (log) => (
         <div className="text-xs">
-          <span className="font-semibold text-[#18181B] uppercase tracking-wide">
+          <span className="font-medium text-[#17150F]">
             {log.resource_type}
           </span>
           {log.resource_id && (
-            <div className="text-[11px] font-mono text-[#71717A] truncate max-w-[140px]">
+            <div className="text-[11px] font-mono text-[#6E6556] truncate max-w-[140px]">
               {log.resource_id}
             </div>
           )}
@@ -1123,7 +1120,7 @@ function ReportsPageInner() {
       key: 'details',
       header: 'Summary',
       render: (log) => (
-        <span className="text-xs text-[#71717A] line-clamp-2 max-w-xs">
+        <span className="text-xs text-[#6E6556] line-clamp-2 max-w-xs">
           {formatAuditDetails(log.details)}
         </span>
       ),
@@ -1131,18 +1128,16 @@ function ReportsPageInner() {
   ];
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 bg-[#F4F4F5] min-h-full">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
-        title="Call Analytics & Reports"
-        subtitle="Executive telephony telemetry, outcome distributions, agent & campaign performance, and workspace audit logs."
+        title="Reports"
+        subtitle="Call outcomes, agent and campaign performance, and a full audit trail of workspace activity."
         breadcrumbs={[
-          { label: 'Dashboard', href: '/dashboard' },
-          { label: 'Reports & Analytics' },
+          { label: 'Overview', href: '/dashboard' },
+          { label: 'Reports' },
         ]}
         badge={
-          <Badge variant="orange" dot>
-            {DATE_RANGE_LABELS[dateRange]}
-          </Badge>
+          <Badge variant="neutral">{DATE_RANGE_LABELS[dateRange]}</Badge>
         }
         actions={
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -1178,14 +1173,14 @@ function ReportsPageInner() {
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-sm flex items-center justify-between gap-3 flex-wrap"
+          className="p-4 rounded-2xl bg-[#FDF1EF] border border-[#F3C9C2] text-[#A61F1F] text-sm flex items-center justify-between gap-3 flex-wrap"
         >
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-            <span>{error}</span>
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>We could not load reports. {error}.</span>
           </div>
           <Button variant="outline" size="sm" onClick={handleRefresh}>
-            Retry
+            Try again
           </Button>
         </div>
       )}
@@ -1213,101 +1208,57 @@ function ReportsPageInner() {
           ) : !summary ? (
             <EmptyState
               icon={<BarChart3 className="w-5 h-5" />}
-              title="No analytics data available"
-              description="Unable to retrieve telemetry metrics right now. Try refreshing the page."
+              title="Reports are unavailable right now"
+              description="We could not load your call data. Try again in a moment."
               action={
                 <Button variant="primary" size="sm" onClick={handleRefresh}>
-                  Reload Telemetry
+                  Try again
                 </Button>
               }
             />
           ) : (
             <>
               {dateRange === '90d' && (
-                <div className="px-4 py-2.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1D4ED8] flex items-center gap-2">
-                  <Calendar className="w-4 h-4 shrink-0 text-[#2563EB]" />
+                <div className="px-4 py-2.5 rounded-xl bg-[#EEF3F8] border border-[#C9D8E8] text-xs text-[#2F5E8C] flex items-center gap-2">
+                  <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
-                    Daily trend chart is scoped to the last 90 days; summary aggregates reflect cumulative organization totals.
+                    The daily chart covers the last 90 days. Totals above include all time.
                   </span>
                 </div>
               )}
 
-              {/* Top KPI Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card padding="md" hoverable>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-medium text-[#71717A]">
-                      Total Outbound Calls
-                    </span>
-                    <span className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
-                      <PhoneCall className="w-4 h-4" />
-                    </span>
-                  </div>
-                  <div className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#18181B] font-mono">
-                    {summary.totalCalls.toLocaleString('en-IN')}
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#71717A]">
-                    {summary.campaignCalls.toLocaleString('en-IN')} campaign ·{' '}
-                    {summary.testCalls.toLocaleString('en-IN')} test calls
-                  </p>
-                </Card>
-
-                <Card padding="md" hoverable>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-medium text-[#71717A]">
-                      Connect / Success Rate
-                    </span>
-                    <span className="w-8 h-8 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </span>
-                  </div>
-                  <div className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#16A34A] font-mono">
-                    {connectRate.toFixed(1)}%
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#71717A]">
-                    {summary.successfulCalls.toLocaleString('en-IN')} connected of{' '}
-                    {summary.totalCalls.toLocaleString('en-IN')} calls
-                  </p>
-                </Card>
-
-                <Card padding="md" hoverable>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-medium text-[#71717A]">
-                      Total Connected Minutes
-                    </span>
-                    <span className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
-                      <Clock className="w-4 h-4" />
-                    </span>
-                  </div>
-                  <div className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#18181B] font-mono">
-                    {connectedMinutes.toLocaleString('en-IN')} min
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#71717A]">
-                    Avg {formatDurationCompact(avgCallDurationSeconds)} / call ·{' '}
-                    {billableMinutes.toLocaleString('en-IN')} billable min
-                  </p>
-                </Card>
-
-                <Card padding="md" hoverable>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-medium text-[#71717A]">
-                      Usage / Wallet Estimate
-                    </span>
-                    <span className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
-                      <IndianRupee className="w-4 h-4" />
-                    </span>
-                  </div>
-                  <div className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#EA580C] font-mono">
-                    {formatInr(summary.estimatedChargesInr || 0)}
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#71717A]">
-                    {billing
+              {/* Key metrics */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <MetricCard
+                  title="Calls"
+                  value={summary.totalCalls.toLocaleString('en-IN')}
+                  description={`${summary.campaignCalls.toLocaleString('en-IN')} from campaigns, ${summary.testCalls.toLocaleString('en-IN')} test calls`}
+                  href="/dashboard/call-history"
+                />
+                <MetricCard
+                  title="Connect rate"
+                  value={`${connectRate.toFixed(1)}%`}
+                  meter={connectRate}
+                  description={`${summary.successfulCalls.toLocaleString('en-IN')} connected of ${summary.totalCalls.toLocaleString('en-IN')} calls`}
+                />
+                <MetricCard
+                  title="Talk time"
+                  value={connectedMinutes.toLocaleString('en-IN')}
+                  unit="min"
+                  description={`Average ${formatDurationCompact(avgCallDurationSeconds)} per call, ${billableMinutes.toLocaleString('en-IN')} billable min`}
+                />
+                <MetricCard
+                  title="Estimated usage"
+                  value={formatInr(summary.estimatedChargesInr || 0)}
+                  description={
+                    billing
                       ? billing.billingMode === 'PREPAID'
-                        ? `Wallet balance: ${formatInr(billing.balance || 0)}`
-                        : `Unbilled cycle: ${formatInr(billing.unbilledUsage || 0)}`
-                      : `Rate: ₹5.00 / min`}
-                  </p>
-                </Card>
+                        ? `Wallet balance ${formatInr(billing.balance || 0)}`
+                        : `Unbilled this cycle ${formatInr(billing.unbilledUsage || 0)}`
+                      : 'Billed at ₹5.00 per minute'
+                  }
+                  href="/dashboard/billing"
+                />
               </div>
 
               {/* Charts Row */}
@@ -1315,9 +1266,9 @@ function ReportsPageInner() {
                 <Card className="lg:col-span-8">
                   <CardHeader>
                     <div>
-                      <CardTitle>Call Volume & Duration Over Time</CardTitle>
+                      <CardTitle>Call volume</CardTitle>
                       <CardDescription>
-                        Daily outbound activity and talk time ({DATE_RANGE_LABELS[dateRange].toLowerCase()})
+                        Calls and talk time per day, {DATE_RANGE_LABELS[dateRange].toLowerCase()}
                       </CardDescription>
                     </div>
                   </CardHeader>
@@ -1334,9 +1285,9 @@ function ReportsPageInner() {
                 <Card className="lg:col-span-4">
                   <CardHeader>
                     <div>
-                      <CardTitle>Call Outcomes</CardTitle>
+                      <CardTitle>Call outcomes</CardTitle>
                       <CardDescription>
-                        Status breakdown across all tracked calls
+                        How tracked calls ended
                       </CardDescription>
                     </div>
                   </CardHeader>
@@ -1351,16 +1302,13 @@ function ReportsPageInner() {
                 <Card>
                   <CardHeader>
                     <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-[#EA580C]" />
-                        Lead Qualification Pipeline
-                      </CardTitle>
+                      <CardTitle>Lead conversion</CardTitle>
                       <CardDescription>
-                        Workspace CRM conversion stages from real lead records
+                        From imported lead to booked appointment
                       </CardDescription>
                     </div>
                     <Badge variant="neutral">
-                      {summary.totalLeads.toLocaleString('en-IN')} Leads
+                      {summary.totalLeads.toLocaleString('en-IN')} leads
                     </Badge>
                   </CardHeader>
                   <CardContent>
@@ -1368,7 +1316,7 @@ function ReportsPageInner() {
                       <EmptyState
                         compact
                         icon={<Users className="w-5 h-5" />}
-                        title="No leads in pipeline"
+                        title="No leads yet"
                         description="Import leads into a campaign to track qualification and booking conversion."
                         className="border-0 py-6"
                       />
@@ -1376,24 +1324,24 @@ function ReportsPageInner() {
                       <div className="space-y-4">
                         {[
                           {
-                            label: 'Total Leads',
+                            label: 'Leads',
                             value: summary.totalLeads,
-                            color: '#18181B',
+                            color: '#C4B8A2',
                           },
                           {
-                            label: 'Interested Leads',
+                            label: 'Interested',
                             value: summary.interestedLeads,
-                            color: '#2563EB',
+                            color: '#C4B8A2',
                           },
                           {
-                            label: 'Qualified Leads',
+                            label: 'Qualified',
                             value: summary.qualifiedLeads,
-                            color: '#EA580C',
+                            color: '#A3998A',
                           },
                           {
-                            label: 'Appointments Booked',
+                            label: 'Appointments booked',
                             value: summary.appointments,
-                            color: '#16A34A',
+                            color: '#FF6A00',
                           },
                         ].map((stage) => {
                           const pct =
@@ -1403,17 +1351,17 @@ function ReportsPageInner() {
                           return (
                             <div key={stage.label} className="space-y-1.5">
                               <div className="flex items-center justify-between text-xs">
-                                <span className="font-medium text-[#18181B]">
+                                <span className="font-medium text-[#17150F]">
                                   {stage.label}
                                 </span>
-                                <span className="font-mono font-semibold text-[#18181B]">
+                                <span className="font-mono font-semibold text-[#17150F]">
                                   {stage.value.toLocaleString('en-IN')}{' '}
-                                  <span className="text-[#71717A] font-normal">
+                                  <span className="text-[#6E6556] font-normal">
                                     ({pct.toFixed(1)}%)
                                   </span>
                                 </span>
                               </div>
-                              <div className="h-2 w-full rounded-full bg-[#F4F4F5] overflow-hidden">
+                              <div className="h-2 w-full rounded-full bg-[#F5F1E8] overflow-hidden">
                                 <div
                                   className="h-full rounded-full transition-all duration-300"
                                   style={{
@@ -1433,12 +1381,9 @@ function ReportsPageInner() {
                 <Card>
                   <CardHeader>
                     <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-[#16A34A]" />
-                        Telephony & Workspace Capacity
-                      </CardTitle>
+                      <CardTitle>Workspace capacity</CardTitle>
                       <CardDescription>
-                        Active voice agents, campaign counts, and call status summary
+                        Agents, campaigns and calls that need attention
                       </CardDescription>
                     </div>
                     <Button
@@ -1446,44 +1391,44 @@ function ReportsPageInner() {
                       size="sm"
                       onClick={() => handleTabChange('performance')}
                     >
-                      View Details
+                      View performance
                     </Button>
                   </CardHeader>
                   <CardContent>
-                    <div className="divide-y divide-[#E4E4E7] text-xs sm:text-sm">
+                    <div className="divide-y divide-[#E6DFD1] text-xs sm:text-sm">
                       <div className="py-3 flex items-center justify-between gap-3">
-                        <span className="text-[#71717A]">Active Voice Agents</span>
-                        <span className="font-mono font-semibold text-[#18181B]">
+                        <span className="text-[#6E6556]">Active agents</span>
+                        <span className="font-mono font-semibold text-[#17150F]">
                           {summary.activeAgents} / {summary.totalAgents}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-3">
-                        <span className="text-[#71717A]">Configured Campaigns</span>
-                        <span className="font-mono font-semibold text-[#18181B]">
+                        <span className="text-[#6E6556]">Campaigns</span>
+                        <span className="font-mono font-semibold text-[#17150F]">
                           {(summary.campaignsCount ?? campaigns.length).toLocaleString('en-IN')}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-3">
-                        <span className="text-[#71717A] flex items-center gap-1.5">
-                          <PhoneMissed className="w-3.5 h-3.5 text-[#D97706]" />
-                          Unanswered / Cancelled
+                        <span className="text-[#6E6556] flex items-center gap-1.5">
+                          <PhoneMissed className="w-3.5 h-3.5 text-[#A3998A]" aria-hidden="true" />
+                          Unanswered or cancelled
                         </span>
-                        <span className="font-mono font-semibold text-[#D97706]">
+                        <span className="tabular-nums font-medium text-[#17150F]">
                           {summary.noAnswer.toLocaleString('en-IN')}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-3">
-                        <span className="text-[#71717A] flex items-center gap-1.5">
-                          <XCircle className="w-3.5 h-3.5 text-[#DC2626]" />
-                          Failed / Errored Calls
+                        <span className="text-[#6E6556] flex items-center gap-1.5">
+                          <XCircle className="w-3.5 h-3.5 text-[#A3998A]" aria-hidden="true" />
+                          Failed calls
                         </span>
-                        <span className="font-mono font-semibold text-[#DC2626]">
+                        <span className="tabular-nums font-medium text-[#17150F]">
                           {summary.failedCalls.toLocaleString('en-IN')}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-3">
-                        <span className="text-[#71717A]">Applied Telephony Rate</span>
-                        <span className="font-mono font-semibold text-[#18181B]">
+                        <span className="text-[#6E6556]">Calling rate</span>
+                        <span className="font-mono font-semibold text-[#17150F]">
                           {formatInr(billing?.telephonyRatePerMin ?? 5)}/min
                         </span>
                       </div>
@@ -1510,16 +1455,13 @@ function ReportsPageInner() {
               <Card>
                 <CardHeader className="flex-col sm:flex-row sm:items-center">
                   <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Bot className="w-4 h-4 text-[#EA580C]" />
-                      Agent Performance Comparison
-                    </CardTitle>
+                    <CardTitle>Agent performance</CardTitle>
                     <CardDescription>
-                      Cumulative call volume, connect rate, and talk time per AI voice agent
+                      Calls, connect rate and talk time for each agent
                     </CardDescription>
                   </div>
                   <Badge variant="neutral">
-                    {enrichedAgentPerformance.length} Agents
+                    {enrichedAgentPerformance.length} {enrichedAgentPerformance.length === 1 ? 'agent' : 'agents'}
                   </Badge>
                 </CardHeader>
                 <CardContent className="p-0 sm:p-5">
@@ -1528,53 +1470,53 @@ function ReportsPageInner() {
                       <EmptyState
                         compact
                         icon={<Bot className="w-5 h-5" />}
-                        title="No agent call metrics yet"
-                        description="Create an AI voice agent and dispatch calls to compare agent performance."
+                        title="No agent activity yet"
+                        description="Once your agents place calls, you can compare them here."
                         className="border-0"
                       />
                     </div>
                   ) : (
                     <>
                       {/* Mobile cards (< sm) */}
-                      <div className="sm:hidden divide-y divide-[#E4E4E7]">
+                      <div className="sm:hidden divide-y divide-[#E6DFD1]">
                         {enrichedAgentPerformance.map((row) => (
                           <div key={row.agentId} className="p-4 space-y-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-semibold text-sm text-[#18181B] truncate">
+                                <div className="font-semibold text-sm text-[#17150F] truncate">
                                   {row.name}
                                 </div>
                                 <div className="flex items-center gap-1.5 mt-1">
                                   <Badge variant={row.isSubagent ? 'info' : 'neutral'} size="sm">
-                                    {row.isSubagent ? 'Sub-Agent' : 'Primary'}
+                                    {row.isSubagent ? 'Sub-agent' : 'Main agent'}
                                   </Badge>
                                   {row.language && (
-                                    <span className="text-[11px] font-mono text-[#71717A]">
+                                    <span className="text-[11px] font-mono text-[#6E6556]">
                                       {row.language}
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <span className="text-sm font-mono font-bold text-[#16A34A]">
+                              <span className="text-sm tabular-nums font-medium text-[#17150F]">
                                 {row.connectRate.toFixed(0)}%
                               </span>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-xs bg-[#F4F4F5] rounded-xl p-2.5">
+                            <div className="grid grid-cols-3 gap-2 text-xs bg-[#F5F1E8] rounded-xl p-2.5">
                               <div>
-                                <div className="text-[#71717A]">Calls</div>
-                                <div className="font-mono font-semibold text-[#18181B] mt-0.5">
+                                <div className="text-[#6E6556]">Calls</div>
+                                <div className="font-mono font-semibold text-[#17150F] mt-0.5">
                                   {row.totalCalls}
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[#71717A]">Connected</div>
-                                <div className="font-mono font-semibold text-[#16A34A] mt-0.5">
+                                <div className="text-[#6E6556]">Connected</div>
+                                <div className="tabular-nums font-medium text-[#17150F] mt-0.5">
                                   {row.successfulCalls}
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[#71717A]">Talk Time</div>
-                                <div className="font-mono font-semibold text-[#18181B] mt-0.5">
+                                <div className="text-[#6E6556]">Talk Time</div>
+                                <div className="font-mono font-semibold text-[#17150F] mt-0.5">
                                   {formatDurationCompact(row.totalDuration)}
                                 </div>
                               </div>
@@ -1601,12 +1543,9 @@ function ReportsPageInner() {
               <Card>
                 <CardHeader className="flex-col md:flex-row md:items-center gap-4">
                   <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Megaphone className="w-4 h-4 text-[#EA580C]" />
-                      Campaign Performance Comparison
-                    </CardTitle>
+                    <CardTitle>Campaign performance</CardTitle>
                     <CardDescription>
-                      Lead completion progress, verified connects, and estimated spend across campaigns
+                      Lead progress, connected calls and estimated spend for each campaign
                     </CardDescription>
                   </div>
 
@@ -1614,7 +1553,7 @@ function ReportsPageInner() {
                     <Input
                       value={campaignQuery}
                       onChange={(e) => setCampaignQuery(e.target.value)}
-                      placeholder="Search campaign or agent..."
+                      placeholder="Search campaigns or agents"
                       leftIcon={<Search className="w-3.5 h-3.5" />}
                       className="sm:w-52"
                       aria-label="Search campaigns"
@@ -1625,7 +1564,7 @@ function ReportsPageInner() {
                         value={campaignStatusFilter}
                         onChange={(e) => setCampaignStatusFilter(e.target.value)}
                         options={[
-                          { value: 'ALL', label: 'All Statuses' },
+                          { value: 'ALL', label: 'All statuses' },
                           { value: 'RUNNING', label: 'Running' },
                           { value: 'PAUSED', label: 'Paused' },
                           { value: 'COMPLETED', label: 'Completed' },
@@ -1643,7 +1582,7 @@ function ReportsPageInner() {
                       <EmptyState
                         compact
                         icon={<Megaphone className="w-5 h-5" />}
-                        title="No matching campaigns"
+                        title={campaignQuery || campaignStatusFilter !== 'ALL' ? 'No campaigns match' : 'No campaigns yet'}
                         description={
                           campaignQuery || campaignStatusFilter !== 'ALL'
                             ? 'Adjust your search or status filter to view campaigns.'
@@ -1655,7 +1594,7 @@ function ReportsPageInner() {
                   ) : (
                     <>
                       {/* Mobile cards (< sm) */}
-                      <div className="sm:hidden divide-y divide-[#E4E4E7]">
+                      <div className="sm:hidden divide-y divide-[#E6DFD1]">
                         {effectiveCampaigns.map((cp) => {
                           const badge = getCampaignStatusBadge(cp.status);
                           const total = cp.total_assigned_leads ?? cp.total_leads ?? 0;
@@ -1669,11 +1608,11 @@ function ReportsPageInner() {
                             <div key={cp.id} className="p-4 space-y-3">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-sm text-[#18181B] truncate">
+                                  <div className="font-semibold text-sm text-[#17150F] truncate">
                                     {cp.name}
                                   </div>
-                                  <div className="text-xs text-[#71717A] truncate mt-0.5">
-                                    {cp.agent_name || 'Unassigned Agent'}
+                                  <div className="text-xs text-[#6E6556] truncate mt-0.5">
+                                    {cp.agent_name || 'No agent assigned'}
                                   </div>
                                 </div>
                                 <Badge variant={badge.variant} dot>
@@ -1683,29 +1622,29 @@ function ReportsPageInner() {
 
                               <div className="space-y-1">
                                 <div className="flex justify-between text-xs font-mono">
-                                  <span className="text-[#71717A]">
+                                  <span className="text-[#6E6556]">
                                     Leads {done}/{total}
                                   </span>
-                                  <span className="text-[#18181B] font-semibold">
+                                  <span className="text-[#17150F] font-semibold">
                                     {pct}%
                                   </span>
                                 </div>
-                                <div className="h-1.5 w-full rounded-full bg-[#F4F4F5] overflow-hidden">
+                                <div className="h-1.5 w-full rounded-full bg-[#F5F1E8] overflow-hidden">
                                   <div
-                                    className="h-full rounded-full bg-[#EA580C]"
+                                    className="h-full rounded-full bg-[#E65C00]"
                                     style={{ width: `${Math.min(100, pct)}%` }}
                                   />
                                 </div>
                               </div>
 
                               <div className="flex items-center justify-between text-xs pt-1">
-                                <span className="text-[#71717A]">
+                                <span className="text-[#6E6556]">
                                   Connected:{' '}
-                                  <strong className="font-mono text-[#16A34A]">
+                                  <strong className="font-mono text-[#138A4B]">
                                     {connects}
                                   </strong>
                                 </span>
-                                <span className="font-mono font-semibold text-[#18181B]">
+                                <span className="font-mono font-semibold text-[#17150F]">
                                   {formatInr(cp.estimated_billable_inr || 0)}
                                 </span>
                               </div>
@@ -1739,16 +1678,16 @@ function ReportsPageInner() {
             <TableSkeleton rows={6} cols={5} />
           ) : auditRestricted ? (
             <EmptyState
-              icon={<ShieldAlert className="w-5 h-5 text-[#D97706]" />}
-              title="Audit Logs Require Admin Access"
-              description="Detailed workspace audit logs are restricted to Organization Owners and Admins. Contact your workspace administrator to request access."
+              icon={<ShieldAlert className="w-5 h-5" aria-hidden="true" />}
+              title="Only owners and admins can see the activity log"
+              description="Ask a workspace owner or admin if you need access."
               action={
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => handleTabChange('overview')}
                 >
-                  Back to Overview
+                  Back to overview
                 </Button>
               }
             />
@@ -1756,12 +1695,9 @@ function ReportsPageInner() {
             <Card>
               <CardHeader className="flex-col md:flex-row md:items-center gap-4">
                 <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-[#EA580C]" />
-                    Workspace Activity & Audit Logs
-                  </CardTitle>
+                  <CardTitle>Activity log</CardTitle>
                   <CardDescription>
-                    Chronological audit trail of agent changes, campaign dispatches, and billing actions
+                    Every agent change, campaign dispatch and billing action, newest first
                   </CardDescription>
                 </div>
 
@@ -1769,7 +1705,7 @@ function ReportsPageInner() {
                   <Input
                     value={auditQuery}
                     onChange={(e) => setAuditQuery(e.target.value)}
-                    placeholder="Search actor, action, resource..."
+                    placeholder="Search people, actions or resources"
                     leftIcon={<Search className="w-3.5 h-3.5" />}
                     className="sm:w-56"
                     aria-label="Search activity logs"
@@ -1780,7 +1716,7 @@ function ReportsPageInner() {
                       value={auditActionFilter}
                       onChange={(e) => setAuditActionFilter(e.target.value)}
                       options={[
-                        { value: 'ALL', label: 'All Resources' },
+                        { value: 'ALL', label: 'All resources' },
                         ...auditResourceTypes.map((rt) => ({
                           value: rt,
                           label: rt,
@@ -1797,7 +1733,7 @@ function ReportsPageInner() {
                     <EmptyState
                       compact
                       icon={<Activity className="w-5 h-5" />}
-                      title="No activity logs found"
+                      title="No activity found"
                       description={
                         auditQuery || auditActionFilter !== 'ALL' || dateRange !== 'all'
                           ? 'No audit events match the active filters or selected date range.'
@@ -1809,43 +1745,43 @@ function ReportsPageInner() {
                 ) : (
                   <>
                     {/* Mobile timeline cards (< sm) */}
-                    <div className="sm:hidden divide-y divide-[#E4E4E7]">
+                    <div className="sm:hidden divide-y divide-[#E6DFD1]">
                       {paginatedAuditLogs.map((log) => {
                         const badge = getAuditActionBadge(log.action);
                         return (
                           <div key={log.id} className="p-4 space-y-2">
                             <div className="flex items-start justify-between gap-2">
                               <Badge variant={badge.variant}>{badge.label}</Badge>
-                              <span className="text-[11px] font-mono text-[#71717A] shrink-0">
+                              <span className="text-[11px] font-mono text-[#6E6556] shrink-0">
                                 {formatDateTimeIst(log.created_at)}
                               </span>
                             </div>
-                            <div className="text-xs font-medium text-[#18181B]">
-                              {log.user_name || log.user_email || 'System Automation'}
+                            <div className="text-xs font-medium text-[#17150F]">
+                              {log.user_name || log.user_email || 'System'}
                             </div>
-                            <div className="text-[11px] text-[#71717A]">
-                              <span className="font-semibold uppercase text-[#18181B]">
+                            <div className="text-[11px] text-[#6E6556]">
+                              <span className="font-medium text-[#17150F]">
                                 {log.resource_type}
                               </span>
-                              {log.resource_id ? ` · ${log.resource_id}` : ''}
+                              {log.resource_id ? `, ${log.resource_id}` : ''}
                             </div>
-                            <div className="text-xs text-[#71717A] break-words">
+                            <div className="text-xs text-[#6E6556] break-words">
                               {formatAuditDetails(log.details)}
                             </div>
                           </div>
                         );
                       })}
                       {filteredAuditLogs.length > AUDIT_PAGE_SIZE && (
-                        <div className="p-4 flex items-center justify-between text-xs text-[#71717A] bg-[#FAFAFA]">
+                        <div className="p-4 flex items-center justify-between text-xs text-[#6E6556] bg-[#FAF7F0]">
                           <Button
                             variant="outline"
                             size="sm"
                             disabled={auditPage <= 1}
                             onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
                           >
-                            Prev
+                            Previous
                           </Button>
-                          <span className="font-mono text-[#18181B]">
+                          <span className="font-mono text-[#17150F]">
                             {auditPage} /{' '}
                             {Math.max(1, Math.ceil(filteredAuditLogs.length / AUDIT_PAGE_SIZE))}
                           </span>
@@ -1894,7 +1830,7 @@ export default function ReportsPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 bg-[#F4F4F5] min-h-full">
+        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCardSkeleton />
             <MetricCardSkeleton />

@@ -1,6 +1,6 @@
 /**
- * India Calling — Comprehensive Bolna Voice AI Provider, Model & Language Catalog
- * Single Source of Truth for all selectable providers, models, voices, and languages in Bolna.ai.
+ * India Calling — Comprehensive IndiaCalling Voice AI Provider, Model & Language Catalog
+ * Single Source of Truth for all selectable providers, models, voices, and languages in voice engine.ai.
  */
 
 export interface ModelOption {
@@ -85,7 +85,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 export const SUPPORTED_LLM_PROVIDERS: LlmProviderOption[] = [
   {
     id: 'openai',
-    name: 'OpenAI (Bolna Native Integrated)',
+    name: 'OpenAI (Voice engine Native Integrated)',
     badge: 'Recommended',
     models: [
       { id: 'gpt-4o-mini', name: 'GPT-4o mini', description: 'Fast, low latency (~200ms TTFT), cost-efficient', recommended: true },

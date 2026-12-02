@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
 import { bolnaService, compareConfiguration } from '@/lib/services/bolnaService';
 import { generateCorrelationId, logServerError, logServerInfo } from '@/lib/utils/structuredLogger';
@@ -11,7 +12,7 @@ export async function GET(
   const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync_check');
 
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.AGENT_VIEW);
     const { id: agentId } = await params;
 
     const agentRes = await db.query(
@@ -64,6 +65,7 @@ export async function GET(
       correlationId,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to check synchronization status', correlationId },
@@ -79,7 +81,7 @@ export async function POST(
   const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('sync');
 
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.AGENT_SYNC);
     const { id: agentId } = await params;
 
     const agentRes = await db.query(
@@ -319,6 +321,7 @@ export async function POST(
       { status: isDraftLocal ? 400 : 502 }
     );
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode = error.statusCode || (error.name === 'AuthenticationError' ? 401 : 500);
     return NextResponse.json(
       { error: error.message || 'Failed to sync agent', correlationId },

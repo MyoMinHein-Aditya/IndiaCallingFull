@@ -198,6 +198,50 @@ export class ComplianceService {
    * 3. Evaluate Calling Eligibility before applicable outbound calls
    * Category-aware time windows, DND suppression list, explicit consent, holidays & DLT checks.
    */
+  /**
+   * Hard "never dial" check used by every manual/test dispatch path: the organization's
+   * suppression (DND) list, leads marked DNC, and leads that revoked consent.
+   * Returns null when the number may be dialled, otherwise a user-facing reason.
+   */
+  async getSuppressionBlock(
+    organizationId: string,
+    phone: string
+  ): Promise<{ code: 'RECIPIENT_SUPPRESSED' | 'RECIPIENT_DNC' | 'CONSENT_REVOKED'; reason: string } | null> {
+    let normalizedPhone = phone;
+    try {
+      normalizedPhone = telecomCompliance.normalizeIndiaPhone(phone);
+    } catch {
+      // fall through with the raw value; the dispatcher rejects invalid numbers separately
+    }
+    const supRes = await db.query(
+      `SELECT reason FROM public.compliance_suppression_list
+       WHERE organization_id = $1 AND (phone = $2 OR phone = $3) LIMIT 1`,
+      [organizationId, normalizedPhone, phone]
+    );
+    if ((supRes.rowCount ?? 0) > 0) {
+      const why = supRes.rows[0]?.reason ? ` (reason: ${supRes.rows[0].reason})` : '';
+      return {
+        code: 'RECIPIENT_SUPPRESSED',
+        reason: `This number is on your organization's Do Not Call / suppression list${why}. The call was not placed.`,
+      };
+    }
+    const leadRes = await db.query(
+      `SELECT status, consent_status FROM public.leads
+       WHERE organization_id = $1 AND (phone_e164 = $2 OR phone_e164 = $3)
+       ORDER BY (status = 'DNC') DESC, (consent_status = 'REVOKED') DESC
+       LIMIT 1`,
+      [organizationId, normalizedPhone, phone]
+    );
+    const lead = leadRes.rows[0];
+    if (lead?.status === 'DNC') {
+      return { code: 'RECIPIENT_DNC', reason: 'This contact is marked Do Not Call. The call was not placed.' };
+    }
+    if (lead?.consent_status === 'REVOKED') {
+      return { code: 'CONSENT_REVOKED', reason: 'This contact has revoked consent for calls. The call was not placed.' };
+    }
+    return null;
+  }
+
   async checkCallingEligibility(
     organizationId: string,
     phone: string,

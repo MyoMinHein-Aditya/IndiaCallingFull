@@ -6,6 +6,7 @@ import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
 import { billingService } from '@/lib/billing/billingService';
 import { logServerError } from '@/lib/utils/structuredLogger';
+import { complianceService } from '@/lib/services/complianceService';
 
 export async function POST(request: NextRequest) {
   try {
@@ -156,6 +157,25 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // 2c. Suppression / DND list: never dial a suppressed or DNC number
+    const suppression = await complianceService.getSuppressionBlock(session.organizationId, normalizedPhone);
+    if (suppression) {
+      await db.query(
+        `INSERT INTO public.audit_logs (organization_id, user_id, action, resource_type, resource_id, details)
+         VALUES ($1, $2, 'CALL_DISPATCH_BLOCKED', 'CALL', $3, $4)`,
+        [
+          session.organizationId,
+          session.userId,
+          agentId,
+          JSON.stringify({ reason: suppression.code, recipientPhone: telecomCompliance.maskPhone(normalizedPhone) }),
+        ]
+      );
+      return NextResponse.json(
+        { error: suppression.reason, code: suppression.code, message: suppression.reason },
+        { status: 422 }
+      );
+    }
+
     // 3. Postpaid Calling Access Verification (₹0 balance NEVER blocks calling)
     const access = await billingService.verifyCallingAccess(session.organizationId);
     if (!access.allowed) {
@@ -209,7 +229,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Dispatch Call via Bolna
+    // 4. Dispatch Call via voice engine
     const bolnaAgentId = agent.bolna_agent_id;
     if (!bolnaAgentId) {
       return NextResponse.json(

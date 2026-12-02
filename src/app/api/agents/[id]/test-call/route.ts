@@ -4,6 +4,8 @@ import { db } from '@/lib/db/db';
 import { bolnaService, BolnaApiError } from '@/lib/services/bolnaService';
 import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { complianceService } from '@/lib/services/complianceService';
+import { resolveCallingHoursBypass } from '@/lib/auth/platform';
 import { billingService } from '@/lib/billing/billingService';
 import { generateCorrelationId, logServerError } from '@/lib/utils/structuredLogger';
 
@@ -14,7 +16,7 @@ export async function POST(
   const correlationId = request.headers.get('x-correlation-id') || generateCorrelationId('test_call');
 
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.CALL_DISPATCH);
     const { id: agentId } = await params;
     const body = await request.json().catch(() => ({}));
     const rawRecipientPhone = body.recipientPhone || body.phone || body.recipient_phone;
@@ -101,6 +103,23 @@ export async function POST(
     );
     const org = orgRes.rows[0];
 
+    // 3a. Suppression / DND list: never dial a suppressed or DNC number, test calls included
+    const suppression = await complianceService.getSuppressionBlock(session.organizationId, normalizedPhone);
+    if (suppression) {
+      return NextResponse.json(
+        { error: suppression.reason, code: suppression.code, message: suppression.reason, correlationId },
+        { status: 422 }
+      );
+    }
+
+    // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
+    const platformBypass = await resolveCallingHoursBypass({
+      session,
+      requested: body.bypassCallingHours,
+      resourceType: 'AGENT',
+      resourceId: agentId,
+    });
+
     // 3b. Server-Side Regulatory Calling Time Policy (TASK 3)
     const scheduleValidation = telecomCompliance.validateDispatchSchedule({
       callCategory: 'TEST',
@@ -108,7 +127,7 @@ export async function POST(
       allowDevBypass:
         process.env.ALLOW_DEV_TEST_CALLS === 'true' ||
         process.env.NODE_ENV !== 'production' ||
-        body.bypassCallingHours === true,
+        platformBypass,
     });
 
     if (!scheduleValidation.isPermitted) {
@@ -143,10 +162,10 @@ export async function POST(
       );
     }
 
-    // 4. Retrieve & Verify Bolna External Agent ID
+    // 4. Retrieve & Verify voice engine External Agent ID
     let bolnaAgentId = agent.bolna_agent_id;
 
-    // If agent is missing Bolna ID or not yet synced, auto-sync on the fly with Bolna Cloud
+    // If agent is missing voice engine ID or not yet synced, auto-sync on the fly with voice engine
     if (
       !bolnaAgentId ||
       bolnaAgentId.startsWith('agent_') ||
@@ -154,7 +173,7 @@ export async function POST(
       bolnaAgentId.startsWith('mock-') ||
       agent.sync_status !== 'SYNCED'
     ) {
-      // If agent has a real Bolna UUID, verify if it's already live on Bolna Cloud
+      // If agent has a real voice engine UUID, verify if it's already live on voice engine
       let verifiedExisting = false;
       if (
         bolnaAgentId &&
@@ -202,7 +221,7 @@ export async function POST(
             [bolnaAgentId, agentId, session.organizationId]
           );
         } else {
-          const syncMsg = autoSyncRes.error || 'Agent is not synchronized with Bolna Voice AI. Please synchronize the agent before initiating a test call.';
+          const syncMsg = autoSyncRes.error || 'Agent is not synchronized with IndiaCalling Voice AI. Please synchronize the agent before initiating a test call.';
           logServerError({
             correlationId,
             route: `/api/agents/${agentId}/test-call`,
@@ -234,7 +253,7 @@ export async function POST(
       }
     }
 
-    // Verify external agent actually exists on Bolna Cloud before dialing
+    // Verify external agent actually exists on voice engine before dialing
     const verifyRes = await bolnaService.getAgentFromBolna(bolnaAgentId);
     if (!verifyRes.success) {
       if (verifyRes.statusCode === 404) {
@@ -261,7 +280,7 @@ export async function POST(
           // Record out-of-sync status in database
           await db.query(
             `UPDATE public.agents SET sync_status = 'OUT_OF_SYNC', sync_error = $1, updated_at = NOW() WHERE id = $2`,
-            [`Agent not found on Bolna Cloud (404). ID: ${bolnaAgentId}`, agentId]
+            [`Agent not found on voice engine (404). ID: ${bolnaAgentId}`, agentId]
           );
 
           logServerError({
@@ -270,7 +289,7 @@ export async function POST(
             method: 'POST',
             category: 'BOLNA_API',
             errorCode: 'BOLNA_AGENT_NOT_FOUND',
-            message: `Bolna Agent (${bolnaAgentId}) was not found on your Bolna account.`,
+            message: `Voice engine Agent (${bolnaAgentId}) was not found on your voice engine account.`,
             organizationId: session.organizationId,
             userId: session.userId,
             details: { agentId, bolnaAgentId },
@@ -316,7 +335,7 @@ export async function POST(
       }
     }
 
-    // 5. Dispatch Call via Bolna with verified external ID
+    // 5. Dispatch Call via voice engine with verified external ID
     let dispatchRes;
     try {
       dispatchRes = await bolnaService.dispatchCall({
@@ -499,6 +518,7 @@ export async function POST(
       correlationId,
     });
   } catch (error: any) {
+    if (error?.name === 'AuthenticationError') return NextResponse.json({ error: error.message }, { status: error.statusCode || 401 });
     const statusCode =
       error.statusCode ||
       (error.name === 'AuthenticationError' ? 401 : 500);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { campaignSequentialQueueService } from '@/lib/services/campaignSequentialQueueService';
 import { hasPermission, PERMISSIONS } from '@/lib/auth/rbac';
+import { resolveCallingHoursBypass } from '@/lib/auth/platform';
 
 export async function POST(
   request: NextRequest,
@@ -22,7 +23,13 @@ export async function POST(
     const result = await campaignSequentialQueueService.startOrResumeCampaign({
       campaignId,
       organizationId: session.organizationId,
-      bypassCallingHours: Boolean(body.bypassCallingHours),
+      // Client-supplied bypass is ignored unless the caller is a platform super admin (audited).
+      bypassCallingHours: await resolveCallingHoursBypass({
+        session,
+        requested: body.bypassCallingHours,
+        resourceType: 'CAMPAIGN',
+        resourceId: campaignId,
+      }),
       actorUserId: session.userId,
     });
 

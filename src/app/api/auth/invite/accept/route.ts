@@ -3,29 +3,26 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { UserRole } from '@/lib/auth/rbac';
+import { z } from 'zod';
+import { parseJsonBody, internalErrorResponse, passwordSchema } from '@/lib/http/validation';
+
+const acceptSchema = z
+  .object({
+    token: z.string({ required_error: 'Valid invitation token is required' }).trim().min(16, 'Valid invitation token is required').max(200),
+    password: passwordSchema,
+    confirmPassword: z.string({ required_error: 'Please confirm your password' }),
+  })
+  .refine((v) => v.password === v.confirmPassword, { message: 'Passwords do not match', path: ['confirmPassword'] });
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => ({}));
-    const { token, password, confirmPassword } = body;
-
-    if (!token || typeof token !== 'string') {
-      return NextResponse.json({ error: 'Valid invitation token is required' }, { status: 400 });
+    const parsed = await parseJsonBody(request, acceptSchema);
+    if (parsed.response) {
+      // Keep the legacy top-level error text the accept page shows.
+      const body = await parsed.response.clone().json().catch(() => ({}));
+      return NextResponse.json({ ...body, error: body.message || body.error }, { status: 400 });
     }
-
-    if (!password || typeof password !== 'string' || password.length < 8) {
-      return NextResponse.json(
-        { error: 'Password must be at least 8 characters long' },
-        { status: 400 }
-      );
-    }
-
-    if (password !== confirmPassword) {
-      return NextResponse.json(
-        { error: 'Passwords do not match' },
-        { status: 400 }
-      );
-    }
+    const { token, password } = parsed.data;
 
     // Lookup invitation
     const invRes = await db.query(`
@@ -118,10 +115,6 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (error: any) {
-    console.error('Invitation accept error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to accept invitation' },
-      { status: 500 }
-    );
+    return internalErrorResponse(error, { route: '/api/auth/invite/accept', method: 'POST', category: 'AUTH', errorCode: 'INVITE_ACCEPT_FAILED' }, 'Failed to accept invitation. Please try again.');
   }
 }

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, getAuthErrorStatus } from '@/lib/auth/session';
+import { PERMISSIONS } from '@/lib/auth/rbac';
 import { complianceService } from '@/lib/services/complianceService';
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.LEAD_VIEW);
     const settings = await complianceService.getSettings(session.organizationId);
 
     return NextResponse.json({
@@ -13,6 +14,7 @@ export async function GET(request: NextRequest) {
       disclaimer: complianceService.REGULATORY_DISCLAIMER,
     });
   } catch (err: any) {
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
     const authStatus = getAuthErrorStatus(err);
     if (authStatus) {
       return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
@@ -27,7 +29,7 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const session = await requireSession(request);
+    const session = await requireSession(request, PERMISSIONS.ORG_MANAGE_PROFILE);
     const body = await request.json();
 
     const updated = await complianceService.updateSettings(
@@ -42,6 +44,7 @@ export async function PUT(request: NextRequest) {
       settings: updated,
     });
   } catch (err: any) {
+    if (err?.name === 'AuthenticationError') return NextResponse.json({ error: err.message }, { status: err.statusCode || 401 });
     const authStatus = getAuthErrorStatus(err);
     if (authStatus) {
       return NextResponse.json({ error: err.message || 'Unauthorized' }, { status: authStatus });
