@@ -5,6 +5,15 @@ import { billingService } from '@/lib/billing/billingService';
 import { leadService } from '@/lib/services/leadService';
 import { notificationService } from '@/lib/services/notificationService';
 
+/**
+ * A call that has not reported a result within this window is treated as lost
+ * (for example the provider's result callback never reached this server) and no longer
+ * blocks the queue. Without this, one unfinished call, including an old test call,
+ * silently freezes a campaign forever.
+ */
+const STALE_IN_FLIGHT_MINUTES = 30;
+
+
 export interface SequentialDispatchResult {
   success: boolean;
   action:
@@ -204,7 +213,7 @@ export class CampaignSequentialQueueService {
       | { status: 'PAUSED'; campaign: any }
       | { status: 'ALREADY_ACTIVE'; campaign: any; activeCall: any }
       | { status: 'ALL_COMPLETED'; campaign: any }
-      | { status: 'QUEUE_EMPTY'; campaign: any }
+      | { status: 'QUEUE_EMPTY'; campaign: any; detail: string }
       | { status: 'CLAIMED'; campaign: any; lead: any };
 
     const claimResult: ClaimResult = await db.transaction(async (client) => {
@@ -236,6 +245,7 @@ export class CampaignSequentialQueueService {
          FROM public.call_records cr
          WHERE cr.campaign_id = $1 AND cr.organization_id = $2
            AND cr.status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
+           AND cr.created_at > NOW() - INTERVAL '${STALE_IN_FLIGHT_MINUTES} minutes'
          ORDER BY cr.created_at DESC
          LIMIT 1`,
         [campaignId, organizationId]
@@ -269,7 +279,8 @@ export class CampaignSequentialQueueService {
              SELECT 1 FROM public.call_records cr
              WHERE cr.lead_id = l.id
                AND (
-                 cr.status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
+                 (cr.status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
+                   AND cr.created_at > NOW() - INTERVAL '${STALE_IN_FLIGHT_MINUTES} minutes')
                  OR cr.status = 'COMPLETED'
                )
            )
@@ -311,7 +322,32 @@ export class CampaignSequentialQueueService {
           return { status: 'ALL_COMPLETED', campaign };
         }
 
-        return { status: 'QUEUE_EMPTY', campaign };
+        // Explain WHY nothing can be dialed instead of a generic message.
+        const whyRes = await client.query(
+          `SELECT
+             COUNT(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM public.call_records cr
+               WHERE cr.lead_id = l.id
+                 AND cr.status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
+                 AND cr.created_at > NOW() - INTERVAL '${STALE_IN_FLIGHT_MINUTES} minutes'
+             ))::int AS on_a_call,
+             COUNT(*) FILTER (WHERE l.call_attempts > 0
+               AND l.last_dispatched_at >= NOW() - ($3 || ' minutes')::interval)::int AS waiting_retry
+           FROM public.leads l
+           WHERE l.campaign_id = $1 AND l.organization_id = $2
+             AND l.status != 'DNC' AND l.consent_status != 'REVOKED'
+             AND l.call_attempts < $4
+             AND NOT EXISTS (SELECT 1 FROM public.call_records cr WHERE cr.lead_id = l.id AND cr.status = 'COMPLETED')`,
+          [campaignId, organizationId, retryDelay, maxAttempts]
+        );
+        const why = whyRes.rows[0] || {};
+        const parts: string[] = [];
+        if (why.on_a_call) parts.push(`${why.on_a_call} contact(s) already on a call`);
+        if (why.waiting_retry) parts.push(`${why.waiting_retry} waiting for the ${retryDelay}-minute retry delay`);
+        const detail = parts.length
+          ? parts.join(', ')
+          : `${remainingUnfinished} contact(s) are not currently eligible`;
+        return { status: 'QUEUE_EMPTY', campaign, detail };
       }
 
       const lead = candidateLeadRes.rows[0];
@@ -383,7 +419,7 @@ export class CampaignSequentialQueueService {
         success: true,
         action: 'QUEUE_EMPTY',
         campaignStatus: 'RUNNING',
-        message: 'No leads currently eligible for dispatch (waiting for retry delay).',
+        message: `No contact can be dialed right now: ${claimResult.detail}. The campaign keeps running and will dial the next eligible contact.`,
       };
     }
 
@@ -883,6 +919,7 @@ export class CampaignSequentialQueueService {
        FROM public.call_records
        WHERE campaign_id = $1 AND organization_id = $2
          AND status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
+         AND created_at > NOW() - INTERVAL '${STALE_IN_FLIGHT_MINUTES} minutes'
        ORDER BY created_at DESC
        LIMIT 1`,
       [campaignId, organizationId]

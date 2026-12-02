@@ -94,6 +94,28 @@ export default function CampaignDetailPage() {
     };
   }, [fetchCampaign, campaign?.status]);
 
+  // Keep a running campaign moving while this page is open. When the provider's result
+  // callback cannot reach this server (for example local development), nothing else tells
+  // the queue that a call has finished, so ask it to reconcile and dial the next contact.
+  useEffect(() => {
+    if (campaign?.status !== 'RUNNING') return;
+    let cancelled = false;
+    const tick = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      try {
+        await fetch(`/api/campaigns/${campaignId}/reconcile`, { method: 'POST' });
+        if (!cancelled) await fetchCampaign(false);
+      } catch {
+        // The next tick will try again.
+      }
+    };
+    const interval = setInterval(tick, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [campaignId, campaign?.status, fetchCampaign]);
+
   const handleStartResume = async () => {
     try {
       setActionLoading(true);
