@@ -570,7 +570,9 @@ export class CampaignService {
     // Assign leads: only update leads belonging to this organization
     const updateRes = await db.query(
       `UPDATE public.leads
-       SET campaign_id = $1,
+       SET call_attempts = CASE WHEN campaign_id IS DISTINCT FROM $1 THEN 0 ELSE call_attempts END,
+           last_dispatched_at = CASE WHEN campaign_id IS DISTINCT FROM $1 THEN NULL ELSE last_dispatched_at END,
+           campaign_id = $1,
            status = CASE WHEN status = 'NEW' THEN 'QUEUED' ELSE status END,
            updated_at = NOW()
        WHERE id = ANY($2::text[]) AND organization_id = $3
@@ -1372,7 +1374,9 @@ export class CampaignService {
   async deleteCampaign(campaignId: string, organizationId: string): Promise<boolean> {
     // Unassign leads first
     await db.query(
-      `UPDATE public.leads SET campaign_id = NULL WHERE campaign_id = $1 AND organization_id = $2`,
+      `UPDATE public.leads
+       SET campaign_id = NULL, call_attempts = 0, last_dispatched_at = NULL
+       WHERE campaign_id = $1 AND organization_id = $2`,
       [campaignId, organizationId]
     );
 

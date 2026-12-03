@@ -278,6 +278,7 @@ export class CampaignSequentialQueueService {
            AND NOT EXISTS (
              SELECT 1 FROM public.call_records cr
              WHERE cr.lead_id = l.id
+               AND cr.campaign_id = l.campaign_id
                AND (
                  (cr.status IN ('INITIATED', 'RINGING', 'IN_PROGRESS')
                    AND cr.created_at > NOW() - INTERVAL '${STALE_IN_FLIGHT_MINUTES} minutes')
@@ -307,7 +308,7 @@ export class CampaignSequentialQueueService {
              AND l.call_attempts < $3
              AND NOT EXISTS (
                SELECT 1 FROM public.call_records cr
-               WHERE cr.lead_id = l.id AND cr.status = 'COMPLETED'
+               WHERE cr.lead_id = l.id AND cr.campaign_id = l.campaign_id AND cr.status = 'COMPLETED'
              )`,
           [campaignId, organizationId, maxAttempts]
         );
@@ -337,7 +338,7 @@ export class CampaignSequentialQueueService {
            WHERE l.campaign_id = $1 AND l.organization_id = $2
              AND l.status != 'DNC' AND l.consent_status != 'REVOKED'
              AND l.call_attempts < $4
-             AND NOT EXISTS (SELECT 1 FROM public.call_records cr WHERE cr.lead_id = l.id AND cr.status = 'COMPLETED')`,
+             AND NOT EXISTS (SELECT 1 FROM public.call_records cr WHERE cr.lead_id = l.id AND cr.campaign_id = l.campaign_id AND cr.status = 'COMPLETED')`,
           [campaignId, organizationId, retryDelay, maxAttempts]
         );
         const why = whyRes.rows[0] || {};

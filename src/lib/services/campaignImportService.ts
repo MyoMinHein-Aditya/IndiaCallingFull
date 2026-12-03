@@ -428,7 +428,9 @@ export class CampaignImportService {
           const dynamicVarsJson = JSON.stringify(item.customVariables || {});
           await db.query(
             `UPDATE public.leads
-             SET campaign_id = $1,
+             SET call_attempts = CASE WHEN campaign_id IS DISTINCT FROM $1 THEN 0 ELSE call_attempts END,
+                 last_dispatched_at = CASE WHEN campaign_id IS DISTINCT FROM $1 THEN NULL ELSE last_dispatched_at END,
+                 campaign_id = $1,
                  status = CASE WHEN status = 'NEW' THEN 'QUEUED' ELSE status END,
                  email = COALESCE($2, email),
                  company = COALESCE($3, company),

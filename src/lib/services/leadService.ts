@@ -186,7 +186,9 @@ export class LeadService {
           const dynamicVarsJson = JSON.stringify(input.dynamicVariables || {});
           const reuseRes = await db.query(
             `UPDATE public.leads 
-             SET campaign_id = COALESCE($1, campaign_id),
+             SET call_attempts = CASE WHEN $1 IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN 0 ELSE call_attempts END,
+                 last_dispatched_at = CASE WHEN $1 IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN NULL ELSE last_dispatched_at END,
+                 campaign_id = COALESCE($1, campaign_id),
                  status = CASE WHEN $1 IS NOT NULL AND status = 'NEW' THEN 'QUEUED' ELSE status END,
                  notes = COALESCE($2, notes),
                  custom_message = COALESCE($3, custom_message),
