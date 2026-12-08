@@ -163,12 +163,17 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
   const [voiceProvider, setVoiceProvider] = useState<string>(
     initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs'
   );
-  const [voiceModel, setVoiceModel] = useState<string>(
-    cc.voiceModel || cc.ttsModel || initialData?.voice_model || 'eleven_multilingual_v2'
-  );
+  const [voiceModel, setVoiceModel] = useState<string>(() => {
+    const model = cc.voiceModel || cc.ttsModel || initialData?.voice_model || 'eleven_multilingual_v2';
+    const provider = initialData?.voice_provider || initialData?.canonical_config?.voiceProvider;
+    return provider === 'sarvam' ? providerCatalog.resolveSarvamVoice(model, initialData?.voice_id).model : model;
+  });
   const [voiceId, setVoiceId] = useState(() => {
     const raw = initialData?.voice_id || initialData?.canonical_config?.voiceId;
     const provider = initialData?.voice_provider || initialData?.canonical_config?.voiceProvider || 'elevenlabs';
+    if (provider === 'sarvam') {
+      return providerCatalog.resolveSarvamVoice(cc.voiceModel || cc.ttsModel || initialData?.voice_model, raw).voice.id;
+    }
     if (!raw) return 'zara';
     // Only ElevenLabs ids are normalised through the approved registry; other providers keep their own ids.
     return provider === 'elevenlabs' ? voiceRegistry.resolveApprovedVoice(raw).id : raw;
@@ -1342,7 +1347,7 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                           setVoiceProvider(nextProvider);
                           const models = providerCatalog.getTtsModelsForProvider(nextProvider);
                           if (models.length > 0) setVoiceModel(models[0].id);
-                          const voices = providerCatalog.getVoicesForProvider(nextProvider);
+                          const voices = providerCatalog.getVoicesForProvider(nextProvider, models[0]?.id);
                           if (voices.length > 0) setVoiceId(voices[0].id);
                           if (audioRef.current) {
                             audioRef.current.pause();
@@ -1356,7 +1361,11 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                     <FormField label="Voice model">
                       <Select
                         value={voiceModel}
-                        onChange={(e) => setVoiceModel(e.target.value)}
+                        onChange={(e) => {
+                          setVoiceModel(e.target.value);
+                          const voices = providerCatalog.getVoicesForProvider(voiceProvider, e.target.value);
+                          if (voices.length > 0 && !voices.some((v) => v.id === voiceId)) setVoiceId(voices[0].id);
+                        }}
                         options={providerCatalog.getTtsModelsForProvider(voiceProvider).map((m) => ({
                           value: m.id,
                           label: m.name,
@@ -1374,7 +1383,9 @@ export function AgentStudioForm({ initialData, agentId, onSaved }: AgentStudioFo
                             setPlayingVoiceId(null);
                           }
                         }}
-                        options={providerCatalog.getVoicesForProvider(voiceProvider).map((v) => ({
+                        options={providerCatalog.getVoicesForProvider(voiceProvider, voiceModel)
+                          .filter((v) => !v.languages || v.id === voiceId || v.languages.includes(String(primaryLanguage).split('-')[0]))
+                          .map((v) => ({
                           value: v.id,
                           label: `${v.name}${v.gender ? `, ${v.gender}` : ''}${v.language ? ` (${v.language})` : ''}`,
                         }))}

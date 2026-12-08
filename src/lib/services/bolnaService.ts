@@ -9,6 +9,7 @@ import dns from 'node:dns';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { FIXED_TTS_PROVIDER, FIXED_TTS_MODEL, APPROVED_ELEVENLABS_VOICES, voiceRegistry } from './voiceRegistry';
 import { llmRegistry } from './llmRegistry';
+import { providerCatalog } from './providerCatalog';
 
 // Optimize DNS resolution for Node 18+ to prevent IPv6 undici connection timeouts
 try {
@@ -754,14 +755,21 @@ Step 3: Transfer Failure Fallback
     resolvedVoiceName = resolvedVoice.name;
   }
 
-  const rawVoiceModel = String(
+  let rawVoiceModel = String(
     agentData.voiceModel ||
     agentData.voice_model ||
     agentData.ttsModel ||
     agentData.canonicalConfig?.voiceModel ||
     agentData.canonicalConfig?.sectionC_languages?.voiceModel ||
-    (rawVoiceProvider === 'sarvam' ? 'bulbul:v1' : rawVoiceProvider === 'cartesia' ? 'sonic-multilingual' : rawVoiceProvider === 'openai' ? 'tts-1' : 'eleven_multilingual_v2')
+    (rawVoiceProvider === 'sarvam' ? 'bulbul:v3' : rawVoiceProvider === 'cartesia' ? 'sonic-multilingual' : rawVoiceProvider === 'openai' ? 'tts-1' : 'eleven_multilingual_v2')
   ).trim();
+
+  if (rawVoiceProvider === 'sarvam') {
+    const sarvam = providerCatalog.resolveSarvamVoice(rawVoiceModel, rawVoiceInput);
+    rawVoiceModel = sarvam.model;
+    resolvedVoiceId = sarvam.voice.id;
+    resolvedVoiceName = sarvam.voice.name;
+  }
 
   const ttsSpeed = Number(
     agentData.speakingRate ??

@@ -3,6 +3,14 @@
  * Single Source of Truth for all selectable providers, models, voices, and languages in voice engine.ai.
  */
 
+import { SARVAM_VOICES } from './sarvamVoices';
+
+function sarvamVoiceOptions(): VoiceOption[] {
+  return Object.entries(SARVAM_VOICES).flatMap(([model, rows]) =>
+    rows.map(([id, name, gender, languages]) => ({ id, name, displayName: name, gender, model, languages: languages.split(' ') }))
+  );
+}
+
 export interface ModelOption {
   id: string;
   name: string;
@@ -17,6 +25,10 @@ export interface VoiceOption {
   gender: 'female' | 'male' | 'neutral';
   language?: string;
   previewUrl?: string;
+  /** Set when the voice only works with one model of its provider. */
+  model?: string;
+  /** Languages the voice is offered for. */
+  languages?: string[];
 }
 
 export interface LlmProviderOption {
@@ -166,14 +178,10 @@ export const SUPPORTED_TTS_PROVIDERS: TtsProviderOption[] = [
     id: 'sarvam',
     name: 'Sarvam AI (Native Indic)',
     models: [
-      { id: 'bulbul:v1', name: 'Bulbul v1 (Sarvam Indic)', description: 'Native Indian accents across 10 languages', recommended: true },
+      { id: 'bulbul:v3', name: 'Bulbul v3', description: '16 voices, each speaks 11 Indian languages', recommended: true },
+      { id: 'bulbul:v4-flash', name: 'Bulbul v4 Flash', description: 'Faster first audio, voices tuned per language and use case' },
     ],
-    voices: [
-      { id: 'meera', name: 'Meera', displayName: 'Meera (Native Hindi/Indic Female)', gender: 'female' },
-      { id: 'pavithra', name: 'Pavithra', displayName: 'Pavithra (Native Tamil/Indic Female)', gender: 'female' },
-      { id: 'manoj', name: 'Manoj', displayName: 'Manoj (Native Hindi/Indic Male)', gender: 'male' },
-      { id: 'arvind', name: 'Arvind', displayName: 'Arvind (Native Tamil/Indic Male)', gender: 'male' },
-    ],
+    voices: sarvamVoiceOptions(),
   },
   {
     id: 'cartesia',
@@ -281,11 +289,31 @@ export class ProviderCatalog {
   }
 
   /**
-   * Returns voices for a given TTS provider.
+   * Returns voices for a given TTS provider, limited to one model where voices are model-specific.
    */
-  getVoicesForProvider(providerId?: string): VoiceOption[] {
+  getVoicesForProvider(providerId?: string, modelId?: string): VoiceOption[] {
     const provider = SUPPORTED_TTS_PROVIDERS.find((p) => p.id === (providerId || 'elevenlabs'));
-    return provider ? provider.voices : SUPPORTED_TTS_PROVIDERS[0].voices;
+    const voices = provider ? provider.voices : SUPPORTED_TTS_PROVIDERS[0].voices;
+    return modelId ? voices.filter((v) => !v.model || v.model === modelId) : voices;
+  }
+
+  /**
+   * Replaces a retired Sarvam model or voice (e.g. bulbul:v1, arvind) with a current one,
+   * keeping the speaker's gender. Valid choices are returned unchanged.
+   */
+  resolveSarvamVoice(modelId?: string, voiceId?: string): { model: string; voice: VoiceOption } {
+    const models = this.getTtsModelsForProvider('sarvam');
+    const model = models.some((m) => m.id === modelId) ? (modelId as string) : models[0].id;
+    const voices = this.getVoicesForProvider('sarvam', model);
+    const exact = voices.find((v) => v.id === voiceId);
+    if (exact) return { model, voice: exact };
+
+    const male = ['manoj', 'arvind'].includes(String(voiceId).toLowerCase())
+      || this.getVoicesForProvider('sarvam').some((v) => v.id === voiceId && v.gender === 'male');
+    const preferred = model === 'bulbul:v3'
+      ? (male ? 'shubh' : 'priya')
+      : (male ? 'shubh_hi_customer' : 'aparna_hi_customer');
+    return { model, voice: voices.find((v) => v.id === preferred) || voices[0] };
   }
 
   /**
