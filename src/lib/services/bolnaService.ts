@@ -862,6 +862,14 @@ Step 3: Transfer Failure Fallback
     'hi-IN'
   ).split('-')[0];
 
+  // Some voice providers reject a request without a language, others reject one that has it.
+  // Polly and Azure expect a locale (hi-IN); the rest expect the plain code (hi).
+  const ttsLanguage = ['polly', 'azuretts'].includes(rawVoiceProvider)
+    ? `${sttLanguage}-IN`
+    : ['cartesia', 'sarvam', 'smallest', 'rime', 'gemini', 'soniox', 'navana'].includes(rawVoiceProvider)
+      ? sttLanguage
+      : undefined;
+
   const endpointingMs = Number(
     agentData.endpointingMs ??
     agentData.sttEndpointing ??
@@ -1021,6 +1029,7 @@ Step 3: Transfer Failure Fallback
                 voice: resolvedVoiceName,
                 voice_id: resolvedVoiceId,
                 model: rawVoiceModel,
+                ...(ttsLanguage ? { language: ttsLanguage } : {}),
                 extra_body: {
                   speed: ttsSpeed,
                   ...(agentData.ttsExtraBody || {}),
