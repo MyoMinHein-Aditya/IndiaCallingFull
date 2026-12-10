@@ -353,3 +353,16 @@ test('Suite 6: Auth, Organization, Dashboard & Anti-IDOR Route Handlers', async 
   } catch {}
 });
 
+
+// -----------------------------------------------------------------------------
+// CALL RATES
+// -----------------------------------------------------------------------------
+test('Call rates: new calls cost ₹6 and earlier calls keep their price', async () => {
+  const { CUSTOMER_RATE_PER_MIN, resolveCallRate } = await import('../src/lib/billing/rates.ts');
+  assert.equal(CUSTOMER_RATE_PER_MIN, 6);
+  assert.equal(resolveCallRate('2026-12-20T10:00:00+05:30', '6.0000'), 6);
+  assert.equal(resolveCallRate('2026-12-01T10:00:00+05:30', '5.0000'), 5);
+  assert.equal(resolveCallRate('2026-12-01T10:00:00+05:30', '3.5000'), 5);
+  assert.equal(resolveCallRate('2026-10-01T10:00:00+05:30', '3.5000'), 3.5);
+  assert.equal(resolveCallRate('2026-12-20T10:00:00+05:30', null), 6);
+});

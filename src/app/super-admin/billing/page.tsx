@@ -17,6 +17,7 @@ import {
   Eye,
   PhoneCall,
 } from 'lucide-react';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 import {
   PageHeader,
   Card,
@@ -327,8 +328,8 @@ export default function SuperAdminBillingPage() {
               {
                 description: createForm.description || 'Voice AI Telephony & Platform Usage',
                 amount: subtotal,
-                rate: 5.0,
-                quantity: Math.max(1, Math.round(subtotal / 5.0)),
+                rate: CUSTOMER_RATE_PER_MIN,
+                quantity: Math.max(1, Math.round(subtotal / CUSTOMER_RATE_PER_MIN)),
               },
             ],
           }),
@@ -1001,7 +1002,7 @@ export default function SuperAdminBillingPage() {
                           ₹
                           {(viewInvoice.billableMinutes > 0
                             ? viewInvoice.subtotalInr / viewInvoice.billableMinutes
-                            : 5.0
+                            : CUSTOMER_RATE_PER_MIN
                           ).toFixed(2)}
                           /min
                         </td>
@@ -1110,7 +1111,7 @@ export default function SuperAdminBillingPage() {
                   <span className="font-mono font-bold text-[#E65C00]">
                     {unbilledPreview.unbilledCallsCount} unbilled call
                     {unbilledPreview.unbilledCallsCount === 1 ? '' : 's'} (
-                    {unbilledPreview.billableMinutes} min @ ₹5.00/min)
+                    {unbilledPreview.billableMinutes} min)
                   </span>
                 </div>
                 {(unbilledPreview.supportChargesInr || 0) > 0 && (

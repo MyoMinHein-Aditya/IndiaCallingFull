@@ -7,6 +7,7 @@ import { PERMISSIONS, rolePolicy } from '@/lib/auth/rbac';
 import { billingService } from '@/lib/billing/billingService';
 import { structuredLogger } from '@/lib/utils/structuredLogger';
 import { complianceService } from '@/lib/services/complianceService';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export async function POST(request: NextRequest) {
   try {
@@ -359,7 +360,7 @@ export async function POST(request: NextRequest) {
          start_time, dispatch_requested_at, provider_request_started_at,
          provider_response_received_at, dispatch_accepted_at, processing_duration_seconds,
          billing_status, rate_per_minute, transfer_destination, transfer_status
-       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', $14, 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', 5.0000, $12, $13)
+       ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', $14, 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), $7, $8, $9, $10, $11, 'IN_PROGRESS', ${CUSTOMER_RATE_PER_MIN}, $12, $13)
        RETURNING *`,
       [
         session.organizationId,

@@ -17,6 +17,7 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "Inter", "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "Roboto", "sans-serif"],
         display: ["var(--font-display)", "Georgia", "serif"],
+        poster: ["var(--font-poster)", "var(--font-inter)", "sans-serif"],
         mono: ["var(--font-jetbrains-mono)", '"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       colors: {
@@ -26,6 +27,9 @@ const config: Config = {
           saffron: "#FF6A00",
           green: "#00C853",
         },
+        // Building materials and the evening sky of the public pages
+        sandstone: { light: "#E4CFA9", DEFAULT: "#C9A47A", deep: "#8F6B48" },
+        dusk: { DEFAULT: "#1B2140", deep: "#10142A" },
         // Primary interactive accent (saffron, deepened for legible white text)
         brand: {
           DEFAULT: "#E65C00",

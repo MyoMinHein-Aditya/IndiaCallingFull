@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { UserRole, Permission, rolePolicy } from './rbac';
 import { structuredLogger } from '../utils/structuredLogger';
 import { featureFlags } from '../config/features';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export const SESSION_COOKIE_NAME = 'ic_session';
 // Development-only fallback. Never used when NODE_ENV === 'production'.
@@ -241,7 +242,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
             industry: orgRow.industry,
             displayName: orgRow.display_name,
             logoUrl: orgRow.logo_url || undefined,
-            telephonyRatePerMin: parseFloat(orgRow.telephony_rate_per_min || '5.00'),
+            telephonyRatePerMin: parseFloat(orgRow.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
             balanceInr: parseFloat(orgRow.balance_inr || '0'),
             reservedBalanceInr: parseFloat(orgRow.reserved_balance_inr || '0'),
             businessProfile: orgRow.business_profile || {},
@@ -400,7 +401,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
         industry: row.org_industry,
         displayName: row.org_display_name,
         logoUrl: row.org_logo_url || undefined,
-        telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || '5.00'),
+        telephonyRatePerMin: parseFloat(row.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
         balanceInr: parseFloat(row.balance_inr || '0'),
         reservedBalanceInr: parseFloat(row.reserved_balance_inr || '0'),
         businessProfile: row.business_profile || {},
@@ -487,7 +488,7 @@ export async function resolveAuthContext(req: NextRequest): Promise<AuthLookupRe
             industry: row.org_industry || 'Commercial Services',
             displayName: row.org_name,
             logoUrl: undefined,
-            telephonyRatePerMin: 5.00,
+            telephonyRatePerMin: CUSTOMER_RATE_PER_MIN,
             balanceInr: 0,
             reservedBalanceInr: 0,
             businessProfile: {},

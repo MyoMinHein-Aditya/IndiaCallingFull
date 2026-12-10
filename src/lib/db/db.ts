@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import fs from 'fs';
 import path from 'path';
 import net from 'net';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 const rawConnectionString =
   process.env.DATABASE_URL ||
@@ -314,11 +315,12 @@ export class Database {
           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_super_admin') AS has_isa,
           EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'password_reset_tokens') AS has_prt,
           EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'terms_accepted_at') AS has_terms,
-          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'main_agent_id') AS has_proj_agent;
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'main_agent_id') AS has_proj_agent,
+          EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'demo_payments' AND column_name = 'demo_invoice_number') AS has_pay_invoice_number;
       `);
 
         const row = checkRes.rows[0] as any;
-        if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_sp && row?.has_bm && row?.has_lsp && row?.has_appt_agent && row?.has_isa && row?.has_prt && row?.has_terms && row?.has_proj_agent) {
+        if (row?.has_pa && row?.has_projects && row?.has_invoices && row?.has_tla && row?.has_sp && row?.has_bm && row?.has_lsp && row?.has_appt_agent && row?.has_isa && row?.has_prt && row?.has_terms && row?.has_proj_agent && row?.has_pay_invoice_number) {
           // Ensure default seed users exist
           await this.ensureSeedUsers(driver);
           globalForDb.__dbSchemaEnsured = true;
@@ -379,7 +381,7 @@ export class Database {
         );`,
           `INSERT INTO public.platform_settings (key, value) VALUES
           ('max_organizations_capacity', '100'::jsonb),
-          ('default_telephony_rate_per_min', '3.50'::jsonb),
+          ('default_telephony_rate_per_min', '${CUSTOMER_RATE_PER_MIN}'::jsonb),
           ('calling_window', '{"start": "09:00", "end": "21:00", "timezone": "Asia/Kolkata"}'::jsonb),
           ('auto_suspension_overdue_days', '7'::jsonb),
           ('platform_mode', '"PRODUCTION"'::jsonb),
@@ -406,7 +408,7 @@ export class Database {
           `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS support_category VARCHAR(50);`,
           `ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS support_charge_inr NUMERIC(10, 2) DEFAULT 0.00;`,
           `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) DEFAULT 'UNBILLED';`,
-          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000;`,
+          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT ${CUSTOMER_RATE_PER_MIN};`,
           `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS billable_amount_inr NUMERIC(10, 4) DEFAULT 0.0000;`,
           `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS call_usage_fee_paise INT NOT NULL DEFAULT 0;`,
           `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS processing_fee_paise INT NOT NULL DEFAULT 0;`,
@@ -615,7 +617,16 @@ export class Database {
           `ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';`,
           `ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;`,
           `ALTER TABLE public.campaigns ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
-          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`
+          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS project_id VARCHAR(100);`,
+          // Columns the app reads and writes that earlier schema versions never created
+          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS provider_response_received_at TIMESTAMPTZ;`,
+          `ALTER TABLE public.call_records ADD COLUMN IF NOT EXISTS processing_duration_seconds INT;`,
+          `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS notes TEXT;`,
+          `ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS booking_source VARCHAR(50);`,
+          `ALTER TABLE public.demo_payments ADD COLUMN IF NOT EXISTS status VARCHAR(50) NOT NULL DEFAULT 'DEMO_SETTLED';`,
+          `ALTER TABLE public.demo_payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now());`,
+          // Keep last: the fast check above looks for this column
+          `ALTER TABLE public.demo_payments ADD COLUMN IF NOT EXISTS demo_invoice_number VARCHAR(100);`
         ];
 
         for (const mStmt of incrementalMigrations) {
@@ -714,7 +725,7 @@ export class Database {
       await this.executeRawQuery(
         driver,
         `INSERT INTO public.organizations (id, name, display_name, slug, industry, telephony_rate_per_min, balance_inr, billing_mode, is_active)
-       VALUES ('org_1795860088334_40ocat', 'RSRE Real Estate', 'RSRE Real Estate', 'rsre-real-estate', 'Real Estate & Property', 5.00, 25000.0000, 'POSTPAID', TRUE)
+       VALUES ('org_1795860088334_40ocat', 'RSRE Real Estate', 'RSRE Real Estate', 'rsre-real-estate', 'Real Estate & Property', ${CUSTOMER_RATE_PER_MIN}, 25000.0000, 'POSTPAID', TRUE)
        ON CONFLICT (id) DO UPDATE SET name = 'RSRE Real Estate', display_name = 'RSRE Real Estate', billing_mode = 'POSTPAID', is_active = TRUE;`
       );
 
@@ -737,7 +748,7 @@ export class Database {
       await this.executeRawQuery(
         driver,
         `INSERT INTO public.organizations (id, name, slug, industry, telephony_rate_per_min, balance_inr, billing_mode, is_active)
-       VALUES ('org_edutech_mwnim9e6', 'EduTech Global', 'edutech-global', 'Education and EdTech', 5.00, 5000.0000, 'POSTPAID', TRUE)
+       VALUES ('org_edutech_mwnim9e6', 'EduTech Global', 'edutech-global', 'Education and EdTech', ${CUSTOMER_RATE_PER_MIN}, 5000.0000, 'POSTPAID', TRUE)
        ON CONFLICT (id) DO UPDATE SET billing_mode = 'POSTPAID', is_active = TRUE;`
       );
 

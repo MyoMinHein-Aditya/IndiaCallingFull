@@ -28,6 +28,7 @@ import {
   FormSkeleton,
 } from '@/components/ui';
 import { VoicePlatformKeyCard } from '@/components/super-admin/VoicePlatformKeyCard';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 interface PlatformSettingsData {
   max_organizations_capacity: number;
@@ -52,7 +53,7 @@ export default function SuperAdminSettingsPage() {
   } | null>(null);
 
   const [maxCapacity, setMaxCapacity] = useState<number>(100);
-  const [defaultRate, setDefaultRate] = useState<number>(5.0);
+  const [defaultRate, setDefaultRate] = useState<number>(CUSTOMER_RATE_PER_MIN);
   const [windowStart, setWindowStart] = useState<string>('09:00');
   const [windowEnd, setWindowEnd] = useState<string>('21:00');
   const [autoSuspensionDays, setAutoSuspensionDays] = useState<number>(7);
@@ -73,7 +74,7 @@ export default function SuperAdminSettingsPage() {
       const data = await res.json();
       setSettings(data);
       setMaxCapacity(data.max_organizations_capacity || 100);
-      setDefaultRate(data.default_telephony_rate_per_min || 5.0);
+      setDefaultRate(data.default_telephony_rate_per_min || CUSTOMER_RATE_PER_MIN);
       if (data.calling_window) {
         setWindowStart(data.calling_window.start || '09:00');
         setWindowEnd(data.calling_window.end || '21:00');

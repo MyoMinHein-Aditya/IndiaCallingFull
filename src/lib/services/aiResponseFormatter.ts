@@ -1,3 +1,4 @@
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 /**
  * India Calling — Enterprise AI Manager Structured Response Formatter
  * 
@@ -75,7 +76,7 @@ export class AiResponseFormatter {
   // --- Specific Tool Formatters ---
 
   private formatBillingSummary(data: any): string {
-    const rate = Number(data.telephonyRatePerMin || 5.0).toFixed(2);
+    const rate = Number(data.telephonyRatePerMin || CUSTOMER_RATE_PER_MIN).toFixed(2);
     const minutes = Number(data.telephonyBillableMinutes ?? data.billableMinutes ?? 0);
     const usageAmount = Number(data.callUsageAmountInr ?? data.usageAmountInr ?? 0).toFixed(2);
     const supportPkg = data.supportCategory ? this.formatEnum(data.supportCategory) : 'Standard Setup';
@@ -99,7 +100,7 @@ Here is your current organization billing summary:
 | **Support Charges** | ₹${supportCharges} |
 | **Total Unbilled Charges** | **₹${totalDue}** |
 
-> **Postpaid Billing:** India Calling uses monthly invoicing. Completed outbound calls are billed automatically at ₹5.00/min.`;
+> **Postpaid Billing:** India Calling uses monthly invoicing. Completed outbound calls are billed automatically at ₹${CUSTOMER_RATE_PER_MIN.toFixed(2)}/min.`;
   }
 
   private formatCampaignCreated(data: any, args?: Record<string, any>): string {

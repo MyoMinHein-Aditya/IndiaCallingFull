@@ -1,4 +1,5 @@
 import { db } from '@/lib/db/db';
+import { CUSTOMER_RATE_PER_MIN, resolveCallRate } from '@/lib/billing/rates';
 
 export interface DemoGstInfo {
   registrationStatus: 'Not Registered';
@@ -49,15 +50,16 @@ export interface DemoPayment {
 
 export class DemoBillingService {
   /**
-   * Calculates billable minutes and charge per call using exact ₹5.00 / minute ceiling rule ("Starting at ₹5/min").
-   * Formula:
    * billable_minutes = MAX(1, CEIL(duration_seconds / 60))
-   * call_charge = billable_minutes * 5.00
+   * call_charge = billable_minutes * rate
    */
-  public calculateCallCharge(durationSeconds: number): { billableMinutes: number; amountInr: number } {
+  public calculateCallCharge(
+    durationSeconds: number,
+    ratePerMin: number = CUSTOMER_RATE_PER_MIN
+  ): { billableMinutes: number; amountInr: number } {
     const sec = Math.max(0, Math.floor(Number(durationSeconds) || 0));
     const billableMinutes = Math.max(1, Math.ceil(sec / 60));
-    const amountInr = Number(((billableMinutes * 500) / 100).toFixed(2));
+    const amountInr = Number(((billableMinutes * Math.round(ratePerMin * 100)) / 100).toFixed(2));
     return { billableMinutes, amountInr };
   }
 
@@ -71,7 +73,7 @@ export class DemoBillingService {
     // 1. Fetch eligible calls from call_records for real calculations
     const callsRes = await db.query(
       `
-      SELECT id, duration_seconds, billable_duration_seconds, status, created_at
+      SELECT id, duration_seconds, billable_duration_seconds, status, created_at, rate_per_minute
       FROM public.call_records
       WHERE organization_id = $1
       ORDER BY created_at DESC
@@ -87,7 +89,7 @@ export class DemoBillingService {
     if (totalCalls > 0) {
       for (const row of callsRes.rows) {
         const sec = Number(row.billable_duration_seconds || row.duration_seconds || 0);
-        const { billableMinutes, amountInr } = this.calculateCallCharge(sec);
+        const { billableMinutes, amountInr } = this.calculateCallCharge(sec, resolveCallRate(row.created_at, row.rate_per_minute));
         totalBillableMinutes += billableMinutes;
         totalSubtotalInr += amountInr;
       }
@@ -95,7 +97,7 @@ export class DemoBillingService {
       // Illustrative sample figures if organization has zero calls
       totalCalls = 12;
       totalBillableMinutes = 24;
-      totalSubtotalInr = Number(((24 * 500) / 100).toFixed(2)); // ₹120.00
+      totalSubtotalInr = Number((24 * CUSTOMER_RATE_PER_MIN).toFixed(2));
     }
 
     totalSubtotalInr = Number(totalSubtotalInr.toFixed(2));
@@ -236,7 +238,7 @@ export class DemoBillingService {
     // Fetch calls in period
     const callsRes = await db.query(
       `
-      SELECT id, duration_seconds, billable_duration_seconds
+      SELECT id, duration_seconds, billable_duration_seconds, created_at, rate_per_minute
       FROM public.call_records
       WHERE organization_id = $1
         AND created_at >= $2
@@ -252,7 +254,7 @@ export class DemoBillingService {
     if (totalCalls > 0) {
       for (const row of callsRes.rows) {
         const sec = Number(row.billable_duration_seconds || row.duration_seconds || 0);
-        const { billableMinutes, amountInr } = this.calculateCallCharge(sec);
+        const { billableMinutes, amountInr } = this.calculateCallCharge(sec, resolveCallRate(row.created_at, row.rate_per_minute));
         totalBillableMinutes += billableMinutes;
         subtotalInr += amountInr;
       }
@@ -260,7 +262,7 @@ export class DemoBillingService {
       // Realistic illustrative sample call volume
       totalCalls = 10;
       totalBillableMinutes = 20;
-      subtotalInr = Number(((20 * 500) / 100).toFixed(2)); // ₹100.00
+      subtotalInr = Number((20 * CUSTOMER_RATE_PER_MIN).toFixed(2));
     }
 
     subtotalInr = Number(subtotalInr.toFixed(2));
@@ -276,7 +278,7 @@ export class DemoBillingService {
 
     const itemized = [
       {
-        description: `Call Duration Charges (${totalBillableMinutes} billable minutes @ ₹5.00/min)`,
+        description: `Call Duration Charges (${totalBillableMinutes} billable minutes)`,
         units: `${totalBillableMinutes} mins`,
         amountInr: subtotalInr,
       },

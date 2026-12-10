@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
+import { Container } from '@/components/landing/Container';
+import { LinkButton } from '@/components/landing/LinkButton';
 import TermsAndConditionsPage from '../dashboard/terms/page';
 
 export const metadata: Metadata = {
@@ -15,14 +17,16 @@ export const metadata: Metadata = {
  */
 export default function PublicTermsPage() {
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-8">
-        <Link href="/" aria-label="IndiaCalling.ai home">
-          <IndiaCallingLogo size="sm" />
-        </Link>
-        <Link href="/register" className="text-sm font-medium text-[#C24D00] hover:text-[#96400A]">
-          Create workspace
-        </Link>
+    <div className="relative isolate min-h-screen bg-[#EFE9DC]">
+      <header className="mb-6 border-b border-stone-300">
+        <Container className="flex h-16 items-center justify-between">
+          <Link href="/" aria-label="IndiaCalling.ai home" className="rounded-md">
+            <IndiaCallingLogo size="sm" />
+          </Link>
+          <LinkButton href="/register" variant="outline">
+            Create workspace
+          </LinkButton>
+        </Container>
       </header>
       <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-8">
         <AuthProvider>

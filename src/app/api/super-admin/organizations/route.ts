@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSuperAdminSession, getAuthErrorStatus } from '@/lib/auth/session';
 import { superAdminService } from '@/lib/services/superAdminService';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
       industry,
       adminEmail,
       adminFullName,
-      telephonyRatePerMin: telephonyRatePerMin ? parseFloat(telephonyRatePerMin) : 5.00,
+      telephonyRatePerMin: telephonyRatePerMin ? parseFloat(telephonyRatePerMin) : CUSTOMER_RATE_PER_MIN,
       creditLimitInr: creditLimitInr ? parseFloat(creditLimitInr) : 25000,
       supportCategory: supportCategory || undefined,
       actorUserId: session.userId,

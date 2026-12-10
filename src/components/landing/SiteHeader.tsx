@@ -51,7 +51,7 @@ export function SiteHeader({ links }: { links: NavLink[] }) {
     <header
       className={`sticky top-0 z-40 transition-[background-color,border-color,box-shadow] duration-300 ease-calm border-b ${
         scrolled || open
-          ? 'bg-[#F5F1E8]/85 backdrop-blur-md border-[#E6DFD1]'
+          ? 'bg-[#EFE9DC]/85 backdrop-blur-md border-[#E6DFD1]'
           : 'bg-transparent border-transparent'
       }`}
     >
@@ -89,7 +89,7 @@ export function SiteHeader({ links }: { links: NavLink[] }) {
         <button
           ref={toggleRef}
           type="button"
-          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[#17150F] hover:bg-[#EDE6D8]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
+          className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[#17150F] hover:bg-[#EDE6D8]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00]"
           aria-expanded={open}
           aria-controls="site-mobile-menu"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -103,7 +103,7 @@ export function SiteHeader({ links }: { links: NavLink[] }) {
         id="site-mobile-menu"
         ref={panelRef}
         hidden={!open}
-        className="md:hidden border-t border-[#E6DFD1] bg-[#F5F1E8]"
+        className="md:hidden border-t border-[#E6DFD1] bg-[#EFE9DC]"
       >
         <nav aria-label="Mobile" className="px-5 py-4">
           <ul className="divide-y divide-[#E6DFD1]">
@@ -120,10 +120,10 @@ export function SiteHeader({ links }: { links: NavLink[] }) {
             ))}
           </ul>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <LinkButton href="/login" variant="outline" onClick={() => setOpen(false)}>
+            <LinkButton href="/login" size="lg" variant="outline" className="!px-3" onClick={() => setOpen(false)}>
               Sign in
             </LinkButton>
-            <LinkButton href="/register" onClick={() => setOpen(false)}>
+            <LinkButton href="/register" size="lg" className="!px-3" onClick={() => setOpen(false)}>
               Create workspace
             </LinkButton>
           </div>
@@ -132,5 +132,3 @@ export function SiteHeader({ links }: { links: NavLink[] }) {
     </header>
   );
 }
-
-export default SiteHeader;

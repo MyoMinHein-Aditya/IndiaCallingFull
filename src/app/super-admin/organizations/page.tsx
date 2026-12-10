@@ -38,6 +38,7 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn } from '@/components/ui';
 import { SupportPromptConfigModal } from '@/components/super-admin/SupportPromptConfigModal';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 interface OrgItem {
   id: string;
@@ -87,7 +88,7 @@ export default function SuperAdminOrganizationsPage() {
     adminFullName: '',
     adminEmail: '',
     adminPassword: '',
-    telephonyRatePerMin: 5.0,
+    telephonyRatePerMin: CUSTOMER_RATE_PER_MIN,
     creditLimitInr: 25000,
     supportCategory: 'NONE',
   });
@@ -95,7 +96,7 @@ export default function SuperAdminOrganizationsPage() {
     name: '',
     legalName: '',
     industry: '',
-    telephonyRatePerMin: 5.0,
+    telephonyRatePerMin: CUSTOMER_RATE_PER_MIN,
     creditLimitInr: 25000,
     supportCategory: 'NONE',
   });
@@ -260,7 +261,7 @@ export default function SuperAdminOrganizationsPage() {
         adminFullName: '',
         adminEmail: '',
         adminPassword: '',
-        telephonyRatePerMin: 5.0,
+        telephonyRatePerMin: CUSTOMER_RATE_PER_MIN,
         creditLimitInr: 25000,
         supportCategory: 'NONE',
       });
@@ -543,7 +544,7 @@ export default function SuperAdminOrganizationsPage() {
                   name: org.name,
                   legalName: org.legalName,
                   industry: org.industry,
-                  telephonyRatePerMin: 5.0,
+                  telephonyRatePerMin: CUSTOMER_RATE_PER_MIN,
                   creditLimitInr: 25000,
                   supportCategory: org.supportCategory || 'NONE',
                 });
@@ -779,7 +780,7 @@ export default function SuperAdminOrganizationsPage() {
               />
             </FormField>
 
-            <FormField label="Telephony Rate (₹/min)" hint="Platform Standard: ₹5.00/min">
+            <FormField label="Telephony Rate (₹/min)" hint={`Platform Standard: ₹${CUSTOMER_RATE_PER_MIN.toFixed(2)}/min`}>
               <Input
                 type="number"
                 step="0.01"

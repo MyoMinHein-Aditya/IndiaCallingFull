@@ -5,6 +5,7 @@ import { db } from '@/lib/db/db';
 import { signSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { auditService } from '@/lib/services/auditService';
 import { emailSchema, passwordSchema, requestValidator } from '@/lib/http/validation';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 const registerSchema = z.object({
   email: emailSchema,
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
           balance_inr,
           reserved_balance_inr,
           is_active
-        ) VALUES ($1, $2, $2, $3, $4, $2, 5.00, 0.00, 0.00, TRUE)
+        ) VALUES ($1, $2, $2, $3, $4, $2, ${CUSTOMER_RATE_PER_MIN}, 0.00, 0.00, TRUE)
         RETURNING *;
         `,
         [orgId, organizationName.trim(), orgSlug, industry.trim()]

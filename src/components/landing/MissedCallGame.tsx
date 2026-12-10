@@ -3,121 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Silkscreen } from 'next/font/google';
 import { Pause, Play } from 'lucide-react';
+import { Container } from './Container';
+import { H, JUMP_V, W, freshState, render, step, type GameState } from './game/missedCallEngine';
 
 const pixel = Silkscreen({ weight: ['400', '700'], subsets: ['latin'], display: 'swap', preload: false });
-
-/* ---------------------------------------------------------------------------
-   Tiny original pixel game. Logical canvas 240 x 80, scaled up with
-   image-rendering: pixelated. A mini-robot hops over "missed call" phones.
---------------------------------------------------------------------------- */
-
-const W = 240;
-const H = 80;
-const GROUND = 66;
-const SPEED = 60;
-const GRAVITY = 600;
-const JUMP_V = 190;
-const PX = 28; // player x
-const PW = 11;
-const PH = 12;
-const OW = 7;
-const OH = 8;
-
-const PALETTE: Record<string, string> = {
-  w: '#FFFDF8',
-  k: '#17150F',
-  o: '#FF6A00',
-  g: '#D6CCB9',
-  r: '#C62828',
-};
-
-const ROBOT_TOP = [
-  '.....o.....',
-  '.....k.....',
-  '.wwwwwwwww.',
-  '.wkkkkkkkw.',
-  '.wkokkkokw.',
-  '.wkkoookkw.',
-  '.wwwwwwwww.',
-  '..wwwwwww..',
-  '..wwwowww..',
-  '..wwwwwww..',
-];
-const ROBOT_LEGS_A = ['..ww...ww..', '..kk...kk..'];
-const ROBOT_LEGS_B = ['...ww.ww...', '...kk.kk...'];
-const ROBOT_JUMP = ['..ww...ww..', '..kk...kk..'];
-
-const PHONE = [
-  '.kkkkk.',
-  'kwwwwwk',
-  'kwrwrwk',
-  'kwwrwwk',
-  'kwrwrwk',
-  'kwwwwwk',
-  'kkkkkkk',
-  '.kkokk.',
-];
-
-function drawSprite(ctx: CanvasRenderingContext2D, rows: string[], x: number, y: number) {
-  for (let j = 0; j < rows.length; j++) {
-    for (let i = 0; i < rows[j].length; i++) {
-      const c = rows[j][i];
-      if (c === '.') continue;
-      ctx.fillStyle = PALETTE[c] ?? '#000';
-      ctx.fillRect(Math.round(x + i), Math.round(y + j), 1, 1);
-    }
-  }
-}
-
-interface GameState {
-  y: number; // height above ground
-  vy: number;
-  obstacles: number[]; // x positions
-  nextSpawn: number;
-  score: number;
-  t: number;
-  flash: number;
-  lastInput: number;
-}
-
-function freshState(): GameState {
-  return { y: 0, vy: 0, obstacles: [150], nextSpawn: 260, score: 0, t: 0, flash: 0, lastInput: -99 };
-}
-
-function render(ctx: CanvasRenderingContext2D, s: GameState) {
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#EDE6D8';
-  ctx.fillRect(0, 0, W, H);
-  // far hills
-  ctx.fillStyle = '#E3D8C5';
-  for (let x = 0; x < W; x += 2) {
-    const h = 6 + Math.round(4 * Math.sin((x + s.t * 8) / 18));
-    ctx.fillRect(x, GROUND - h - 8, 2, h);
-  }
-  // sun
-  ctx.fillStyle = '#FF6A00';
-  ctx.fillRect(196, 14, 8, 8);
-  ctx.fillRect(194, 16, 12, 4);
-  ctx.fillRect(198, 12, 4, 12);
-  // ground
-  ctx.fillStyle = '#17150F';
-  ctx.fillRect(0, GROUND, W, 1);
-  ctx.fillStyle = '#A3998A';
-  const off = Math.floor(s.t * SPEED) % 16;
-  for (let x = -off; x < W; x += 16) ctx.fillRect(x + 4, GROUND + 4, 5, 1);
-  for (let x = -off; x < W; x += 16) ctx.fillRect(x + 11, GROUND + 9, 2, 1);
-  // obstacles
-  for (const ox of s.obstacles) drawSprite(ctx, PHONE, ox, GROUND - OH);
-  // player
-  const py = GROUND - PH - s.y;
-  drawSprite(ctx, ROBOT_TOP, PX, py);
-  const legs = s.y > 0 ? ROBOT_JUMP : Math.floor(s.t * 8) % 2 === 0 ? ROBOT_LEGS_A : ROBOT_LEGS_B;
-  drawSprite(ctx, legs, PX, py + ROBOT_TOP.length);
-  if (s.flash > 0) {
-    ctx.fillStyle = 'rgba(198,40,40,0.18)';
-    ctx.fillRect(0, 0, W, H);
-  }
-}
 
 export function MissedCallGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -180,51 +69,15 @@ export function MissedCallGame() {
       last = now;
       if (!playingRef.current || !visibleRef.current) return;
       const s = stateRef.current;
-      s.t += dt;
-      if (s.flash > 0) s.flash -= dt;
+      const { hit, passed } = step(s, dt);
+      if (hit) setMessage('Missed one. Shake it off and hop again.');
+      if (hit || passed > 0) setScore(s.score);
 
-      // autopilot: takes over when nobody has pressed anything for a few seconds
-      if (s.t - s.lastInput > 4 && s.y === 0) {
-        const next = s.obstacles.find((x) => x + OW > PX);
-        if (next !== undefined && next - (PX + PW) <= 14 && next - (PX + PW) > -2) s.vy = JUMP_V;
-      }
-
-      if (s.y > 0 || s.vy > 0) {
-        s.vy -= GRAVITY * dt;
-        s.y = Math.max(0, s.y + s.vy * dt);
-        if (s.y === 0) s.vy = 0;
-      }
-
-      for (let i = 0; i < s.obstacles.length; i++) s.obstacles[i] -= SPEED * dt;
-      s.nextSpawn -= SPEED * dt;
-      if (s.nextSpawn <= 0) {
-        s.obstacles.push(W + 4);
-        s.nextSpawn = 100 + Math.random() * 70;
-      }
-
-      for (const ox of s.obstacles) {
-        // collision
-        if (ox < PX + PW - 2 && ox + OW > PX + 2 && s.y < OH - 1) {
-          s.obstacles = s.obstacles.filter((o) => o !== ox);
-          s.score = 0;
-          s.flash = 0.35;
-          setScore(0);
-          setMessage('Missed one. Shake it off and hop again.');
-          break;
-        }
-      }
-      const passed = s.obstacles.filter((o) => o + OW < PX).length;
-      s.obstacles = s.obstacles.filter((o) => o + OW >= PX);
-      if (passed > 0) {
-        s.score += passed;
-        setScore(s.score);
-      }
-
-      render(canvasRef.current!.getContext('2d')!, s);
+      paint();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [paint]);
 
   const toggle = () => {
     const next = !playingRef.current;
@@ -255,20 +108,14 @@ export function MissedCallGame() {
 
   return (
     <section aria-labelledby="game-title" className={`pb-20 lg:pb-28 ${pixel.className}`}>
-      <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
-        <div className="rounded-[28px] border border-[#E6DFD1] bg-[#FFFDF8] p-5 sm:p-10">
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-7">
-              <p className="text-[12px] text-[#6E6556]">Tiny game break</p>
-              <h2 id="game-title" className="mt-3 text-[26px] leading-[1.15] text-[#17150F] sm:text-[36px]">
-                Don&apos;t miss the call.
-              </h2>
-            </div>
-            <p
-              className="text-[14px] leading-relaxed text-[#6E6556] lg:col-span-5"
-              style={{ fontFamily: 'var(--font-inter), Inter, sans-serif' }}
-            >
-              Our little robot hops over missed calls. IndiaCalling answers yours.
+      <Container>
+        <div className="rounded-[28px] border border-stone-200 bg-ivory-paper p-5 sm:p-10">
+          <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
+            <h2 id="game-title" className="text-[26px] leading-[1.15] text-ink sm:text-[36px] lg:col-span-7">
+              Don&apos;t miss the call.
+            </h2>
+            <p className="font-sans text-[14px] leading-relaxed text-stone-500 lg:col-span-5">
+              Our little robot hops over missed calls. Back at work, IndiaCalling follows up on your leads.
             </p>
           </div>
 
@@ -304,7 +151,7 @@ export function MissedCallGame() {
               type="button"
               onClick={toggle}
               aria-pressed={playing}
-              className="inline-flex h-10 items-center gap-2 rounded-[10px] border-2 border-[#17150F] bg-[#FFFDF8] px-4 text-[12px] text-[#17150F] transition-transform duration-200 ic-spring hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] border-2 border-[#17150F] bg-[#FFFDF8] px-4 text-[12px] text-[#17150F] transition-transform duration-200 ic-spring hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2"
             >
               {playing ? (
                 <Pause className="h-4 w-4" aria-hidden="true" />
@@ -318,9 +165,7 @@ export function MissedCallGame() {
             </p>
           </div>
         </div>
-      </div>
+      </Container>
     </section>
   );
 }
-
-export default MissedCallGame;

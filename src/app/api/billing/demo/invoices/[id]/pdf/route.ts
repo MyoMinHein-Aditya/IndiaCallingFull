@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { PERMISSIONS } from '@/lib/auth/rbac';
 import { db } from '@/lib/db/db';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export async function GET(
   request: NextRequest,
@@ -45,6 +46,10 @@ export async function GET(
     const total = parseFloat(inv.total_amount_inr || '0');
     const paid = parseFloat(inv.amount_paid_inr || '0');
     const outstanding = Math.max(0, total - paid);
+
+    // An invoice can span a price change, so show the average rate it was raised at
+    const averageRate = inv.billable_minutes > 0 ? subtotal / inv.billable_minutes : CUSTOMER_RATE_PER_MIN;
+    const rateLabel = `₹${averageRate.toFixed(2)}/min`;
 
     const issueDate = new Date(inv.created_at).toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
@@ -195,7 +200,7 @@ export async function GET(
       <div class="title">Demo Invoice Details</div>
       <div><strong>Issue Date:</strong> ${issueDate}</div>
       <div><strong>Billing Period:</strong> ${periodStart} – ${periodEnd}</div>
-      <div><strong>Pricing Rate:</strong> Starting at ₹5/min</div>
+      <div><strong>Pricing Rate:</strong> ${rateLabel}</div>
       <div><strong>Rounding Rule:</strong> MAX(1, CEIL(duration / 60))</div>
     </div>
   </div>
@@ -218,7 +223,7 @@ export async function GET(
         <tr>
           <td><strong>${item.description || 'Call Duration Charges'}</strong></td>
           <td class="text-right">${item.units || '-'}</td>
-          <td class="text-right">₹5.00/min</td>
+          <td class="text-right">${rateLabel}</td>
           <td class="text-right">₹${parseFloat(item.amountInr || '0').toFixed(2)}</td>
         </tr>`
               )
@@ -230,7 +235,7 @@ export async function GET(
             <div style="color: #6b7280; font-size: 10px;">${inv.total_calls} calls processed (${inv.billable_minutes} billable minutes)</div>
           </td>
           <td class="text-right">${inv.billable_minutes} mins</td>
-          <td class="text-right">₹5.00/min</td>
+          <td class="text-right">${rateLabel}</td>
           <td class="text-right">₹${subtotal.toFixed(2)}</td>
         </tr>`
       }

@@ -37,6 +37,7 @@ import {
   Tabs,
 } from '@/components/ui';
 import type { BadgeVariant, DataTableColumn, TabItem } from '@/components/ui';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 type DateRangeKey = '7d' | '30d' | '90d' | 'all';
 type ReportTabKey = 'overview' | 'performance' | 'activity';
@@ -1255,7 +1256,7 @@ function ReportsPageInner() {
                       ? billing.billingMode === 'PREPAID'
                         ? `Wallet balance ${formatInr(billing.balance || 0)}`
                         : `Unbilled this cycle ${formatInr(billing.unbilledUsage || 0)}`
-                      : 'Billed at ₹5.00 per minute'
+                      : `Billed at ₹${CUSTOMER_RATE_PER_MIN.toFixed(2)} per minute`
                   }
                   href="/dashboard/billing"
                 />
@@ -1429,7 +1430,7 @@ function ReportsPageInner() {
                       <div className="py-3 flex items-center justify-between gap-3">
                         <span className="text-[#6E6556]">Calling rate</span>
                         <span className="font-mono font-semibold text-[#17150F]">
-                          {formatInr(billing?.telephonyRatePerMin ?? 5)}/min
+                          {formatInr(billing?.telephonyRatePerMin ?? CUSTOMER_RATE_PER_MIN)}/min
                         </span>
                       </div>
                     </div>

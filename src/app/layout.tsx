@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono, Fraunces } from 'next/font/google';
+import { Archivo, Inter, JetBrains_Mono, Fraunces } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ConfirmDialogProvider } from '@/components/ui/ConfirmDialog';
@@ -22,6 +22,14 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-jetbrains-mono',
   display: 'swap',
+});
+
+// Wide architectural grotesque for the public pages; the app itself keeps Fraunces.
+const archivo = Archivo({
+  subsets: ['latin'],
+  variable: '--font-poster',
+  display: 'swap',
+  axes: ['wdth'],
 });
 
 export const viewport: Viewport = {
@@ -50,7 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} scroll-smooth`}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} ${archivo.variable} scroll-smooth`}>
       <body className="min-h-screen bg-[#F5F1E8] text-[#17150F] font-sans antialiased selection:bg-[#FFF4E8] selection:text-[#C24D00] relative">
         <SilkWaveBackground />
         <ToastProvider>

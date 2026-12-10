@@ -2,6 +2,7 @@ import { db } from '@/lib/db/db';
 import { billingService } from '@/lib/billing/billingService';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export interface OrganizationPricingBreakdownItem {
   id: string;
@@ -181,7 +182,7 @@ export class SuperAdminService {
         COALESCE(o.industry, 'General') AS industry,
         o.is_active,
         COALESCE(o.calling_suspended, FALSE) AS calling_suspended,
-        COALESCE(o.telephony_rate_per_min, 5.00)::numeric(10, 2) AS telephony_rate_per_min,
+        COALESCE(o.telephony_rate_per_min, ${CUSTOMER_RATE_PER_MIN})::numeric(10, 2) AS telephony_rate_per_min,
         COALESCE(o.unbilled_usage_inr, 0)::numeric(12, 2) AS unbilled_usage_inr,
         (SELECT COUNT(*)::int FROM public.agents WHERE organization_id = o.id) AS agents_count,
         COALESCE(c.call_count, 0)::int AS call_count,
@@ -219,7 +220,7 @@ export class SuperAdminService {
     const organizationPricingBreakdown = orgBreakdownRes.rows.map((row) => {
       const totalInvoiced = parseFloat(row.total_invoiced_inr || '0');
       const unbilled = parseFloat(row.unbilled_usage_inr || '0');
-      const rate = parseFloat(row.telephony_rate_per_min || '5.00');
+      const rate = parseFloat(row.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN));
       const durationSec = row.total_duration_seconds || 0;
       
       let billableMins = row.billable_minutes || 0;
@@ -433,7 +434,7 @@ export class SuperAdminService {
       industry = 'Commercial Services',
       adminEmail,
       adminFullName,
-      telephonyRatePerMin = 5.00,
+      telephonyRatePerMin = CUSTOMER_RATE_PER_MIN,
       creditLimitInr = 25000,
       supportCategory,
       actorUserId,
@@ -831,7 +832,7 @@ export class SuperAdminService {
     const res = await db.query(`SELECT key, value FROM public.platform_settings`);
     const settings: Record<string, any> = {
       max_organizations_capacity: 100,
-      default_telephony_rate_per_min: 5.00,
+      default_telephony_rate_per_min: CUSTOMER_RATE_PER_MIN,
       calling_window: { start: '09:00', end: '21:00', timezone: 'Asia/Kolkata' },
       auto_suspension_overdue_days: 7,
       platform_mode: 'PRODUCTION',
@@ -1316,7 +1317,7 @@ export class SuperAdminService {
            CASE 
              WHEN call_charge_paise > 0 THEN call_charge_paise / 100.0
              WHEN billable_amount_inr IS NOT NULL AND billable_amount_inr > 0 THEN billable_amount_inr
-             ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * 5.00
+             ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * COALESCE(rate_per_minute, ${CUSTOMER_RATE_PER_MIN})
            END
          ), 0)::numeric(12, 2) AS calculated_unbilled_inr,
          MIN(start_time) AS earliest_call,
@@ -1381,7 +1382,7 @@ export class SuperAdminService {
         id: org.id,
         name: org.name,
         slug: org.slug,
-        ratePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
+        ratePerMin: parseFloat(org.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
         unbilledUsageInr: orgUnbilled,
         creditLimitInr: parseFloat(org.credit_limit_inr || '25000'),
         billingCycle: org.billing_cycle || 'MONTHLY',
@@ -1581,13 +1582,13 @@ export class SuperAdminService {
     }
 
     const charges = (itemizedCharges.length > 0 ? itemizedCharges : [
-      { description: 'Voice AI Telephony Usage', amount: subtotal, amountInr: subtotal, rate: 5.00, ratePerMinute: 5.00, quantity: Math.round(subtotal / 5.00) }
+      { description: 'Voice AI Telephony Usage', amount: subtotal, amountInr: subtotal, rate: CUSTOMER_RATE_PER_MIN, ratePerMinute: CUSTOMER_RATE_PER_MIN, quantity: Math.round(subtotal / CUSTOMER_RATE_PER_MIN) }
     ]).map(c => ({
       ...c,
       amount: (c as any).amountInr ?? c.amount ?? 0,
       amountInr: (c as any).amountInr ?? c.amount ?? 0,
-      rate: (c as any).ratePerMinute ?? c.rate ?? 5.00,
-      ratePerMinute: (c as any).ratePerMinute ?? c.rate ?? 5.00,
+      rate: (c as any).ratePerMinute ?? c.rate ?? CUSTOMER_RATE_PER_MIN,
+      ratePerMinute: (c as any).ratePerMinute ?? c.rate ?? CUSTOMER_RATE_PER_MIN,
       quantity: c.quantity ?? 1,
     }));
 
@@ -1787,7 +1788,7 @@ export class SuperAdminService {
         legalName: org.legal_name || org.name,
         slug: org.slug,
         industry: org.industry,
-        telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
+        telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
         unbilledUsageInr: parseFloat(org.unbilled_usage_inr || '0'),
         isActive: Boolean(org.is_active),
         callingSuspended: Boolean(org.calling_suspended),

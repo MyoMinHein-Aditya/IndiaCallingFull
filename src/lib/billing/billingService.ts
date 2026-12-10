@@ -1,4 +1,5 @@
 import { db } from '@/lib/db/db';
+import { CUSTOMER_RATE_PER_MIN, PREVIOUS_RATE_PER_MIN, RATE_5_EFFECTIVE_DATE, resolveCallRate } from '@/lib/billing/rates';
 
 export interface CallingAccessCheck {
   allowed: boolean;
@@ -35,12 +36,6 @@ export interface TaxBreakdownItem {
   ratePercent: number;
   amountInr: number;
 }
-
-export const GLOBAL_TELEPHONY_RATE_PER_MINUTE = 5.00;
-export const BASE_CUSTOMER_RATE_PER_MINUTE = 5.00;
-export const DEFAULT_CUSTOMER_RATE_PER_MIN = 5.00;
-export const HISTORICAL_RATE_PER_MIN = 3.50;
-export const RATE_5_EFFECTIVE_DATE = new Date('2026-11-18T18:00:00+05:30');
 
 export const SUPPORT_CATEGORIES = {
   QUICK_SETUP: {
@@ -107,7 +102,7 @@ export type SupportPackageKey = keyof typeof SUPPORT_PACKAGES;
  */
 export function calculateBillableCallUsage(
   durationSeconds: number,
-  applicableRate: number = GLOBAL_TELEPHONY_RATE_PER_MINUTE
+  applicableRate: number = CUSTOMER_RATE_PER_MIN
 ): {
   durationSeconds: number;
   billableMinutes: number;
@@ -161,11 +156,15 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS unbilled_usage_inr NUMERIC(12, 4) DEFAULT 0.0000,
         ADD COLUMN IF NOT EXISTS calling_suspended BOOLEAN DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS suspension_reason TEXT,
-        ADD COLUMN IF NOT EXISTS telephony_rate_per_min NUMERIC(10, 2) NOT NULL DEFAULT 5.00,
+        ADD COLUMN IF NOT EXISTS telephony_rate_per_min NUMERIC(10, 2) NOT NULL DEFAULT ${CUSTOMER_RATE_PER_MIN},
         ADD COLUMN IF NOT EXISTS support_category VARCHAR(50),
         ADD COLUMN IF NOT EXISTS support_charge_inr NUMERIC(10, 2) DEFAULT 0.00;
 
-        ALTER TABLE public.organizations ALTER COLUMN telephony_rate_per_min SET DEFAULT 5.00;
+        ALTER TABLE public.organizations ALTER COLUMN telephony_rate_per_min SET DEFAULT ${CUSTOMER_RATE_PER_MIN};
+
+        -- Billing charges one platform rate, so move workspaces still showing the previous one
+        UPDATE public.organizations SET telephony_rate_per_min = ${CUSTOMER_RATE_PER_MIN}
+        WHERE telephony_rate_per_min = ${PREVIOUS_RATE_PER_MIN};
       `);
 
       // 2. Add billing tracking columns to call_records
@@ -192,7 +191,7 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS actual_call_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS billable_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS billable_minutes INT NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
+        ADD COLUMN IF NOT EXISTS rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT ${CUSTOMER_RATE_PER_MIN},
         ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS customer_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS call_usage_fee_paise INT NOT NULL DEFAULT 0,
@@ -202,9 +201,13 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS bolna_duration_seconds INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS duration_discrepancy_seconds INT NOT NULL DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ;
+        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS total_customer_charge_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS tax_breakdown JSONB,
+        ADD COLUMN IF NOT EXISTS pricing_breakdown JSONB,
+        ADD COLUMN IF NOT EXISTS provider_cost_status VARCHAR(30);
 
-        ALTER TABLE public.call_records ALTER COLUMN rate_per_minute SET DEFAULT 5.0000;
+        ALTER TABLE public.call_records ALTER COLUMN rate_per_minute SET DEFAULT ${CUSTOMER_RATE_PER_MIN};
 
         CREATE TABLE IF NOT EXISTS public.billing_ledger (
           id VARCHAR(100) PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -219,7 +222,7 @@ export class BillingService {
           billing_stopped_at TIMESTAMPTZ,
           billable_duration_seconds INT NOT NULL DEFAULT 0,
           billable_minutes INT NOT NULL DEFAULT 0,
-          rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT 5.0000,
+          rate_per_minute NUMERIC(10, 4) NOT NULL DEFAULT ${CUSTOMER_RATE_PER_MIN},
           amount_paise INT NOT NULL DEFAULT 0,
           amount_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
           call_charge_paise INT NOT NULL DEFAULT 0,
@@ -241,9 +244,13 @@ export class BillingService {
         ADD COLUMN IF NOT EXISTS call_charge_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS provider_cost_paise INT NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS provider_cost_inr NUMERIC(12, 4) NOT NULL DEFAULT 0.0000,
-        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now());
+        ADD COLUMN IF NOT EXISTS billing_finalized_at TIMESTAMPTZ DEFAULT timezone('utc', now()),
+        ADD COLUMN IF NOT EXISTS processing_fee_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS call_usage_fee_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS tax_amount_paise INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS gross_margin_paise INT NOT NULL DEFAULT 0;
 
-        ALTER TABLE public.billing_ledger ALTER COLUMN rate_per_minute SET DEFAULT 5.0000;
+        ALTER TABLE public.billing_ledger ALTER COLUMN rate_per_minute SET DEFAULT ${CUSTOMER_RATE_PER_MIN};
 
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_org ON public.billing_ledger(organization_id, created_at);
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_exec ON public.billing_ledger(provider_execution_id);
@@ -253,18 +260,18 @@ export class BillingService {
         CREATE INDEX IF NOT EXISTS idx_billing_ledger_invoice ON public.billing_ledger(invoice_id);
       `);
 
-      // 2b. Reconcile non-finalized calls created after RATE_5_EFFECTIVE_DATE to canonical ₹5.00/min
+      // 2b. Unbilled calls stamped with the old column default after the ₹5 change are billed at ₹5
       await db.query(`
         UPDATE public.call_records
-        SET rate_per_minute = 5.0000,
-            billable_amount_inr = GREATEST(1, billable_minutes) * 5.0000,
-            call_charge_paise = GREATEST(1, billable_minutes) * 500,
-            customer_charge_paise = GREATEST(1, billable_minutes) * 500,
-            call_usage_fee_paise = GREATEST(1, billable_minutes) * 500
+        SET rate_per_minute = ${PREVIOUS_RATE_PER_MIN},
+            billable_amount_inr = GREATEST(1, billable_minutes) * ${PREVIOUS_RATE_PER_MIN},
+            call_charge_paise = GREATEST(1, billable_minutes) * ${PREVIOUS_RATE_PER_MIN * 100},
+            customer_charge_paise = GREATEST(1, billable_minutes) * ${PREVIOUS_RATE_PER_MIN * 100},
+            call_usage_fee_paise = GREATEST(1, billable_minutes) * ${PREVIOUS_RATE_PER_MIN * 100}
         WHERE billing_status = 'UNBILLED'
-          AND created_at >= '2026-11-18T18:00:00+05:30'
-          AND (rate_per_minute != 5.0000 OR billable_amount_inr != GREATEST(1, billable_minutes) * 5.0000);
-      `);
+          AND created_at >= $1
+          AND rate_per_minute < ${PREVIOUS_RATE_PER_MIN};
+      `, [RATE_5_EFFECTIVE_DATE]);
 
       // 3. Create admin pricing configuration table
       await db.query(`
@@ -282,6 +289,17 @@ export class BillingService {
           created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
         );
+
+        -- Tax and processing-fee settings read when a call is billed
+        ALTER TABLE public.billing_pricing_configs
+        ADD COLUMN IF NOT EXISTS processing_pricing_type VARCHAR(30),
+        ADD COLUMN IF NOT EXISTS processing_fee_inr NUMERIC(10, 4),
+        ADD COLUMN IF NOT EXISTS tax_configured BOOLEAN NOT NULL DEFAULT FALSE,
+        ADD COLUMN IF NOT EXISTS cgst_rate_percent NUMERIC(5, 2),
+        ADD COLUMN IF NOT EXISTS sgst_rate_percent NUMERIC(5, 2),
+        ADD COLUMN IF NOT EXISTS igst_rate_percent NUMERIC(5, 2),
+        ADD COLUMN IF NOT EXISTS tax_mode VARCHAR(30),
+        ADD COLUMN IF NOT EXISTS gstin VARCHAR(20);
 
         CREATE UNIQUE INDEX IF NOT EXISTS idx_pricing_config_global 
         ON public.billing_pricing_configs ((1)) 
@@ -578,7 +596,7 @@ export class BillingService {
 
     if (typeof arg1 === 'number') {
       durationSeconds = arg1;
-      ratePerMin = legacyRate !== undefined ? legacyRate : BASE_CUSTOMER_RATE_PER_MINUTE;
+      ratePerMin = legacyRate !== undefined ? legacyRate : CUSTOMER_RATE_PER_MIN;
     } else {
       durationSeconds = arg1.durationSeconds;
       actualProviderCost = arg1.actualProviderCost || 0;
@@ -606,9 +624,9 @@ export class BillingService {
     }
 
     // Commercial per-started-minute rounding (1-minute ceiling)
-    // 8s -> 1 min (₹5.00), 35s -> 1 min (₹5.00), 60s -> 1 min (₹5.00), 61s -> 2 min (₹10.00), 120s -> 2 min (₹10.00), 180s -> 3 min (₹15.00)
+    // 8s, 35s and 60s bill as 1 minute; 61s and 120s as 2; 180s as 3
     const billableMinutes = Math.max(1, Math.ceil(duration / 60));
-    const effectiveRate = ratePerMin !== undefined ? ratePerMin : BASE_CUSTOMER_RATE_PER_MINUTE;
+    const effectiveRate = ratePerMin !== undefined ? ratePerMin : CUSTOMER_RATE_PER_MIN;
     const ratePaise = Math.round(effectiveRate * 100);
     const chargePaise = billableMinutes * ratePaise;
     const preTaxSubtotalInr = Number((chargePaise / 100).toFixed(2));
@@ -718,7 +736,7 @@ export class BillingService {
 
   /**
    * Generates a tax invoice for an organization from finalized, verified billing records.
-   * Standard billing rate: ₹5.00 per billable minute.
+   * Billed per started minute at the rate stored on each call.
    * Preserves historical rate (₹3.50) for calls finalized or created prior to effective change.
    * Itemizes: Voice AI Telephony Usage, Support/Setup charges (Quick Setup/Standard/Special), GST (18%), and call details.
    */
@@ -838,13 +856,7 @@ export class BillingService {
       totalBillableMinutes += mins;
       totalBillableSeconds += (c.billable_seconds || mins * 60);
 
-      const isHistorical = Boolean(
-        c.created_at &&
-        new Date(c.created_at) < RATE_5_EFFECTIVE_DATE &&
-        c.rate_per_minute &&
-        parseFloat(c.rate_per_minute) === 3.5
-      );
-      const rate = isHistorical ? HISTORICAL_RATE_PER_MIN : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
+      const rate = resolveCallRate(c.created_at, c.rate_per_minute);
       const ratePaise = Math.round(rate * 100);
       totalCallUsagePaise += mins * ratePaise;
     }
@@ -918,13 +930,7 @@ export class BillingService {
       const mins = c.billable_minutes && c.billable_minutes > 0
         ? c.billable_minutes
         : (dur > 0 ? Math.max(1, Math.ceil(dur / 60)) : (['COMPLETED', 'BUSY', 'NO_ANSWER'].includes((c.status || '').toUpperCase()) ? 1 : 0));
-      const isHistorical = Boolean(
-        c.created_at &&
-        new Date(c.created_at) < RATE_5_EFFECTIVE_DATE &&
-        c.rate_per_minute &&
-        parseFloat(c.rate_per_minute) === 3.5
-      );
-      const rate = isHistorical ? HISTORICAL_RATE_PER_MIN : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
+      const rate = resolveCallRate(c.created_at, c.rate_per_minute);
       const amt = Number(((mins * Math.round(rate * 100)) / 100).toFixed(2));
       itemizedCharges.push({
         callId: c.id,
@@ -947,7 +953,7 @@ export class BillingService {
       billingCycle: cycle,
       paymentTermsDays: pricing.paymentTermsDays,
       gracePeriodDays: pricing.gracePeriodDays,
-      ratePerMinute: calls.length > 0 ? Number((callUsageInr / Math.max(1, totalBillableMinutes)).toFixed(2)) : GLOBAL_TELEPHONY_RATE_PER_MINUTE,
+      ratePerMinute: calls.length > 0 ? Number((callUsageInr / Math.max(1, totalBillableMinutes)).toFixed(2)) : CUSTOMER_RATE_PER_MIN,
       acceptedCallCount: totalCalls,
       noAnswerCallCount: noAnswerCalls,
       connectedCallCount: connectedCalls,
@@ -1305,7 +1311,7 @@ export class BillingService {
              CASE 
                WHEN call_charge_paise > 0 THEN call_charge_paise / 100.0
                WHEN billable_amount_inr IS NOT NULL AND billable_amount_inr > 0 THEN billable_amount_inr
-               ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * 5.00
+               ELSE GREATEST(1, CEIL(COALESCE(duration_seconds, 0) / 60.0)) * COALESCE(rate_per_minute, ${CUSTOMER_RATE_PER_MIN})
              END
            ), 0)::numeric(12, 2) as unbilled_call_usage_inr
          FROM public.call_records
@@ -1359,7 +1365,7 @@ export class BillingService {
     const finalizedBillingInr = parseFloat(ledger.net_ledger_inr || '0');
     const finalizedCalls = callCounts.finalized_calls || 0;
     const pendingTranscriptCalls = callCounts.pending_transcript_calls || 0;
-    const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * GLOBAL_TELEPHONY_RATE_PER_MINUTE).toFixed(2));
+    const pendingTranscriptBillingInr = Number((pendingTranscriptCalls * CUSTOMER_RATE_PER_MIN).toFixed(2));
     const inProgressCalls = callCounts.in_progress_calls || 0;
     const callsProcessed = usage.total_calls || 0;
 
@@ -1398,7 +1404,7 @@ export class BillingService {
       success: true,
       billingMode: org.billing_mode,
       billingCycle: org.billing_cycle,
-      telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(GLOBAL_TELEPHONY_RATE_PER_MINUTE)),
+      telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
       telephonyBillableMinutes: unbilledCallMins,
       callUsageAmountInr: unbilledCallAmount,
       supportCategory,
@@ -1534,7 +1540,7 @@ export class BillingService {
     campaignStartedAt?: Date | string;
   }): Promise<void> {
     await this.ensureSchema();
-    const rate = params.ratePerMinute !== undefined ? params.ratePerMinute : DEFAULT_CUSTOMER_RATE_PER_MIN;
+    const rate = params.ratePerMinute !== undefined ? params.ratePerMinute : CUSTOMER_RATE_PER_MIN;
     const acceptedAt = params.dispatchAcceptedAt ? new Date(params.dispatchAcceptedAt) : new Date();
 
     await db.query(
@@ -1652,7 +1658,7 @@ export class BillingService {
              call_charge_paise = 0,
              customer_charge_paise = 0,
              billable_amount_inr = 0.0000,
-             rate_per_minute = 5.0000,
+             rate_per_minute = ${CUSTOMER_RATE_PER_MIN},
              billing_status = 'UNBILLED',
              billing_finalized_at = NOW(),
              updated_at = NOW()
@@ -1770,22 +1776,10 @@ export class BillingService {
       billableDurationSeconds = bolnaDurationSeconds;
     }
 
-    // 6. Apply Exact Central Pricing Rule (Module 6):
-    // Customer billing rate: ₹5.00 per billable minute ("₹5/min").
+    // 6. Apply the central pricing rule: every started minute at the rate stored on the call
     // billable_minutes = MAX(1, CEIL(billable_duration_seconds / 60))
-    // call_charge_paise = billable_minutes * 500
-    // Historical backward compatibility: calls created prior to effective date retain historical ₹3.50 rate
     const billableMinutes = Math.max(1, Math.ceil(billableDurationSeconds / 60));
-    const isHistorical = Boolean(
-      call.created_at &&
-      new Date(call.created_at) < RATE_5_EFFECTIVE_DATE
-    );
-    // For non-historical records, the authoritative global rate is ₹5.00/min.
-    const ratePerMin = isHistorical
-      ? (call.rate_per_minute !== null && call.rate_per_minute !== undefined
-          ? parseFloat(call.rate_per_minute)
-          : HISTORICAL_RATE_PER_MIN)
-      : GLOBAL_TELEPHONY_RATE_PER_MINUTE;
+    const ratePerMin = resolveCallRate(call.created_at, call.rate_per_minute);
     const ratePaise = Math.round(ratePerMin * 100);
     const callChargePaise = billableMinutes * ratePaise;
     const subtotalPaise = callChargePaise;

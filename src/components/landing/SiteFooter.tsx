@@ -1,13 +1,13 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, ShieldCheck, FileAudio } from 'lucide-react';
+import { ShieldCheck, FileText } from 'lucide-react';
 import { IndiaCallingLogo } from '@/components/ui/IndiaCallingLogo';
 
 /** Fill these in to show a contact column. Empty strings are never rendered. */
 const COMPANY_CONTACT = { address: '', email: '', phone: '' };
 
 const focus =
-  'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A3D] focus-visible:ring-offset-2 focus-visible:ring-offset-[#14120F]';
+  'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A3D] focus-visible:ring-offset-2 focus-visible:ring-offset-dusk-deep';
 const linkCls = `text-[#CFC4B0] transition-colors duration-200 hover:text-[#FFFDF8] ${focus}`;
 
 export function SiteFooter() {
@@ -15,33 +15,19 @@ export function SiteFooter() {
   const hasContact = Object.values(COMPANY_CONTACT).some((v) => v.trim() !== '');
 
   return (
-    <footer className="rounded-t-[32px] border-t border-[#FF6A00]/25 bg-[#14120F] text-[#F5F1E8]">
+    <footer className="bg-dusk-deep text-[#F5F1E8]">
       <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
-        {/* closing row */}
-        <div className="flex flex-col gap-6 border-b border-[#FFFDF8]/10 py-12 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-md font-display text-[26px] leading-[1.15] text-[#FFFDF8] sm:text-[32px]">
-            Ready to answer every call?
-          </p>
-          <Link
-            href="/register"
-            className={`inline-flex h-12 w-fit items-center justify-center gap-2.5 rounded-full bg-[#FFFDF8] px-6 text-[15px] font-medium text-[#17150F] transition-[transform,background-color] duration-300 ic-spring hover:-translate-y-0.5 hover:bg-white active:scale-95 ${focus}`}
-          >
-            Create workspace
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
         {/* main grid */}
         <div className="grid gap-10 py-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <IndiaCallingLogo variant="dark" size="sm" />
             <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-[#CFC4B0]">
-              AI voice agents that answer and follow up on calls for Indian businesses, in Indian languages.
+              AI voice agents that call and follow up with your leads, in Indian languages.
             </p>
             <ul className="mt-5 flex flex-wrap gap-2">
               {[
                 { icon: ShieldCheck, text: 'Calling window enforced' },
-                { icon: FileAudio, text: 'Every call recorded and logged' },
+                { icon: FileText, text: 'Call history and transcripts' },
               ].map(({ icon: Icon, text }) => (
                 <li
                   key={text}
@@ -63,7 +49,7 @@ export function SiteFooter() {
               </h2>
               <ul className="mt-4 space-y-2.5 text-[14px]">
                 {[
-                  ['#how-it-works', 'How it works'],
+                  ['#building', 'Building'],
                   ['#industries', 'Industries'],
                   ['#pricing', 'Pricing'],
                 ].map(([h, l]) => (
@@ -104,16 +90,6 @@ export function SiteFooter() {
                     Terms of Service
                   </Link>
                 </li>
-                <li>
-                  <a href="#industries" className={linkCls}>
-                    Calling window and consent
-                  </a>
-                </li>
-                <li>
-                  <a href="#industries" className={linkCls}>
-                    Call recording and logs
-                  </a>
-                </li>
               </ul>
             </nav>
 
@@ -145,17 +121,9 @@ export function SiteFooter() {
         {/* bottom line */}
         <div className="flex flex-col gap-3 border-t border-[#FFFDF8]/10 py-6 text-[12px] text-[#A3998A] sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} IndiaCalling.ai. All rights reserved.</p>
-          <ul className="flex gap-2" aria-label="Billing">
-            {['INR billing', 'GST invoices'].map((t) => (
-              <li key={t} className="rounded-full border border-[#FFFDF8]/15 px-2.5 py-0.5 text-[#CFC4B0]">
-                {t}
-              </li>
-            ))}
-          </ul>
+          <p>Billed in INR with GST invoices</p>
         </div>
       </div>
     </footer>
   );
 }
-
-export default SiteFooter;

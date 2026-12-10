@@ -16,6 +16,7 @@ import { groqService, ChatMessage, ProviderErrorDetail, ToolDefinition } from '@
 import { aiToolsService, AI_TOOL_DEFINITIONS, ToolExecutionResult } from '@/lib/services/aiToolsService';
 import { auditService } from '@/lib/services/auditService';
 import { aiResponseFormatter } from '@/lib/services/aiResponseFormatter';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export interface ProcessMessageInput {
   organizationId: string;
@@ -219,7 +220,7 @@ export class AiManagerService {
       db.query(`SELECT COUNT(*)::int AS count FROM public.campaigns WHERE organization_id = $1;`, [organizationId]),
     ]);
 
-    const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: 5.00 };
+    const org = orgRes.rows[0] || { name: 'Business', balance_inr: 0, telephony_rate_per_min: CUSTOMER_RATE_PER_MIN };
     const activeAgentsCount = agentsRes.rows[0]?.count || 0;
     const totalCampaignsCount = campaignsRes.rows[0]?.count || 0;
 

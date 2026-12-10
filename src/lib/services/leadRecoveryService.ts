@@ -153,17 +153,6 @@ export class LeadRecoveryService {
           }
         }
 
-        // Check campaign_leads if still not found
-        if (!detectedName && bestCampaignId) {
-          const campLead = await db.query(
-            `SELECT full_name FROM public.campaign_leads WHERE campaign_id = $1 AND phone_e164 = $2 LIMIT 1`,
-            [bestCampaignId, normalizedPhone]
-          );
-          if (campLead.rows[0]?.full_name) {
-            detectedName = campLead.rows[0].full_name;
-          }
-        }
-
         // Check if an existing lead exists for this organization and phone
         let leadId: string | null = null;
         let actionTaken: 'LINKED_EXISTING' | 'CREATED_AND_LINKED' | 'UPDATED_AND_LINKED' = 'LINKED_EXISTING';

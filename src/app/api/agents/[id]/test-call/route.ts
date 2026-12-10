@@ -8,6 +8,7 @@ import { complianceService } from '@/lib/services/complianceService';
 import { platformPolicy } from '@/lib/auth/platform';
 import { billingService } from '@/lib/billing/billingService';
 import { structuredLogger } from '@/lib/utils/structuredLogger';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export async function POST(
   request: NextRequest,
@@ -475,7 +476,7 @@ export async function POST(
         call_type, status, sync_status, recipient_phone, caller_phone,
         start_time, dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute,
         transfer_destination, transfer_status
-      ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000, $7, $8)
+      ) VALUES ($1, $2, $3, $4, $5, $5, 'OUTBOUND', 'TEST', 'INITIATED', 'PENDING', $6, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', ${CUSTOMER_RATE_PER_MIN}, $7, $8)
       RETURNING *`,
       [
         session.organizationId,

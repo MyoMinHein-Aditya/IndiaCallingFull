@@ -1,5 +1,6 @@
 import { db } from '../db/db';
 import { cacheService } from '../redis/cache';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export interface DashboardMetrics {
   totalCalls: number;
@@ -85,7 +86,7 @@ export class DashboardService {
         COALESCE(SUM(
           CASE 
             WHEN c.billable_amount_inr IS NOT NULL AND c.billable_amount_inr > 0 THEN c.billable_amount_inr
-            WHEN c.status IN ('COMPLETED', 'SUCCESS') AND c.duration_seconds > 0 THEN CEIL(c.duration_seconds / 60.0) * COALESCE(c.rate_per_minute, 5.00)
+            WHEN c.status IN ('COMPLETED', 'SUCCESS') AND c.duration_seconds > 0 THEN CEIL(c.duration_seconds / 60.0) * COALESCE(c.rate_per_minute, ${CUSTOMER_RATE_PER_MIN})
             ELSE 0
           END
         ), 0)::numeric AS estimated_charges,

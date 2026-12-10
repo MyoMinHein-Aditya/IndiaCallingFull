@@ -3,6 +3,7 @@ import { telecomCompliance } from '@/lib/compliance/telecomCompliance';
 import { bolnaService } from '@/lib/services/bolnaService';
 import { billingService } from '@/lib/billing/billingService';
 import * as XLSX from 'xlsx';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export type QualificationStatus =
   | 'HOT'
@@ -186,10 +187,10 @@ export class LeadService {
           const dynamicVarsJson = JSON.stringify(input.dynamicVariables || {});
           const reuseRes = await db.query(
             `UPDATE public.leads 
-             SET call_attempts = CASE WHEN $1 IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN 0 ELSE call_attempts END,
-                 last_dispatched_at = CASE WHEN $1 IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN NULL ELSE last_dispatched_at END,
+             SET call_attempts = CASE WHEN $1::varchar IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN 0 ELSE call_attempts END,
+                 last_dispatched_at = CASE WHEN $1::varchar IS NOT NULL AND campaign_id IS DISTINCT FROM $1 THEN NULL ELSE last_dispatched_at END,
                  campaign_id = COALESCE($1, campaign_id),
-                 status = CASE WHEN $1 IS NOT NULL AND status = 'NEW' THEN 'QUEUED' ELSE status END,
+                 status = CASE WHEN $1::varchar IS NOT NULL AND status = 'NEW' THEN 'QUEUED' ELSE status END,
                  notes = COALESCE($2, notes),
                  custom_message = COALESCE($3, custom_message),
                  company = COALESCE($4, company),
@@ -1169,7 +1170,7 @@ export class LeadService {
       // Find the first active agent for this organization
       const agentRes = await db.query(
         `SELECT id, name, bolna_agent_id FROM public.agents 
-         WHERE organization_id = $1 AND status = 'ACTIVE' 
+         WHERE organization_id = $1 AND is_active = TRUE
          ORDER BY created_at ASC LIMIT 1`,
         [organizationId]
       );
@@ -1250,7 +1251,7 @@ export class LeadService {
          organization_id, agent_id, lead_id, provider_execution_id, bolna_execution_id,
          direction, call_type, status, sync_status, recipient_phone, caller_phone, start_time,
          dispatch_requested_at, provider_request_started_at, dispatch_accepted_at, billing_status, rate_per_minute
-       ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', 5.0000)
+       ) VALUES ($1, $2, $3, $4, $4, 'OUTBOUND', 'CAMPAIGN', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), NOW(), NOW(), NOW(), 'IN_PROGRESS', ${CUSTOMER_RATE_PER_MIN})
        RETURNING *`,
       [
         organizationId,

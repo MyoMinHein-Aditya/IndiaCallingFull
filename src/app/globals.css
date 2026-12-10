@@ -335,3 +335,217 @@ dialog::backdrop {
   color: #17150F !important;
   opacity: 1 !important;
 }
+
+/* ------------------------------------------------------------------------
+   Public pages (landing). Static layout by default; the pinned scroll scenes
+   only apply when scripting is on and motion is welcome.
+   ------------------------------------------------------------------------ */
+.ic-spring {
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Building tour: plain list beside the drawing */
+.ic-tour-only {
+  display: none;
+}
+
+.ic-tour-captions {
+  padding-bottom: 4rem;
+}
+
+.ic-tour-floors,
+.ic-tour-list {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+}
+
+@media (min-width: 1024px) {
+  .ic-tour-floors {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* Keep in step with TOUR_QUERY in tour/useFloorTour.ts */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .ic-tour {
+    height: 640svh;
+  }
+
+  .ic-tour-stage {
+    position: sticky;
+    top: 4rem;
+    height: calc(100svh - 4rem);
+    overflow: hidden;
+  }
+
+  .ic-tour-only {
+    display: block;
+  }
+
+  .ic-tour-static {
+    display: none;
+  }
+
+  /* Every caption shares one cell: bottom of the screen on small, left column on large */
+  .ic-tour-captions {
+    position: absolute;
+    inset: 3.75rem 0 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding-bottom: 0.75rem;
+    pointer-events: none;
+  }
+
+  .ic-tour-floors,
+  .ic-tour-list {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .ic-tour-captions > *,
+  .ic-tour-list > li {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+
+  .ic-tour-captions > .ic-tour-floors {
+    align-self: stretch;
+  }
+
+  .ic-tour-list > li {
+    justify-self: center;
+  }
+
+  .ic-tour-captions > .ic-tour-caption {
+    padding-block: 0;
+  }
+
+  .ic-tour-caption {
+    opacity: 0;
+    transform: translateY(1rem);
+    transition: opacity 0.35s ease, transform 0.35s var(--ease-calm);
+  }
+
+  .ic-tour-caption[data-active='true'] {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .ic-tour-card {
+    max-height: calc(100svh - 8.5rem);
+    overflow-y: auto;
+  }
+
+  /* A hidden card must not be a scroll container, or keyboard focus can land on it */
+  .ic-tour-caption:not([data-active='true']) .ic-tour-card {
+    overflow: hidden;
+  }
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .ic-tour-captions {
+    inset: 0;
+    padding-block: 1rem;
+  }
+
+  .ic-tour-captions > .ic-tour-caption,
+  .ic-tour-list > li {
+    align-self: center;
+  }
+
+  .ic-tour-list > li {
+    width: 40%;
+    justify-self: start;
+  }
+}
+
+/* Industry street: a swipeable row by default */
+.ic-street-viewport {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.ic-street-back {
+  transform: translateX(calc((var(--street, 0.5) - 0.5) * 60px));
+}
+
+.ic-street-front {
+  transform: translateX(calc((0.5 - var(--street, 0.5)) * 28px));
+}
+
+/* Keep in step with PINNED_QUERY in street/useStreetScroll.ts */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (pointer: fine) {
+  .ic-street {
+    height: 280svh;
+  }
+
+  .ic-street-stage {
+    position: sticky;
+    top: 4rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: calc(100svh - 4rem);
+    padding-block: 0;
+    overflow: hidden;
+  }
+
+  .ic-street-viewport {
+    overflow: hidden;
+    scroll-snap-type: none;
+  }
+}
+
+/* Calling assistant */
+.ic-flow {
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+}
+
+.ic-arm-up {
+  transform-origin: 164px 190px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ic-lp-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes ic-lp-blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.08); }
+  }
+  @keyframes ic-lp-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.55; }
+    50% { transform: scale(1.9); opacity: 0; }
+  }
+  @keyframes ic-lp-flow {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+  @keyframes ic-lp-wave {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-14deg); }
+    75% { transform: rotate(12deg); }
+  }
+  @keyframes ic-lp-wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-2.5deg) translateY(-2px); }
+    75% { transform: rotate(2.5deg) translateY(-2px); }
+  }
+  @keyframes ic-lp-bubble {
+    from { opacity: 0; transform: translateY(6px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .ic-mascot-float { animation: ic-lp-float 5s ease-in-out infinite; }
+  .ic-eyes { transform-box: fill-box; transform-origin: center; animation: ic-lp-blink 5.5s infinite; }
+  .ic-orb-glow { transform-box: fill-box; transform-origin: center; animation: ic-lp-pulse 2.2s ease-out infinite; }
+  .ic-flow { animation: ic-lp-flow 2.2s ease-in-out infinite; }
+  .ic-mascot-btn:hover .ic-arm-up,
+  .ic-mascot-btn:focus-visible .ic-arm-up { animation: ic-lp-wave 0.9s ease-in-out 2; }
+  .ic-chip:hover { animation: ic-lp-wiggle 0.5s ease-in-out; }
+  .ic-bubble { animation: ic-lp-bubble 0.35s var(--ease-calm) both; }
+}

@@ -3,6 +3,7 @@ import { db } from '../db/db';
 import { UserRole, rolePolicy } from '../auth/rbac';
 import { HttpError } from '../http/validation';
 import { auditService } from './auditService';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export interface CreateOrganizationInput {
   name: string;
@@ -62,7 +63,7 @@ export class OrganizationService {
         reserved_balance_inr,
         is_active,
         business_profile
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 5.00, 0.00, 0.00, TRUE, '{}'::jsonb)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ${CUSTOMER_RATE_PER_MIN}, 0.00, 0.00, TRUE, '{}'::jsonb)
       RETURNING *;
       `,
         [

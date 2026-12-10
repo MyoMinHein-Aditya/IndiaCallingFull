@@ -15,6 +15,7 @@ import { bolnaService } from './bolnaService';
 import { extractionService } from './extractionService';
 import { telecomCompliance } from '../compliance/telecomCompliance';
 import { billingService } from '../billing/billingService';
+import { CUSTOMER_RATE_PER_MIN, resolveCallRate } from '@/lib/billing/rates';
 
 export interface SyncExecutionResult {
   success: boolean;
@@ -85,7 +86,7 @@ export class CallSyncService {
            organization_id, agent_id, lead_id, bolna_execution_id,
            direction, call_type, status, sync_status, recipient_phone,
            caller_phone, start_time, rate_per_minute, billing_status
-         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'DIRECT', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), 5.0000, 'UNBILLED')
+         ) VALUES ($1, $2, $3, $4, 'OUTBOUND', 'DIRECT', 'INITIATED', 'PENDING', $5, '+91-INDIACALLING', NOW(), ${CUSTOMER_RATE_PER_MIN}, 'UNBILLED')
          RETURNING *`,
         [orgId, agentId, leadId, executionId, phone]
       );
@@ -400,10 +401,7 @@ export class CallSyncService {
       [call.organization_id]
     );
     const org = orgRes.rows[0] || {};
-    // Requirement 1 & 2: Authoritative global rate is ₹5.00/min for all new calls.
-    // Preserve historical rate only for calls created before 2026-11-18T18:00:00+05:30.
-    const isHistorical = call.created_at && new Date(call.created_at) < new Date('2026-11-18T18:00:00+05:30');
-    const applicableRate = isHistorical ? (parseFloat(call.rate_per_minute) || 3.50) : 5.00;
+    const applicableRate = resolveCallRate(call.created_at, call.rate_per_minute);
 
     // 9. Lead & Conversation Extraction (TASK 2)
     const extractionResult = extractionService.processExtraction({

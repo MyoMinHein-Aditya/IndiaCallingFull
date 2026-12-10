@@ -22,7 +22,7 @@ const SIZE: Record<Size, string> = {
   lg: 'h-12 px-6 text-[15px] gap-2.5',
 };
 
-export interface LinkButtonProps {
+interface LinkButtonProps {
   href: string;
   variant?: Variant;
   size?: Size;
@@ -46,7 +46,7 @@ export function LinkButton({
       className={clsx(
         'inline-flex items-center justify-center font-medium rounded-[10px] whitespace-nowrap select-none',
         'transition-[color,background-color,border-color,box-shadow,transform] duration-300 ic-spring motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.95]',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5F1E8]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E65C00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#EFE9DC]',
         VARIANT[variant],
         SIZE[size],
         className
@@ -56,5 +56,3 @@ export function LinkButton({
     </Link>
   );
 }
-
-export default LinkButton;

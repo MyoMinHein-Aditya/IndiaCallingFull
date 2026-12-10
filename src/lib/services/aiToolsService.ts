@@ -24,6 +24,7 @@ import { auditService } from '@/lib/services/auditService';
 import { ToolDefinition } from '@/lib/services/groqService';
 import { APPROVED_VOICE_LIST, FIXED_TTS_PROVIDER, FIXED_TTS_MODEL, voiceRegistry } from '@/lib/services/voiceRegistry';
 import { FIXED_LLM_PROVIDER, FIXED_LLM_FAMILY, llmRegistry } from '@/lib/services/llmRegistry';
+import { CUSTOMER_RATE_PER_MIN } from '@/lib/billing/rates';
 
 export interface ToolExecutionContext {
   organizationId: string;
@@ -2870,7 +2871,7 @@ export class AiToolsService {
               contactEmail: org.contact_email,
               contactPhone: org.contact_phone,
               walletBalanceInr: parseFloat(org.balance_inr || '0'),
-              telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || '5.00'),
+              telephonyRatePerMin: parseFloat(org.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
               callingWindow: '09:00 - 21:00 IST (TRAI Standard Compliance)',
               isActive: org.is_active,
             },
@@ -2889,7 +2890,7 @@ export class AiToolsService {
             data: {
               ...overview,
               balance_inr: parseFloat(org.balance_inr || '0'),
-              telephony_rate_per_min: parseFloat(org.telephony_rate_per_min || '5.00'),
+              telephony_rate_per_min: parseFloat(org.telephony_rate_per_min || String(CUSTOMER_RATE_PER_MIN)),
             },
           };
         }
@@ -3202,7 +3203,7 @@ export class AiToolsService {
           const { action, query: searchQuery, agentId, documentId, title, content } = args;
           if (action === 'list' || action === 'search') {
             const docs = await db.query(
-              `SELECT id, title, source_type, created_at FROM public.knowledge_documents WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 20;`,
+              `SELECT id, title, file_type, created_at FROM public.knowledge_documents WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 20;`,
               [organizationId]
             );
             return {
